@@ -24,15 +24,15 @@
 <PageTitle>TrStudio — Voice Studio</PageTitle>
 
 <h1 class="page-title">Voice Studio</h1>
-<p class="page-sub">Generate narration with preset or cloned voices — EN / HI / Hinglish.</p>
+<p class="page-sub">Make spoken narration with ready-made or cloned voices, in English, Hindi or Hinglish.</p>
 
 @if (objApiDown)
 {
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>The preset-voice catalog couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>The preset-voice catalog couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -655,7 +655,7 @@
     {
         if (aResult is null)
         {
-            ToastService.Error("Couldn't reach the API — nothing was synthesized.", "Voice");
+            ToastService.Error("Something went wrong — nothing was synthesized.", "Voice");
             return;
         }
 
@@ -850,7 +850,7 @@
         }
         catch
         {
-            ToastService.Error("Couldn't reach the API — the clone wasn't queued.", "Clone");
+            ToastService.Error("Something went wrong — the clone wasn't queued.", "Clone");
         }
         finally
         {

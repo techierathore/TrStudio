@@ -35,6 +35,7 @@ public static class WorkspaceEndpoints
         vAssets.MapGet("", ListAssetsAsync).WithName("ListAssets");
         vAssets.MapGet("{aAssetId:guid}", GetAssetAsync).WithName("GetAsset");
         vAssets.MapGet("{aAssetId:guid}/content", GetAssetContentAsync).WithName("GetAssetContent");
+        vAssets.MapGet("{aAssetId:guid}/thumbnail", GetAssetThumbnailAsync).WithName("GetAssetThumbnail");
 
         var vProjects = aApp.MapGroup(ApiRoutes.Projects).WithTags("Projects");
         vProjects.MapGet("", ListProjectsAsync).WithName("ListProjects");
@@ -135,6 +136,39 @@ public static class WorkspaceEndpoints
 
         var vBytes = await File.ReadAllBytesAsync(vAsset.StoragePath, aCancellationToken);
         return Results.File(vBytes, AssetContentTypes.FromPath(vAsset.StoragePath));
+    }
+
+    /// <summary>
+    /// A small preview of the caller's stored picture, or a poster frame taken from the caller's stored
+    /// clip (REQ-UI-120), cached beside the asset. 404 when the asset is not the caller's, its file is
+    /// missing, it is audio, or no frame can be taken on this computer.
+    /// </summary>
+    private static async Task<IResult> GetAssetThumbnailAsync(
+        Guid aAssetId,
+        ClaimsPrincipal aUser,
+        IAssetRepository aAssetRepository,
+        TrStudio.Engine.Domain.Media.IAssetThumbnailService aThumbnails,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vAsset = await aAssetRepository.GetAsync(aAssetId, vUserId, aCancellationToken);
+        if (vAsset is null)
+        {
+            return Results.NotFound();
+        }
+
+        var vThumbnail = await aThumbnails.GetAsync(vAsset.StoragePath, vAsset.Kind, aCancellationToken);
+        if (vThumbnail is null)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.File(await File.ReadAllBytesAsync(vThumbnail.Path, aCancellationToken), vThumbnail.ContentType);
     }
 
     // ---- Projects (REQ-FN-026) ------------------------------------------------------------

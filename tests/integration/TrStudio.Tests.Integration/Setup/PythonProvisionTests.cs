@@ -31,7 +31,7 @@ public class PythonProvisionTests
     [Fact(DisplayName = "REQ-FN-010 PythonProvisionTouchesOnlyManagedPath")]
     public async Task PythonProvisionTouchesOnlyManagedPath()
     {
-        var vParent = Path.Combine(Path.GetTempPath(), "trstudio-fn010-" + Guid.NewGuid().ToString("N")[..8]);
+        var vParent = Path.Combine(TestTemp.Root, "trstudio-fn010-" + Guid.NewGuid().ToString("N")[..8]);
         var vManaged = Path.Combine(vParent, "managed");
         var vOutside = Path.Combine(vParent, "outside");
         Directory.CreateDirectory(vOutside);

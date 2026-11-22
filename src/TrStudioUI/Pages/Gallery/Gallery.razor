@@ -24,21 +24,21 @@
 <PageTitle>TrStudio — Gallery</PageTitle>
 
 <h1 class="page-title">My Library</h1>
-<p class="page-sub">Your assets only — content is private per user. Every output is reusable as a new input, with one-click reproduce from provenance history.</p>
+<p class="page-sub">Everything you have made, private to you. Reuse any result as a starting point, or repeat the run that made it.</p>
 
 @if (objApiDown)
 {
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Your assets couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Your assets couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
 
 <div class="filterbar">
-    <Input @bind-Value="objSearch" @bind-Value:after="ApplyFilters" Class="filterbar-search" Placeholder="Search prompts, seeds, titles…" aria-label="Search" data-testid="field-search-prompts-seeds-tit" />
+    <Input @bind-Value="objSearch" @bind-Value:after="ApplyFilters" Class="filterbar-search" Placeholder="Search prompts, titles…" aria-label="Search" data-testid="field-search-prompts-seeds-tit" />
     <NativeSelect TValue="string" @bind-Value="objTypeFilter" Class="w-auto" aria-label="Type" data-testid="field-2">
         @foreach (var vOption in objTypeOptions)
         {
@@ -143,7 +143,11 @@ else
             var vPlace = vIndex + 1;
             var vSelected = objSelected.Contains(vAsset.AssetId);
             <Card Class="asset" @key="vAsset.AssetId" data-testid="@($"card-{vPlace}")">
-                <div class="asset-thumb @vAsset.Art" @onclick="@(() => OpenDetail(vAsset))">
+                <div class="asset-thumb @(vAsset.Kind == "audio" ? "art-v" : null)" @onclick="@(() => OpenDetail(vAsset))">
+                    @if (vAsset.Kind != "audio")
+                    {
+                        <div class="asset-fill"><AssetMedia AssetId="vAsset.AssetId" Kind="@vAsset.Kind" Alt="@vAsset.Title" /></div>
+                    }
                     <span class="selbox @(vSelected ? "selbox-on" : null)" role="checkbox" aria-checked="@(vSelected ? "true" : "false")"
                           aria-label="@($"Select {vAsset.Title}")"
                           @onclick:stopPropagation="true" @onclick="@(() => ToggleSelect(vAsset.AssetId))">@(vSelected ? "✓" : string.Empty)</span>
@@ -190,6 +194,9 @@ else
         @if (objDetail is not null)
         {
             <div style="padding:14px 0">
+                <div class="asset-detail-media" data-testid="asset-detail-media">
+                    <AssetMedia @key="objDetail.AssetId" AssetId="objDetail.AssetId" Kind="@objDetail.Kind" Alt="@objDetail.Title" Playable="true" FullPicture="true" />
+                </div>
                 <div class="kv"><span class="muted">Title</span><b>@objDetail.Title</b></div>
                 <div class="kv"><span class="muted">Model</span><b>@objDetail.ModelDisplay</b></div>
                 <div class="kv"><span class="muted">Seed</span><b>@(objDetail.Seed?.ToString() ?? "—")</b></div>
@@ -333,7 +340,7 @@ else
         var vProjects = new Dictionary<Guid, string>();
         try
         {
-            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new())
+            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models + "?all=true") ?? new())
             {
                 vModels[vModel.Id] = vModel;
             }
@@ -533,7 +540,7 @@ else
                 (vWhere, vTone) = vProvider switch
                 {
                     nameof(TrStudio.Models.Enums.ProviderKind.ComfyUi) or nameof(TrStudio.Models.Enums.ProviderKind.OnnxLocal) => ("local GPU", "badge-ok"),
-                    nameof(TrStudio.Models.Enums.ProviderKind.HeyGen) or nameof(TrStudio.Models.Enums.ProviderKind.ClosedApi) => ("closed API", "badge-warn"),
+                    nameof(TrStudio.Models.Enums.ProviderKind.HeyGen) or nameof(TrStudio.Models.Enums.ProviderKind.ClosedApi) => ("paid online service", "badge-warn"),
                     nameof(TrStudio.Models.Enums.ProviderKind.RunPod) => ("cloud GPU", null),
                     null => (string.Empty, null),
                     _ => (vProvider, null)

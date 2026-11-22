@@ -133,12 +133,18 @@ async function saveVenice(aPage: Page, aKey: string) {
   await openRegistry(aPage);
   await typeInto(aPage, '[data-testid=field-venice-address]', objBaseUrl);
   await typeInto(aPage, '[data-testid=field-venice-key]', aKey);
-  const vSwitch = aPage.getByTestId('switch-venice');
-  if ((await vSwitch.getAttribute('aria-checked')) !== 'true') {
-    await vSwitch.click();
-  }
+  // REQ-FN-118 (owner run of 21 Nov 2026): Venice stays off until its key is saved and its connection
+  // test has passed, so the key is saved and tested first, and the switch goes on after.
   await aPage.getByRole('button', { name: 'Save keys' }).click();
   await settle(aPage);
+  await aPage.getByTestId('btn-test-connection').click();
+  await settle(aPage);
+  const vSwitch = aPage.getByTestId('switch-venice');
+  if ((await vSwitch.getAttribute('aria-checked')) !== 'true' && !(await vSwitch.isDisabled())) {
+    await vSwitch.click();
+    await aPage.getByRole('button', { name: 'Save keys' }).click();
+    await settle(aPage);
+  }
 }
 
 async function noCircuitCrash(aPage: Page) {

@@ -41,17 +41,23 @@ public static class VeniceEndpoints
         string aProviderName,
         IVeniceConnectionReader aReader,
         VeniceClient aClient,
+        TrStudio.Engine.Domain.Registry.ProviderConnectionTester aTester,
         CancellationToken aCancellationToken)
     {
         if (!string.Equals(aProviderName, VeniceConnectionReader.ProviderName, StringComparison.OrdinalIgnoreCase))
         {
-            return Results.BadRequest(new { error = "Test connection is available for Venice only." });
+            // REQ-FN-118: the other key providers have their own check (HeyGen, RunPod, closed API).
+            var vKnown = new[] { "HeyGen", "RunPod", "ClosedApi", "fal.ai" };
+            return vKnown.Contains(aProviderName, StringComparer.OrdinalIgnoreCase)
+                ? Results.Ok(await aTester.TestAsync(aProviderName, aCancellationToken))
+                : Results.BadRequest(new { error = "Test connection is not available for this provider." });
         }
 
         var vResponse = new ProviderTestConnectionResponse { ProviderName = VeniceConnectionReader.ProviderName };
         try
         {
-            var vConnection = await aReader.ReadAsync(aCancellationToken);
+            // the test runs while the switch is still off: a provider goes on only after it passes (REQ-FN-118)
+            var vConnection = await aReader.ReadForTestAsync(aCancellationToken);
             await aClient.ListModelsAsync(vConnection.BaseUrl, "image", vConnection.ApiKey, aCancellationToken);
             vResponse.Connected = true;
             vResponse.HttpStatus = 200;

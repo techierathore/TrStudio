@@ -27,7 +27,7 @@ public class ProviderKeyRepository : IProviderKeyRepository
     public async Task<IReadOnlyList<ProviderKeyInfo>> ListAsync(CancellationToken aCancellationToken = default)
     {
         const string vSql =
-            "SELECT \"ProviderName\", \"IsEnabled\", \"BaseUrl\", \"Account\" FROM \"ProviderKey\" ORDER BY \"ProviderName\"";
+            "SELECT \"ProviderName\", \"IsEnabled\", \"BaseUrl\", \"Account\", (\"EncryptedKey\" IS NOT NULL AND \"EncryptedKey\" <> '') AS \"HasKey\" FROM \"ProviderKey\" ORDER BY \"ProviderName\"";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         var vRows = await vConnection.QueryAsync<ProviderKeyInfo>(
@@ -64,7 +64,9 @@ public class ProviderKeyRepository : IProviderKeyRepository
     {
         const string vSql =
             "UPDATE \"ProviderKey\" SET \"IsEnabled\" = @aIsEnabled, \"UpdatedUtc\" = now() " +
-            "WHERE \"ProviderName\" = @aProviderName";
+            "WHERE \"ProviderName\" = @aProviderName " +
+            // REQ-FN-118: a provider with no stored key cannot be switched on (switching off is always allowed).
+            "AND (@aIsEnabled = 0 OR (\"EncryptedKey\" IS NOT NULL AND \"EncryptedKey\" <> ''))";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         var vAffected = await vConnection.ExecuteAsync(new CommandDefinition(
@@ -89,7 +91,7 @@ public class ProviderKeyRepository : IProviderKeyRepository
     public async Task<ProviderKeyInfo?> GetInfoAsync(string aProviderName, CancellationToken aCancellationToken = default)
     {
         const string vSql =
-            "SELECT \"ProviderName\", \"IsEnabled\", \"BaseUrl\", \"Account\" FROM \"ProviderKey\" WHERE \"ProviderName\" = @aProviderName";
+            "SELECT \"ProviderName\", \"IsEnabled\", \"BaseUrl\", \"Account\", (\"EncryptedKey\" IS NOT NULL AND \"EncryptedKey\" <> '') AS \"HasKey\" FROM \"ProviderKey\" WHERE \"ProviderName\" = @aProviderName";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         return await vConnection.QuerySingleOrDefaultAsync<ProviderKeyInfo>(

@@ -59,7 +59,7 @@ public class AesGcmKeyStore : IKeyStore
     public async Task<string?> RetrieveAsync(string aName, CancellationToken aCancellationToken = default)
     {
         var vCiphertext = await objRepository.GetEncryptedAsync(aName, aCancellationToken).ConfigureAwait(false);
-        return vCiphertext is null ? null : Decrypt(vCiphertext);
+        return string.IsNullOrEmpty(vCiphertext) ? null : Decrypt(vCiphertext);
     }
 
     /// <inheritdoc />
@@ -70,11 +70,12 @@ public class AesGcmKeyStore : IKeyStore
         foreach (var vRow in vRows)
         {
             var vCiphertext = await objRepository.GetEncryptedAsync(vRow.ProviderName, aCancellationToken).ConfigureAwait(false);
-            var vMask = vCiphertext is null ? "****" : Mask(Decrypt(vCiphertext));
+            var vMask = string.IsNullOrEmpty(vCiphertext) ? string.Empty : Mask(Decrypt(vCiphertext));
             vResult.Add(new ProviderKeyInfo
             {
                 ProviderName = vRow.ProviderName,
                 IsEnabled = vRow.IsEnabled,
+                HasKey = !string.IsNullOrEmpty(vCiphertext),
                 MaskedKey = vMask,
                 BaseUrl = vRow.BaseUrl,
                 Account = vRow.Account

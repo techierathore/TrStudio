@@ -14,6 +14,8 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const tokenCache: Record<string, string> = {};
 async function tokenFor(role: string): Promise<string> {
   if (!tokenCache[role]) {
+    // the sample text rows with their test-only keys (a model with no key cannot be picked, REQ-UI-116)
+    await fetch(`${BASE}/test/seed/prompt-studio`, { method: 'POST' });
     const response = await fetch(`${BASE}/test/session?role=${role}`, { method: 'POST' });
     if (!response.ok) throw new Error(`test host refused a ${role} session: ${response.status}`);
     tokenCache[role] = (await response.json()).token;

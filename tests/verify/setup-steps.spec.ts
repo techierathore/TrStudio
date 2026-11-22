@@ -55,5 +55,5 @@ test('REQ-NFR-006 closed-API tier shows the routing banner, the local tier does 
   await tiers.getByRole('radio', { name: /Premium/ }).click();
   const banner = page.getByTestId('card-quality-tier').getByTestId('alert-info');
   await expect(banner).toBeVisible();
-  await expect(banner).toContainText('closed API');
+  await expect(banner).toContainText('paid online service');
 });

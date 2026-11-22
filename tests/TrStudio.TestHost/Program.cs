@@ -29,16 +29,22 @@ vBuilder.Services.AddTrStudioRoleBasedNavigation(
 vBuilder.Services.AddTrStudioAuthSession();
 
 // The engine, in this process, on a fresh SQLite data folder per run unless one is named.
+// The default sits under tests/.artifacts, never the system temp folder (owner rule, 21 Nov 2026: no
+// file is created outside the TrStudio folder), and never the owner's own library.
+var vVerifyFolder = TestHostSettings.FindVerifyFolder(vBuilder.Environment.ContentRootPath);
 var vDataFolder = vBuilder.Configuration["TestHost:DataFolder"];
 if (string.IsNullOrWhiteSpace(vDataFolder))
 {
-    vDataFolder = Path.Combine(Path.GetTempPath(), "trstudio-testhost", Guid.NewGuid().ToString("N"));
+    vDataFolder = Path.Combine(vVerifyFolder, "..", ".artifacts", "testhost-data", Guid.NewGuid().ToString("N"));
 }
 
-var vVerifyFolder = TestHostSettings.FindVerifyFolder(vBuilder.Environment.ContentRootPath);
+vDataFolder = Path.GetFullPath(vDataFolder);
+SeedMedia.Source = Path.GetFullPath(Path.Combine(vVerifyFolder, "..", "assets", "sample-media"));
+SeedMedia.Target = Path.Combine(vDataFolder, "seed-media");
 var vFileSignIn = TestHostSettings.SignInFor(vBuilder.Configuration["TestHost:SignIn"], vVerifyFolder);
 var vSignIn = new SignInModeHolder(vFileSignIn);
 var vFakeAppManager = new FakeAppManager();
+var vVeniceDelay = new TestVeniceDelay();
 var vHost = EngineHost.Create(new EngineHostOptions
 {
     // TEST ONLY: the engine's AppManager calls pass a switch that hands them to the stand-in AppManager
@@ -50,6 +56,18 @@ var vHost = EngineHost.Create(new EngineHostOptions
         aServices
             .AddHttpClient<TrStudio.Models.Services.IAppManagerClient, TrStudio.Engine.Infrastructure.Identity.AppManagerClient>()
             .ConfigurePrimaryHttpMessageHandler(() => new FakeAppManagerSwitch(vFakeAppManager));
+        // TEST ONLY: Venice is a stand-in with a settable delay (REQ-UI-086); no call reaches the network.
+        // A one-off paid check starts the host with --TestHost:RealVenice=true on the command line to reach
+        // the real Venice instead (owner run of 21 Nov 2026); every verify run keeps the stand-in.
+        aServices.AddSingleton(vVeniceDelay);
+        if (!string.Equals(vBuilder.Configuration["TestHost:RealVenice"], "true", StringComparison.OrdinalIgnoreCase))
+        {
+            aServices
+                .AddHttpClient(TrStudio.Engine.Domain.Venice.VeniceClient.HttpClientName, aClient => aClient.Timeout = TimeSpan.FromMinutes(5))
+                .ConfigurePrimaryHttpMessageHandler(() => new TestVeniceHandler(vVeniceDelay));
+        }
+        // TEST ONLY: RunPod is a stand-in endpoint resting scaled to zero (the admin-ops mockup's state); no call reaches the network.
+        aServices.AddSingleton<TrStudio.Engine.Domain.RunPod.IRunPodClient, TestRunPodClient>();
         aServices.AddSingleton<TrStudio.Engine.Workers.Install.InstallDownloader>();
         aServices.AddSingleton(aProvider => new TestInstallDownloader(aProvider.GetRequiredService<TrStudio.Engine.Workers.Install.InstallDownloader>()));
         aServices.AddSingleton<TrStudio.Engine.Domain.Install.IInstallDownloader>(aProvider => aProvider.GetRequiredService<TestInstallDownloader>());
@@ -59,12 +77,17 @@ var vHost = EngineHost.Create(new EngineHostOptions
     SignInSource = () => vSignIn.Current,
     KeyProtector = new TestKeyProtector(),
     // Without real test settings, AppManager is pointed at a closed local port, so "unreachable" is real.
-    ExtraSettings = vFileSignIn.IsConfigured
+    // TEST ONLY: the text stand-in the screens' seeds rely on; the stub rows stay hidden, as in the shipped app (never on in the shipped app).
+    ExtraSettings = new Dictionary<string, string?>(vFileSignIn.IsConfigured
         ? new Dictionary<string, string?>()
-        : new Dictionary<string, string?> { ["AppManager:BaseUrl"] = "http://127.0.0.1:9/" }
+        : new Dictionary<string, string?> { ["AppManager:BaseUrl"] = "http://127.0.0.1:9/" })
+    {
+        ["Rag:SyntheticFallback"] = "true"
+    }
 });
 await vHost.StartAsync();
 vBuilder.Services.AddSingleton(vHost);
+vBuilder.Services.AddSingleton(vVeniceDelay);
 
 // TEST ONLY: the outage switch sits in front of the engine, so a check can make one route unreachable.
 var vOutage = new TestOutage();
@@ -233,6 +256,7 @@ vApp.MapPost("/test/seed/character-library", async (EngineHost aHost) =>
         }, cUserId);
     }
 
+    await SeedMedia.GiveCharacterPicturesAsync(vServices, cUserId, "Aarav Mehta", "Priya Kapoor", "Nova (mascot)");
     return Results.Ok(new { seeded = "character-library" });
 });
 
@@ -245,7 +269,53 @@ vApp.MapPost("/test/seed/character-library", async (EngineHost aHost) =>
 vApp.MapPost("/test/seed/image-studio", async (EngineHost aHost) =>
 {
     await SeedImageStudioAsync(aHost.Services);
+    await SeedMedia.FillAsync(aHost.Services, "4242");
     return Results.Ok(new { seeded = "image-studio" });
+});
+
+// TEST ONLY (REQ-UI-086 / REQ-UI-119): sets up the stand-in Venice that answers after a REAL delay
+// (?seconds=N, default 8): Venice stored as enabled with a fake key and a reserved .invalid address, a
+// picture row "Stand-in picture" (venice-stand-in-image) and a clip row "Stand-in clip"
+// (venice-stand-in-t2v). The stand-in handler (TestVeniceHandler) takes every Venice call, so nothing
+// reaches the network. Called by tests/verify/req-ui-086-slow-job.spec.ts.
+vApp.MapPost("/test/seed/venice-stand-in", async (EngineHost aHost, TestVeniceDelay aDelay, double? seconds) =>
+{
+    aDelay.Delay = TimeSpan.FromSeconds(seconds ?? 8);
+    var vServices = aHost.Services;
+    var vKeyStore = vServices.GetRequiredService<TrStudio.Models.Services.IKeyStore>();
+    var vKeys = vServices.GetRequiredService<TrStudio.Models.Repositories.IProviderKeyRepository>();
+    await vKeyStore.StoreAsync("Venice", "test-only-not-a-real-key-stand-in");
+    await vKeys.SetEnabledAsync("Venice", true);
+    await vKeys.SetBaseUrlAsync("Venice", "https://venice.test.invalid/api/v1");
+    await vServices.GetRequiredService<TrStudio.Engine.Infrastructure.Security.DesktopProviderSettings>().RefreshAsync();
+
+    var vRegistry = vServices.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>();
+    foreach (var vRow in new (string Id, string Name, GenerationTaskType Task)[]
+    {
+        ("venice-stand-in-image", "Stand-in picture", GenerationTaskType.TextToImage),
+        ("venice-stand-in-t2v", "Stand-in clip", GenerationTaskType.TextToVideo)
+    })
+    {
+        await vRegistry.UpsertAsync(new TrStudio.Models.Entities.RegistryModel
+        {
+            Id = vRow.Id,
+            DisplayName = vRow.Name,
+            Task = vRow.Task,
+            ProviderKind = ProviderKind.Venice,
+            ProviderModelId = vRow.Id,
+            Tier = GenerationTier.Premium,
+            License = "Venice terms",
+            SafetyClass = SafetyClass.SyntheticDefault,
+            IsEnabled = true,
+            IsReady = true,
+            Params = new List<TrStudio.Models.Entities.ModelParamSpec>
+            {
+                new() { Key = "prompt", Type = "text", Label = "Prompt" }
+            }
+        });
+    }
+
+    return Results.Ok(new { seeded = "venice-stand-in", seconds = aDelay.Delay.TotalSeconds });
 });
 
 // TEST ONLY: the Voice studio mockup's sample data (docs/mockups/voice-studio.html) for the stand-in
@@ -364,6 +434,7 @@ vApp.MapPost("/test/seed/video-studio", async (EngineHost aHost) =>
     }
 
     await SeedVoicesAndNarrationAsync(vServices, cUserId);
+    await SeedMedia.FillAsync(vServices, cUserId);
     return Results.Ok(new { seeded = "video-studio" });
 });
 
@@ -399,6 +470,17 @@ vApp.MapPost("/test/seed/prompt-studio", async (EngineHost aHost) =>
             ChatModel = "claude-sonnet",
             VisionCapable = true
         });
+    }
+
+    // TEST ONLY (REQ-UI-116, owner run of 21 Nov 2026): a text model with no key is "provider not connected" and
+    // cannot be picked, so the sample rows get a test-only key (answered by the test host's stand-in reply).
+    var vKeyStore = vServices.GetRequiredService<TrStudio.Models.Services.IKeyStore>();
+    foreach (var vChatId in new[] { "gpt-4o-chat", "claude-sonnet-chat" })
+    {
+        if (await vRegistry.GetAsync(vChatId) is not null && string.IsNullOrEmpty(await vKeyStore.RetrieveAsync(vChatId)))
+        {
+            await vKeyStore.StoreAsync(vChatId, "test-only-text-key");
+        }
     }
 
     var vNow = DateTime.UtcNow;
@@ -1553,9 +1635,10 @@ static async Task SeedGalleryAsync(IServiceProvider vServices)
         }
     }
     Take("Diwali avatar intro — Kavya");
-    vOrder.AddRange(vNarrations);
+    vOrder.AddRange(vRunImages.Take(1));
     Take("Product reel teaser — saree line");
-    vOrder.AddRange(vRunImages.Take(2));
+    vOrder.AddRange(vRunImages.Skip(1).Take(1));
+    vOrder.AddRange(vNarrations);
     Take("Lip-sync test — MuseTalk");
     vOrder.AddRange(vRunImages.Skip(2));
     foreach (var vSample in vSamples.Skip(3))
@@ -1581,6 +1664,9 @@ static async Task SeedGalleryAsync(IServiceProvider vServices)
         }
     }
 
+    // Real files behind the sample tiles: a tiny picture, a short clip and a short voice-over, so the screens draw real results.
+    await SeedMedia.FillAsync(vServices, cUserId);
+
 }
 
 
@@ -1592,3 +1678,91 @@ internal sealed class SignInModeHolder
     public SignInSettings Current { get; set; }
 }
 
+
+
+/// <summary>TEST ONLY: puts small real files (tests/assets/sample-media) behind the seeded sample assets (REQ-UI-120).</summary>
+internal static class SeedMedia
+{
+    private static readonly string[] cPictures = { "sample-a.png", "sample-b.png", "sample-c.png" };
+
+    public static string Source { get; set; } = string.Empty;
+
+    public static string Target { get; set; } = string.Empty;
+
+    /// <summary>Gives every asset of the user whose stored file is missing a copy of a sample file of its kind.</summary>
+    public static async Task FillAsync(IServiceProvider aServices, string aUserId)
+    {
+        var vAssets = aServices.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>();
+        var vItems = (await vAssets.ListAsync(new TrStudio.Models.Contracts.AssetFilterRequest { PageSize = 500 }, aUserId)).Items;
+        var vFactory = aServices.GetRequiredService<TrStudio.Engine.Infrastructure.Data.IDbConnectionFactory>();
+        Directory.CreateDirectory(Target);
+        using var vConnection = await vFactory.CreateOpenConnectionAsync();
+        foreach (var vAsset in vItems.Where(aAsset => string.IsNullOrWhiteSpace(aAsset.StoragePath) || !File.Exists(aAsset.StoragePath)))
+        {
+            var vName = vAsset.Kind switch
+            {
+                "video" => "sample-clip.mp4",
+                "audio" => "sample-voice.wav",
+                _ => cPictures[vAsset.AssetId.ToByteArray()[0] % cPictures.Length]
+            };
+            var vSource = Path.Combine(Source, vName);
+            if (!File.Exists(vSource))
+            {
+                continue;
+            }
+
+            var vDest = Path.Combine(Target, vAsset.AssetId.ToString("N") + Path.GetExtension(vName));
+            File.Copy(vSource, vDest, true);
+            await Dapper.SqlMapper.ExecuteAsync(vConnection,
+                "UPDATE \"GeneratedAsset\" SET \"StoragePath\" = @aPath WHERE \"GeneratedAssetId\" = @aId",
+                new { aPath = vDest, aId = vAsset.AssetId });
+        }
+    }
+
+    /// <summary>Saves a picture for each named character and makes it the character's first reference (so its card shows the picture).</summary>
+    public static async Task GiveCharacterPicturesAsync(IServiceProvider aServices, string aUserId, params string[] aNames)
+    {
+        var vCharacters = aServices.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>();
+        var vAssets = aServices.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>();
+        var vFactory = aServices.GetRequiredService<TrStudio.Engine.Infrastructure.Data.IDbConnectionFactory>();
+        using var vConnection = await vFactory.CreateOpenConnectionAsync();
+        var vList = await vCharacters.ListAsync(aUserId);
+        foreach (var vName in aNames)
+        {
+            var vChar = vList.FirstOrDefault(aChar => aChar.Name == vName);
+            if (vChar is null)
+            {
+                continue;
+            }
+
+            var vRefs = System.Text.Json.JsonSerializer.Deserialize<List<string>>(vChar.ReferenceAssetsJson) ?? new List<string>();
+            if (vRefs.Count > 0 && Guid.TryParse(vRefs[0], out _))
+            {
+                continue;
+            }
+
+            var vNow = DateTime.UtcNow.AddDays(-40);
+            var vAssetId = Guid.NewGuid();
+            var vPath = Path.Combine(Target, vAssetId.ToString("N") + ".png");
+            Directory.CreateDirectory(Target);
+            File.Copy(Path.Combine(Source, cPictures[Math.Abs(vName.Length) % cPictures.Length]), vPath, true);
+            await vAssets.InsertAsync(new TrStudio.Models.Entities.GeneratedAsset
+            {
+                AssetId = vAssetId,
+                JobId = Guid.NewGuid(),
+                UserId = aUserId,
+                Kind = "image",
+                StoragePath = vPath,
+                Width = 320,
+                Height = 320,
+                ParamsJson = "{\"title\":\"" + vName + " reference\",\"testSeed\":\"character-picture\"}",
+                ModelId = "sdxl-1-0-base",
+                CreatedUtc = vNow
+            });
+            vRefs.Insert(0, vAssetId.ToString());
+            await Dapper.SqlMapper.ExecuteAsync(vConnection,
+                "UPDATE \"Character\" SET \"ReferenceAssetsJson\" = @aJson WHERE \"CharacterId\" = @aId",
+                new { aJson = System.Text.Json.JsonSerializer.Serialize(vRefs), aId = vChar.CharacterId });
+        }
+    }
+}

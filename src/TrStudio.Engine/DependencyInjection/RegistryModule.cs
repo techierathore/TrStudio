@@ -43,6 +43,8 @@ public static class RegistryModule
         aServices.TryAddSingleton<IKeyStore, AesGcmKeyStore>();
 
         // Creator-facing catalog: enabled models whose provider is not disabled (REQ-FN-006/007).
+        aServices.TryAddSingleton<IProviderConnectionService, ProviderConnectionService>();
+        aServices.TryAddSingleton<ProviderConnectionTester>();
         aServices.TryAddSingleton<IModelCatalogService, ModelCatalogService>();
 
         // Concrete providers. Singleton: the stub keeps in-memory execution state between polls.

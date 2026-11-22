@@ -6,6 +6,6 @@
 # 284913, 284914 and 284915, which the studio reopens.
 # Idempotent: running it again adds nothing new. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/image-studio" -o /dev/null
 echo "seeded image-studio on $BASE"

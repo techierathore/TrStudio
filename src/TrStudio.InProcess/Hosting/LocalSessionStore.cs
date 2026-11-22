@@ -19,7 +19,8 @@ public sealed class LocalSessionStore
     /// <param name="aUserId">The AppManager user id.</param>
     /// <param name="aEmail">The email, when known.</param>
     /// <param name="aRole">The TrStudio role.</param>
-    public void SignIn(string aToken, string aUserId, string? aEmail, UserRole aRole)
+    /// <param name="aFirstName">The first name AppManager holds, when known (shown in the top bar).</param>
+    public void SignIn(string aToken, string aUserId, string? aEmail, UserRole aRole, string? aFirstName = null)
     {
         var vClaims = new List<Claim>
         {
@@ -32,6 +33,11 @@ public sealed class LocalSessionStore
         {
             vClaims.Add(new Claim(ClaimTypes.Email, aEmail));
             vClaims.Add(new Claim("email", aEmail));
+        }
+
+        if (!string.IsNullOrWhiteSpace(aFirstName))
+        {
+            vClaims.Add(new Claim(ClaimTypes.GivenName, aFirstName.Trim()));
         }
 
         objSessions[aToken] = new ClaimsPrincipal(new ClaimsIdentity(vClaims, "TrStudioLocalSession"));

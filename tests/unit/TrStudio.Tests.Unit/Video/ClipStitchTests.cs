@@ -251,7 +251,7 @@ public class ClipStitchTests
     [FfmpegFact(DisplayName = "REQ-FN-055 JoinKeepsSoundOnlyWhenEveryClipHasIt")]
     public async Task JoinKeepsSoundOnlyWhenEveryClipHasIt()
     {
-        var vFolder = Path.Combine(Path.GetTempPath(), "trstudio-join-tests", Guid.NewGuid().ToString("N"));
+        var vFolder = Path.Combine(TestTemp.Root, "trstudio-join-tests", Guid.NewGuid().ToString("N"));
         var vJoiner = new FfmpegClipJoiner(new FfmpegRunner(NullLogger<FfmpegRunner>.Instance), NullLogger<FfmpegClipJoiner>.Instance);
         var vWithSoundA = FfmpegCli.MakeClip(vFolder, "a", 1.0, aWithAudio: true);
         var vWithSoundB = FfmpegCli.MakeClip(vFolder, "b", 1.0, aWithAudio: true);
@@ -271,7 +271,7 @@ public class ClipStitchTests
     [FfmpegFact(DisplayName = "REQ-FN-055 LastFrameReturnsAPng")]
     public async Task LastFrameReturnsAPng()
     {
-        var vFolder = Path.Combine(Path.GetTempPath(), "trstudio-join-tests", Guid.NewGuid().ToString("N"));
+        var vFolder = Path.Combine(TestTemp.Root, "trstudio-join-tests", Guid.NewGuid().ToString("N"));
         var vJoiner = new FfmpegClipJoiner(new FfmpegRunner(NullLogger<FfmpegRunner>.Instance), NullLogger<FfmpegClipJoiner>.Instance);
         var vClip = FfmpegCli.MakeClip(vFolder, "frame", 2.0);
 

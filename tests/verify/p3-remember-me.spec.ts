@@ -78,7 +78,9 @@ test('REQ-FN-100 ticked: a second open needs no sign-in', async ({ page, browser
   expect(afterSecond.logins).toBe(afterFirst.logins);
 
   // Leave nothing kept for the next check.
-  await second.getByTitle('Sign out').click();
+  // owner run of 21 Nov 2026: the name at the top right opens a menu; Sign out is in it
+  await second.getByTestId('user-chip').click();
+  await second.getByTestId('menu-sign-out').click();
   await second.waitForURL((url) => url.pathname.startsWith('/login'), { timeout: 30000 });
   expect((await standIn(request)).kept).toBe(false);
   await context.close();
@@ -99,7 +101,8 @@ test('REQ-UI-106 signed out: a second open asks for sign-in', async ({ page, bro
   await signIn(page, true);
   expect((await standIn(request)).kept).toBe(true);
 
-  await page.getByTitle('Sign out').click();
+  await page.getByTestId('user-chip').click();
+  await page.getByTestId('menu-sign-out').click();
   await page.waitForURL((url) => url.pathname.startsWith('/login'), { timeout: 30000 });
   expect((await standIn(request)).kept).toBe(false);
 

@@ -14,64 +14,82 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
 
 | ID | Requirement | Status | % | Remarks | Details |
 |----|-------------|--------|---|---------|---------|
-| REQ-FN-086 | Sign in through AppManager with the built-in application id and API key | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-086 LoginSendsTheSameDeviceIdOnEveryStart` | [view](#d-req-fn-086) |
-| REQ-FN-087 | Register through AppManager with the same id and key | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-087 RegisterSendsAppIdAndKeyAndNoSecret` | [view](#d-req-fn-087) |
-| REQ-UI-098 | A build without its sign-in settings says so instead of failing | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-098 MissingIdOrKeyIsReported` | [view](#d-req-ui-098) |
-| REQ-UI-099 | An unreachable sign-in service is reported in plain words | Verified | 100% | 2026-11-18 verify: not measured — 1 unit test(s) named REQ-UI-099 passed but do not count while its on-app test was skipped: skipped: Real AppManager settings are present in testsettings.Local.json; the unreachable case is covered by the unit test.; Verified on 2026-11-14 stands, not re-measured | [view](#d-req-ui-099) |
-| REQ-FN-088 | The signed-in user scopes every engine call; signing out ends it | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-088 AdminRouteRefusesACreator` | [view](#d-req-fn-088) |
-| REQ-FN-089 | First start creates the local database in the user's app data folder | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-089 FirstStartCreatesDatabaseAndAppliesEveryScript` | [view](#d-req-fn-089) |
-| REQ-FN-090 | A later start applies only new migrations and keeps the data | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-090 LaterStartAppliesOnlyNewScriptsAndKeepsRows` | [view](#d-req-fn-090) |
-| REQ-UI-100 | First run asks for no connection string, settings file or terminal | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-100 DesktopReadsNoConnectionOrAddressSetting` | [view](#d-req-ui-100) |
-| REQ-UI-101 | Setup required shows where the data lives | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-101 setup shows data folder` | [view](#d-req-ui-101) |
-| REQ-UI-102 | A database that cannot be created or migrated is reported on screen | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-102 UnusableFolderReportsFolderAndReason` | [view](#d-req-ui-102) |
-| REQ-FN-091 | A generation job is queued in the local database and runs inside the app | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-091 a throwing provider ends the job Failed with its ` | [view](#d-req-fn-091) |
-| REQ-FN-092 | No more than the set number of jobs run at once | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-092 NoMoreThanWorkerCountRunAtOnce` | [view](#d-req-fn-092) |
-| REQ-FN-093 | A job still queued when the app closed runs on the next start | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-093 QueuedJobRunsOnNextStart` | [view](#d-req-fn-093) |
-| REQ-FN-094 | A job running when the app closed is picked up or failed with its reason | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-094 ClosedMidJobReasonReachesRecentJobs` | [view](#d-req-fn-094) |
-| REQ-FN-095 | Polling a provider runs inside the app | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-095 NoHangfireReference` | [view](#d-req-fn-095) |
-| REQ-UI-103 | RunPod & ops shows the in-app queue | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-103 CountsQueuedAndRunningFromTheDatabase` | [view](#d-req-ui-103) |
-| REQ-FN-096 | RunPod, HeyGen, closed-API and text-model keys are entered on Registry & providers | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-096 SavedRunPodKeyIsConfiguredAndMasked` | [view](#d-req-fn-096) |
-| REQ-FN-097 | Keys are protected by the operating system for the signed-in user | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-097 DatabaseHoldsOnlyCiphertextAndUnlockKeyComesFromP` | [view](#d-req-fn-097) |
-| REQ-FN-098 | A saved key is used on the next call without a restart | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-098 SavedHeyGenKeyIsUsedWithoutRestart` | [view](#d-req-fn-098) |
-| REQ-RAG-006 | Script and caption writing use a text-model row from the registry | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-RAG-006 ScriptUsesTheEnabledTextChatRow` | [view](#d-req-rag-006) |
-| REQ-UI-104 | Registry & providers says where keys are kept | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-104 registry key note` | [view](#d-req-ui-104) |
-| REQ-RAG-007 | Character-bible search runs on the local store through TechieRag | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-RAG-007 SearchRunsOnTheLocalStore` | [view](#d-req-rag-007) |
-| REQ-NFR-016 | The engine runs inside the desktop app: no API process, no web server, no open port | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-016 HealthAnswersWithoutASocket` | [view](#d-req-nfr-016) |
-| REQ-NFR-017 | Every route the screens call is answered in process | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-017 EveryRouteTheScreensCallIsAnsweredInProcess` | [view](#d-req-nfr-017) |
-| REQ-NFR-018 | No key in appsettings, in code or in environment variables | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-018 DesktopHoldsNoSecretOrSigningKey` | [view](#d-req-nfr-018) |
-| REQ-NFR-019 | The AppManager id and key come from a settings file outside the repository, put into the build | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-019 BuildFileIsIgnoredAndEmbedded` | [view](#d-req-nfr-019) |
-| REQ-NFR-020 | A test host serves the same screens and in-process engine on SQLite for headless checks only; it is never shipped | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-020 DesktopDoesNotReferenceTheTestHost` | [view](#d-req-nfr-020) |
-| REQ-NFR-021 | ComfyUI behaves exactly as before | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-021 ComfyUI test files and provider are unchanged` | [view](#d-req-nfr-021) |
-| REQ-NFR-022 | The desktop project builds and runs on Mac | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-022 MacBuildProducesTrStudioApp` | [view](#d-req-nfr-022) |
-| REQ-FN-099 | A ticked "Remember me" keeps the sign-in on this computer for 30 days, protected for this user | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-099 RefusedProtectionStillSignsInAndSaysNotKept` | [view](#d-req-fn-099) |
-| REQ-FN-100 | With a kept sign-in, the next open signs in without asking | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-100 SecondOpenSignsInWithoutAsking` | [view](#d-req-fn-100) |
-| REQ-FN-101 | After 30 days, or when AppManager refuses or revokes the token, the user signs in again with a plain message | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-101 After30DaysTheUserSignsInAgain` | [view](#d-req-fn-101) |
-| REQ-UI-105 | Without the tick nothing is kept, and the user signs in each time the app opens | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-105 UntickedSignInKeepsNothing` | [view](#d-req-ui-105) |
-| REQ-UI-106 | Signing out always removes what was kept | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-106 SignOutRemovesTheKeptSignIn` | [view](#d-req-ui-106) |
+| REQ-FN-086 | Sign in through AppManager with the built-in application id and API key | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-086 LoginSendsTheSameDeviceIdOnEveryStart`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-086) |
+| REQ-FN-087 | Register through AppManager with the same id and key | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-087 RegisterSendsAppIdAndKeyAndNoSecret`; Register renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-087) |
+| REQ-UI-098 | A build without its sign-in settings says so instead of failing | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-098 MissingIdOrKeyIsReported`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-098) |
+| REQ-UI-099 | An unreachable sign-in service is reported in plain words | Verified | 100% | 2026-11-22 verify: not measured — 1 unit test(s) named REQ-UI-099 passed but do not count while its on-app test was skipped: skipped: Real AppManager settings are present in testsettings.Local.json; the unreachable case is covered by the unit test.; screen Login renders and looks right; Verified on 2026-11-14 stands, not re-measured | [view](#d-req-ui-099) |
+| REQ-FN-088 | The signed-in user scopes every engine call; signing out ends it | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-088 AdminRouteRefusesACreator`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-088) |
+| REQ-FN-089 | First start creates the local database in the user's app data folder | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-089 FirstStartCreatesDatabaseAndAppliesEveryScript`; Setup required (first-run gate) renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-089) |
+| REQ-FN-090 | A later start applies only new migrations and keeps the data | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-090 LaterStartAppliesOnlyNewScriptsAndKeepsRows`; Setup required (first-run gate) renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-090) |
+| REQ-UI-100 | First run asks for no connection string, settings file or terminal | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-100 DesktopReadsNoConnectionOrAddressSetting`; Setup required (first-run gate) renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-100) |
+| REQ-UI-101 | Setup required shows where the data lives | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-101 setup shows data folder`; Setup required (first-run gate) renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-101) |
+| REQ-UI-102 | A database that cannot be created or migrated is reported on screen | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-102 UnusableFolderReportsFolderAndReason`; Setup required (first-run gate) renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-102) |
+| REQ-FN-091 | A generation job is queued in the local database and runs inside the app | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-091 a throwing provider ends the job Failed with its `; Image studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-091) |
+| REQ-FN-092 | No more than the set number of jobs run at once | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-092 NoMoreThanWorkerCountRunAtOnce`; Image studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-092) |
+| REQ-FN-093 | A job still queued when the app closed runs on the next start | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-093 QueuedJobRunsOnNextStart`; Image studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-093) |
+| REQ-FN-094 | A job running when the app closed is picked up or failed with its reason | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-094 ClosedMidJobReasonReachesRecentJobs`; Video studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-094) |
+| REQ-FN-095 | Polling a provider runs inside the app | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-095 NoHangfireReference`; Video studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-095) |
+| REQ-UI-103 | RunPod & ops shows the in-app queue | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-103 CountsQueuedAndRunningFromTheDatabase`; Admin — RunPod & ops renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 5 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-ui-103) |
+| REQ-FN-096 | RunPod, HeyGen, closed-API and text-model keys are entered on Registry & providers | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-096 SavedRunPodKeyIsConfiguredAndMasked`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-096) |
+| REQ-FN-097 | Keys are protected by the operating system for the signed-in user | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-097 DatabaseHoldsOnlyCiphertextAndUnlockKeyComesFromP`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-097) |
+| REQ-FN-098 | A saved key is used on the next call without a restart | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-098 SavedHeyGenKeyIsUsedWithoutRestart`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-098) |
+| REQ-RAG-006 | Script and caption writing use a text-model row from the registry | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-RAG-006 ScriptUsesTheEnabledTextChatRow`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-rag-006) |
+| REQ-UI-104 | Registry & providers says where keys are kept | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-104 registry key note`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-104) |
+| REQ-RAG-007 | Character-bible search runs on the local store through TechieRag | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-RAG-007 SearchRunsOnTheLocalStore`; Character library renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-rag-007) |
+| REQ-NFR-016 | The engine runs inside the desktop app: no API process, no web server, no open port | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-016 DesktopReferencesNoWebHost` | [view](#d-req-nfr-016) |
+| REQ-NFR-017 | Every route the screens call is answered in process | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-017 EveryRouteTheScreensCallIsAnsweredInProcess` | [view](#d-req-nfr-017) |
+| REQ-NFR-018 | No key in appsettings, in code or in environment variables | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-018 DesktopHoldsNoSecretOrSigningKey` | [view](#d-req-nfr-018) |
+| REQ-NFR-019 | The AppManager id and key come from a settings file outside the repository, put into the build | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-019 BuildFileIsIgnoredAndEmbedded` | [view](#d-req-nfr-019) |
+| REQ-NFR-020 | A test host serves the same screens and in-process engine on SQLite for headless checks only; it is never shipped | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-020 DesktopDoesNotReferenceTheTestHost` | [view](#d-req-nfr-020) |
+| REQ-NFR-021 | ComfyUI behaves exactly as before | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-021 ComfyUI test files and provider are unchanged` | [view](#d-req-nfr-021) |
+| REQ-NFR-022 | The desktop project builds and runs on Mac | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-022 MacBuildProducesTrStudioApp` | [view](#d-req-nfr-022) |
+| REQ-FN-099 | A ticked "Remember me" keeps the sign-in on this computer for 30 days, protected for this user | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-099 TickedSignInKeepsTheTokenProtectedFor30Days`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-099) |
+| REQ-FN-100 | With a kept sign-in, the next open signs in without asking | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-100 SecondOpenSignsInWithoutAsking`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-100) |
+| REQ-FN-101 | After 30 days, or when AppManager refuses or revokes the token, the user signs in again with a plain message | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-101 After30DaysTheUserSignsInAgain`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-101) |
+| REQ-UI-105 | Without the tick nothing is kept, and the user signs in each time the app opens | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-105 UntickedSignInKeepsNothing`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-105) |
+| REQ-UI-106 | Signing out always removes what was kept | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-106 SignOutRemovesTheKeptSignIn`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-106) |
 | REQ-FN-102 | The desktop project builds and runs on Windows | N/A | 0% | deferred 2026-11-14 (later version): TrStudio is Mac first; the Windows head stays in the project and no first-version row waits on a Windows machine. | [view](#d-req-fn-102) |
 | REQ-FN-103 | Local ONNX pictures run inside the Mac app | N/A | 0% | deferred 2026-11-14 (later version, owner decision 10A): Mac pictures come from ComfyUI, RunPod or Venice. 2026-11-16 real Mac app: a local ONNX job now fails with the plain reason (ONNX Runtime is not included in the Mac app) under the title 'The picture was not made'. | [view](#d-req-fn-103) |
 | REQ-RAG-008 | Character-bible search by meaning with an embedding model built into the app | N/A | 0% | deferred 2026-11-14 (later version, owner decision 9A): word matching now; a built-in embedding model later. | [view](#d-req-rag-008) |
-| REQ-FN-104 | Zoom keeps the Mac app's screens laid out to the window | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-104 Mac zoom uses CSS zoom and --tr-zoom, never WKWeb` | [d](#d-req-fn-104) |
-| REQ-FN-115 | AppManager's Admin is Owner, Manager is Operator, User is Creator | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-115 AppManagerRolesMapToTrStudioRoles(aApplicationRol` | [view](#d-req-fn-115) |
-| REQ-UI-108 | Login and Register show the approved logo; in dark mode the white name | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-108 LoginAndRegisterUseTheApprovedLogo` | [view](#d-req-ui-108) |
-| REQ-FN-041 | No twin without recorded consent from the person shown | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-041 TwinIsRefusedWithoutRecordedConsent` | [view](#d-req-fn-041) |
-| REQ-FN-105 | Twins are off until the owner turns them on | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-105 TwinsAreOffByDefault` | [view](#d-req-fn-105) |
-| REQ-UI-107 | Content policy has the twins switch, off on a fresh app | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-UI-107 ContentPolicyShowsTwinsOffOnAFreshApp` | [view](#d-req-ui-107) |
-| REQ-FN-106 | With consent and twins on, the twin is kept with its pictures, clip and voice | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-106 TwinIsStoredWithItsVoice` | [view](#d-req-fn-106) |
-| REQ-FN-107 | A twin clip says the creator's line in the twin's voice | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-107 TwinClipQueuesOneWanReferenceJob` | [view](#d-req-fn-107) |
-| REQ-FN-108 | Consent is checked again for every twin clip | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-108 WithdrawnConsentStopsATwinClip` | [view](#d-req-fn-108) |
-| REQ-FN-109 | A twin voice older than 7 days is made again from the kept sample | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-109 OldVoiceIsMadeAgainFirst` | [view](#d-req-fn-109) |
-| REQ-FN-042 | Shots of one subject are made in order and joined into one video | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-042 ThreeShotsJoinIntoOneVideoOfOneCharacter` | [view](#d-req-fn-042) |
-| REQ-FN-110 | Each shot after the first starts on the last frame of the one before | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-110 NextShotStartsOnTheLastFrame` | [view](#d-req-fn-110) |
-| REQ-FN-111 | A failed shot stops the sequence and names itself; earlier shots are kept | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-111 FailedShotStopsTheSequenceAndKeepsEarlierShots` | [view](#d-req-fn-111) |
-| REQ-FN-112 | Venice's price for every shot shows before the sequence starts | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-112 PriceOfAllShotsShowsBeforeStart` | [view](#d-req-fn-112) |
-| REQ-FN-113 | A twin can be the subject of a sequence | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-113 TwinShotsCarryThePreviousLastFrame` | [view](#d-req-fn-113) |
-| REQ-FN-055 | Finished clips are joined end to end inside the app | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-055 JoinRefusesOneClipAndAStrangersClip` | [view](#d-req-fn-055) |
-| REQ-FN-114 | A clip is extended through Venice | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-114 ExtendQueuesOneWanReferenceJob` | [view](#d-req-fn-114) |
-| REQ-NFR-023 | Joining clips happens on this computer; nothing is uploaded | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-023 JoiningMakesNoNetworkCallAndTheMacAppUsesAVFound` | [view](#d-req-nfr-023) |
-| REQ-NFR-024 | The app icon and the splash use the approved logo files unchanged | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-NFR-024 IconAndSplashAreTheApprovedFiles` | [view](#d-req-nfr-024) |
-| REQ-FN-116 | A stored provider key can be removed on Registry & providers | Verified | 100% | 2026-11-18 verify: PASS — test `REQ-FN-116 RemovedKeyIsGoneAndOtherKeysStillUnlock` | [d](#d-req-fn-116) |
+| REQ-FN-104 | Zoom keeps the Mac app's screens laid out to the window | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-104 Mac zoom uses CSS zoom and --tr-zoom, never WKWeb`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [d](#d-req-fn-104) |
+| REQ-FN-115 | AppManager's Admin is Owner, Manager is Operator, User is Creator | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-115 RealAppManagerRoleNamesMapOnLogin(aApplicationRol`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-115) |
+| REQ-UI-108 | Login and Register show the approved logo; in dark mode the white name | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-108 LoginAndRegisterUseTheApprovedLogo`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-108) |
+| REQ-FN-041 | No twin without recorded consent from the person shown | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-041 TwinIsRefusedWithoutRecordedConsent`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-041) |
+| REQ-FN-105 | Twins are off until the owner turns them on | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-105 TwinsAreOffByDefault`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-105) |
+| REQ-UI-107 | Content policy has the twins switch, off on a fresh app | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-107 ContentPolicyShowsTwinsOffOnAFreshApp`; Admin — Content policy (NSFW) renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-107) |
+| REQ-FN-106 | With consent and twins on, the twin is kept with its pictures, clip and voice | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-106 TwinIsStoredWithItsVoice`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-106) |
+| REQ-FN-107 | A twin clip says the creator's line in the twin's voice | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-107 TwinClipQueuesOneWanReferenceJob`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-107) |
+| REQ-FN-108 | Consent is checked again for every twin clip | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-108 WithdrawnConsentStopsATwinClip`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-108) |
+| REQ-FN-109 | A twin voice older than 7 days is made again from the kept sample | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-109 OldVoiceIsMadeAgainFirst`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-109) |
+| REQ-FN-042 | Shots of one subject are made in order and joined into one video | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-042 ThreeShotsJoinIntoOneVideoOfOneCharacter`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-042) |
+| REQ-FN-110 | Each shot after the first starts on the last frame of the one before | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-110 NextShotStartsOnTheLastFrame`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-110) |
+| REQ-FN-111 | A failed shot stops the sequence and names itself; earlier shots are kept | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-111 FailedShotStopsTheSequenceAndKeepsEarlierShots`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-111) |
+| REQ-FN-112 | Venice's price for every shot shows before the sequence starts | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-112 PriceOfAllShotsShowsBeforeStart`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-112) |
+| REQ-FN-113 | A twin can be the subject of a sequence | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-113 TwinShotsCarryThePreviousLastFrame`; Avatar studio renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-fn-113) |
+| REQ-FN-055 | Finished clips are joined end to end inside the app | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-055 JoinRefusesOneClipAndAStrangersClip`; Video studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-055) |
+| REQ-FN-114 | A clip is extended through Venice | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-114 ExtendQueuesOneWanReferenceJob`; Video studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-114) |
+| REQ-NFR-023 | Joining clips happens on this computer; nothing is uploaded | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-023 JoiningMakesNoNetworkCallAndTheMacAppUsesAVFound` | [view](#d-req-nfr-023) |
+| REQ-NFR-024 | The app icon and the splash use the approved logo files unchanged | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-024 IconAndSplashAreTheApprovedFiles` | [view](#d-req-nfr-024) |
+| REQ-FN-116 | A stored provider key can be removed on Registry & providers | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-116 RemovedKeyIsGoneAndOtherKeysStillUnlock`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [d](#d-req-fn-116) |
 | REQ-FN-117 | Local voice, lip-sync and caption models run inside the Mac app | N/A | 0% | deferred 2026-11-20 (later version, owner decision 18C): phase 1's REQ-FN-031, 037, 038 and REQ-RAG-002 wait here for a local voice, lip-sync or Whisper model in the Mac app. | [view](#d-req-fn-117) |
+| REQ-UI-109 | In the Mac app, text grows with zoom exactly as the boxes around it do | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-109 the shared stylesheet turns text-size-adjust off `; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-109) |
+| REQ-UI-110 | At actual size no text is under 13 px, and body text, the left menu's entries included, is 15 px or more | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-110 TrBlazeUI's small text sizes are raised to the fl`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-110) |
+| REQ-UI-111 | On first open the Mac app picks a level that makes body text comfortable on this screen | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-111 a level equal to the screen's own is never saved,`; Login renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-111) |
+| REQ-UI-112 | Hardware & Setup's header says what this Mac can do in plain words, with nothing about the app's inside | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-112 REQ-UI-113 REQ-UI-114 REQ-UI-005 REQ-UI-080 REQ-U`; Admin — Hardware & setup renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-112) |
+| REQ-UI-113 | The name at the top right opens a small menu; nothing signs out on one click | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-113 /auth/me returns the first name kept from sign-in`; Admin — Hardware & setup renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-113) |
+| REQ-UI-114 | The role shows beside the user's name, not beside the logo | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-112 REQ-UI-113 REQ-UI-114 REQ-UI-005 REQ-UI-080 REQ-U`; Admin — Hardware & setup renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-114) |
+| REQ-FN-118 | A provider is off until its key is saved and its connection test has passed | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-118 EnablingWithoutAKeyIsRefused`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-118) |
+| REQ-FN-119 | On an existing library every provider without a key is switched off once, and nothing else changes | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-FN-119 MigrationSwitchesOffKeylessRowsAndNothingElse`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-119) |
+| REQ-UI-115 | Test rows never show in the app a person uses | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-115 TestRowsAreNotListedInTheShippedApp`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-115) |
+| REQ-UI-116 | A model whose provider is not connected says so and cannot be picked in any studio | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-116 NotConnectedModelIsMarkedAndNotListed`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-116) |
+| REQ-UI-117 | Registry's model list has a switch "Only what I can use now", on by default | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-117 REQ-UI-116 REQ-UI-115 Registry lists only usable `; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-117) |
+| REQ-UI-118 | Every page's title line and helper text say what it is for in plain words | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-118 every page title line and helper text is in plain`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-118) |
+| REQ-UI-119 | A studio keeps waiting until its job has finished and then shows the result | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-119 REQ-UI-086 Image studio keeps working for the 8 s`; Image studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-119) |
+| REQ-UI-120 | Every picture shows a real thumbnail and every clip a real poster frame | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-050 REQ-UI-120 REQ-UI-121 Gallery draws real pictures`; Gallery renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 4 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-ui-120) |
+| REQ-UI-121 | A clip plays and audio plays where the app shows one | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-050 REQ-UI-120 REQ-UI-121 Gallery draws real pictures`; Gallery renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 4 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-ui-121) |
+| REQ-UI-122 | Image studio and Video studio show the finished result in their preview | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-122 Video studio preview shows the finished clip with`; Video studio renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-122) |
+| REQ-UI-123 | A character card shows the character's picture when one exists | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-UI-123 Character cards show their picture`; Character library renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-123) |
+| REQ-NFR-025 | A check on the built Mac app measures real text on every screen it can reach, at the first-open level and after two Cmd+= steps (owner, 21 Nov 2026) | Verified | 100% | 2026-11-22 verify: PASS — test `REQ-NFR-025 REQ-UI-109 REQ-UI-111 on the built Mac app every` | [view](#d-req-nfr-025) |
 
 **Status values:** `Not Started` · `In Progress` · `Implemented` · `Verified` · `Done (pre-existing)` · `Needs re-verify` · `PARTIAL` · `FAIL` · `Blocked` · `Owner-UAT` · `N/A`.
 
@@ -135,6 +153,18 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
   - *Acceptance:* When a user opens Login, then the approved horizontal TrStudio logo shows, and in dark mode the tile with the white name.
   - *Check:* headless `tests/verify/p3-logo.spec.ts` (`data-testid="img-trstudio-logo"`, light and dark); on the real app, a screenshot of Login.
 
+<a id="d-req-ui-109"></a>
+- **REQ-UI-109** — In the Mac app, text grows with zoom exactly as the boxes around it do. *BRD:* BRD-181 · *Mockup:* mockups/login.html
+  - *Acceptance:* When the owner presses Cmd+= twice on any screen of the Mac app, then every text run on screen grows by the same factor as the zoom level.
+
+<a id="d-req-ui-110"></a>
+- **REQ-UI-110** — At actual size no text is under 13 px, and body text, the left menu's entries included, is 15 px or more. *BRD:* BRD-182 · *Mockup:* mockups/login.html
+  - *Acceptance:* When the owner opens Login or any screen at actual size, then no text is under 13 px and body text and menu entries are 15 px or more.
+
+<a id="d-req-ui-111"></a>
+- **REQ-UI-111** — On first open the Mac app picks a level that makes body text comfortable on this screen. *BRD:* BRD-183 · *Mockup:* mockups/login.html
+  - *Acceptance:* When the Mac app opens for the first time on a 3840-point-wide screen, then it opens at 150%, and at 100% on a laptop's own screen.
+
 ## Page: Register
 
 <a id="d-req-fn-087"></a>
@@ -190,6 +220,10 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
 - **REQ-FN-103** — Local ONNX pictures run inside the Mac app. *BRD:* BRD-159 · *Mockup:* mockups/image-studio.html
   - *Acceptance:* When a creator generates with a local ONNX model on Image studio in the Mac app, then a picture is produced.
 
+<a id="d-req-ui-119"></a>
+- **REQ-UI-119** — A studio keeps waiting until its job has finished and then shows the result. *BRD:* BRD-194 · *Mockup:* mockups/image-studio.html
+  - *Acceptance:* When the picture provider answers after 8 seconds on Image studio, then the studio keeps showing it is working and then shows the picture.
+
 ## Page: Video studio
 
 <a id="d-req-fn-094"></a>
@@ -211,6 +245,10 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
 - **REQ-FN-114** — A clip is extended through Venice. *BRD:* BRD-174 · *Mockup:* mockups/video-studio.html
   - *Acceptance:* When a creator extends a 2-second clip by 3 seconds on Video studio, then Venice gets one wan-3-0-reference-to-video job with that clip and a 5-second duration.
   - *Check:* unit `ClipStitchTests` "REQ-FN-114 ExtendQueuesOneWanReferenceJob"; live once at 480p (`Category=Live`).
+
+<a id="d-req-ui-122"></a>
+- **REQ-UI-122** — Image studio and Video studio show the finished result in their preview. *BRD:* BRD-197 · *Mockup:* mockups/video-studio.html
+  - *Acceptance:* When a clip finishes on Video studio, then its preview shows that clip, ready to play.
 
 ## Page: Admin — Content policy (NSFW)
 
@@ -247,6 +285,30 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
 - **REQ-UI-104** — Registry & providers says where keys are kept. *BRD:* BRD-144 · *Mockup:* mockups/admin-registry.html
   - *Acceptance:* When an admin opens Registry & providers, then a note says keys stay on this computer, protected for this user.
   - *Check:* headless `p3-desktop.spec.ts` "registry key note" (`data-testid="key-protection-note"`).
+
+<a id="d-req-fn-118"></a>
+- **REQ-FN-118** — A provider is off until its key is saved and its connection test has passed. *BRD:* BRD-188 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When an admin opens Registry & providers with no key saved for HeyGen, then its switch is off and cannot be switched on.
+
+<a id="d-req-fn-119"></a>
+- **REQ-FN-119** — On an existing library every provider without a key is switched off once, and nothing else changes. *BRD:* BRD-189 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When the app starts on a library where a provider with no key is switched on, then it is switched off and every other value stays the same.
+
+<a id="d-req-ui-115"></a>
+- **REQ-UI-115** — Test rows never show in the app a person uses. *BRD:* BRD-190 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When anyone opens Registry & providers or a studio in the Mac app, then no Stub Echo, Stub Voice or synthetic-text row shows.
+
+<a id="d-req-ui-116"></a>
+- **REQ-UI-116** — A model whose provider is not connected says so and cannot be picked in any studio. *BRD:* BRD-191 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When an admin views a model whose provider is not connected on Admin — Model & Provider Registry, then it says "provider not connected" and no studio offers it.
+
+<a id="d-req-ui-117"></a>
+- **REQ-UI-117** — Registry's model list has a switch "Only what I can use now", on by default. *BRD:* BRD-192 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When an admin opens Registry & providers, then "Only what I can use now" is on and only models whose provider is connected are listed.
+
+<a id="d-req-ui-118"></a>
+- **REQ-UI-118** — Every page's title line and helper text say what it is for in plain words. *BRD:* BRD-193 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When anyone opens any screen, then its title line and helper text contain no developer words such as API, schema, node, spine or stub.
 
 ## Page: Avatar studio
 
@@ -321,6 +383,10 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
   - *Acceptance:* When a creator searches a character's bible on Character library, then notes matching the words come back from the local SQLite store.
   - *Check:* unit `SqliteCharacterBibleTests.SearchRunsOnTheLocalStore` (word matching, owner decision 9A; meaning-based search is REQ-RAG-008).
 
+<a id="d-req-ui-123"></a>
+- **REQ-UI-123** — A character card shows the character's picture when one exists. *BRD:* BRD-198 · *Mockup:* mockups/character-library.html
+  - *Acceptance:* When a creator opens a character with a saved picture on Character library, then its card shows that picture instead of initials.
+
 ## Non-functional
 
 <a id="d-req-nfr-016"></a>
@@ -368,6 +434,10 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
   - *Acceptance:* When the Mac app is built, then its icon and splash files match the approved logo files byte for byte.
   - *Check:* unit `BrandLogoTests` "REQ-NFR-024 IconAndSplashAreTheApprovedFiles" (sha256 of `src/TrStudio/Resources/AppIcon/*.svg`, `Resources/Splash/splash.svg` against `assets/brand/`); on the real app, the Dock icon.
 
+<a id="d-req-nfr-025"></a>
+- **REQ-NFR-025** — A check on the built Mac app measures real text on every screen it can reach, at the first-open level and after two Cmd+= steps (owner, 21 Nov 2026). *BRD:* BRD-184
+  - *Acceptance:* When the owner runs the real-app check on Login and every screen it reaches, then it fails if text does not grow with the zoom or falls under 13 px.
+
 ## Page: Other
 
 <a id="d-req-fn-102"></a>
@@ -388,3 +458,28 @@ Phase 3 makes TrStudio one desktop app, Mac first (Windows in a later version): 
 - **REQ-FN-116** — A stored provider key can be removed on Registry & providers. *BRD:* BRD-179 · *Mockup:* mockups/admin-registry.html
   - *Acceptance:* When an admin presses Remove key beside a configured provider on Registry & providers and confirms, then its stored key is deleted and the provider shows as not configured.
   - *Check:* unit `ProviderSettingsTests.RemovedKeyIsGoneAndOtherKeysStillUnlock`; browser `REQ-FN-116 a stored HeyGen key is removed on Registry & providers`.
+
+## Page: Admin — Hardware & guided setup
+
+<a id="d-req-ui-112"></a>
+- **REQ-UI-112** — Hardware & Setup's header says what this Mac can do in plain words, with nothing about the app's inside. *BRD:* BRD-185 · *Mockup:* mockups/admin-hardware.html
+  - *Acceptance:* When an admin opens Hardware & Setup with nothing connected, then no API pill shows and one pill says what this Mac can do, explained on hover.
+
+<a id="d-req-ui-113"></a>
+- **REQ-UI-113** — The name at the top right opens a small menu; nothing signs out on one click. *BRD:* BRD-186 · *Mockup:* mockups/admin-hardware.html
+  - *Acceptance:* When a signed-in user clicks their first name at the top right, then a menu with Account and Sign out opens and the user stays signed in.
+
+<a id="d-req-ui-114"></a>
+- **REQ-UI-114** — The role shows beside the user's name, not beside the logo. *BRD:* BRD-187 · *Mockup:* mockups/admin-hardware.html
+  - *Acceptance:* When a signed-in admin looks at any screen, then "admin" shows beside their first name at the top right and not beside the logo.
+
+## Page: Gallery
+
+<a id="d-req-ui-120"></a>
+- **REQ-UI-120** — Every picture shows a real thumbnail and every clip a real poster frame. *BRD:* BRD-195 · *Mockup:* mockups/gallery.html
+  - *Acceptance:* When a creator opens Gallery, Projects or Comparison, then each picture shows its own thumbnail and each clip a frame taken from it.
+
+<a id="d-req-ui-121"></a>
+- **REQ-UI-121** — A clip plays and audio plays where the app shows one. *BRD:* BRD-196 · *Mockup:* mockups/gallery.html
+  - *Acceptance:* When a creator opens a finished clip in Gallery, then it plays in the app.
+

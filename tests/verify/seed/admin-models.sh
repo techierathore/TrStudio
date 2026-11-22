@@ -6,7 +6,7 @@
 # holds the sample download URL. Installs belong to the node, not to a user, so no studio's newest run
 # changes. Idempotent. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/admin-sources" -o /dev/null
 curl -sf -X POST "$BASE/test/seed/admin-models" -o /dev/null
 echo "seeded admin-models on $BASE"

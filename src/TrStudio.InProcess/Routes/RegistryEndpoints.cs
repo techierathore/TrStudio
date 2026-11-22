@@ -71,11 +71,16 @@ public static class RegistryEndpoints
         return aApp;
     }
 
-    private static async Task<IResult> ListModelsAsync(IModelCatalogService aCatalog, CancellationToken aCancellationToken)
+    private const string NoKeyMessage = "This provider cannot be switched on until its key is saved.";
+
+    private static async Task<IResult> ListModelsAsync(IModelCatalogService aCatalog, bool? all, CancellationToken aCancellationToken)
     {
         // Phase 2: creator-facing picker rows (provider kind, ability flags, allowed values) — the
-        // provider's own model id never leaves the admin surface.
-        var vModels = await aCatalog.ListVisibleAsync(aCancellationToken);
+        // provider's own model id never leaves the admin surface. ?all=true: also the models whose
+        // provider is not connected, for naming past results (Gallery, Comparison), never for picking.
+        var vModels = all == true
+            ? await aCatalog.ListKnownAsync(aCancellationToken)
+            : await aCatalog.ListVisibleAsync(aCancellationToken);
         return Results.Ok(vModels.Select(CatalogModelMapper.ToResponse).ToList());
     }
 
@@ -85,9 +90,10 @@ public static class RegistryEndpoints
         return Results.Ok(vModels);
     }
 
-    private static async Task<IResult> ListRegistryAsync(IRegistryRepository aRepository, CancellationToken aCancellationToken)
+    private static async Task<IResult> ListRegistryAsync(IModelCatalogService aCatalog, CancellationToken aCancellationToken)
     {
-        var vModels = await aRepository.ListAsync(false, aCancellationToken);
+        // REQ-UI-115/116: no test rows; every row says whether its provider is connected.
+        var vModels = await aCatalog.ListForAdminAsync(aCancellationToken);
         return Results.Ok(vModels);
     }
 
@@ -198,7 +204,12 @@ public static class RegistryEndpoints
             }
         }
 
-        await aRepository.SetEnabledAsync(aRequest.ProviderName, aRequest.IsEnabled, aCancellationToken);
+        // REQ-FN-118: a provider with no stored key cannot be switched on.
+        if (!await aRepository.SetEnabledAsync(aRequest.ProviderName, aRequest.IsEnabled, aCancellationToken) && aRequest.IsEnabled)
+        {
+            return Results.Json(new { error = NoKeyMessage }, statusCode: StatusCodes.Status409Conflict);
+        }
+
         if (vBaseUrl is not null || aRequest.BaseUrl is not null)
         {
             await aRepository.SetBaseUrlAsync(aRequest.ProviderName, vBaseUrl, aCancellationToken);
@@ -225,6 +236,14 @@ public static class RegistryEndpoints
         TrStudio.Engine.Infrastructure.Security.DesktopProviderSettings aProviderSettings,
         CancellationToken aCancellationToken)
     {
+        // REQ-FN-118: a provider with no stored key cannot be switched on (switching off is always allowed).
+        if (aIsEnabled && string.IsNullOrEmpty(await aRepository.GetEncryptedAsync(aProviderName, aCancellationToken)))
+        {
+            return (await aRepository.GetInfoAsync(aProviderName, aCancellationToken)) is null
+                ? Results.NotFound()
+                : Results.Json(new { error = NoKeyMessage }, statusCode: StatusCodes.Status409Conflict);
+        }
+
         var vUpdated = await aRepository.SetEnabledAsync(aProviderName, aIsEnabled, aCancellationToken);
         // A disabled key stops being used, an enabled one starts, on the next call (REQ-FN-098).
         await aProviderSettings.RefreshAsync(aCancellationToken);

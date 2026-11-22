@@ -28,15 +28,15 @@
 </SectionContent>
 
 <h1 class="page-title">Projects</h1>
-<p class="page-sub">Folders that keep every generation's full parameter set — pick any past run and reproduce it in one click.</p>
+<p class="page-sub">Folders that keep every run's settings — pick any past run and repeat it in one click.</p>
 
 @if (objApiDown)
 {
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Your projects couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Your projects couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -108,7 +108,7 @@
                     <div class="grow"></div>
                     <Badge Class="badge-brand" data-testid="badge-18-assets">@AssetCountLabel(SelectedProject)</Badge>
                     <Badge Variant="BadgeVariant.Outline" data-testid="badge-free-local-9-runs">₹-free local: @FreeLocalRuns @(FreeLocalRuns == 1 ? "run" : "runs")</Badge>
-                    <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="badge-status">updated @SelectedProject.UpdatedLabel</Badge>
+                    <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="badge-status"><span class="dot ok" style="margin-right:5px"></span>updated @SelectedProject.UpdatedLabel</Badge>
                 </div>
                 <div class="flex-row" style="flex-wrap:wrap">
                     <Button Variant="ButtonVariant.Outline" OnClick="OpenInGallery" data-testid="btn-open-in-gallery">
@@ -151,7 +151,14 @@
                                         <tr @key="vRow.JobId" class="@(vRow == objRun ? "sel" : null)" @onclick="@(() => objRun = vRow)">
                                             <td>
                                                 <span class="assetcell">
-                                                    <span class="miniart @vRow.Art">@vRow.MiniLabel</span>
+                                                    @if (vRow.Kind == "audio")
+                                                    {
+                                                        <span class="miniart art-v">@vRow.MiniLabel</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="miniart-wrap"><AssetMedia AssetId="vRow.AssetId" Kind="@vRow.Kind" Alt="@vRow.Title" /></span>
+                                                    }
                                                     @vRow.Title
                                                 </span>
                                             </td>
@@ -187,6 +194,9 @@
                     else
                     {
                         <div class="muted-sm" style="margin-bottom:8px">@objRun.Title · @objRun.WhenLabel</div>
+                        <div class="asset-detail-media" data-testid="run-media">
+                            <AssetMedia @key="objRun.AssetId" AssetId="objRun.AssetId" Kind="@objRun.Kind" Alt="@objRun.Title" Playable="true" FullPicture="true" />
+                        </div>
                         @if (objRun.Prompt is not null)
                         {
                             <div class="promptbox">"@objRun.Prompt"</div>
@@ -238,8 +248,8 @@
                             </div>
                         </div>
                         <div class="flex-col" style="margin-top:12px">
-                            <Button Class="w-full" OnClick="@(() => ReproduceRowAsync(objRun))" data-testid="btn-reproduce-with-these-params">Reproduce with these params</Button>
-                            <Button Variant="ButtonVariant.Outline" Class="w-full" OnClick="CopyParamsJsonAsync" data-testid="btn-copy-params-as-json">Copy params as JSON</Button>
+                            <Button Class="w-full" OnClick="@(() => ReproduceRowAsync(objRun))" data-testid="btn-reproduce-with-these-params">Repeat with these settings</Button>
+                            <Button Variant="ButtonVariant.Outline" Class="w-full" OnClick="CopyParamsJsonAsync" data-testid="btn-copy-params-as-json">Copy settings</Button>
                         </div>
                     }
                 </Card>
@@ -296,8 +306,8 @@
     /// <summary>"Showing n of m runs" under the history table.</summary>
     private string HistoryHint =>
         objHistoryTotal == 0
-            ? "No runs in this project yet · every run stores its complete parameter set for one-click reproduce."
-            : $"Showing {Math.Min(FilteredHistory.Count, cHistoryRows)} of {objHistoryTotal} {(objHistoryTotal == 1 ? "run" : "runs")} · every run stores its complete parameter set for one-click reproduce.";
+            ? "No runs in this project yet · every run keeps its settings so you can repeat it in one click."
+            : $"Showing {Math.Min(FilteredHistory.Count, cHistoryRows)} of {objHistoryTotal} {(objHistoryTotal == 1 ? "run" : "runs")} · every run keeps its settings so you can repeat it in one click.";
 
     /// <summary>"n assets" for a project card or header (blank count while unknown).</summary>
     private string AssetCountLabel(ProjectView aProject)
@@ -373,7 +383,7 @@
 
         try
         {
-            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new())
+            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models + "?all=true") ?? new())
             {
                 objModels[vModel.Id] = vModel;
             }
@@ -471,7 +481,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — the project wasn't created.", "Project");
+        ToastService.Error("Something went wrong — the project wasn't created.", "Project");
     }
 
     private Task RenameProjectAsync()
@@ -508,7 +518,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — the project wasn't archived.", "Project");
+        ToastService.Error("Something went wrong — the project wasn't archived.", "Project");
     }
 
     private void OpenInGallery() => Navigation.NavigateTo("/gallery");
@@ -540,7 +550,7 @@
         try
         {
             await Js.InvokeVoidAsync("navigator.clipboard.writeText", objRun.ParamsJson);
-            ToastService.Success("Run parameters copied as JSON.", "Copied");
+            ToastService.Success("Run settings copied.", "Copied");
         }
         catch
         {
@@ -562,7 +572,7 @@
         long? Seed, string DateLabel, string WhenLabel, string RunRef, string? Prompt, string? Character,
         string Resolution, string? Duration, string? Voice, string GuidanceSteps, string Cost, bool IsFreeLocal,
         bool ProvenanceSigned, string ParamsJson, string? ProviderKind = null, decimal? ActualCost = null,
-        string? FailureMessage = null)
+        string? FailureMessage = null, Guid AssetId = default)
     {
         /// <summary>The seed as a display label, or an em dash when the run used no seed.</summary>
         public string SeedLabel => Seed?.ToString() ?? "—";
@@ -634,7 +644,7 @@
                 vDims,
                 vKind is "video" or "audio" && vSeconds is > 0 ? TimeSpan.FromSeconds(Math.Round(vSeconds.Value)).ToString(@"m\:ss") : null,
                 vVoice, vGuidance, vCost, vFree, aAsset.ProvenanceSigned, aAsset.ParamsJson,
-                aAsset.ProviderKind, aAsset.ActualCost, aAsset.FailureMessage);
+                aAsset.ProviderKind, aAsset.ActualCost, aAsset.FailureMessage, aAsset.AssetId);
         }
 
         private static Dictionary<string, JsonElement> ReadParams(string? aJson)

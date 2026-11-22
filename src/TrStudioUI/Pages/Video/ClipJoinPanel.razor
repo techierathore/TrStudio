@@ -31,10 +31,7 @@
             </div>
         }
     </div>
-    <Button Class="w-full mt-3" OnClick="JoinAsync" Disabled="@(objPicked.Count < 2 || objBusy)" data-testid="btn-join-clips">
-        <LucideIcon Name="link" Size="14" />
-        <span>Join clips</span>
-    </Button>
+    <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="JoinAsync" Disabled="@(objPicked.Count < 2 || objBusy)" data-testid="btn-join-clips">Join clips</Button>
     <div class="muted-sm" style="margin-top:8px" data-testid="text-joined-length">@objJoinedText</div>
 
     <hr style="margin:16px 0;opacity:.2" />
@@ -53,10 +50,7 @@
         <option value="5">5</option>
         <option value="10">10</option>
     </NativeSelect>
-    <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="ExtendAsync" Disabled="@(string.IsNullOrEmpty(objExtendClip) || objBusy)" data-testid="btn-extend-clip">
-        <LucideIcon Name="plus" Size="14" />
-        <span>Extend with Venice</span>
-    </Button>
+    <Button Class="w-full mt-3" OnClick="ExtendAsync" Disabled="@(string.IsNullOrEmpty(objExtendClip) || objBusy)" data-testid="btn-extend-clip">Extend with Venice</Button>
     <div class="muted-sm" style="margin-top:8px">@objExtendText</div>
 </Card>
 

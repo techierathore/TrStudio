@@ -54,47 +54,53 @@ On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vector
 
 Screens degrade cleanly where a model, key or service is missing; those steps are marked "needs".
 
-### Owner's test, 20 Nov 2026 — 1. Open, sign in, Venice key
-- **Sign in as:** user 1, opening Finder › Applications › TrStudio
-- **Steps:** 1) double-click TrStudio; type user 1's email and password, leave "Remember me" unticked, click Sign in 2) Registry & Providers › Provider keys › Venice: turn on Enable Venice, address `https://api.venice.ai/api/v1`, paste your Venice key 3) click Test connection, then Save keys
-- **Expected:** you land on Hardware & Setup (no model source enabled yet); the ComfyUI card says "Not connected": skip today; Test connection shows a green Connected. Free. All seven parts: about 40 minutes, about 0.15 USD
-- **Covers:** REQ-UI-001, REQ-FN-075, REQ-UI-083
+### Owner's test, 22 Nov 2026 — 1. Open, read, zoom
+- **Sign in as:** nobody yet
+- **Steps:** 1) Finder › Applications › TrStudio, double-click 2) read the Login screen without leaning in 3) click once inside the window, press Cmd and = twice, then Cmd and − twice
+- **Expected:** on the 4K monitor the app opens at 150%, on the laptop's own screen at 100%; every word is comfortable to read, the smallest line (the grey line under "Welcome back to TrStudio") included. With Cmd+= the words grow together with the boxes; Cmd+− puts it back. Free. All eight parts: about 40 minutes, about 0.15 USD
+- **Covers:** REQ-UI-109, REQ-UI-110, REQ-UI-111, REQ-FN-104
 
-### Owner's test, 20 Nov 2026 — 2. Three Venice models
+### Owner's test, 22 Nov 2026 — 2. Sign in, the top bar
 - **Sign in as:** user 1
-- **Steps:** 1) + Add model, Provider Venice, Provider model id `venice-sd35`, Fill from Venice, Save 2) the same with `wan-3-0-text-to-video`, then change Display name to `Wan 3.0 text to video`, Save 3) + Add model, Display name `Gemma 4 on Venice`, Task text-chat, Endpoint `https://api.venice.ai/api/v1`, Chat model `google-gemma-4-26b-a4b-it`, API key: the Venice key again, Save
-- **Expected:** three new rows with provider Venice (the chat row says Text LLM). Free
-- **Covers:** REQ-UI-084, REQ-UI-097, REQ-RAG-006
+- **Steps:** 1) type user 1's email and password, leave "Remember me" unticked, click Sign in 2) look at the top right 3) rest the pointer on the pill left of Re-detect 4) click your first name 5) press Esc
+- **Expected:** you land on Hardware & Setup. Top right: "admin" beside your first name; no "API" pill; the pill says "Local models need ComfyUI" and its hover line says why. Clicking your name opens a small menu with Account and Sign out; nothing signs you out. Free
+- **Covers:** REQ-UI-112, REQ-UI-113, REQ-UI-114, REQ-UI-070, REQ-UI-080, REQ-UI-005
 
-### Owner's test, 20 Nov 2026 — 3. Prompt studio
+### Owner's test, 22 Nov 2026 — 3. Registry: nothing on without a key
 - **Sign in as:** user 1
-- **Steps:** 1) Switch to Creator studio › Prompt Studio 2) Model Gemma 4 on Venice, click New chat 3) type `Write one short image prompt for a Diwali poster with a rangoli.` and send
-- **Expected:** within about 10 seconds a real reply under "GEMMA 4 ON VENICE", with Copy, Save to Library and Send to Image Studio. Under 0.01 USD. The seeded GPT-4o and Llama rows answer "DEV SYNTHETIC": skip them
-- **Covers:** REQ-UI-081, REQ-UI-082
+- **Steps:** 1) Registry & Providers 2) read the line under the title 3) look at HeyGen, fal.ai, RunPod and Venice under Provider keys 4) switch "Only what I can use now" off, look at the list, switch it on again
+- **Expected:** one plain sentence says what the page is for. Every provider shows "off" with "Off until you save a key and its connection test passes", and its switch cannot be turned on. With the switch on the list says nothing is connected yet; switched off, each model says "provider not connected". No "Stub Echo", "Stub Voice" or "DEV SYNTHETIC" row anywhere. Free
+- **Covers:** REQ-UI-071, REQ-FN-118, REQ-FN-119, REQ-UI-115, REQ-UI-116, REQ-UI-117, REQ-UI-118
 
-### Owner's test, 20 Nov 2026 — 4. Image studio
+### Owner's test, 22 Nov 2026 — 4. Venice key and three models
 - **Sign in as:** user 1
-- **Steps:** 1) Image Studio, Model "Venice SD35 — Cloud · Venice" 2) Prompt `a red apple on a wooden table, soft morning light`, click Generate 3) Gallery, click the new IMAGE 1:1 card
-- **Expected:** a notice that the prompt goes to Venice. Known fault: the studio returns to "Ready" with no picture (REQ-UI-086; it stops waiting after 2 seconds). Gallery has the card "Venice SD35 · seed …" as a coloured tile; its details show the Venice price. 0.01 USD. Skip today: Upscale, edit, mask, inpaint, Remove background, Export
-- **Covers:** REQ-UI-086, REQ-UI-094
+- **Steps:** 1) Registry & Providers › Venice: Address `https://api.venice.ai/api/v1`, paste your key, Save keys 2) Test connection 3) turn on Enable Venice, Save keys 4) + Add model, Provider Venice, Provider model id `venice-sd35`, Fill from Venice, Save 5) the same with `wan-3-0-text-to-video`, Display name `Wan 3.0 text to video`, Save 6) + Add model, Display name `Gemma 4 on Venice`, Task text-chat, Endpoint as in step 1, Chat model `google-gemma-4-26b-a4b-it`, API key: your key, Save
+- **Expected:** step 2 shows a green Connected; only then can Venice be switched on. The three new rows show in the list with provider Venice. Free
+- **Covers:** REQ-FN-075, REQ-UI-083, REQ-UI-084, REQ-UI-097, REQ-FN-118
 
-### Owner's test, 20 Nov 2026 — 5. Video studio
+### Owner's test, 22 Nov 2026 — 5. Image studio waits for the picture
 - **Sign in as:** user 1
-- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 text to video — Cloud · Venice" 2) Duration 2s, Resolution 480p, Aspect ratio 16:9, Character empty 3) type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt
-- **Expected:** "Venice: processing · n%" and "Venice price for this clip: $0.13" for 1 to 3 minutes; then the line "Preview — clip01 (…)" and no clip plays; Gallery shows a coloured "VIDEO 0:02" card. 0.13 USD. Skip today: Image → Video, Trim, Reframe, Add audio, Split, Upscale to 1080p, Export MP4
-- **Covers:** REQ-UI-089, REQ-UI-090, REQ-FN-081, REQ-FN-082
+- **Steps:** 1) Switch to Creator studio › Image Studio, Model "Venice SD35 — Cloud · Venice" 2) Prompt `a red apple on a wooden table, soft morning light`, click Generate 3) wait 4) Gallery, click the new IMAGE 1:1 card
+- **Expected:** the studio shows it is working, never "Ready" with nothing, and after about 15 seconds the apple picture is in the result tile. In Gallery the card shows the picture itself, not a coloured tile; its details show the Venice price. About 0.01 USD
+- **Covers:** REQ-UI-086, REQ-UI-119, REQ-UI-020, REQ-UI-050, REQ-UI-120
 
-### Owner's test, 20 Nov 2026 — 6. Character and multi-shot price
+### Owner's test, 22 Nov 2026 — 6. Video studio: a clip that plays
 - **Sign in as:** user 1
-- **Steps:** 1) Characters › New Character, type `Kavya, 25, warm smile, saree, studio light`, choose Photoreal, click Create character 2) Avatar Studio › Multi-shot: Who is in the video Kavya; Shot 1 `Kavya waves at the camera`; + Add a shot; Shot 2 `Kavya smiles and turns to the window`; shortest length, lowest quality 3) click Show Venice's price
-- **Expected:** a character card with a coloured tile and her initial (no picture is made); "Venice's price for 2 shots: $…". Free. Stop there: Start was not checked. Skip today: Render, Generate voice, Export MP4
-- **Covers:** REQ-UI-011, REQ-FN-112
+- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 text to video — Cloud · Venice" 2) Duration 2s, Resolution 480p, Aspect ratio 16:9, Character empty 3) type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt 4) when done, click play on the preview 5) Gallery, click the new VIDEO card, click play
+- **Expected:** "Venice: processing · n%" and the price for 1 to 3 minutes; then the preview shows a frame of the clip and plays it. In Gallery the card shows a frame of it and the details play it. About 0.13 USD
+- **Covers:** REQ-UI-040, REQ-UI-089, REQ-FN-081, REQ-UI-121, REQ-UI-122
 
-### Owner's test, 20 Nov 2026 — 7. Look only, then sign out
+### Owner's test, 22 Nov 2026 — 7. Prompt studio, Projects, Comparison
 - **Sign in as:** user 1
-- **Steps:** 1) open Voice Studio, Library, Projects and Account 2) Switch to Management: Content Policy, RunPod & Ops, Model Library 3) click Sign out, then TrStudio menu › Quit
-- **Expected:** each screen opens without an error. Skip today: Voice (needs a local voice model), the digital twin (needs your pictures, a clip, a voice sample and consent), anything for ComfyUI or RunPod. Free
-- **Covers:** REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-106
+- **Steps:** 1) Prompt Studio, Model "Gemma 4 on Venice", click New chat, type `Write one short image prompt for a Diwali poster with a rangoli.` and send 2) Projects, click the newest run 3) Gallery, tick the apple picture and the boat clip, click Compare
+- **Expected:** a real reply within about 10 seconds; the Model list offers only Gemma 4 on Venice (GPT-4o and Llama have no key, so they are not offered). Projects and Comparison show the real picture and a frame of the real clip; the clip plays on press. Under 0.01 USD
+- **Covers:** REQ-UI-081, REQ-UI-082, REQ-UI-051, REQ-UI-052, REQ-UI-120
+
+### Owner's test, 22 Nov 2026 — 8. Look only, then sign out
+- **Sign in as:** user 1
+- **Steps:** 1) open Characters, Avatar Studio, Voice Studio, Library and Account 2) Switch to Management: RunPod & Ops, Model Sources, Model Library, ComfyUI Import, Content Policy 3) click your first name › Sign out, then TrStudio menu › Quit
+- **Expected:** each screen opens without an error and reads at the same comfortable size. A character card shows its initials (the app has no way yet to give a character a picture). Skip today: Avatar Render, Generate voice, Voice studio's voices, the digital twin, Export buttons. Free
+- **Covers:** REQ-UI-011, REQ-UI-123, REQ-UI-010, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
 
 ### Register (`/register`)
 - **Sign in as:** nobody; then user 1 for the email-in-use path

@@ -3,6 +3,7 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
+@implements IDisposable
 @using Microsoft.AspNetCore.Components.Sections
 @using TrBlazeUI.Components.NativeSelect
 
@@ -40,8 +41,8 @@
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Characters, voices and spend couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Characters, voices and spend couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -233,7 +234,7 @@
         @if (SelectedTier.CloudRouted)
         {
             <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="alert-info">
-                <AlertTitle>Routed to @SelectedTier.Provider@(SelectedTier.HeyGen ? " (closed API)." : " (serverless GPU).")</AlertTitle>
+                <AlertTitle>Routed to @SelectedTier.Provider@(SelectedTier.HeyGen ? " (paid online service)." : " (serverless GPU).")</AlertTitle>
                 <AlertDescription>Output billed to your monthly cap; provenance stamped on export.</AlertDescription>
             </Alert>
         }
@@ -305,7 +306,7 @@
             <h3 class="card-h3">Captions &amp; export</h3>
             <div class="flex-between" style="margin-bottom:10px">
                 <div>
-                    <div style="font-weight:600;font-size:13px">Burn-in captions</div>
+                    <div style="font-weight:600;font-size:15px">Burn-in captions</div>
                     <div class="muted-sm">EN + HI</div>
                 </div>
                 <Switch @key="objCaptions" @bind-Checked="objCaptions" AriaLabel="Burn-in captions" data-testid="switch" />
@@ -350,7 +351,7 @@
     {
         new TierInfo("Fast", "Fast", "Local Mac (MPS)", "MuseTalk", 0.00m, "~1 min", "Local Mac (MPS) · MuseTalk", GenerationTier.Fast, false, false),
         new TierInfo("High", "High", "RunPod A100", "SadTalker HD", 0.34m, "~2 min", "RunPod A100 · SadTalker HD", GenerationTier.High, true, false),
-        new TierInfo("Premium", "Premium", "HeyGen", "HeyGen Avatar", 0.90m, "~90 s", "Closed API · studio quality", GenerationTier.Premium, true, true),
+        new TierInfo("Premium", "Premium", "HeyGen", "HeyGen Avatar", 0.90m, "~90 s", "Paid online service · studio quality", GenerationTier.Premium, true, true),
     };
     private string objTier = "Premium";
 
@@ -461,7 +462,11 @@
 
             var vVoices = await vClient.GetFromJsonAsync<List<PresetVoiceResponse>>($"{ApiRoutes.Voice}/preset-voices");
             objVoices = (vVoices ?? new List<PresetVoiceResponse>())
-                .ToDictionary(aVoice => aVoice.VoiceId, aVoice => $"{aVoice.DisplayName} ({aVoice.Language})");
+                // The language is added only when the name does not already say it ("Zoya (Hinglish, casual)").
+                .ToDictionary(aVoice => aVoice.VoiceId, aVoice =>
+                    aVoice.DisplayName.Contains(aVoice.Language, StringComparison.OrdinalIgnoreCase)
+                        ? aVoice.DisplayName
+                        : $"{aVoice.DisplayName} ({aVoice.Language})");
             objVoiceId = objVoices.Keys.FirstOrDefault();
         }
         catch
@@ -567,7 +572,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — the voice preview wasn't queued.", "Voice");
+        ToastService.Error("Something went wrong — the voice preview wasn't queued.", "Voice");
     }
 
     /// <summary>Runs the TechieRag script-assist and applies the returned script; failures are reported honestly.</summary>
@@ -604,7 +609,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — script-assist is unavailable.", "TechieRag");
+        ToastService.Error("Something went wrong — script-assist is unavailable.", "TechieRag");
     }
 
     /// <summary>
@@ -640,7 +645,7 @@
 
         if (vOutcome is null)
         {
-            ToastService.Error("Couldn't reach the API — the render wasn't submitted.", "Render failed");
+            ToastService.Error("Something went wrong — the render wasn't submitted.", "Render failed");
             return;
         }
 
@@ -695,19 +700,28 @@
                 return null;
             }
 
-            for (var vPoll = 0; vPoll < 8; vPoll++)
-            {
-                var vStatus = await vClient.GetFromJsonAsync<JobStatusResponse>($"{ApiRoutes.Jobs}/{vSubmit.JobId}");
-                if (vStatus is not null && vStatus.State is JobState.Succeeded or JobState.Failed or JobState.Blocked)
+            // REQ-UI-086: follow the render until it reaches a final state; the render button stays busy meanwhile.
+            var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(
+                vClient,
+                vSubmit.JobId,
+                async aStatus =>
                 {
-                    return vStatus.State == JobState.Blocked;
-                }
-
-                await Task.Delay(200);
+                    objProgress = Math.Clamp(aStatus.Progress, 0, 99);
+                    await InvokeAsync(StateHasChanged);
+                },
+                objCts.Token);
+            if (vWait.TimedOut || vWait.Status?.State is JobState.Failed or JobState.Cancelled)
+            {
+                // Not finished or failed: the caller says so honestly instead of showing a clip.
+                return null;
             }
 
-            // Submitted and still running after the poll window — not blocked.
-            return false;
+            return vWait.Status?.State == JobState.Blocked;
+        }
+        catch (OperationCanceledException)
+        {
+            // Page closed while the clip was rendering.
+            return null;
         }
         catch
         {
@@ -715,6 +729,15 @@
             return null;
         }
     }
+
+    /// <summary>Stops a running wait when the page closes.</summary>
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+
+    private readonly CancellationTokenSource objCts = new();
 
     /// <summary>Fires the export action for the rendered clip.</summary>
     private Task ExportAsync()

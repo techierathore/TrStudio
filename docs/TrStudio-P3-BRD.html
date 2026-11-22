@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Business Requirements — Phase 3: One desktop app with the engine inside</h1>
-    <div class="subtitle">Rendered 2026-11-20 &middot; source <code>TrStudio-P3-BRD.md</code></div>
+    <div class="subtitle">Rendered 2026-11-22 &middot; source <code>TrStudio-P3-BRD.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -125,6 +125,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#digital-twin">Digital twin</a></li>
         <li class="h3"><a href="#multi-shot-assembly">Multi-shot assembly</a></li>
         <li class="h3"><a href="#making-a-clip-longer">Making a clip longer</a></li>
+        <li class="h3"><a href="#owner-test-of-21-nov-2026">Owner test of 21 Nov 2026</a></li>
         <li><a href="#non-functional-requirements">4. Non-functional requirements</a></li>
         <li class="h3"><a href="#later-versions">Later versions</a></li>
         <li><a href="#development-status">5. Development status</a></li>
@@ -160,6 +161,10 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Admin — RunPod &amp; ops (phase 1)</td><td><code>/admin/ops</code></td><td>Operator</td><td><a href="mockups/admin-ops.html">mockup</a></td><td>queued, running</td></tr>
 <tr><td>Admin — Model &amp; Provider Registry (phase 1)</td><td><code>/admin/registry</code></td><td>Operator</td><td><a href="mockups/admin-registry.html">mockup</a></td><td>RunPod, HeyGen, closed-API and model keys, key-protection note</td></tr>
 <tr><td>Admin — Content policy (NSFW) (phase 1)</td><td><code>/admin/policy</code></td><td>Owner</td><td><a href="mockups/admin-policy.html">mockup</a></td><td>digital twins switch</td></tr>
+<tr><td>Admin — Hardware &amp; guided setup (phase 1)</td><td><code>/admin/setup/hardware</code></td><td>Operator</td><td><a href="mockups/admin-hardware.html">mockup</a></td><td>status in plain words, user menu (Account, Sign out), role beside the name</td></tr>
+<tr><td>Gallery (phase 1)</td><td><code>/gallery</code></td><td>Creator</td><td><a href="mockups/gallery.html">mockup</a></td><td>picture thumbnails, clip poster frames, clip and audio players</td></tr>
+<tr><td>Projects (phase 1)</td><td><code>/projects</code></td><td>Creator</td><td><a href="mockups/projects.html">mockup</a></td><td>picture thumbnails, clip poster frames</td></tr>
+<tr><td>Comparison view (phase 1)</td><td><code>/compare</code></td><td>Creator</td><td><a href="mockups/compare.html">mockup</a></td><td>picture thumbnails, clip poster frames</td></tr>
 </tbody>
 </table>
 <p><strong>Primary journey:</strong></p>
@@ -484,6 +489,112 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 </li>
 </ul>
+<h3 id="owner-test-of-21-nov-2026">Owner test of 21 Nov 2026<a class="anchor-link" href="#owner-test-of-21-nov-2026">#</a></h3>
+<p>Owner, 21 Nov 2026, testing the Mac app on a 4K monitor: text did not grow with zoom, the header showed pills nobody understood and signed out on one click, Registry listed test rows and switched-on providers with no key, Image studio stopped waiting after 2 seconds, and every result showed a placeholder. Each item below is one behaviour that run asked for.</p>
+<ul>
+<li><strong>BRD-181</strong> — In the Mac app, text grows with zoom exactly as the boxes around it do. <em>Screen:</em> Login · <em>Mockup:</em> <a href="mockups/login.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the owner presses Cmd+= twice on any screen of the Mac app, then every text run on screen grows by the same factor as the zoom level.
+</li>
+</ul>
+</li>
+<li><strong>BRD-182</strong> — At actual size no text is under 13 px, and body text, the left menu's entries included, is 15 px or more. <em>Screen:</em> Login · <em>Mockup:</em> <a href="mockups/login.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the owner opens Login or any screen at actual size, then no text is under 13 px and body text and menu entries are 15 px or more.
+</li>
+</ul>
+</li>
+<li><strong>BRD-183</strong> — On first open the Mac app picks a level that makes body text comfortable on this screen. <em>Screen:</em> Login · <em>Mockup:</em> <a href="mockups/login.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the Mac app opens for the first time on a 3840-point-wide screen, then it opens at 150%, and at 100% on a laptop's own screen.
+</li>
+</ul>
+</li>
+<li><strong>BRD-185</strong> — Hardware &amp; Setup's header says what this Mac can do in plain words, with nothing about the app's inside. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens Hardware &amp; Setup with nothing connected, then no API pill shows and one pill says what this Mac can do, explained on hover.
+</li>
+</ul>
+</li>
+<li><strong>BRD-186</strong> — The name at the top right opens a small menu; nothing signs out on one click. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a signed-in user clicks their first name at the top right, then a menu with Account and Sign out opens and the user stays signed in.
+</li>
+</ul>
+</li>
+<li><strong>BRD-187</strong> — The role shows beside the user's name, not beside the logo. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a signed-in admin looks at any screen, then "admin" shows beside their first name at the top right and not beside the logo.
+</li>
+</ul>
+</li>
+<li><strong>BRD-188</strong> — A provider is off until its key is saved and its connection test has passed. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens Registry &amp; providers with no key saved for HeyGen, then its switch is off and cannot be switched on.
+</li>
+</ul>
+</li>
+<li><strong>BRD-189</strong> — On an existing library every provider without a key is switched off once, and nothing else changes. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the app starts on a library where a provider with no key is switched on, then it is switched off and every other value stays the same.
+</li>
+</ul>
+</li>
+<li><strong>BRD-190</strong> — Test rows never show in the app a person uses. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When anyone opens Registry &amp; providers or a studio in the Mac app, then no Stub Echo, Stub Voice or synthetic-text row shows.
+</li>
+</ul>
+</li>
+<li><strong>BRD-191</strong> — A model whose provider is not connected says so and cannot be picked in any studio. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin views a model whose provider is not connected on Admin — Model &amp; Provider Registry, then it says "provider not connected" and no studio offers it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-192</strong> — Registry's model list has a switch "Only what I can use now", on by default. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens Registry &amp; providers, then "Only what I can use now" is on and only models whose provider is connected are listed.
+</li>
+</ul>
+</li>
+<li><strong>BRD-193</strong> — Every page's title line and helper text say what it is for in plain words. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When anyone opens any screen, then its title line and helper text contain no developer words such as API, schema, node, spine or stub.
+</li>
+</ul>
+</li>
+<li><strong>BRD-194</strong> — A studio keeps waiting until its job has finished and then shows the result. <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the picture provider answers after 8 seconds on Image studio, then the studio keeps showing it is working and then shows the picture.
+</li>
+</ul>
+</li>
+<li><strong>BRD-195</strong> — Every picture shows a real thumbnail and every clip a real poster frame. <em>Screen:</em> Gallery · <em>Mockup:</em> <a href="mockups/gallery.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens Gallery, Projects or Comparison, then each picture shows its own thumbnail and each clip a frame taken from it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-196</strong> — A clip plays and audio plays where the app shows one. <em>Screen:</em> Gallery · <em>Mockup:</em> <a href="mockups/gallery.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens a finished clip in Gallery, then it plays in the app.
+</li>
+</ul>
+</li>
+<li><strong>BRD-197</strong> — Image studio and Video studio show the finished result in their preview. <em>Screen:</em> Video studio · <em>Mockup:</em> <a href="mockups/video-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a clip finishes on Video studio, then its preview shows that clip, ready to play.
+</li>
+</ul>
+</li>
+<li><strong>BRD-198</strong> — A character card shows the character's picture when one exists. <em>Screen:</em> Character library · <em>Mockup:</em> <a href="mockups/character-library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens a character with a saved picture on Character library, then its card shows that picture instead of initials.
+</li>
+</ul>
+</li>
+</ul>
 <h2 id="non-functional-requirements"><a id="4-non-functional-requirements"></a>4. Non-functional requirements<a class="anchor-link" href="#non-functional-requirements">#</a></h2>
 <table>
 <thead><tr><th>Id</th><th>Area</th><th>Requirement</th><th>Measure</th></tr></thead>
@@ -497,6 +608,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>BRD-152</td><td>Portability</td><td>The desktop project builds and runs on Mac (amended 2026-11-14: Mac first)</td><td>When the desktop project is built on a Mac, then the Mac app TrStudio.app is produced.</td></tr>
 <tr><td>BRD-175</td><td>Privacy</td><td>Joining clips happens on this computer with Apple's AVFoundation; nothing is uploaded</td><td>When clips are joined, then no network request is made and the Mac app's joiner is AVFoundation.</td></tr>
 <tr><td>BRD-176</td><td>Brand</td><td>The app icon and the splash use the approved logo files unchanged</td><td>When the Mac app is built, then its icon and splash files match the approved logo files byte for byte.</td></tr>
+<tr><td>BRD-184</td><td>Testing</td><td>A check on the built Mac app measures real text on every screen it can reach, at the first-open level and after two Cmd+= steps (owner, 21 Nov 2026)</td><td>When the owner runs the real-app check on Login and every screen it reaches, then it fails if text does not grow with the zoom or falls under 13 px.</td></tr>
 </tbody>
 </table>
 <h3 id="later-versions">Later versions<a class="anchor-link" href="#later-versions">#</a></h3>
@@ -529,24 +641,26 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 <h2 id="development-status"><a id="5-development-status"></a>5. Development status<a class="anchor-link" href="#development-status">#</a></h2>
 <p>Written by the status gate after every build, verify and handoff; not by hand.</p>
-<p><strong>Snapshot as of 2026-11-20.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P3-Checklist.md</code>.</p>
+<p><strong>Snapshot as of 2026-11-22.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P3-Checklist.md</code>.</p>
 <table>
 <thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
 <tbody>
-<tr><td>Login</td><td>12</td><td>12</td><td>0</td><td>Done</td></tr>
+<tr><td>Login</td><td>15</td><td>15</td><td>0</td><td>Done</td></tr>
 <tr><td>Register</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
 <tr><td>Setup required</td><td>5</td><td>5</td><td>0</td><td>Done</td></tr>
-<tr><td>Image studio</td><td>3</td><td>3</td><td>0</td><td>Done</td></tr>
-<tr><td>Video studio</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
+<tr><td>Image studio</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
+<tr><td>Video studio</td><td>5</td><td>5</td><td>0</td><td>Done</td></tr>
 <tr><td>Admin — RunPod &amp; ops</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
-<tr><td>Admin — Model &amp; Provider Registry</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry</td><td>10</td><td>10</td><td>0</td><td>Done</td></tr>
 <tr><td>Avatar studio</td><td>12</td><td>12</td><td>0</td><td>Done</td></tr>
-<tr><td>Character library</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
-<tr><td>Non-functional</td><td>9</td><td>9</td><td>0</td><td>Done</td></tr>
+<tr><td>Character library</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
+<tr><td>Non-functional</td><td>10</td><td>10</td><td>0</td><td>Done</td></tr>
 <tr><td>Other</td><td>0</td><td>0</td><td>0</td><td>Not applicable</td></tr>
 <tr><td>RAG / AI requirements</td><td>0</td><td>0</td><td>0</td><td>Not applicable</td></tr>
 <tr><td>Admin — Content policy (NSFW)</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
 <tr><td>Registry &amp; providers</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Hardware &amp; guided setup</td><td>3</td><td>3</td><td>0</td><td>Done</td></tr>
+<tr><td>Gallery</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
 </tbody>
 </table>
 <h2 id="where-the-rest-lives"><a id="6-where-the-rest-lives"></a>6. Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>

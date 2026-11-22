@@ -3,51 +3,77 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 136 logged: 24 open, 112 fixed, 0 will not fix |
+| Count | 172 logged: 15 open, 157 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-11-19 |
+| Updated | 2026-11-22 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (24)
+## Open (15)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
-| MISS-TrStudio-20261119-01 (REQ-UI-086) | 2026-11-19 by owner | the check was too weak | Image studio ends on Ready with no picture when a real Venice model takes more than 2 seconds; the picture is saved but not shown |
+| MISS-TrStudio-20261122-11 (REQ-FN-101) | 2026-11-22 by gate | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261122-10 (REQ-FN-100) | 2026-11-22 by gate | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261122-01 (REQ-UI-106) | 2026-11-22 by gate | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-77 (REQ-FN-065) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-76 (REQ-FN-054) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-57 (REQ-UI-052) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-49 (REQ-FN-051) | 2026-11-17 by owner | the check was too weak | Video studio's image-to-video sent only the start frame's file name, never the picture (same cause as REQ-FN-052); fixed. Live Venice clip 18 Nov: asked 2 s 9:16, got 480x848 2.04 s (/bin/zsh.05) |
-| MISS-TrStudio-20261117-48 (REQ-FN-052) | 2026-11-17 by owner | the check was too weak | Video studio sent only the pinned frames' file names, never the pictures, so the model never saw them (also the start frame of every image-to-video job). Fixed: each frame is uploaded as the creator's own picture and sent as sourceAssetId / endImageAssetId; check p2-venice.spec.ts REQ-FN-052 |
 | MISS-TrStudio-20261117-47 (REQ-FN-010) | 2026-11-17 by owner | the check was too weak | Real Mac app: Provision isolated Python refused the host as 'Mac Catalyst (Arm64)' (same Catalyst-is-not-macOS cause), and the row stayed at 0 % with the failure seen only after Logs (the page never followed the step). Both fixed (HostPlatform.IsMac; the page follows a running step). Then macOS refu |
-| MISS-TrStudio-20261117-43 (REQ-UI-040) | 2026-11-17 by owner | the check was too weak | Model box cut a long seeded model name at 1280 px (owner screen check 17 Nov); fixed with a wrapping label, check video-model-fit.spec.ts |
 | MISS-TrStudio-20261117-40 (REQ-FN-065) | 2026-11-17 by gate | not sorted | no sentence recorded (regression, src) |
-| MISS-TrStudio-20261117-39 (REQ-FN-054) | 2026-11-17 by gate | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-38 (REQ-FN-053) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-37 (REQ-FN-052) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-36 (REQ-FN-051) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-33 (REQ-FN-038) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-29 (REQ-FN-031) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-27 (REQ-FN-028) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-22 (REQ-FN-021) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-21 (REQ-FN-020) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-20 (REQ-FN-019) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-11 (REQ-UI-052) | 2026-11-17 by gate | not sorted | no sentence recorded (regression, src) |
-| MISS-TrStudio-20261117-08 (REQ-UI-040) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-01 (REQ-UI-040) | 2026-11-17 by owner | the check was too weak | Video studio's Model box cuts a long seeded model name at 1280 px. Root cause: the box is a one-line native select in a 320 px column (240 px for text); names of 264-350 px were cut, and the sweep only checked that the screen rendered, never that the chosen text fit. Fixed: the chosen name is drawn |
 | MISS-TrStudio-20261115-09 (REQ-FN-047) | 2026-11-15 by owner | the check was too weak | ComfyUI import: every model file a graph names is reported missing, because the dependency scan never asks ComfyUI what it holds; so a freshly imported real graph (one naming a checkpoint) never reads known-good and Save as model stays disabled. Needs a real ComfyUI to fix and prove. |
 | MISS-TrStudio-20261115-08 (REQ-FN-046) | 2026-11-15 by owner | the check was too weak | ComfyUI import: Run drew a made-up per-node progression ('Completed 5 of 5 nodes · live WebSocket preview') when the debug service could not be reached; it now says the service was not reached and shows no results |
 
-## Fixed (112)
+## Fixed (157)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TrStudio-20261122-20 (REQ-FN-104) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: Cmd+= makes boxes, fields, buttons and the logo bigger and leaves every label the same tiny size; first open on the 4K monitor starts enlarged with unreadable text. Cause: in the Mac app's iPad-family WebKit, -webkit-text-size-adjust:100% (TrBlazeUI's base style) divides every font siz |
+| MISS-TrStudio-20261122-19 (REQ-UI-011) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: a character card shows a placeholder although the character has a picture. Cause: the card draws an initial on a gradient and never loads the character's saved picture. |
+| MISS-TrStudio-20261122-18 (REQ-UI-051) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: every picture and clip shows a placeholder tile instead of a real thumbnail or poster frame, and a clip cannot be played. Cause: the screens were built from the mockups' gradient art classes (art-a/b/c, art-v) and never load the saved file through the existing assets/{id}/content route |
+| MISS-TrStudio-20261122-17 (REQ-UI-050) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: every picture and clip shows a placeholder tile instead of a real thumbnail or poster frame, and a clip cannot be played. Cause: the screens were built from the mockups' gradient art classes (art-a/b/c, art-v) and never load the saved file through the existing assets/{id}/content route |
+| MISS-TrStudio-20261122-16 (REQ-UI-010) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Same too-short wait as REQ-UI-086 (owner 21 Nov asked to look): Avatar studio's submit polls 8 times 200 ms (1.6 s) and then reports the job as not blocked, so a real render is left running with nothing shown. |
+| MISS-TrStudio-20261122-15 (REQ-UI-071) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: HeyGen, fal.ai and RunPod are switched on although no key is entered; fifteen models listed with no provider connected, including Stub Echo, Stub Voice and rows that answer DEV SYNTHETIC; the line under the title is written for a developer. Causes: AdminRegistry lists a known provider |
+| MISS-TrStudio-20261122-14 (REQ-UI-005) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: the round T at the top right signed me out on one click, by accident. Cause: MainLayout wires the user chip straight to SignOutAsync (by design: the identity chip doubles as the sign-out control); it shows an initial, not the first name. |
+| MISS-TrStudio-20261122-13 (REQ-UI-080) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: a green API pill shows in the header although there is no API a user knows about. Cause: ApiStatusIndicator is left over from the phase 1-2 client/server design and polls the app's own in-process health, so it is always green. Also the role (admin) stands beside the logo, not with the |
+| MISS-TrStudio-20261122-12 (REQ-UI-070) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: a green Node healthy pill shows with nothing connected and nobody knows what it means. Cause: the pill words the in-app readiness check in server terms (node) with no plain explanation; page text also says node. |
+| MISS-TrStudio-20261122-09 (REQ-UI-123) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-08 (REQ-UI-122) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-07 (REQ-UI-121) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-06 (REQ-UI-120) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-05 (REQ-UI-119) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-04 (REQ-UI-114) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-03 (REQ-UI-113) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-02 (REQ-UI-112) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-16 (REQ-UI-060) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-15 (REQ-UI-020) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-14 (REQ-UI-082) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-13 (REQ-UI-081) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-12 (REQ-UI-080) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-11 (REQ-UI-076) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-10 (REQ-UI-075) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-09 (REQ-UI-073) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-08 (REQ-UI-072) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-07 (REQ-UI-071) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-06 (REQ-UI-070) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-05 (REQ-UI-060) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-04 (REQ-UI-051) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-03 (REQ-UI-050) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261121-02 (REQ-UI-020) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261121-01 (REQ-UI-011) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261119-01 (REQ-UI-086) | 2026-11-19 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Image studio ends on Ready with no picture when a real Venice model takes more than 2 seconds; the picture is saved but not shown |
 | MISS-TrStudio-20261118-04 (REQ-UI-070) | 2026-11-18 by owner | 2026-11-18 by log-miss | the app's spec | Hardware's mockup still drew the old Python and ComfyUI download steps after decision 17B, so the render check failed; and on open the address field showed the default, not the kept address, when the kept one did not answer. Mockup and page fixed |
 | MISS-TrStudio-20261118-03 (REQ-NFR-010) | 2026-11-18 by owner | 2026-11-18 by log-miss | the check was too weak | REQ-NFR-010's browser test inserted fixed row ids, so a second run on the same host hit the unique key on the kept fresh row; ids now unique per run |
 | MISS-TrStudio-20261118-02 (REQ-FN-010) | 2026-11-18 by owner | 2026-11-18 by log-miss | the framework never said it | REQ-FN-010's browser test still checked the replaced acceptance (provision Python on Hardware) after decision 17B changed it; rewritten to the Mac acceptance |
 | MISS-TrStudio-20261118-01 (REQ-FN-009) | 2026-11-18 by owner | 2026-11-18 by log-miss | the framework never said it | Hardware's ComfyUI badge stayed orange after a successful connect: the TrBlazeUI Badge kept its first Class (TR-016); fixed with @key; about 5 minutes to find (builder's smoke) |
 | MISS-TrStudio-20261117-79 (REQ-FN-025) | 2026-11-17 by owner | 2026-11-17 by log-miss | the app's spec | Gallery mockup gave each tile's picture art a fixed colour, but the art stands for the user's own picture, so its colour is data; the mockup now marks the tile art as sample data |
 | MISS-TrStudio-20261117-78 (REQ-FN-067) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261117-76 (REQ-FN-054) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-75 (REQ-FN-040) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-74 (REQ-FN-039) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-73 (REQ-FN-036) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
@@ -66,6 +92,7 @@
 | MISS-TrStudio-20261117-60 (REQ-UI-073) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | the check was too weak | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-59 (REQ-UI-070) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-58 (REQ-UI-060) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261117-57 (REQ-UI-052) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-56 (REQ-UI-051) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-55 (REQ-UI-050) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | the check was too weak | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-54 (REQ-UI-030) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
@@ -73,11 +100,17 @@
 | MISS-TrStudio-20261117-52 (REQ-UI-011) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-51 (REQ-UI-010) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | the check was too weak | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-50 (REQ-UI-005) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261117-49 (REQ-FN-051) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Video studio's image-to-video sent only the start frame's file name, never the picture (same cause as REQ-FN-052); fixed. Live Venice clip 18 Nov: asked 2 s 9:16, got 480x848 2.04 s (/bin/zsh.05) |
+| MISS-TrStudio-20261117-48 (REQ-FN-052) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Video studio sent only the pinned frames' file names, never the pictures, so the model never saw them (also the start frame of every image-to-video job). Fixed: each frame is uploaded as the creator's own picture and sent as sourceAssetId / endImageAssetId; check p2-venice.spec.ts REQ-FN-052 |
 | MISS-TrStudio-20261117-46 (REQ-FN-008) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | the check was too weak | Real Mac app: Hardware & Setup said MPS + CoreML Unavailable, CPU only, and no GPU cores, on an Apple Silicon Mac. Root cause: inside the Mac app the engine is a Mac Catalyst process and IsOSPlatform(OSX) is false there, so the Apple probe never ran; the check ran only as plain macOS. Fixed with Hos |
 | MISS-TrStudio-20261117-45 (REQ-FN-016) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | said and ignored | Login's Sign in measured as neutral against the mockup's accent: the mockup's sign-in id sat on a plain wrapper, not on the button; moved onto the button (parity now PASS at 1280/390, light and dark) |
 | MISS-TrStudio-20261117-44 (REQ-UI-001) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | said and ignored | Login's Sign in measured as neutral against the mockup's accent: the mockup's sign-in id sat on a plain wrapper, not on the button; moved onto the button (parity now PASS at 1280/390, light and dark) |
+| MISS-TrStudio-20261117-43 (REQ-UI-040) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Model box cut a long seeded model name at 1280 px (owner screen check 17 Nov); fixed with a wrapping label, check video-model-fit.spec.ts |
 | MISS-TrStudio-20261117-42 (REQ-RAG-005) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-41 (REQ-FN-067) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261117-39 (REQ-FN-054) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261117-37 (REQ-FN-052) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261117-36 (REQ-FN-051) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-35 (REQ-FN-040) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-34 (REQ-FN-039) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-32 (REQ-FN-036) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
@@ -96,14 +129,17 @@
 | MISS-TrStudio-20261117-14 (REQ-UI-073) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-13 (REQ-UI-070) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-12 (REQ-UI-060) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261117-11 (REQ-UI-052) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-10 (REQ-UI-051) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-09 (REQ-UI-050) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261117-08 (REQ-UI-040) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-07 (REQ-UI-030) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-06 (REQ-UI-020) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-05 (REQ-UI-011) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-04 (REQ-UI-010) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-03 (REQ-UI-005) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-02 (REQ-FN-116) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | the app's spec | Owner asked to remove the placeholder HeyGen key through the app's own screen, but Registry & providers has no way to remove a key: the engine's delete route was never given a button, and no requirement asked for one. |
+| MISS-TrStudio-20261117-01 (REQ-UI-040) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Video studio's Model box cuts a long seeded model name at 1280 px. Root cause: the box is a one-line native select in a 320 px column (240 px for text); names of 264-350 px were cut, and the sweep only checked that the screen rendered, never that the chosen text fit. Fixed: the chosen name is drawn |
 | MISS-TrStudio-20261116-09 (REQ-FN-097) | 2026-11-16 by owner | 2026-11-17 by triage-and-fix | the app's spec | A Mac Catalyst app can only use the data protection keychain, whose access group must be authorised by a Mac provisioning profile; the design never said so, so the unsigned app cannot keep keys or a kept sign-in |
 | MISS-TrStudio-20261116-08 (REQ-FN-016) | 2026-11-16 by owner | 2026-11-16 by amend-docs | the app's spec | AppManager sends its own role names (user 1 Admin, user 2 Manager); TrStudio read Admin as Operator and never knew Admin=Owner, Manager=Operator, User=Creator, so both test users landed wrong |
 | MISS-TrStudio-20261116-07 (REQ-UI-005) | 2026-11-16 by owner | 2026-11-16 by triage-and-fix | the check was too weak | Real Mac app at 390 wide: choosing a screen from the folded menu left the menu sheet open over that screen (and over the page after widening back). Fixed: the sidebar closes the phone menu on every route change |

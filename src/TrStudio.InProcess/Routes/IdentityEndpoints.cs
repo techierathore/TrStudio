@@ -73,7 +73,7 @@ public static class IdentityEndpoints
         try
         {
             var vSession = await aClient.LoginAsync(aRequest, aCancellationToken);
-            aSessions.SignIn(vSession.Token, vSession.UserId, aRequest.Email, vSession.Role);
+            aSessions.SignIn(vSession.Token, vSession.UserId, aRequest.Email, vSession.Role, vSession.FirstName);
 
             // Owner decision 6B (REQ-FN-099, REQ-UI-105): ticked keeps the refresh token for 30 days,
             // protected for this user; not ticked keeps nothing (and forgets an older kept sign-in).
@@ -142,7 +142,7 @@ public static class IdentityEndpoints
         try
         {
             var vSession = await aClient.RegisterAsync(aRequest, aCancellationToken);
-            aSessions.SignIn(vSession.Token, vSession.UserId, aRequest.Email, vSession.Role);
+            aSessions.SignIn(vSession.Token, vSession.UserId, aRequest.Email, vSession.Role, vSession.FirstName);
             return Results.Ok(await ApplySetupGateAsync(vSession, aSetupGate, aCancellationToken));
         }
         catch (UnauthorizedAccessException vException)
@@ -224,7 +224,7 @@ public static class IdentityEndpoints
             var vProfile = await aClient.GetProfileAsync(vRenewed.Token, aCancellationToken);
             aRemembered.Renew(vKept, vRenewed.RefreshToken);
             var vEmail = string.IsNullOrWhiteSpace(vProfile.Email) ? vKept.Email : vProfile.Email;
-            aSessions.SignIn(vRenewed.Token, vProfile.UserId, vEmail, vProfile.Role);
+            aSessions.SignIn(vRenewed.Token, vProfile.UserId, vEmail, vProfile.Role, vProfile.FirstName);
             var vSession = new LoginResponse
             {
                 Token = vRenewed.Token,
@@ -386,6 +386,7 @@ public static class IdentityEndpoints
         {
             UserId = vUserId,
             Email = vEmail,
+            FirstName = FirstClaim(aUser, ClaimTypes.GivenName, "given_name") ?? string.Empty,
             Role = UserRoleMapper.MapRole(vEmail, null, vRoleClaim, aOptions.SuperAdminEmail)
         };
     }

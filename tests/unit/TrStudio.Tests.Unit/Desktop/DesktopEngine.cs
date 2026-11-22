@@ -48,7 +48,7 @@ internal sealed class DesktopEngine : IAsyncDisposable
     /// <summary>Keep the data folder at dispose (a second start of the same folder follows).</summary>
     public bool KeepFolder { get; set; }
 
-    public static string NewFolder() => Path.Combine(Path.GetTempPath(), "trstudio-p3-tests", Guid.NewGuid().ToString("N"));
+    public static string NewFolder() => Path.Combine(TestTemp.Root, "trstudio-p3-tests", Guid.NewGuid().ToString("N"));
 
     public static async Task<DesktopEngine> StartAsync(
         string? aFolder = null,
@@ -57,7 +57,8 @@ internal sealed class DesktopEngine : IAsyncDisposable
         bool aStartWorkers = true,
         Action<IServiceCollection>? aConfigure = null,
         CountingKeyProtector? aProtector = null,
-        IKeyProtector? aKeyProtector = null)
+        IKeyProtector? aKeyProtector = null,
+        bool aRealConnectionCheck = false)
     {
         var vFolder = aFolder ?? NewFolder();
         var vProtector = aProtector ?? new CountingKeyProtector();
@@ -68,7 +69,15 @@ internal sealed class DesktopEngine : IAsyncDisposable
             KeyProtector = aKeyProtector ?? vProtector,
             WorkerCount = aWorkers,
             StartWorkers = aStartWorkers,
-            ConfigureServices = aConfigure
+            ConfigureServices = aConfigure,
+            // TEST ONLY: the stub rows and the text stand-in are off in the shipped app; the tests that drive them turn them on.
+            ExtraSettings = new Dictionary<string, string?>
+            {
+                ["Registry:ShowTestRows"] = "true",
+                ["Rag:SyntheticFallback"] = "true",
+                // The pipeline tests run without real keys; the tests of the connection rule ask for the real check.
+                ["Registry:AssumeConnected"] = aRealConnectionCheck ? "false" : "true"
+            }
         });
         await vHost.StartAsync();
         return new DesktopEngine(vFolder, vHost, vProtector);

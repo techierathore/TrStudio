@@ -7,6 +7,7 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
+@implements IDisposable
 
 @*
     Image Studio (REQ-UI-020). Left panel renders the parameter controls DYNAMICALLY from the
@@ -36,7 +37,7 @@
 }
 
 <h1 class="page-title">Image Studio</h1>
-<p class="page-sub">Generate, image-to-image and inpaint. Parameters render from the model registry schema.</p>
+<p class="page-sub">Make an image from a description, change an existing image, or repaint part of one. The controls change with the model you pick.</p>
 
 <div class="studio image-studio" data-testid="image-studio">
 
@@ -62,7 +63,7 @@
                 </Alert>
             }
             <div class="seg-hint" data-testid="model-filter-note">Only models that can do this task are listed: a reference picture keeps models that take one; a drawn mask hides Venice models.</div>
-            <div class="seg-hint">Params below auto-render from the registry schema · @objTierLabel tier</div>
+            <div class="seg-hint">Settings below come from the model you picked · @objTierLabel tier</div>
         </Card>
 
         <Card Class="image-card" data-testid="card-parameters">
@@ -257,7 +258,7 @@
             <div class="resgrid" data-testid="results-strip">
                 @if (objResults.Count == 0 && !objGenerating)
                 {
-                    <div class="restile restile-empty" style="grid-column:1 / -1;justify-content:center;color:var(--muted-foreground);font-size:12px">
+                    <div class="restile restile-empty" style="grid-column:1 / -1;justify-content:center;color:var(--muted-foreground);font-size:13px">
                         No results yet — press Generate
                     </div>
                 }
@@ -428,9 +429,9 @@
             }
             else
             {
-                // Authenticated, but the registry has no enabled models — the representative fallback
-                // keeps the studio usable. This never runs for a 401 (that throws and is caught below).
-                objModels = BuildFallbackModels();
+                // Authenticated, but no model's provider is connected (REQ-UI-116): the picker stays empty
+                // rather than offering made-up models (the old stand-in list had a test row in it).
+                objModels = new List<CatalogModelResponse>();
             }
         }
         catch
@@ -712,11 +713,14 @@
                 return false;
             }
 
-            var vStatus = await PollJobAsync(vClient, vSubmit.JobId);
-            if (vStatus?.State == JobState.Failed && !string.IsNullOrWhiteSpace(vStatus.FailureMessage))
+            var vWait = await WaitForJobAsync(vClient, vSubmit.JobId);
+            if (objCts.IsCancellationRequested)
             {
-                // BRD-113: a run-time failure carries Venice's own text word for word.
-                objProviderFailure = vStatus.FailureMessage;
+                return true;
+            }
+
+            if (ReportJobEnd(vWait))
+            {
                 return true;
             }
 
@@ -742,23 +746,70 @@
         }
     }
 
-    /// <summary>Polls the job until it settles (or the short poll budget runs out).</summary>
-    private static async Task<JobStatusResponse?> PollJobAsync(HttpClient aClient, Guid aJobId)
+    /// <summary>
+    /// Follows the job until it reaches a final state (REQ-UI-086): the studio stays on its busy
+    /// state, with the job's own progress, and never reads a result of a job that is still running.
+    /// </summary>
+    private async Task<TrStudioUI.Services.JobWaitResult?> WaitForJobAsync(HttpClient aClient, Guid aJobId)
     {
-        JobStatusResponse? vStatus = null;
-        for (var vPoll = 0; vPoll < 8; vPoll++)
+        try
         {
-            vStatus = await aClient.GetFromJsonAsync<JobStatusResponse>($"{ApiRoutes.Jobs}/{aJobId}");
-            if (vStatus is not null && vStatus.State is JobState.Succeeded or JobState.Failed or JobState.Blocked)
-            {
-                break;
-            }
+            return await TrStudioUI.Services.JobWaiter.WaitAsync(
+                aClient,
+                aJobId,
+                async aStatus =>
+                {
+                    objProgress = Math.Max(objProgress, Math.Min(99, aStatus.Progress));
+                    await InvokeAsync(StateHasChanged);
+                },
+                objCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Page closed while the picture was being made.
+            return null;
+        }
+    }
 
-            await Task.Delay(250);
+    /// <summary>Turns a Failed, Cancelled or timed-out wait into the alert text. True when the run ended without a picture.</summary>
+    private bool ReportJobEnd(TrStudioUI.Services.JobWaitResult? aWait)
+    {
+        if (aWait is null)
+        {
+            return false;
         }
 
-        return vStatus;
+        if (aWait.TimedOut)
+        {
+            objProviderFailure = "The picture did not finish in time. It may still appear in the Gallery.";
+            return true;
+        }
+
+        var vStatus = aWait.Status;
+        if (vStatus?.State == JobState.Failed && !string.IsNullOrWhiteSpace(vStatus.FailureMessage))
+        {
+            // BRD-113: a run-time failure carries Venice's own text word for word.
+            objProviderFailure = vStatus.FailureMessage;
+            return true;
+        }
+
+        if (vStatus?.State == JobState.Cancelled)
+        {
+            objProviderFailure = "The run was cancelled.";
+            return true;
+        }
+
+        return false;
     }
+
+    /// <summary>Stops a running wait when the page closes.</summary>
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+
+    private readonly CancellationTokenSource objCts = new();
 
     /// <summary>Serialises the current dynamic control values into the job's ParamsJson document.</summary>
     private string BuildParamsJson()
@@ -826,10 +877,9 @@
             }
 
             var vSubmit = await vResponse.Content.ReadFromJsonAsync<JobSubmitResponse>();
-            var vStatus = vSubmit is null ? null : await PollJobAsync(vClient, vSubmit.JobId);
-            if (vStatus?.State == JobState.Failed && !string.IsNullOrWhiteSpace(vStatus.FailureMessage))
+            var vWait = vSubmit is null ? null : await WaitForJobAsync(vClient, vSubmit.JobId);
+            if (objCts.IsCancellationRequested || ReportJobEnd(vWait))
             {
-                objProviderFailure = vStatus.FailureMessage;
                 return;
             }
 

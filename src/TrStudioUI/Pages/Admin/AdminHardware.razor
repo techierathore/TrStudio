@@ -20,10 +20,12 @@
 <SectionContent SectionName="topbar-context">
     @if (objReport is not null)
     {
-        <Badge Variant="BadgeVariant.Outline" Class="@(objReport.IsReadyForLocalInference ? "hw-status badge-ok" : "hw-status badge-warn")" data-testid="badge-status"
-               title="@string.Join(" ", objReport.Warnings)">
-            <span class="dot @(objReport.IsReadyForLocalInference ? "ok" : "warn")" style="margin-right:5px"></span>
-            @(objReport.IsReadyForLocalInference ? "Node healthy" : "Needs attention")
+        @* Owner run of 21 Nov 2026 (point 2.1): the pill says what is true now. Ready hardware is not enough:
+           in the Mac app local models run through ComfyUI (ONNX does not run there), so until ComfyUI is
+           connected nothing local can run. @key renders a new Badge when the state changes (TR-016). *@
+        <Badge @key="LocalState" Variant="BadgeVariant.Outline" Class="@(LocalState == 2 ? "hw-status badge-ok" : "hw-status badge-warn")" data-testid="badge-status" title="@LocalTitle">
+            <span class="dot @(LocalState == 2 ? "ok" : "warn")" style="margin-right:5px"></span>
+            @LocalText
         </Badge>
     }
     <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="hw-redetect" Disabled="@objRedetecting" OnClick="RedetectAsync" data-testid="btn-re-detect">
@@ -35,8 +37,7 @@
     <div>
         <h1 class="page-title">Hardware &amp; Setup</h1>
         <p class="page-sub" style="margin-bottom:0">
-            Detected capabilities on this node and guided environment provisioning — isolated from
-            system Python.
+            What this Mac can do, and the steps that get it ready to make images and video on its own.
         </p>
     </div>
 
@@ -45,8 +46,8 @@
         <div data-testid="api-down-alert">
             <Alert Variant="AlertVariant.Warning" AccentBorder="true">
                 <LucideIcon Name="circle-alert" Size="16" />
-                <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-                <AlertDescription>Host capabilities and setup state couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+                <AlertTitle>Couldn't read this Mac — information unavailable</AlertTitle>
+                <AlertDescription>This Mac's details and setup progress couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
             </Alert>
         </div>
     }
@@ -98,8 +99,8 @@
         <Card data-testid="capabilities-unavailable">
             <CardContent Class="pt-6">
                 <div class="kpi-lbl">
-                    Host capabilities are unavailable — sign in as an administrator to detect this
-                    node's GPU, memory and disk. No sample hardware is shown.
+                    This Mac's details are unavailable — sign in as an administrator to check its
+                    graphics, memory and disk. No sample hardware is shown.
                 </div>
             </CardContent>
         </Card>
@@ -108,13 +109,13 @@
     <Card data-testid="card-guided-setup">
         <CardContent Class="pt-6">
             <div class="flex-between">
-                <h3 class="setup-step-title" style="font-size:14px">Guided setup</h3>
+                <h3 class="setup-step-title" style="font-size:15px">Guided setup</h3>
                 <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-2-of-4-complete">
                     @objCompletedSteps of @objSteps.Count complete
                 </Badge>
             </div>
             <p class="kpi-lbl" style="margin:6px 0 4px">
-                Provisions an isolated environment — never collides with system Python.
+                Gets a separate set of tools ready for TrStudio, so nothing else on this Mac is touched.
             </p>
 
             @{ var vButtonIds = StepButtonTestIds(); }
@@ -151,7 +152,7 @@
     <Card data-testid="card-comfyui-address">
         <CardContent Class="pt-6">
             <div class="flex-between">
-                <h3 class="setup-step-title" style="font-size:14px">ComfyUI</h3>
+                <h3 class="setup-step-title" style="font-size:15px">ComfyUI</h3>
                 <Badge @key="objComfyConnected" Variant="BadgeVariant.Outline" Class="@(objComfyConnected ? "badge-ok" : "badge-warn")" data-testid="badge-comfyui-connected">@(objComfyConnected ? "Connected" : "Not connected")</Badge>
             </div>
             <p class="kpi-lbl" style="margin:6px 0 8px">
@@ -171,7 +172,7 @@
             <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="alert-warn">
                 <AlertTitle>Disk space low</AlertTitle>
                 <AlertDescription>
-                    Only @objFreeDiskGb.ToString("0") GB of @objTotalDiskGb.ToString("0") GB is free on this node —
+                    Only @objFreeDiskGb.ToString("0") GB of @objTotalDiskGb.ToString("0") GB is free on this Mac —
                     large checkpoints may not fit. Attach a network volume before installing from the
                     <a href="/admin/models" class="hw-link" data-testid="link-model-library">Model Library</a>.
                     <a href="/admin/ops" class="hw-link" data-testid="link-configure-volume">Configure volume →</a>
@@ -193,6 +194,24 @@
     private double objTotalDiskGb;
     private string objComfyAddress = "http://127.0.0.1:8188";
     private bool objComfyConnected;
+
+    /// <summary>0: the hardware is missing something; 1: ready, but local models need ComfyUI connected; 2: can run now.</summary>
+    private int LocalState => objReport is null || !objReport.IsReadyForLocalInference ? 0
+        : (OperatingSystem.IsMacCatalyst() && !objComfyConnected ? 1 : 2);
+
+    private string LocalText => LocalState switch
+    {
+        2 => "This Mac can run local models",
+        1 => "Local models need ComfyUI",
+        _ => "This Mac can't run local models yet",
+    };
+
+    private string LocalTitle => LocalState switch
+    {
+        2 => "This Mac has what it needs to make pictures and video with models on this computer.",
+        1 => "The hardware is ready, but in this app local models run through ComfyUI. Connect ComfyUI below.",
+        _ => "This Mac is missing something needed to run models on its own; the cards below say what.",
+    };
     private bool objComfyBusy;
     private string objComfyResult = "Checking for a kept ComfyUI address…";
 
@@ -366,7 +385,7 @@
         objRedetecting = false;
         if (objApiDown)
         {
-            ToastService.Error("Couldn't reach the API — hardware wasn't re-detected.", "Hardware");
+            ToastService.Error("Couldn't check this Mac again.", "Hardware");
         }
         else
         {
@@ -468,7 +487,7 @@
             DotLabel = (aIndex + 1).ToString(),
             ActionLabel = "Start",
             Disabled = false,
-            Detail = "Ready to provision.",
+            Detail = "Ready to set up.",
             DotClass = string.Empty
         };
         ApplyStepState(vRow, aInfo);
@@ -577,7 +596,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error($"Couldn't reach the API — “{aStep.Title}” wasn't started.", "Guided setup");
+        ToastService.Error($"Couldn't start “{aStep.Title}”.", "Guided setup");
     }
 
     /// <summary>Stops following running steps when the page closes.</summary>

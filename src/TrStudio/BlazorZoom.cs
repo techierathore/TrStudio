@@ -25,7 +25,9 @@ namespace TrStudio;
 public static class BlazorZoom
 {
     /// <summary>The Preferences key the zoom level is kept under.</summary>
-    public const string PreferenceKey = "tf.zoom";
+    /// <remarks>Renamed from "tf.zoom" on 21 Nov 2026: a level saved before then was picked while text did not
+    /// grow with the zoom (REQ-FN-104), so it is left alone and the app opens at the level for this screen.</remarks>
+    public const string PreferenceKey = "tf.zoom.v2";
 
     /// <summary>Smallest zoom, 50%.</summary>
     public const double Min = 0.5;
@@ -62,7 +64,7 @@ public static class BlazorZoom
             // start, gives it the level kept in localStorage before anything is drawn.
             var strSaved = Clamp(Preferences.Default.Get(PreferenceKey, FirstLevel)).ToString(System.Globalization.CultureInfo.InvariantCulture);
             objWebView.Configuration.UserContentController.AddUserScript(new WKUserScript(
-                new NSString("(function(){var z=parseFloat(localStorage.getItem('tf.zoom'))||" + strSaved + ";" + ApplyScript("z") + "})();"),
+                new NSString("(function(){var z=parseFloat(localStorage.getItem('" + PreferenceKey + "'))||" + strSaved + ";" + ApplyScript("z") + "})();"),
                 WKUserScriptInjectionTime.AtDocumentStart, true));
         }
 
@@ -122,7 +124,18 @@ public static class BlazorZoom
     private static void Apply(double aLevel)
     {
         Level = Clamp(aLevel);
-        Preferences.Default.Set(PreferenceKey, Level);
+        // A level equal to the one this screen opens at is not a choice: nothing is kept, so a later
+        // screen (a laptop's own, a 4K monitor) still opens at its own level (owner run, 21 Nov 2026).
+        var blnOwnLevel = Level == Clamp(FirstLevel);
+        if (blnOwnLevel)
+        {
+            Preferences.Default.Remove(PreferenceKey);
+        }
+        else
+        {
+            Preferences.Default.Set(PreferenceKey, Level);
+        }
+
         if (objWebView != null)
         {
             // WKWebView.PageZoom on Mac Catalyst magnifies the page without laying it out again, so a
@@ -130,7 +143,8 @@ public static class BlazorZoom
             // the new size; --tr-zoom lets full-height boxes (.auth-shell) stay one window tall.
             objWebView.PageZoom = 1;
             var strLevel = Level.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            objWebView.EvaluateJavaScript("(function(){var z=" + strLevel + ";localStorage.setItem('tf.zoom',z);" + ApplyScript("z") + "})();", null);
+            var strKeep = blnOwnLevel ? "localStorage.removeItem('" + PreferenceKey + "');" : "localStorage.setItem('" + PreferenceKey + "',z);";
+            objWebView.EvaluateJavaScript("(function(){var z=" + strLevel + ";" + strKeep + ApplyScript("z") + "})();", null);
         }
     }
 

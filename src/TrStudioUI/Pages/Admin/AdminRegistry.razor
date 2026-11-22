@@ -31,12 +31,18 @@
     <div>
         <h1 class="page-title">Registry &amp; Providers</h1>
         <p class="page-sub" style="margin-bottom:0">
-            Declarative model rows. The params schema here auto-renders TrStudio's controls —
-            no code change.
+            Choose which models and providers creators can use, and turn each one on or off.
         </p>
     </div>
 
     <div class="registry-layout">
+        <div class="stack" style="gap:12px">
+        @* REQ-UI-117: only what can be used now, on by default. *@
+        <div class="flex-row registry-filter" data-testid="registry-filter">
+            <Switch @bind-Checked="objOnlyUsable" AriaLabel="Only what I can use now" data-testid="switch-only-usable" />
+            <Label>Only what I can use now</Label>
+            <span class="kpi-lbl" style="font-size:13px">@(objOnlyUsable ? "models whose provider is connected" : "every model, connected or not")</span>
+        </div>
         <Card Class="p-0 overflow-hidden" data-testid="card-1">
             <div class="table-scroll">
                 <Table Class="registry-table" data-testid="table-1">
@@ -58,7 +64,7 @@
                         }
                         else if (VisibleRows.Count == 0)
                         {
-                            <TableRow><TableCell colspan="7" Class="kpi-lbl">@(objRows.Count == 0 ? "No registry rows yet — add a model." : "No rows match this search.")</TableCell></TableRow>
+                            <TableRow><TableCell colspan="7" Class="kpi-lbl">@EmptyText</TableCell></TableRow>
                         }
                         @{
                             var vBadgeCounts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -77,7 +83,7 @@
                                 </TableCell>
                                 <TableCell>
                                     <div><b>@vRow.Name</b></div>
-                                    <div class="kpi-lbl" style="font-size:11px">@vRow.Subtitle</div>
+                                    <div class="kpi-lbl" style="font-size:13px">@vRow.Subtitle</div>
                                 </TableCell>
                                 <TableCell>@vRow.Task</TableCell>
                                 <TableCell>
@@ -88,6 +94,11 @@
                                     else
                                     {
                                         @vRow.Provider
+                                    }
+                                    @if (!vRow.Connected)
+                                    {
+                                        <div><Badge Variant="BadgeVariant.Outline" Class="badge-warn" title="@vRow.Reason" data-testid="@NextId(vBadgeCounts, "badge-not-connected")">provider not connected</Badge></div>
+                                        <div class="kpi-lbl" style="font-size:13px">@vRow.Reason</div>
                                     }
                                 </TableCell>
                                 <TableCell><Badge Variant="BadgeVariant.Outline" Class="@vRow.TierTone" data-testid="@vTierId">@vRow.Tier</Badge></TableCell>
@@ -101,6 +112,7 @@
                 </Table>
             </div>
         </Card>
+        </div>
 
         <Card data-testid="card-provider-keys">
             <CardHeader>
@@ -141,10 +153,18 @@
                                 }
                             </div>
                             <div class="flex-row">
-                                <span class="kpi-lbl" style="font-size:11px">@(vKey.Enabled ? "enabled" : "disabled")</span>
-                                <Switch @bind-Checked="vKey.Enabled" AriaLabel="@($"Enable {KeyLabel(vKey)}")" data-testid="@SwitchId(vKey, vSlug)" />
+                                <span class="kpi-lbl" style="font-size:13px">@(vKey.Enabled ? "enabled" : "off")</span>
+                                <Switch @bind-Checked="vKey.Enabled" Disabled="@(!vKey.Stored)" AriaLabel="@($"Enable {KeyLabel(vKey)}")" data-testid="@SwitchId(vKey, vSlug)" />
                             </div>
                         </div>
+                        @if (!vKey.Stored)
+                        {
+                            <div class="kpi-lbl" style="font-size:13px" data-testid="@($"hint-{vSlug}-off")">Off until you save a key and its connection test passes.</div>
+                        }
+                        @if (vKey.Message is not null)
+                        {
+                            <div class="field-err" style="margin-top:6px" data-testid="@($"msg-{vSlug}")">@vKey.Message</div>
+                        }
                         @if (vKey.ProviderName == RunPodProvider)
                         {
                             @* Phase 3 (REQ-FN-096): the RunPod endpoint id is kept beside its key. *@
@@ -164,7 +184,7 @@
                         <div data-testid="provider-text-model">
                             <div class="flex-between">
                                 <Label>Text model (scripts and captions)</Label>
-                                <span class="kpi-lbl" style="font-size:11px">from the enabled text-chat row</span>
+                                <span class="kpi-lbl" style="font-size:13px">from the enabled text-chat row</span>
                             </div>
                             <NativeSelect TValue="string" Value="@TextModelInUse" disabled Class="w-full mt-2"
                                           aria-label="Text model (scripts and captions)" data-testid="field-text-model">
@@ -187,10 +207,14 @@
                             <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-cloud-venice">Cloud</Badge>
                         </div>
                         <div class="flex-row">
-                            <span class="kpi-lbl" style="font-size:11px">@(objVenice.Enabled ? "enabled" : "disabled")</span>
-                            <Switch @bind-Checked="objVenice.Enabled" AriaLabel="Enable Venice" data-testid="switch-venice" />
+                            <span class="kpi-lbl" style="font-size:13px">@(objVenice.Enabled ? "enabled" : "off")</span>
+                            <Switch @bind-Checked="objVenice.Enabled" Disabled="@(string.IsNullOrEmpty(objVenice.MaskedKey))" AriaLabel="Enable Venice" data-testid="switch-venice" />
                         </div>
                     </div>
+                    @if (string.IsNullOrEmpty(objVenice.MaskedKey))
+                    {
+                        <div class="kpi-lbl" style="font-size:13px" data-testid="hint-venice-off">Off until you save a key and its connection test passes.</div>
+                    }
                     <Field Class="mt-2">
                         <FieldLabel>Address</FieldLabel>
                         <FieldContent>
@@ -232,7 +256,7 @@
 </div>
 
 <Sheet @bind-Open="objSheetOpen">
-    <SheetContent Class="w-[400px] sm:w-[560px]" data-testid="card-edit-model">
+    <SheetContent Class="w-[400px] sm:w-[560px] sheet-scroll" data-testid="card-edit-model">
         <SheetHeader>
             <div class="flex-row">
                 <SheetTitle>@(objIsNew ? "Add model" : "Edit model")</SheetTitle>
@@ -242,7 +266,7 @@
                 }
             </div>
             <SheetDescription>
-                Declarative row — the params schema below auto-renders the studio controls.
+                A model creators can pick in the studios. The settings below become the controls they see.
             </SheetDescription>
         </SheetHeader>
 
@@ -397,7 +421,7 @@
                 </div>
                 @foreach (var vEnum in objParams.Where(aParam => aParam.Values is { Length: > 0 }))
                 {
-                    <div class="kpi-lbl" style="font-size:11px;margin-top:4px" data-testid="param-values">
+                    <div class="kpi-lbl" style="font-size:13px;margin-top:4px" data-testid="param-values">
                         @vEnum.Key: @string.Join(", ", vEnum.Values!)
                     </div>
                 }
@@ -420,6 +444,15 @@
 
 @code {
     private List<RegistryRow> objRows = new();
+
+    /// <summary>REQ-UI-117: the Registry list shows only models whose provider is connected (on by default).</summary>
+    private bool objOnlyUsable = true;
+
+    private string EmptyText => objRows.Count == 0
+        ? "No registry rows yet — add a model."
+        : objOnlyUsable && string.IsNullOrWhiteSpace(objSearch)
+            ? "Nothing is connected yet. Save a provider key below, or switch off “Only what I can use now” to see every model."
+            : "No rows match this search.";
     private List<ProviderKeyRow> objProviderKeys = new();
     private bool objLoading = true;
 
@@ -577,9 +610,9 @@
                 // The raw secret never leaves the key store, so the password field starts empty
                 // (placeholder "Enter a new key to replace") — a saved value only sends a NEW key.
                 objProviderKeys = (vInfos ?? new List<ProviderKeyInfo>())
-                    .Select(aInfo => new ProviderKeyRow(aInfo.ProviderName, string.Empty, aInfo.IsEnabled)
+                    .Select(aInfo => new ProviderKeyRow(aInfo.ProviderName, string.Empty, aInfo.IsEnabled && aInfo.HasKey)
                     {
-                        Stored = true,
+                        Stored = aInfo.HasKey,
                         MaskedKey = aInfo.MaskedKey,
                         Account = aInfo.Account,
                         StoredAccount = aInfo.Account
@@ -592,7 +625,8 @@
                 {
                     if (!objProviderKeys.Any(aRow => string.Equals(aRow.ProviderName, vKnown, StringComparison.OrdinalIgnoreCase)))
                     {
-                        objProviderKeys.Add(new ProviderKeyRow(vKnown, string.Empty, true));
+                        // REQ-FN-118: a provider with no stored key is off.
+                        objProviderKeys.Add(new ProviderKeyRow(vKnown, string.Empty, false));
                     }
                 }
 
@@ -643,7 +677,8 @@
             ? "Text LLM"
             : objProviderOptions.FirstOrDefault(aOption => aOption.Value == aModel.ProviderKind.ToString()).Label ?? aModel.ProviderKind.ToString();
         return new RegistryRow(aModel.Id, aModel.DisplayName, vSubtitle, CategoryFor(aModel.Task),
-            vProvider, vTier, vTierTone, aModel.License, vSafety, vSafetyTone, vIsVenice);
+            vProvider, vTier, vTierTone, aModel.License, vSafety, vSafetyTone, vIsVenice,
+            aModel.IsConnected, aModel.NotConnectedReason);
     }
 
     /// <summary>
@@ -685,10 +720,13 @@
         _ => aTask.ToString()
     };
 
+    /// <summary>The rows the "Only what I can use now" switch leaves.</summary>
+    private List<RegistryRow> ShownRows => objOnlyUsable ? objRows.Where(aRow => aRow.Connected).ToList() : objRows;
+
     /// <summary>The rows the search box leaves (id, name, task, provider or license containing the text).</summary>
     private List<RegistryRow> VisibleRows => string.IsNullOrWhiteSpace(objSearch)
-        ? objRows
-        : objRows.Where(aRow => new[] { aRow.Id, aRow.Name, aRow.Task, aRow.Provider, aRow.License, aRow.Subtitle }
+        ? ShownRows
+        : ShownRows.Where(aRow => new[] { aRow.Id, aRow.Name, aRow.Task, aRow.Provider, aRow.License, aRow.Subtitle }
             .Any(aText => (aText ?? string.Empty).Contains(objSearch.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
 
     /// <summary>The next control name for a repeated badge: the first is the bare name, later ones -2, -3 …</summary>
@@ -730,7 +768,7 @@
     private string? TextModelInUse => (TextChatRows.FirstOrDefault(IsTextModelReady) ?? TextChatRows.FirstOrDefault())?.Id;
 
     private string TextModelLabel(RegistryModel aModel) =>
-        IsTextModelReady(aModel) ? aModel.DisplayName : $"{aModel.DisplayName} (not set up)";
+        IsTextModelReady(aModel) ? aModel.DisplayName : $"{aModel.DisplayName} (no key)";
 
     /// <summary>True for the bool param the schema check stops on.</summary>
     private static bool IsBadParam(ParamRow aParam) =>
@@ -953,7 +991,8 @@
                         {
                             ProviderName = vKey.ProviderName,
                             ApiKey = vKey.Value,
-                            IsEnabled = vKey.Enabled,
+                            // REQ-FN-118: a new key is saved OFF; it is switched on only after its connection test passes.
+                            IsEnabled = vKey.Stored && vKey.Enabled,
                             Account = vKey.ProviderName == RunPodProvider ? vKey.Account ?? string.Empty : null
                         });
                     if (vResponse.IsSuccessStatusCode)
@@ -964,6 +1003,8 @@
                         vKey.Stored = true;
                         vKey.MaskedKey = vInfo?.MaskedKey ?? vKey.MaskedKey;
                         vKey.StoredAccount = vKey.Account;
+                        vKey.Enabled = false;
+                        await ConnectProviderAsync(vClient, vKey);
                     }
                     else
                     {
@@ -974,8 +1015,14 @@
                 else if (vKey.Stored)
                 {
                     // No new secret entered — reflect just the enabled toggle against the stored key.
-                    var vAction = vKey.Enabled ? "enable" : "disable";
-                    await vClient.PostAsync($"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(vKey.ProviderName)}/{vAction}", content: null);
+                    if (vKey.Enabled)
+                    {
+                        await ConnectProviderAsync(vClient, vKey);
+                    }
+                    else
+                    {
+                        await vClient.PostAsync($"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(vKey.ProviderName)}/disable", content: null);
+                    }
                 }
             }
             catch
@@ -986,10 +1033,21 @@
 
         if (objVenice.IsDirty)
         {
+            // REQ-FN-118: Venice is switched on only after its connection test passes, so it is saved off first.
+            var vVeniceWantsOn = objVenice.Enabled && (!objVenice.StoredEnabled || !string.IsNullOrWhiteSpace(objVenice.NewKey));
+            if (vVeniceWantsOn)
+            {
+                objVenice.Enabled = objVenice.StoredEnabled;
+            }
+
             var vVeniceError = await SaveVeniceAsync();
             if (vVeniceError is null)
             {
                 vSaved++;
+                if (vVeniceWantsOn)
+                {
+                    await TestVeniceAsync();
+                }
             }
             else
             {
@@ -1007,6 +1065,29 @@
         {
             ToastService.Success("Provider keys stored (encrypted, write-only).", "Saved");
         }
+    }
+
+    /// <summary>
+    /// REQ-FN-118: runs the provider's connection test and, only when it passes, switches the provider on.
+    /// A failed test leaves it off and says why beside the switch.
+    /// </summary>
+    private async Task ConnectProviderAsync(HttpClient aClient, ProviderKeyRow aKey)
+    {
+        aKey.Message = null;
+        var vName = Uri.EscapeDataString(aKey.ProviderName);
+        var vTest = await aClient.PostAsync($"{ApiRoutes.Providers}/keys/{vName}/test", content: null);
+        var vResult = vTest.IsSuccessStatusCode ? await vTest.Content.ReadFromJsonAsync<ProviderTestConnectionResponse>() : null;
+        if (vResult?.Connected != true)
+        {
+            aKey.Enabled = false;
+            aKey.Message = vResult?.Message is { Length: > 0 } vText ? $"Not switched on: {vText}" : "Not switched on: the connection test did not pass.";
+            await aClient.PostAsync($"{ApiRoutes.Providers}/keys/{vName}/disable", content: null);
+            return;
+        }
+
+        var vEnable = await aClient.PostAsync($"{ApiRoutes.Providers}/keys/{vName}/enable", content: null);
+        aKey.Enabled = vEnable.IsSuccessStatusCode;
+        aKey.Message = vEnable.IsSuccessStatusCode ? null : (await ReadErrorAsync(vEnable)) ?? "Not switched on.";
     }
 
     /// <summary>The provider whose Remove key is waiting for its confirming click, or null.</summary>
@@ -1044,7 +1125,8 @@
             aKey.Value = string.Empty;
             aKey.Account = null;
             aKey.StoredAccount = null;
-            aKey.Enabled = true;
+            aKey.Enabled = false;
+            aKey.Message = null;
         }
         else
         {
@@ -1175,7 +1257,7 @@
         }
         catch (Exception vEx)
         {
-            objFillError = $"Couldn't reach the server: {vEx.Message}";
+            objFillError = $"Something went wrong: {vEx.Message}";
         }
         finally
         {
@@ -1271,11 +1353,21 @@
             var vResult = await vResponse.Content.ReadFromJsonAsync<ProviderTestConnectionResponse>();
             objVenice.Connected = vResult?.Connected ?? false;
             objVenice.Message = vResult?.Message;
+            if (objVenice.Connected == true && !objVenice.Enabled && !string.IsNullOrEmpty(objVenice.MaskedKey))
+            {
+                // REQ-FN-118: the test passed, so Venice is switched on now.
+                var vEnable = await vClient.PostAsync(
+                    $"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(nameof(ProviderKind.Venice))}/enable", content: null);
+                if (vEnable.IsSuccessStatusCode)
+                {
+                    objVenice.SetEnabledStored(true);
+                }
+            }
         }
         catch (Exception vEx)
         {
             objVenice.Connected = false;
-            objVenice.Message = $"Couldn't reach the server: {vEx.Message}";
+            objVenice.Message = $"Something went wrong: {vEx.Message}";
         }
         finally
         {
@@ -1310,7 +1402,7 @@
         }
         catch (Exception vEx)
         {
-            return $"Couldn't reach the server: {vEx.Message}";
+            return $"Something went wrong: {vEx.Message}";
         }
     }
 
@@ -1342,7 +1434,8 @@
 
     private sealed record RegistryRow(
         string Id, string Name, string Subtitle, string Task, string Provider,
-        string Tier, string TierTone, string License, string Safety, string SafetyTone, bool IsVenice = false);
+        string Tier, string TierTone, string License, string Safety, string SafetyTone, bool IsVenice = false,
+        bool Connected = true, string? Reason = null);
 
     /// <summary>UI-only state of the Venice provider card; the address and masked key come from the database.</summary>
     private sealed class VeniceProviderState
@@ -1358,6 +1451,16 @@
         private string objStoredBaseUrl = string.Empty;
         private bool objStoredEnabled;
 
+        /// <summary>True when the stored Venice row is switched on.</summary>
+        public bool StoredEnabled => objStoredEnabled;
+
+        /// <summary>Records that the stored row is now on (after the engine accepted the enable).</summary>
+        public void SetEnabledStored(bool aEnabled)
+        {
+            objStoredEnabled = aEnabled;
+            Enabled = aEnabled;
+        }
+
         /// <summary>True when the card holds an address, key or enabled change not yet saved.</summary>
         public bool IsDirty => !string.IsNullOrWhiteSpace(NewKey)
             || !string.Equals(BaseUrl.Trim(), objStoredBaseUrl, StringComparison.Ordinal)
@@ -1368,7 +1471,7 @@
         public void Load(ProviderKeyInfo? aInfo)
         {
             objStoredBaseUrl = aInfo?.BaseUrl ?? string.Empty;
-            objStoredEnabled = aInfo?.IsEnabled ?? false;
+            objStoredEnabled = (aInfo?.IsEnabled ?? false) && (aInfo?.HasKey ?? false);
             BaseUrl = objStoredBaseUrl;
             Enabled = objStoredEnabled;
             MaskedKey = aInfo?.MaskedKey ?? string.Empty;
@@ -1397,6 +1500,9 @@
 
         /// <summary>Phase 3: the RunPod endpoint id (or closed-API vendor) beside the key.</summary>
         public string? Account { get; set; }
+
+        /// <summary>The last connection-test or switch message for this provider (REQ-FN-118), or null.</summary>
+        public string? Message { get; set; }
 
         /// <summary>Phase 3: the stored endpoint id, to see a change.</summary>
         public string? StoredAccount { get; set; }

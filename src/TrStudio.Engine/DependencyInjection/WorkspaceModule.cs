@@ -33,6 +33,11 @@ public static class WorkspaceModule
         // Creator projects (owner-filtered, BRD-81).
         aServices.TryAddSingleton<IProjectRepository, ProjectRepository>();
 
+        // Previews of stored pictures and poster frames of stored clips (REQ-UI-120); the Mac app swaps in AVFoundation.
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Video.IFfmpegRunner, TrStudio.Engine.Domain.Video.FfmpegRunner>();
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Media.IMediaThumbnailer, TrStudio.Engine.Domain.Media.FfmpegMediaThumbnailer>();
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Media.IAssetThumbnailService, TrStudio.Engine.Domain.Media.AssetThumbnailService>();
+
         return aServices;
     }
 }

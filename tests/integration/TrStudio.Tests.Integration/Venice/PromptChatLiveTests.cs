@@ -31,7 +31,7 @@ public class PromptChatLiveTests(ITestOutputHelper aOutput)
     [VeniceLiveFact(DisplayName = "REQ-RAG-005 TextOnlyLiveReplyFromConfiguredLlm")]
     public async Task TextOnlyLiveReplyFromConfiguredLlm()
     {
-        var vFolder = Path.Combine(Path.GetTempPath(), "trstudio-rag005-" + Guid.NewGuid().ToString("N")[..8]);
+        var vFolder = Path.Combine(TestTemp.Root, "trstudio-rag005-" + Guid.NewGuid().ToString("N")[..8]);
         var vHost = EngineHost.Create(new EngineHostOptions
         {
             DataFolder = vFolder,

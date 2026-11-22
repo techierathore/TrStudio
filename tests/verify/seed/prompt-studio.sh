@@ -7,6 +7,6 @@
 # timelapse"; and 1,840 text-LLM tokens used this month. No language model is called.
 # Idempotent: running it again adds nothing new. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/prompt-studio" -o /dev/null
 echo "seeded prompt-studio on $BASE"

@@ -266,7 +266,8 @@ public class AppManagerClient : IAppManagerClient
             Token = aData.AccessToken,
             RefreshToken = aData.RefreshToken,
             UserId = aData.UserId.ToString(),
-            Role = UserRoleMapper.MapRole(aData.Email, aData.AppManagerRole, aData.ApplicationRole, objOptions.SuperAdminEmail)
+            Role = UserRoleMapper.MapRole(aData.Email, aData.AppManagerRole, aData.ApplicationRole, objOptions.SuperAdminEmail),
+            FirstName = aData.FirstName?.Trim() ?? string.Empty
         };
     }
 

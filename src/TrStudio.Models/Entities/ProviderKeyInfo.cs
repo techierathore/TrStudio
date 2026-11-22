@@ -12,6 +12,9 @@ public class ProviderKeyInfo
     /// <summary>Whether the key is enabled for use by providers.</summary>
     public bool IsEnabled { get; set; }
 
+    /// <summary>True when an encrypted key is stored for this provider (a row with no key is not connected).</summary>
+    public bool HasKey { get; set; }
+
     /// <summary>Masked rendering of the key for display (e.g. "sk-****abcd"). Never the raw key.</summary>
     public string MaskedKey { get; set; } = string.Empty;
 

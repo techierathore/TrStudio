@@ -31,6 +31,10 @@ This phase adds no new screen. It changes controls on phase-1 screens (on 17 Nov
 | Admin — RunPod & ops (phase 1) | `/admin/ops` | Operator | [mockup](mockups/admin-ops.html) | queued, running |
 | Admin — Model & Provider Registry (phase 1) | `/admin/registry` | Operator | [mockup](mockups/admin-registry.html) | RunPod, HeyGen, closed-API and model keys, key-protection note |
 | Admin — Content policy (NSFW) (phase 1) | `/admin/policy` | Owner | [mockup](mockups/admin-policy.html) | digital twins switch |
+| Admin — Hardware & guided setup (phase 1) | `/admin/setup/hardware` | Operator | [mockup](mockups/admin-hardware.html) | status in plain words, user menu (Account, Sign out), role beside the name |
+| Gallery (phase 1) | `/gallery` | Creator | [mockup](mockups/gallery.html) | picture thumbnails, clip poster frames, clip and audio players |
+| Projects (phase 1) | `/projects` | Creator | [mockup](mockups/projects.html) | picture thumbnails, clip poster frames |
+| Comparison view (phase 1) | `/compare` | Creator | [mockup](mockups/compare.html) | picture thumbnails, clip poster frames |
 
 **Primary journey:**
 1. A person downloads TrStudio for Mac, installs it and opens it. (Windows comes in a later version.)
@@ -184,6 +188,45 @@ Owner, 17 Nov 2026; moved here from phase 1 (BRD-46). A clip is made longer by j
 - **BRD-174** — A clip is extended through Venice. *Screen:* Video studio · *Mockup:* [mockup](mockups/video-studio.html)
   - *Acceptance:* When a creator extends a 2-second clip by 3 seconds on Video studio, then Venice gets one wan-3-0-reference-to-video job with that clip and a 5-second duration.
 
+### Owner test of 21 Nov 2026
+
+Owner, 21 Nov 2026, testing the Mac app on a 4K monitor: text did not grow with zoom, the header showed pills nobody understood and signed out on one click, Registry listed test rows and switched-on providers with no key, Image studio stopped waiting after 2 seconds, and every result showed a placeholder. Each item below is one behaviour that run asked for.
+
+- **BRD-181** — In the Mac app, text grows with zoom exactly as the boxes around it do. *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
+  - *Acceptance:* When the owner presses Cmd+= twice on any screen of the Mac app, then every text run on screen grows by the same factor as the zoom level.
+- **BRD-182** — At actual size no text is under 13 px, and body text, the left menu's entries included, is 15 px or more. *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
+  - *Acceptance:* When the owner opens Login or any screen at actual size, then no text is under 13 px and body text and menu entries are 15 px or more.
+- **BRD-183** — On first open the Mac app picks a level that makes body text comfortable on this screen. *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
+  - *Acceptance:* When the Mac app opens for the first time on a 3840-point-wide screen, then it opens at 150%, and at 100% on a laptop's own screen.
+- **BRD-185** — Hardware & Setup's header says what this Mac can do in plain words, with nothing about the app's inside. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When an admin opens Hardware & Setup with nothing connected, then no API pill shows and one pill says what this Mac can do, explained on hover.
+- **BRD-186** — The name at the top right opens a small menu; nothing signs out on one click. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When a signed-in user clicks their first name at the top right, then a menu with Account and Sign out opens and the user stays signed in.
+- **BRD-187** — The role shows beside the user's name, not beside the logo. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When a signed-in admin looks at any screen, then "admin" shows beside their first name at the top right and not beside the logo.
+- **BRD-188** — A provider is off until its key is saved and its connection test has passed. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin opens Registry & providers with no key saved for HeyGen, then its switch is off and cannot be switched on.
+- **BRD-189** — On an existing library every provider without a key is switched off once, and nothing else changes. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When the app starts on a library where a provider with no key is switched on, then it is switched off and every other value stays the same.
+- **BRD-190** — Test rows never show in the app a person uses. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When anyone opens Registry & providers or a studio in the Mac app, then no Stub Echo, Stub Voice or synthetic-text row shows.
+- **BRD-191** — A model whose provider is not connected says so and cannot be picked in any studio. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin views a model whose provider is not connected on Admin — Model & Provider Registry, then it says "provider not connected" and no studio offers it.
+- **BRD-192** — Registry's model list has a switch "Only what I can use now", on by default. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin opens Registry & providers, then "Only what I can use now" is on and only models whose provider is connected are listed.
+- **BRD-193** — Every page's title line and helper text say what it is for in plain words. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When anyone opens any screen, then its title line and helper text contain no developer words such as API, schema, node, spine or stub.
+- **BRD-194** — A studio keeps waiting until its job has finished and then shows the result. *Screen:* Image studio · *Mockup:* [mockup](mockups/image-studio.html)
+  - *Acceptance:* When the picture provider answers after 8 seconds on Image studio, then the studio keeps showing it is working and then shows the picture.
+- **BRD-195** — Every picture shows a real thumbnail and every clip a real poster frame. *Screen:* Gallery · *Mockup:* [mockup](mockups/gallery.html)
+  - *Acceptance:* When a creator opens Gallery, Projects or Comparison, then each picture shows its own thumbnail and each clip a frame taken from it.
+- **BRD-196** — A clip plays and audio plays where the app shows one. *Screen:* Gallery · *Mockup:* [mockup](mockups/gallery.html)
+  - *Acceptance:* When a creator opens a finished clip in Gallery, then it plays in the app.
+- **BRD-197** — Image studio and Video studio show the finished result in their preview. *Screen:* Video studio · *Mockup:* [mockup](mockups/video-studio.html)
+  - *Acceptance:* When a clip finishes on Video studio, then its preview shows that clip, ready to play.
+- **BRD-198** — A character card shows the character's picture when one exists. *Screen:* Character library · *Mockup:* [mockup](mockups/character-library.html)
+  - *Acceptance:* When a creator opens a character with a saved picture on Character library, then its card shows that picture instead of initials.
+
 ## 4. Non-functional requirements
 
 | Id | Area | Requirement | Measure |
@@ -197,6 +240,7 @@ Owner, 17 Nov 2026; moved here from phase 1 (BRD-46). A clip is made longer by j
 | BRD-152 | Portability | The desktop project builds and runs on Mac (amended 2026-11-14: Mac first) | When the desktop project is built on a Mac, then the Mac app TrStudio.app is produced. |
 | BRD-175 | Privacy | Joining clips happens on this computer with Apple's AVFoundation; nothing is uploaded | When clips are joined, then no network request is made and the Mac app's joiner is AVFoundation. |
 | BRD-176 | Brand | The app icon and the splash use the approved logo files unchanged | When the Mac app is built, then its icon and splash files match the approved logo files byte for byte. |
+| BRD-184 | Testing | A check on the built Mac app measures real text on every screen it can reach, at the first-open level and after two Cmd+= steps (owner, 21 Nov 2026) | When the owner runs the real-app check on Login and every screen it reaches, then it fails if text does not grow with the zoom or falls under 13 px. |
 
 ### Later versions
 
@@ -215,24 +259,26 @@ Deferred on 14 Nov 2026, each with its reason. No row of the first version waits
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-20.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
+**Snapshot as of 2026-11-22.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
-| Login | 12 | 12 | 0 | Done |
+| Login | 15 | 15 | 0 | Done |
 | Register | 1 | 1 | 0 | Done |
 | Setup required | 5 | 5 | 0 | Done |
-| Image studio | 3 | 3 | 0 | Done |
-| Video studio | 4 | 4 | 0 | Done |
+| Image studio | 4 | 4 | 0 | Done |
+| Video studio | 5 | 5 | 0 | Done |
 | Admin — RunPod & ops | 1 | 1 | 0 | Done |
-| Admin — Model & Provider Registry | 4 | 4 | 0 | Done |
+| Admin — Model & Provider Registry | 10 | 10 | 0 | Done |
 | Avatar studio | 12 | 12 | 0 | Done |
-| Character library | 1 | 1 | 0 | Done |
-| Non-functional | 9 | 9 | 0 | Done |
+| Character library | 2 | 2 | 0 | Done |
+| Non-functional | 10 | 10 | 0 | Done |
 | Other | 0 | 0 | 0 | Not applicable |
 | RAG / AI requirements | 0 | 0 | 0 | Not applicable |
 | Admin — Content policy (NSFW) | 1 | 1 | 0 | Done |
 | Registry & providers | 1 | 1 | 0 | Done |
+| Admin — Hardware & guided setup | 3 | 3 | 0 | Done |
+| Gallery | 2 | 2 | 0 | Done |
 
 ## 6. Where the rest lives
 

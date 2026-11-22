@@ -6,6 +6,6 @@
 # differing parameters. The new take is the oldest run, so every studio still reopens its own newest
 # run. Idempotent: running it again adds nothing new. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/compare" -o /dev/null
 echo "seeded compare on $BASE"

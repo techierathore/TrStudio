@@ -84,6 +84,13 @@ public class JobOrchestrator : IJobOrchestrator
         var vModel = await objModelCatalog.GetVisibleAsync(aRequest.ModelId, aCancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Model '{aRequest.ModelId}' is not available.");
 
+        // REQ-UI-116: a model whose provider is not connected is refused here, and the message says why.
+        var vNotConnected = await objModelCatalog.GetNotConnectedReasonAsync(aRequest.ModelId, aCancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(vNotConnected))
+        {
+            throw new KeyNotFoundException($"Model '{aRequest.ModelId}' is not available: {vNotConnected}.");
+        }
+
         // REQ-FN-074: a text-chat LLM row is served synchronously by PromptChatService, deliberately
         // outside the generation-job spine — it is never resolved to a generation provider. Reject it
         // here with an actionable message (mapped to HTTP 400 by the spine endpoint) before resolution.

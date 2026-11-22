@@ -33,15 +33,15 @@
 </Breadcrumb>
 
 <h1 class="page-title">Compare</h1>
-<p class="page-sub">Side-by-side across models, seeds and providers — differing parameters are highlighted so you can see exactly what changed between runs.</p>
+<p class="page-sub">Put results side by side — the settings that differ are highlighted so you can see what changed between runs.</p>
 
 @if (objApiDown)
 {
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Your assets couldn't be loaded for comparison. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Your assets couldn't be loaded for comparison. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -125,9 +125,9 @@ else
                 var vPaneNo = vPaneIndex;
                 var vSuffix = vPaneIndex == 0 ? string.Empty : $"-{vPaneIndex + 1}";
                 <Card Class="cmp-pane" @key="vPane.Tag" data-testid="@($"card-{vPaneNo + 1}")">
-                    <div class="cmp-thumb @vPane.Art">
-                        <span class="cmp-play"><LucideIcon Name="@(vPane.IsVideo ? "play" : vPane.Kind == "audio" ? "audio-lines" : "image")" Size="16" /></span>
-                        @if (vPane.Duration is not null)
+                    <div class="cmp-thumb @(vPane.Kind == "audio" ? "art-v" : null)">
+                        <div class="asset-fill"><AssetMedia @key="vPane.AssetId" AssetId="@Guid.Parse(vPane.AssetId)" Kind="@vPane.Kind" Alt="@vPane.Title" Playable="true" /></div>
+                        @if (vPane.Duration is not null && vPane.Kind != "audio")
                         {
                             <span class="cmp-durchip">@vPane.Duration</span>
                         }
@@ -303,7 +303,7 @@ else
         var vModels = new Dictionary<string, CatalogModelResponse>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new())
+            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models + "?all=true") ?? new())
             {
                 vModels[vModel.Id] = vModel;
             }
@@ -463,7 +463,7 @@ else
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — the reproduce wasn't submitted.", "Reproduce");
+        ToastService.Error("Something went wrong — the reproduce wasn't submitted.", "Reproduce");
     }
 
     private void Export(CompareAsset aPane)
@@ -629,7 +629,7 @@ else
             null or "" => null,
             nameof(TrStudio.Models.Enums.ProviderKind.ComfyUi) or nameof(TrStudio.Models.Enums.ProviderKind.OnnxLocal)
                 => OperatingSystem.IsMacOS() ? "Mac local" : "local GPU",
-            nameof(TrStudio.Models.Enums.ProviderKind.ClosedApi) => "closed API",
+            nameof(TrStudio.Models.Enums.ProviderKind.ClosedApi) => "paid online service",
             _ => aProviderKind
         };
 

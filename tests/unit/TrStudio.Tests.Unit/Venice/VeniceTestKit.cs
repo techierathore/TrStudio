@@ -26,7 +26,7 @@ public sealed class VeniceTestKit : IDisposable
     /// <summary>The key held by the substituted key store.</summary>
     public const string StoredKey = "test-venice-key-1234";
 
-    private readonly string objTempFolder = Path.Combine(Path.GetTempPath(), "trstudio-venice-tests", Guid.NewGuid().ToString("N"));
+    private readonly string objTempFolder = Path.Combine(TestTemp.Root, "trstudio-venice-tests", Guid.NewGuid().ToString("N"));
 
     /// <summary>Initialises the kit.</summary>
     public VeniceTestKit()

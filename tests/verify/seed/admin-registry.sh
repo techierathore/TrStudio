@@ -6,6 +6,6 @@
 # key the screen only draws masked. A provider already stored is left as it is. Touches no studio run.
 # Idempotent. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/admin-registry" -o /dev/null
 echo "seeded admin-registry on $BASE"

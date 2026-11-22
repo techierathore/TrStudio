@@ -129,7 +129,7 @@
                                 <TableRow>
                                     <TableCell>
                                         <div><b>@vRow.Name</b></div>
-                                        <div class="kpi-lbl" style="font-size:11px">@vRow.Subtitle</div>
+                                        <div class="kpi-lbl" style="font-size:13px">@vRow.Subtitle</div>
                                     </TableCell>
                                     <TableCell>@vRow.Source</TableCell>
                                     <TableCell>@vRow.TaskLabel</TableCell>
@@ -204,14 +204,14 @@
                             var vStateId = Numbered($"badge-{vItem.State}", vStateCounts[vItem.State]);
                             <div class="q-item">
                                 <div class="flex-row">
-                                    <span style="font-weight:600;font-size:13px">@vItem.DisplayName</span>
+                                    <span style="font-weight:600;font-size:15px">@vItem.DisplayName</span>
                                     <span class="grow"></span>
                                     <Badge Variant="BadgeVariant.Outline" Class="@vItem.StateTone" data-testid="@vStateId">@vItem.StateLabel</Badge>
                                 </div>
                                 @if (vItem.ShowProgress)
                                 {
                                     <Progress Value="@vItem.Progress" Class="models-prog" IndicatorClass="@(vItem.State == "paused" ? "hw-ind opacity-60" : "hw-ind")" data-testid="@Numbered("progress", ++vProgressIndex)" />
-                                    <div class="flex-row" style="font-size:11.5px;margin-top:4px">
+                                    <div class="flex-row" style="font-size:13px;margin-top:4px">
                                         <span class="kpi-lbl">@vItem.SizeLabel</span>
                                         <span class="grow"></span>
                                         <span class="kpi-lbl">→ @vItem.Destination</span>
@@ -219,7 +219,7 @@
                                 }
                                 else
                                 {
-                                    <div class="kpi-lbl" style="font-size:11.5px;margin-top:4px">@vItem.SizeLabel · @vItem.Destination</div>
+                                    <div class="kpi-lbl" style="font-size:13px;margin-top:4px">@vItem.SizeLabel · @vItem.Destination</div>
                                 }
                                 @if (vItem.State is "downloading" or "queued")
                                 {
@@ -255,7 +255,6 @@
                 @if (OverDiskModel is { } vOver)
                 {
                     <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="alert-warn">
-                        <LucideIcon Name="triangle-alert" Size="16" />
                         <AlertTitle>@vOver.Name exceeds free local disk</AlertTitle>
                         <AlertDescription>
                             @vOver.SizeLabel needed, @HeadroomGb GB headroom reserved — install to the RunPod network volume, or free

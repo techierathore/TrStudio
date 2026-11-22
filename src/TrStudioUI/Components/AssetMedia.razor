@@ -1,0 +1,159 @@
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    AssetMedia (REQ-UI-120, REQ-UI-121): draws the real saved file of an asset instead of a gradient.
+    A picture is its small preview (GET /api/v1/assets/{id}/thumbnail); a clip is a <video> whose poster
+    is a frame taken from the stored clip, and with Playable it loads the clip itself on the first press
+    and plays it with controls; audio is an <audio controls> player. The bearer token travels in the
+    API call (an <img src> cannot carry it), so the bytes come back as a data URL. A gradient tile with
+    one plain line is drawn ONLY when the file cannot be read.
+*@
+
+@if (objState == State.Missing)
+{
+    <div class="asset-missing @Class" data-testid="asset-missing" title="@Alt">
+        <span>@MissingText</span>
+    </div>
+}
+else if (Kind == "audio")
+{
+    <div class="asset-audio @Class" data-testid="asset-audio">
+        @if (objPlaySrc is not null)
+        {
+            <audio controls preload="metadata" src="@objPlaySrc" aria-label="@Alt"></audio>
+        }
+        else if (objState == State.Loading)
+        {
+            <span class="muted-sm">loading audio…</span>
+        }
+    </div>
+}
+else if (Kind == "video")
+{
+    <div class="asset-media @Class">
+        <video class="asset-img" data-testid="asset-video" poster="@objThumb" preload="none" playsinline
+               controls="@(objPlaySrc is not null)" src="@objPlaySrc" aria-label="@Alt"></video>
+        @if (Playable && objPlaySrc is null)
+        {
+            <button type="button" class="asset-play asset-play-btn" aria-label="@($"Play {Alt}")" data-testid="btn-play-clip"
+                    @onclick="LoadForPlayAsync" @onclick:stopPropagation="true">
+                <LucideIcon Name="play" Size="16" />
+            </button>
+        }
+        @if (objThumb is null && objState == State.Ready)
+        {
+            <span class="asset-noposter muted-sm">No poster frame on this computer</span>
+        }
+    </div>
+}
+else if (objThumb is null)
+{
+    <div class="asset-img @Class asset-loading" aria-busy="true"></div>
+}
+else
+{
+    <img class="asset-img @Class" data-testid="asset-img" src="@objThumb" alt="@Alt" />
+}
+
+@code {
+    private enum State { Loading, Ready, Missing }
+
+    private static readonly SemaphoreSlim cGate = new(4);
+
+    [Parameter] public Guid AssetId { get; set; }
+
+    /// <summary>image, video or audio.</summary>
+    [Parameter] public string Kind { get; set; } = "image";
+
+    [Parameter] public string Alt { get; set; } = string.Empty;
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Whether a clip can be played here (a play button loads it) and audio is loaded as a player.</summary>
+    [Parameter] public bool Playable { get; set; }
+
+    /// <summary>Whether to take the full picture instead of the small preview (a studio's result area).</summary>
+    [Parameter] public bool FullPicture { get; set; }
+
+    private State objState = State.Loading;
+    private string? objThumb;
+    private string? objPlaySrc;
+    private Guid objLoadedFor;
+
+    private string MissingText => Kind switch
+    {
+        "video" => "Clip file not found on this computer.",
+        "audio" => "Audio file not found on this computer.",
+        _ => "Picture file not found on this computer."
+    };
+
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (objLoadedFor == AssetId)
+        {
+            return;
+        }
+
+        objLoadedFor = AssetId;
+        objState = State.Loading;
+        objThumb = null;
+        objPlaySrc = null;
+        await cGate.WaitAsync();
+        try
+        {
+            if (Kind == "audio")
+            {
+                objPlaySrc = Playable ? await FetchAsync($"{ApiRoutes.Assets}/{AssetId}/content", "audio/") : null;
+                objState = Playable && objPlaySrc is null ? State.Missing : State.Ready;
+            }
+            else
+            {
+                var vPath = Kind == "image" && FullPicture ? "content" : "thumbnail";
+                objThumb = await FetchAsync($"{ApiRoutes.Assets}/{AssetId}/{vPath}", "image/");
+                // A clip with no poster is still a clip; only a picture with no file is "missing".
+                objState = objThumb is null && Kind == "image" ? State.Missing : State.Ready;
+            }
+        }
+        finally
+        {
+            cGate.Release();
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task LoadForPlayAsync()
+    {
+        objPlaySrc = await FetchAsync($"{ApiRoutes.Assets}/{AssetId}/content", "video/");
+        if (objPlaySrc is null)
+        {
+            objState = State.Missing;
+        }
+    }
+
+    private async Task<string?> FetchAsync(string aUrl, string aTypePrefix)
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            using var vResponse = await vClient.GetAsync(aUrl);
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var vType = vResponse.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (!vType.StartsWith(aTypePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var vBytes = await vResponse.Content.ReadAsByteArrayAsync();
+            return $"data:{vType};base64,{Convert.ToBase64String(vBytes)}";
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+    }
+}

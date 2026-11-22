@@ -40,7 +40,14 @@ public class VeniceConnectionReader : IVeniceConnectionReader
     }
 
     /// <inheritdoc />
-    public async Task<VeniceConnection> ReadAsync(CancellationToken aCancellationToken = default)
+    public Task<VeniceConnection> ReadAsync(CancellationToken aCancellationToken = default)
+        => ReadCoreAsync(true, aCancellationToken);
+
+    /// <inheritdoc />
+    public Task<VeniceConnection> ReadForTestAsync(CancellationToken aCancellationToken = default)
+        => ReadCoreAsync(false, aCancellationToken);
+
+    private async Task<VeniceConnection> ReadCoreAsync(bool aMustBeOn, CancellationToken aCancellationToken)
     {
         var vInfo = await objRepository.GetInfoAsync(ProviderName, aCancellationToken).ConfigureAwait(false);
         if (vInfo is null || string.IsNullOrWhiteSpace(vInfo.BaseUrl))
@@ -48,7 +55,7 @@ public class VeniceConnectionReader : IVeniceConnectionReader
             throw new InvalidOperationException(NotConfiguredMessage);
         }
 
-        if (!vInfo.IsEnabled)
+        if (aMustBeOn && !vInfo.IsEnabled)
         {
             throw new InvalidOperationException("Venice is turned off on Registry & providers.");
         }
@@ -71,6 +78,16 @@ public interface IVeniceConnectionReader
     /// <returns>The connection.</returns>
     /// <exception cref="InvalidOperationException">Venice is not set up, or turned off.</exception>
     Task<VeniceConnection> ReadAsync(CancellationToken aCancellationToken = default);
+
+    /// <summary>
+    /// Reads the address and decrypted key whether or not Venice is switched on: only Test connection
+    /// uses it, because a provider is switched on only after its test has passed (REQ-FN-118), so the test
+    /// must run while the switch is still off (found by the paid check of 21 Nov 2026).
+    /// </summary>
+    /// <param name="aCancellationToken">Token to cancel the operation.</param>
+    /// <returns>The connection.</returns>
+    /// <exception cref="InvalidOperationException">Venice has no address or no key saved.</exception>
+    Task<VeniceConnection> ReadForTestAsync(CancellationToken aCancellationToken = default);
 
     /// <summary>Reads only the address (the public model list needs no key).</summary>
     /// <param name="aCancellationToken">Token to cancel the operation.</param>

@@ -8,9 +8,9 @@
 
 ## Summary
 
-11 entries: 1 blocking now, 1 open (TF-011), 7 fixed upstream and not yet re-checked (TF-001 to TF-007), 3 closed (TF-008, TF-009, TF-010, re-checked 20 Nov 2026).
+12 entries: none blocking now, 1 open (TF-012), 7 fixed upstream and not yet re-checked (TF-001 to TF-007), 4 closed (TF-008, TF-009, TF-010 re-checked 20 Nov 2026; TF-011 re-checked 22 Nov 2026).
 
-TF-011 blocks the mockup check of four Video studio rows (REQ-UI-040, REQ-FN-051, 052, 054): the check counts the mockup's empty slider track as a missing badge.
+TF-012 (open, does not block): YOLO mode lets builders run read-only git when the owner has forbidden all git.
 
 
 ## Entries
@@ -158,6 +158,8 @@ TF-011 blocks the mockup check of four Video studio rows (REQ-UI-040, REQ-FN-051
 
 ### TF-011 — The mockup check counts an empty slider track as a missing badge
 
+> ✅ **Closed 2026-11-22** — re-checked here: Re-checked 22 Nov 2026 after update-framework.sh: verify phase 1 ui and functional on the test host, tf-mockup-parity.sh graded video-studio with 0 findings; REQ-UI-040, REQ-FN-051, REQ-FN-052, REQ-FN-054 Verified (ledger docs/.last-verify.json).
+
 - **Status:** open
 - **Severity:** minor
 - **Blocks:** yes — REQ-UI-040, REQ-FN-051, 052 and 054 (Video studio) cannot pass the mockup check, although the app draws both sliders
@@ -167,3 +169,16 @@ TF-011 blocks the mockup check of four Video studio rows (REQ-UI-040, REQ-FN-051
 - **Encountered in:** owner run of 19 Nov 2026 (night), `*handoff-phase`, re-verifying the TF-010 rows
 - **Workaround:** none honest in the app: changing the real slider to match a drawing would make it worse
 - **Suggested fix:** in the parity badge pass, skip a candidate whose text is empty; treat `.slider` (or an element whose children are only empty `i`/`b`) as a range control and match it to `input[type=range]`
+
+
+### TF-012 — YOLO mode lets builders run read-only git when the owner has forbidden all git
+
+- **Status:** open
+- **Severity:** minor
+- **Blocks:** no — two builder sub-agents each ran one read-only git command (`git stash list`, `git status`); nothing was changed and the run went on
+- **Repro:** the owner's brief says "Never run git in this folder, not even to read"; `tf-yolo.sh on` prints "read-only git allowed", and the block-git hook lets `git status` through while YOLO is on
+- **Expected:** a way to forbid every git command for a run (for example `tf-yolo.sh on --no-git`), honoured by the hook for every sub-agent
+- **Actual:** the hook refuses only git writes in YOLO; builders under a "never run git" brief still ran two read-only commands (owner run of 21 Nov 2026, `*triage-and-fix`)
+- **Encountered in:** owner run of 21 Nov 2026 (night), `*triage-and-fix`, builder clusters for points 4 and 5
+- **Workaround:** each builder's brief repeats "never run git or gh, not even to read"; it was not enough for two of four
+- **Suggested fix:** a per-run switch, written into `.tfcore/.session`, that makes block-git.sh refuse every git and gh command, read-only included

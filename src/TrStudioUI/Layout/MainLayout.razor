@@ -10,7 +10,7 @@
 @*
     Shared app shell (REQ-UI-005 / REQ-UI-080) for the one unified TrStudio app:
     collapsible sidebar (SidebarProvider/Sidebar/SidebarInset) + topbar with SidebarTrigger,
-    breadcrumb, API status pill, theme toggle and user chip. The active surface (creator vs
+    breadcrumb, theme toggle, role badge and the first-name user menu. The active surface (creator vs
     management) is chosen by the signed-in user's role via AppShellNavigation; a Creator reaching
     an /admin/* route is bounced in-app to <AccessDenied /> instead of the page (REQ-FN-072).
     Auth screens use EmptyLayout. LOGIN GATE (REQ-FN-016 / REQ-UI-080): every route rendered in
@@ -39,15 +39,32 @@
                 </BreadcrumbList>
             </Breadcrumb>
             <div class="shell-topbar-spacer"></div>
-            <ApiStatusIndicator />
             @* A page's own topbar context (e.g. Avatar Studio's "Project: …" badge) renders here. *@
             <SectionOutlet SectionName="topbar-context" />
             <ThemeToggle TestId="icon-btn-toggle-dark-mode" />
-            @* Identity chip doubles as the sign-out control: clears the session and returns to /login. *@
-            <button type="button" class="shell-userchip brand-gradient" data-testid="user-chip"
-                    title="@(objSignedIn ? "Sign out" : "Signed-in user")" @onclick="SignOutAsync">
-                @objUserInitial
-            </button>
+            @if (!string.IsNullOrEmpty(Shell.Current.AppBadge))
+            {
+                <Badge Variant="BadgeVariant.Outline" Class="text-xs" data-testid="@($"badge-{Shell.Current.AppBadge}")">@Shell.Current.AppBadge</Badge>
+            }
+            @* Identity chip: shows the first name and opens a small menu; nothing signs out on a single click. *@
+            <DropdownMenu>
+                <DropdownMenuTrigger AsChild="true">
+                    <Button Variant="ButtonVariant.Ghost" Class="shell-userchip brand-gradient" data-testid="user-chip"
+                            title="Your account menu" aria-label="Your account menu">
+                        @objUserName
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent Align="PopoverAlign.End">
+                    <DropdownMenuItem OnClick="GoToAccount" data-testid="menu-account">
+                        <LucideIcon Name="user" Size="16" />
+                        <span class="ml-2">Account</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem OnClick="SignOutAsync" data-testid="menu-sign-out">
+                        <LucideIcon Name="log-out" Size="16" />
+                        <span class="ml-2">Sign out</span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </header>
         <main class="shell-content" data-testid="content">
             @if (objAccessDenied)
@@ -81,7 +98,7 @@
         ["login", "register", "forgot-password", "setup-required", "dev/session", "dev/desktop"];
 
     private AppNavItem? objActiveItem;
-    private string objUserInitial = "TR";
+    private string objUserName = "Account";
     private bool objSignedIn;
     private bool objSessionResolved;
     private bool objAccessDenied;
@@ -115,7 +132,9 @@
             var vTrimmed = string.IsNullOrWhiteSpace(vState.Email)
                 ? vState.UserId.Trim()
                 : vState.Email.Trim();
-            objUserInitial = char.ToUpperInvariant(vTrimmed[0]).ToString();
+            var vAt = vTrimmed.IndexOf('@');
+            objUserName = vAt > 0 ? vTrimmed[..vAt] : vTrimmed;
+            await LoadFirstNameAsync();
         }
 
         // Force a role re-read when a session exists but a PRE-login render left the scoped shell
@@ -167,6 +186,27 @@
 
         vPath = vPath.Trim('/');
         return AnonymousRoutes.Contains(vPath, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Opens the Account page from the chip menu.</summary>
+    private void GoToAccount() => Navigation.NavigateTo("/account");
+
+    /// <summary>Replaces the email-derived name with the profile's first name when the app has one.</summary>
+    private async Task LoadFirstNameAsync()
+    {
+        try
+        {
+            var vProfile = await HttpClientFactory.CreateClient("TrStudioApi")
+                .GetFromJsonAsync<TrStudio.Models.Contracts.UserProfileResponse>(ApiRoutes.Auth + "/me");
+            if (!string.IsNullOrWhiteSpace(vProfile?.FirstName))
+            {
+                objUserName = vProfile.FirstName.Trim();
+            }
+        }
+        catch
+        {
+            // Keep the name taken from the sign-in email.
+        }
     }
 
     /// <summary>Clears the session and returns to the sign-in screen.</summary>

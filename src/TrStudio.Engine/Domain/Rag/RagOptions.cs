@@ -11,8 +11,8 @@ namespace TrStudio.Engine.Domain.Rag;
 /// </summary>
 public class RagOptions
 {
-    /// <summary>Whether to return a deterministic dev expansion when no LLM is configured (default true).</summary>
-    public bool SyntheticFallback { get; set; } = true;
+    /// <summary>Whether to return a deterministic dev expansion when no LLM is configured (default false: the shipped app never answers from a stand-in; only the test host and unit tests turn it on, REQ-UI-115).</summary>
+    public bool SyntheticFallback { get; set; }
 
     /// <summary>USD cost per 1,000 tokens used to price the synthetic-dev path's estimated usage (default $0.002).</summary>
     public decimal SyntheticCostPerKTokenUsd { get; set; } = 0.002m;

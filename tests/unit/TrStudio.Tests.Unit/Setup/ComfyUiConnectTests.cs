@@ -48,7 +48,7 @@ public class ComfyUiConnectTests
 
     private static (ComfyUiConnector Connector, ComfyUiOptions Options, IAppSettingStore Settings) Build(HttpMessageHandler aHandler)
     {
-        var vPath = Path.Combine(Path.GetTempPath(), "trstudio-unit-" + Guid.NewGuid().ToString("N"), "TrStudio.db");
+        var vPath = Path.Combine(TestTemp.Root, "trstudio-unit-" + Guid.NewGuid().ToString("N"), "TrStudio.db");
         SqliteDatabaseMigrator.MigrateDatabase(vPath);
         var vConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [LocalStoreOptions.DatabasePathKey] = vPath }).Build();
         var vSettings = new AppSettingStore(new DbConnectionFactory(vConfiguration));
@@ -177,7 +177,7 @@ public class LogRetentionTests
 {
     private static async Task<(LogRetentionService Service, IDbConnectionFactory Factory)> BuildAsync()
     {
-        var vPath = Path.Combine(Path.GetTempPath(), "trstudio-unit-" + Guid.NewGuid().ToString("N"), "TrStudio.db");
+        var vPath = Path.Combine(TestTemp.Root, "trstudio-unit-" + Guid.NewGuid().ToString("N"), "TrStudio.db");
         SqliteDatabaseMigrator.MigrateDatabase(vPath);
         var vConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [LocalStoreOptions.DatabasePathKey] = vPath }).Build();
         var vFactory = new DbConnectionFactory(vConfiguration);

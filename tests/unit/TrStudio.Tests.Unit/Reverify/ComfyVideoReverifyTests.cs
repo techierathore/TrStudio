@@ -372,10 +372,9 @@ public class ComfyVideoReverifyTests
     }
 
     // REQ-FN-052 ClipStartsAndEndsOnPinnedFrames is measured on a real Venice clip in
-    // tests/integration/…/Venice/VenicePhase1LiveTests.cs (paid; Category=Live). Its one run (18 Nov 2026)
-    // started exactly on the pinned start and ended near, not on, the pinned end; owner decision 20.
-    [Fact(DisplayName = "REQ-FN-052 ClipStartsAndEndsOnPinnedFrames", Skip = "Live run 18 Nov 2026 (Seedance 2.0 Mini, $0.18): starts on the pinned start (4/255), ends near the pinned end (50/255, pass mark 40). Waiting on owner decision 20.")]
-    public Task ClipStartsAndEndsOnPinnedFramesAsync() => Task.CompletedTask;
+    // tests/integration/…/Venice/VenicePhase1LiveTests.cs (paid; Category=Live), on the model owner decision 20
+    // chose (Venice:Models:EndFrame in the integration settings). The skipped stand-in that waited on that
+    // decision was removed on 21 Nov 2026: the decision is answered, so the live test is the row's measure.
 
     // ---------------------------------------------------------------- REQ-FN-053
 

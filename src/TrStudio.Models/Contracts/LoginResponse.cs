@@ -19,6 +19,10 @@ public class LoginResponse
     /// <summary>The application role resolved for this user.</summary>
     public UserRole Role { get; set; }
 
+    /// <summary>The user's first name as AppManager holds it; empty when AppManager has none (owner run of
+    /// 21 Nov 2026: the top bar shows the first name).</summary>
+    public string FirstName { get; set; } = string.Empty;
+
     /// <summary>The path the UI should land on after login (setup gate aware).</summary>
     public string DefaultLandingPath { get; set; } = "/";
 

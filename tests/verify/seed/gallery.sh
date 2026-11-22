@@ -8,6 +8,6 @@
 # narration first, and times the newest tiles around them so those studios still reopen their own.
 # Idempotent: running it again adds nothing new. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/gallery" -o /dev/null
 echo "seeded gallery on $BASE"

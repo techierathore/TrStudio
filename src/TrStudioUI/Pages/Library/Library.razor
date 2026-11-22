@@ -18,15 +18,15 @@
 
 <div class="library-page">
 <h1 class="page-title">Library</h1>
-<p class="page-sub">Reusable prompts, scripts and style/voice presets — save once from any studio, reuse everywhere. Private to your account.</p>
+<p class="page-sub">Prompts, scripts and style or voice presets you saved — save once in any studio, reuse in all. Private to you.</p>
 
 @if (objApiDown)
 {
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Your presets couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Your presets couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -152,7 +152,7 @@ else
         color: var(--foreground);
         padding: 8px 14px;
         cursor: pointer;
-        font-size: 13px;
+        font-size: 15px;
         font-family: inherit;
         white-space: nowrap;
         border-right: 1px solid var(--border);
@@ -171,7 +171,7 @@ else
     .library-page .lib-act {
         height: auto;
         padding: 5px 10px;
-        font-size: 12px;
+        font-size: 13px;
         line-height: 1.4;
         white-space: nowrap;
     }
@@ -197,7 +197,7 @@ else
         height: 36px;
         padding: 0 16px;
         border-radius: 8px;
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 500;
         text-decoration: none;
         background: var(--primary);
@@ -440,7 +440,7 @@ else
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — the preset wasn't saved.", "Preset");
+        ToastService.Error("Something went wrong — the preset wasn't saved.", "Preset");
     }
 
     /// <summary>Maps the short UI preset type onto the API's wire vocab (style→style-preset, voice→voice-preset).</summary>

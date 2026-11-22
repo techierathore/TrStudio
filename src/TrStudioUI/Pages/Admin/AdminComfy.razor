@@ -32,8 +32,7 @@
 <div style="margin-bottom:14px">
         <h1 class="page-title">ComfyUI Import &amp; Debug</h1>
         <p class="page-sub" style="margin-bottom:0">
-            Import an API-format workflow, map inputs to registry params, smoke-test, then save as a
-            registry model. The graph stays hidden from end users.
+            Bring in a ComfyUI workflow, match its inputs to TrStudio's controls, test it, then save it as a model people can pick. The workflow itself stays hidden from creators.
         </p>
 </div>
 
@@ -44,14 +43,14 @@
                 <h3 class="card-h3">Import workflow</h3>
 
                 <div class="comfy-drop">
-                    ⬆ Drag &amp; drop <b>workflow_api.json</b><br><span style="font-size:12px">or click to browse</span>
+                    ⬆ Drag &amp; drop <b>workflow_api.json</b><br><span style="font-size:13px">or click to browse</span>
                     <InputFile OnChange="OnFileChosenAsync" accept=".json,application/json" class="comfy-drop-input" aria-label="Workflow file" />
                 </div>
 
-                <div class="comfy-divider">— or paste JSON —</div>
+                <div class="comfy-divider">— or paste the workflow text —</div>
 
                 <Textarea @bind-Value="objWorkflowJson" Class="comfy-mono" Rows="8"
-                          Placeholder="Paste workflow_api.json…" data-testid="field-1" />
+                          Placeholder="Paste the workflow here…" data-testid="field-1" />
 
                 <Button Variant="ButtonVariant.Outline" OnClick="ParseWorkflow"
                         Class="w-full justify-center mt-2" data-testid="btn-parse-workflow">
@@ -85,7 +84,7 @@
         @* ---- CENTER: input -> registry param mapping ---- *@
         <Card Class="comfy-card" data-testid="card-input-registry-param-mapping">
             <div class="flex-between">
-                <h3 class="card-h3" style="margin:0">Input → registry param mapping</h3>
+                <h3 class="card-h3" style="margin:0">Match inputs to TrStudio's controls</h3>
                 <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-4-inputs">@objMapping.Count input@(objMapping.Count == 1 ? "" : "s")</Badge>
             </div>
 
@@ -258,7 +257,7 @@
                     </div>
                     @if (!IsKnownGood || objMissingDep is not null)
                     {
-                        <p class="muted-sm">Smoke-test must pass before saving — resolve any missing node first.</p>
+                        <p class="muted-sm">The test must pass before saving — fix any missing add-on first.</p>
                     }
                 </div>
             </Card>
@@ -490,7 +489,7 @@
 
         if (string.IsNullOrWhiteSpace(objWorkflowJson))
         {
-            objParseError = "Paste a workflow_api.json payload, or drop a file above.";
+            objParseError = "Paste a ComfyUI workflow, or drop a file above.";
             return;
         }
 
@@ -666,7 +665,7 @@
             var vOk = objStatuses.Count(aStat => aStat.State == "ok");
             objProgress = objNodes.Count == 0 ? 0 : Math.Round(100.0 * vOk / objNodes.Count);
             objRunCaption = aDebug.Degraded
-                ? $"Dry run: {objNodes.Count} nodes queued · {vMissing.Name} is not installed."
+                ? $"Practice run: {objNodes.Count} steps queued · {vMissing.Name} is not installed."
                 : aDebug.Message ?? $"Stopped at {vMissing.Name} — {vMissing.InstallHint}";
         }
         else
@@ -674,7 +673,7 @@
             objProgress = 100;
             objRunCaption = aDebug.Message ?? (aDebug.Degraded
                 ? "Graph validated — no live ComfyUI configured, so this is a dry-run of the exact submitted request."
-                : $"Completed {objNodes.Count} of {objNodes.Count} nodes · live WebSocket preview.");
+                : $"Finished {objNodes.Count} of {objNodes.Count} steps · live preview.");
         }
     }
 
@@ -722,7 +721,7 @@
 
         objInstalling = false;
         ToastService.Success(
-            string.IsNullOrWhiteSpace(vHint) ? "Custom node resolved." : $"Install on the ComfyUI host: {vHint}",
+            string.IsNullOrWhiteSpace(vHint) ? "Missing add-on fixed." : $"Install it in ComfyUI: {vHint}",
             "Dependency resolved");
         await RunAsync();
     }

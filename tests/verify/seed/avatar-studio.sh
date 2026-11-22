@@ -4,6 +4,6 @@
 # project Diwali Promo, $41.20 spent this month against a $50.00 monthly cap.
 # Idempotent: running it again adds nothing new. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/avatar-studio" -o /dev/null
 echo "seeded avatar-studio on $BASE"

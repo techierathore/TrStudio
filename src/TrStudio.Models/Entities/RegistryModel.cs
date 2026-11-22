@@ -86,4 +86,14 @@ public class RegistryModel
 
     /// <summary>The most input pictures the model accepts in one call, when the provider states a limit.</summary>
     public int? MaxInputImages { get; set; }
+
+    /// <summary>
+    /// Filled by the engine on listings (never stored): true when the row's provider is connected
+    /// (key saved and switched on for key providers; installed for local rows). One definition in
+    /// <c>ProviderConnectionSnapshot</c>.
+    /// </summary>
+    public bool IsConnected { get; set; } = true;
+
+    /// <summary>Filled by the engine on listings (never stored): why the row cannot be used, or null when it can.</summary>
+    public string? NotConnectedReason { get; set; }
 }

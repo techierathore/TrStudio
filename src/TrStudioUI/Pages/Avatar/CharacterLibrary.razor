@@ -25,11 +25,10 @@
     </SectionContent>
 }
 
-<div class="chars-page">
 <div class="flex-between" style="align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px">
     <div>
         <h1 class="page-title">Character Library</h1>
-        <p class="page-sub" style="margin-bottom:0">Reusable, identity-locked characters (reference set + seed / embedding).</p>
+        <p class="page-sub" style="margin-bottom:0">Characters whose face stays the same every time you use them in an image or video.</p>
     </div>
     <div class="flex-row" style="gap:10px;align-items:center">
         <div class="char-search">
@@ -48,8 +47,8 @@
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Your characters couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Your characters couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -74,7 +73,7 @@ else if (FilteredCharacters.Count == 0)
         <div style="font-weight:600">
             @(string.IsNullOrWhiteSpace(objSearch) ? "No characters yet" : $"No characters match “{objSearch}”")
         </div>
-        <div class="muted-sm" style="margin:4px 0 12px">Create an identity-locked character to reuse across every studio.</div>
+        <div class="muted-sm" style="margin:4px 0 12px">Create a character with a locked face to reuse in every studio.</div>
         <Button OnClick="OpenCreate" data-testid="btn-create-a-character">
             <LucideIcon Name="plus" Size="14" />
             <span>Create a character</span>
@@ -93,7 +92,14 @@ else
             vBadgeNames[vRealism] = vBadgeNames.GetValueOrDefault(vRealism) + 1;
             var vBadgeId = vBadgeNames[vRealism] == 1 ? $"badge-{vRealism}" : $"badge-{vRealism}-{vBadgeNames[vRealism]}";
             <Card @key="vChar.Id" Class="char-card" data-testid="@($"card-{vPosition}")" @onclick="@(() => OpenBibleAsync(vChar))">
-                <div class="char-face @vChar.FaceClass">@vChar.Initial</div>
+                @if (vChar.PictureAssetId is { } vPicture)
+                {
+                    <div class="char-face char-face-photo" data-testid="char-picture"><AssetMedia AssetId="vPicture" Kind="image" Alt="@vChar.Name" Class="char-photo" /></div>
+                }
+                else
+                {
+                    <div class="char-face @vChar.FaceClass">@vChar.Initial</div>
+                }
                 <div style="margin-top:10px;font-weight:600">@vChar.Name</div>
                 <div class="muted-sm">seed @vChar.Seed · @vChar.RefCount refs@(vChar.HasLora ? " · LoRA" : "")</div>
                 <div style="margin-top:6px">
@@ -111,7 +117,6 @@ else
     </div>
 }
 
-</div>
 
 @*
     Mobile reflow (REQ-UI-011). At 390px the header's search box + "New Character" button group and the
@@ -121,7 +126,7 @@ else
     unchanged — every rule is min-width:0 (desktop-safe) or inside the ≤430px block.
 *@
 <style>
-    .chars-page > * {
+    .shell-content > * {
         min-width: 0;
     }
 
@@ -146,15 +151,15 @@ else
     }
 
     @@media (max-width: 430px) {
-        .chars-page .char-grid {
+        .shell-content .char-grid {
             grid-template-columns: 1fr;
         }
 
-        .chars-page .flex-between > .flex-row {
+        .shell-content .flex-between > .flex-row {
             flex-wrap: wrap;
         }
 
-        .chars-page .char-search {
+        .shell-content .char-search {
             width: 100%;
         }
     }
@@ -168,7 +173,7 @@ else
                 <DialogTitle>New Character</DialogTitle>
                 <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" aria-label="Close" OnClick="@(() => objCreateOpen = false)" data-testid="btn-action">✕</Button>
             </div>
-            <DialogDescription>Generate a face from a prompt, then lock its identity (seed + reference set).</DialogDescription>
+            <DialogDescription>Make a face from a description, then lock it so it looks the same every time.</DialogDescription>
         </DialogHeader>
 
         <div style="padding:8px 0">
@@ -216,7 +221,7 @@ else
 
 @* ---- Character-bible sheet (TechieRag persona notes, per character) ---- *@
 <Sheet @bind-Open="objBibleOpen">
-    <SheetContent ShowClose="false">
+    <SheetContent ShowClose="false" Class="sheet-scroll">
         <SheetHeader>
             <div class="char-dlg-head">
                 <SheetTitle>Character Bible</SheetTitle>
@@ -353,6 +358,8 @@ else
             Photoreal = aChar.Realism == CharacterRealism.Photoreal,
             HasLora = !string.IsNullOrWhiteSpace(aChar.LoraRef),
             FaceClass = vFaces[aIndex % vFaces.Length],
+            // A reference that is a saved picture's id draws as the card's picture (REQ-UI-123); a path or no reference leaves the initials.
+            PictureAssetId = aChar.ReferenceAssets.Select(aRef => Guid.TryParse(aRef, out var vId) ? (Guid?)vId : null).FirstOrDefault(aId => aId is not null),
         };
     }
 
@@ -451,7 +458,7 @@ else
                 {
                     objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
                     objCreateOpen = false;
-                    ToastService.Success($"Character created — identity locked at seed {vCreated.Seed}.", "Character");
+                    ToastService.Success($"Character created — its face is now locked.", "Character");
                     return;
                 }
             }
@@ -461,7 +468,7 @@ else
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error("Couldn't reach the API — the character wasn't created.", "Character");
+        ToastService.Error("Something went wrong — the character wasn't created.", "Character");
     }
 
     /// <summary>Derives a short display name from the opening words of the prompt.</summary>
@@ -492,5 +499,6 @@ else
         public bool Photoreal { get; set; }
         public bool HasLora { get; set; }
         public string FaceClass { get; set; } = "char-face-a";
+        public Guid? PictureAssetId { get; set; }
     }
 }

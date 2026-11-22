@@ -8,13 +8,15 @@ namespace TrStudio;
 /// Hosts the BlazorWebView that renders the shared TrStudioUI shell, with OS zoom (REQ-FN-072 UAT;
 /// coding-standards-dotnet.md §9b): Cmd/Ctrl+= in, Cmd/Ctrl+- out, Cmd/Ctrl+0 actual size, 50% to 300%,
 /// the level kept across restarts. On a Mac, before anyone has zoomed, the app opens at a level sized to
-/// the screen (about 160% on a 4K panel driven at native resolution), which the owner chose after UAT.
+/// the screen: 150% on a 4K panel driven at native resolution, 100% on a laptop's own screen. Owner run of
+/// 21 Nov 2026: with text now growing with the zoom (base.css text-size-adjust), body text (15 px) draws
+/// about 22 points tall on the 4K panel, the size macOS's own "looks like 2560" setting gives it.
 /// </summary>
 public partial class MainPage : ContentPage
 {
-	/// <summary>The logical point width that opens at 100%. A 4K panel at native resolution (~3840 points)
-	/// opens at ~1.6x; a 1080p or HiDPI display (~1920 points) at 1.0.</summary>
-	private const double ReferenceWidthPoints = 2400.0;
+	/// <summary>The logical point width that opens at 100%. A 4K panel at native resolution (3840 points)
+	/// opens at 1.5; a laptop's own screen (1512 or 1728 points), a 1440p or a HiDPI display at 1.0.</summary>
+	private const double ReferenceWidthPoints = 2560.0;
 
 	/// <summary>Initialises the page and hands the web view to <see cref="BlazorZoom"/>.</summary>
 	public MainPage()

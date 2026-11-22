@@ -6,6 +6,6 @@
 # registry model is created and no ComfyUI connection is faked. Idempotent. Reads only TF_BASE
 # (default http://localhost:5099).
 set -euo pipefail
-BASE="${TF_BASE:-http://localhost:5099}"
+BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/admin-comfy" -o /dev/null
 echo "seeded admin-comfy on $BASE"

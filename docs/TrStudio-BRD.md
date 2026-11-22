@@ -569,12 +569,12 @@ The SaaS-ready abstraction. `TrStudioApi` is designed to also serve as an extern
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-20.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-Checklist.md`.
+**Snapshot as of 2026-11-22.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
-| UI / Pages | 25 | 24 | 1 | Partial |
-| Functional requirements | 56 | 49 | 7 | Partial |
+| UI / Pages | 25 | 25 | 0 | Done |
+| Functional requirements | 56 | 52 | 4 | Partial |
 | RAG / AI requirements (→ /techierag) | 3 | 3 | 0 | Done |
 | Non-functional | 9 | 9 | 0 | Done |
 

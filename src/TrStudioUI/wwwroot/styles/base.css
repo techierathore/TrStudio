@@ -2,6 +2,35 @@
    Brand-gradient utility, brand Button/nav overrides and app-shell chrome that the
    prebuilt trblazeui.css does not ship. Tokens live in styles/theme.css (same RCL). */
 
+/* Mac app zoom (REQ-FN-104, owner run 21 Nov 2026): the Mac app's WebKit is the iPad-family engine. There,
+   any text-size-adjust other than none (TrBlazeUI's base style sets 100%) divides every font size by the
+   CSS zoom BlazorZoom puts on the page, so Cmd+= grew boxes and left text the same size (a 14 px label
+   computed 8.75 px at zoom 1.6). none lets text scale with the zoom like everything else. Desktop
+   browsers ignore it. Proven with a Mac Catalyst WKWebView probe; guarded by tests/verify/mac-text-zoom.mjs. */
+html {
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+
+/* Type floor (owner run 21 Nov 2026, point 1.1): at actual size no text is under 13 px and body text is
+   15 px or more. TrBlazeUI's text-xs (12 px) and text-sm (14 px) are raised here; the px sizes in this file
+   and in docs/mockups were raised by tools/type-scale/remap-font-sizes.py with the same rule. */
+:root {
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 16px;
+}
+
+/* TrBlazeUI's components carry three fixed sizes of their own under the floor. */
+.text-\[10px\],
+.text-\[0\.8rem\] {
+  font-size: 13px;
+}
+
+.text-\[14px\] {
+  font-size: 15px;
+}
+
 html,
 body {
   height: 100%;
@@ -15,7 +44,7 @@ body {
   background: var(--wash), var(--background);
   color: var(--foreground);
   font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -112,17 +141,28 @@ a.bg-primary:hover {
     display: none;
   }
 
+  /* Wider than one row: the bar wraps onto a second row rather than shrinking a control (nothing is clipped). */
+  .shell-topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 56px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
   .shell-topbar > * {
     min-width: 0;
+  }
+
+  .shell-topbar > [data-testid^="badge-"]:not(.topbar-project) {
+    white-space: nowrap;
+    flex: none;
   }
 
   .shell-topbar .topbar-project {
     max-width: none;
   }
 
-  .shell-topbar .api-status {
-    min-width: 0;
-  }
 }
 
 .shell-topbar-spacer {
@@ -153,19 +193,20 @@ a.bg-primary:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   flex: none;
 }
 
 .shell-userchip {
-  width: 32px;
+  min-width: 32px;
   height: 32px;
+  padding: 0 14px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   flex: none;
 }
@@ -254,15 +295,27 @@ h1:focus {
    Apply on <Badge Variant="BadgeVariant.Outline" Class="badge-ok"> etc. base.css loads
    after trblazeui.css, so these single-class rules win over the outline defaults. */
 .badge-ok {
-  background: color-mix(in oklch, var(--alert-success) 16%, transparent);
-  color: var(--alert-success-ink);
-  border-color: color-mix(in oklch, var(--alert-success) 42%, transparent);
+  background: #f0fdf4;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+.dark .badge-ok {
+  background: #0a2e1a;
+  color: #86efac;
+  border-color: #1d6a3c;
 }
 
 .badge-warn {
-  background: color-mix(in oklch, var(--alert-warning) 16%, transparent);
-  color: var(--alert-warning-ink);
-  border-color: color-mix(in oklch, var(--alert-warning) 42%, transparent);
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.dark .badge-warn {
+  background: #33210a;
+  color: #fcd34d;
+  border-color: #92400e;
 }
 
 .badge-brand {
@@ -350,7 +403,7 @@ h1:focus {
 
 .auth-brand-tag {
   color: var(--muted-foreground);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .auth-field {
@@ -370,11 +423,11 @@ h1:focus {
   align-items: center;
   gap: 8px;
   margin: 2px 0 14px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .auth-link {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--brand-ink);
   text-decoration: none;
   font-weight: 550;
@@ -385,7 +438,7 @@ h1:focus {
 }
 
 .auth-hint {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-top: 4px;
 }
@@ -400,7 +453,7 @@ h1:focus {
   align-items: center;
   gap: 10px;
   color: var(--muted-foreground);
-  font-size: 11.5px;
+  font-size: 13px;
   margin: 16px 0 0;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -417,14 +470,14 @@ h1:focus {
 .auth-note {
   text-align: center;
   color: var(--muted-foreground);
-  font-size: 12.5px;
+  font-size: 13px;
   margin-top: 14px;
   line-height: 1.5;
 }
 
 .auth-switch {
   text-align: center;
-  font-size: 13px;
+  font-size: 15px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
@@ -485,7 +538,7 @@ h1:focus {
 
 .gate-copy {
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
   margin: 0 0 18px;
 }
@@ -505,7 +558,7 @@ h1:focus {
 }
 
 .gate-cap {
-  font-size: 11px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: var(--muted-foreground);
@@ -519,7 +572,7 @@ h1:focus {
   align-items: flex-start;
   padding: 5px 0;
   color: var(--muted-foreground);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -533,7 +586,7 @@ h1:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 650;
   flex: none;
   margin-top: 1px;
@@ -554,7 +607,7 @@ h1:focus {
 }
 
 .kpi-lbl {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 
@@ -579,7 +632,7 @@ h1:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   background: var(--muted);
   color: var(--muted-foreground);
@@ -605,7 +658,7 @@ h1:focus {
 
 .setup-step-title {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 15px;
 }
 
 /* ---- Admin: Registry & providers (REQ-UI-071) ---- */
@@ -621,6 +674,23 @@ h1:focus {
 .registry-layout > *,
 .kpi-grid > * {
   min-width: 0;
+}
+
+/* On a phone the filter row and each provider-key row wrap their pieces onto another line;
+   no word breaks and nothing is cut off. */
+.registry-filter {
+  flex-wrap: wrap;
+}
+
+.registry-filter > label,
+.registry-filter > span {
+  white-space: nowrap;
+}
+
+.registry-page .flex-between,
+.registry-page .flex-row {
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 
 .table-scroll {
@@ -641,7 +711,7 @@ h1:focus {
 
 .params-grid .hd {
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -662,7 +732,7 @@ h1:focus {
 
 .field-err {
   color: var(--destructive);
-  font-size: 11.5px;
+  font-size: 13px;
   margin-top: 6px;
 }
 
@@ -670,12 +740,12 @@ h1:focus {
 .registry-table th,
 .registry-table td {
   padding: 9px 10px;
-  font-size: 13px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
 .registry-table th {
-  font-size: 11.5px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -756,7 +826,7 @@ h1:focus {
   max-width: 220px;
   height: auto;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .registry-add {
@@ -805,18 +875,18 @@ h1:focus {
 /* ---- Shared small helpers ---- */
 .muted-sm {
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .card-h3 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 625;
 }
 
 .seg-hint {
   color: var(--muted-foreground);
-  font-size: 11.5px;
+  font-size: 13px;
   margin-top: 6px;
 }
 
@@ -851,14 +921,14 @@ h1:focus {
 }
 
 .param-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   margin: 0;
 }
 
 .param-val {
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .canvas-stage {
@@ -876,7 +946,7 @@ h1:focus {
 
 .canvas-stage-caption {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 15px;
   opacity: 0.9;
   max-width: 240px;
 }
@@ -927,7 +997,7 @@ h1:focus {
   justify-content: center;
   gap: 6px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
   padding: 8px;
 }
@@ -988,7 +1058,7 @@ h1:focus {
   align-items: center;
   justify-content: center;
   position: relative;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 550;
   cursor: pointer;
 }
@@ -999,7 +1069,7 @@ h1:focus {
 }
 
 .asset-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   margin-bottom: 5px;
   white-space: nowrap;
@@ -1026,7 +1096,7 @@ h1:focus {
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1041,7 +1111,7 @@ h1:focus {
   right: 8px;
   border-radius: 999px;
   padding: 2px 8px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.3px;
   background: var(--card);
@@ -1105,7 +1175,7 @@ h1:focus {
   right: 8px;
   border-radius: 6px;
   padding: 1px 7px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   background: var(--foreground);
   color: var(--background);
@@ -1138,7 +1208,7 @@ h1:focus {
 
 .asset-acts > * {
   padding: 4px 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   white-space: nowrap;
   height: auto;
 }
@@ -1179,7 +1249,7 @@ h1:focus {
 }
 
 .gallery-clear {
-  font-size: 12px;
+  font-size: 13px;
   background: none;
   border: none;
   padding: 0;
@@ -1237,12 +1307,12 @@ h1:focus {
 
 .projcard-name {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 15px;
   margin-bottom: 2px;
 }
 
 .projcard-meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 
@@ -1252,7 +1322,7 @@ h1:focus {
   color: var(--muted-foreground);
   padding: 20px 14px;
   box-shadow: none;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -1287,14 +1357,14 @@ h1:focus {
 }
 
 .projlayout .projpanel .image-seg > button {
-  font-size: 13px;
+  font-size: 15px;
 }
 
 /* Projects generation history: the mockup's compact table (13px, 9px 10px cells, selected row tint). */
 .histtable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .histtable th,
@@ -1308,7 +1378,7 @@ h1:focus {
 .histtable th {
   color: var(--muted-foreground);
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: .4px;
 }
@@ -1327,7 +1397,7 @@ h1:focus {
 
 .histtable button {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 7px;
   height: auto;
 }
@@ -1346,7 +1416,7 @@ h1:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 650;
   flex: none;
 }
@@ -1362,7 +1432,7 @@ h1:focus {
   justify-content: space-between;
   gap: 10px;
   padding: 5px 0;
-  font-size: 13px;
+  font-size: 15px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1385,7 +1455,7 @@ h1:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   margin-bottom: 10px;
 }
@@ -1457,7 +1527,7 @@ h1:focus {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 0;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .kv-row .kv-lbl {
@@ -1529,7 +1599,7 @@ h1:focus {
 .ops-page .ops-reproduce {
   height: auto;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
   white-space: nowrap;
   flex: none;
@@ -1546,7 +1616,7 @@ h1:focus {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 13px;
   flex: none;
   border: 1px solid var(--brand-bd);
 }
@@ -1615,7 +1685,7 @@ h1:focus {
   border-right: 1px solid var(--border);
   box-shadow: none;
   background: transparent;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
 }
 
@@ -1633,14 +1703,14 @@ h1:focus {
 .models-page .models-install {
   height: auto;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
 }
 
 .models-page .models-qbtn {
   height: auto;
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -1660,12 +1730,12 @@ h1:focus {
 .models-table th,
 .models-table td {
   padding: 9px 10px;
-  font-size: 13px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
 .models-table th {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .models-table td:nth-child(-n+3) {
@@ -1732,7 +1802,7 @@ h1:focus {
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   flex: none;
 }
@@ -1773,7 +1843,7 @@ h1:focus {
   align-items: center;
   gap: 8px;
   margin: 12px 0 2px;
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
 }
 
@@ -1820,7 +1890,7 @@ h1:focus {
   border: 1px solid var(--border);
   border-radius: 9px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .voiceitem:hover {
@@ -1850,7 +1920,7 @@ h1:focus {
 }
 
 .voiceitem .muted-sm {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 @media (max-width: 1100px) {
@@ -1904,7 +1974,7 @@ h1:focus {
 
 .policy-nsfw-title {
   font-weight: 650;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .policy-badges {
@@ -1961,12 +2031,12 @@ h1:focus {
 
 .policy-floor-t {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .policy-floor-d {
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* A floor's locked-ON toggle (drawn, never interactive — floors have no client-writable state). */
@@ -2077,7 +2147,7 @@ h1:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   flex: none;
   border: 1px solid var(--brand-bd);
@@ -2134,14 +2204,14 @@ h1:focus {
   right: 8px;
   border-radius: 6px;
   padding: 1px 7px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   background: var(--foreground);
   color: var(--background);
 }
 
 .cmp-pane-title {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 625;
   margin-bottom: 6px;
 }
@@ -2165,7 +2235,7 @@ h1:focus {
 }
 
 .cmp-diffmark {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.4px;
   color: var(--brand-ink);
@@ -2213,7 +2283,7 @@ h1:focus {
 .cmp-acts .cmp-act.cmp-act {
   height: auto;
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
 }
 
@@ -2231,7 +2301,7 @@ h1:focus {
   color: var(--foreground);
   padding: 8px 14px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
   font-family: inherit;
   border-right: 1px solid var(--border);
 }
@@ -2282,7 +2352,7 @@ h1:focus {
 }
 
 .lib-preset-t {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 625;
   flex: 1;
   white-space: nowrap;
@@ -2291,7 +2361,7 @@ h1:focus {
 }
 
 .lib-typetag {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
   border-radius: 6px;
@@ -2324,7 +2394,7 @@ h1:focus {
 }
 
 .lib-snippet {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.5;
   display: -webkit-box;
@@ -2353,7 +2423,7 @@ h1:focus {
 }
 
 .lib-usecount {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin-left: auto;
 }
@@ -2542,7 +2612,7 @@ h1:focus {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 
@@ -2657,7 +2727,7 @@ h1:focus {
   background: transparent;
   color: var(--foreground);
   padding: 7px 14px;
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
   font-family: inherit;
 }
@@ -2711,6 +2781,18 @@ h1:focus {
   padding: 16px;
 }
 
+/* The Model list names a model with where it runs ("<name> — Cloud · Venice"); the left column is wide enough
+   for that to show whole in the closed select. */
+.image-studio {
+  grid-template-columns: 350px 1fr 300px;
+}
+
+@media (max-width: 1100px) {
+  .image-studio {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Image Studio parameter sliders draw the mockup's 6px rounded track on the slider itself */
 .image-studio .param-field > [role="slider"],
 .voice-studio .param-field > [role="slider"] {
@@ -2733,7 +2815,7 @@ h1:focus {
   border-radius: 9px;
   overflow: hidden;
   background: var(--card);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .image-seg > button {
@@ -2753,7 +2835,7 @@ h1:focus {
 
 .image-seg.image-tools > button {
   padding: 7px 11px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .image-seg > button:last-child {
@@ -2796,7 +2878,7 @@ h1:focus {
   justify-content: space-between;
   gap: 8px;
   padding: 4px 0;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .cost-total {
@@ -2886,7 +2968,7 @@ h1:focus {
   padding: 8px 12px;
   cursor: pointer;
   flex: 1;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .char-realism.is-sel {
@@ -2930,19 +3012,19 @@ h1:focus {
 
 .comfy-divider {
   text-align: center;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--muted-foreground);
   margin: 8px 0;
 }
 
 .comfy-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .comfy-node-sub {
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .comfy-code {
@@ -2952,7 +3034,7 @@ h1:focus {
   border-radius: 8px;
   padding: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.5;
   overflow: auto;
   max-height: 240px;
@@ -2967,7 +3049,7 @@ h1:focus {
   align-items: center;
   justify-content: center;
   color: #c4b5fd;
-  font-size: 12px;
+  font-size: 13px;
   margin: 10px 0;
 }
 
@@ -2977,7 +3059,7 @@ h1:focus {
   gap: 8px;
   padding: 7px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .comfy-nstat:last-child {
@@ -2987,13 +3069,13 @@ h1:focus {
 .comfy-nstat-detail {
   margin-left: auto;
   color: var(--muted-foreground);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .comfy-nstat-err {
   margin-left: auto;
   color: var(--destructive);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .comfy-ic {
@@ -3004,7 +3086,7 @@ h1:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3031,13 +3113,13 @@ h1:focus {
 .comfy-map-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .comfy-map-table th {
   color: var(--muted-foreground);
   font-weight: 600;
-  font-size: 11px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   text-align: left;
@@ -3072,7 +3154,7 @@ h1:focus {
   color: var(--muted-foreground);
   background: var(--muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
 }
 .comfy-drop:hover {
   border-color: var(--primary);
@@ -3108,7 +3190,7 @@ h1:focus {
 .comfy-map-table select {
   height: auto;
   padding: 5px 6px;
-  font-size: 12px;
+  font-size: 13px;
   width: 58px;
   min-width: 0;
 }
@@ -3151,7 +3233,7 @@ h1:focus {
   justify-content: center;
   gap: 8px;
   color: #c4b5fd;
-  font-size: 13px;
+  font-size: 15px;
   text-align: center;
   padding: 12px;
   position: relative;
@@ -3169,7 +3251,7 @@ h1:focus {
   justify-content: center;
   gap: 6px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
   padding: 12px;
 }
@@ -3182,8 +3264,24 @@ h1:focus {
 
 .vid-track {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 6px;
+}
+
+/* A clip keeps its name whole: when many clips will not fit on one row at this width, the track wraps. */
+.vid-track > .vid-clip:not(.vid-clip-audio) {
+  min-width: max-content;
+  white-space: nowrap;
+}
+
+/* Join clips end to end: the pick list is drawn as the mockup's boxed list (a solid rule round it). */
+.join-clip-list {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  margin-bottom: 8px;
+  background: var(--card);
 }
 
 .vid-clip {
@@ -3193,7 +3291,7 @@ h1:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted-foreground);
   text-align: center;
   padding: 0 6px;
@@ -3260,7 +3358,7 @@ h1:focus {
 }
 
 .vid-tierseg small {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--muted-foreground);
   font-weight: 400;
 }
@@ -3398,7 +3496,7 @@ h1:focus {
 .hw-redetect {
   height: auto;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.25;
 }
 
@@ -3417,7 +3515,7 @@ h1:focus {
 .image-seg.auth-seg {
   display: flex;
   width: 100%;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .image-seg.auth-seg > button {
@@ -3546,7 +3644,7 @@ aside > .shell-sidefoot {
 .assist {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--brand-ink);
   background: var(--brand-soft);
   border: 1px solid var(--brand-bd);
@@ -3590,7 +3688,7 @@ aside > .shell-sidefoot {
   border-style: solid;
   border-radius: 8px;
   background: var(--background);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   flex-direction: row;
 }
@@ -3636,9 +3734,46 @@ aside > .shell-sidefoot {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 .retention-days-input {
     width: 80px;
+}
+
+/* Real results (REQ-UI-120/121): the saved picture or poster frame fills a tile; a gradient shows only when the file is missing. */
+.asset-media { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #0b0b14; }
+.asset-img { display: block; width: 100%; height: 100%; object-fit: cover; background: #0b0b14; }
+.asset-media .asset-img { object-fit: contain; }
+.asset-play-btn { border: 0; cursor: pointer; }
+.asset-noposter { position: absolute; left: 8px; bottom: 8px; color: #c4b5fd; font-size: 13px; }
+.asset-audio { width: 100%; padding: 10px; display: flex; align-items: center; justify-content: center; }
+.asset-audio audio { width: 100%; max-width: 100%; }
+.asset-missing { width: 100%; height: 100%; min-height: 64px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 13px; font-weight: 550; background: linear-gradient(160deg, #16162a, #4c1d95); color: #c4b5fd; }
+.miniart-img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; display: block; }
+.miniart-wrap { width: 34px; height: 34px; border-radius: 8px; overflow: hidden; flex: none; display: block; }
+.miniart-wrap .asset-img, .miniart-wrap .asset-missing { width: 34px; height: 34px; min-height: 0; padding: 0; font-size: 13px; border-radius: 8px; }
+.asset-detail-media { width: 100%; border-radius: 10px; overflow: hidden; margin-bottom: 12px; background: #0b0b14; }
+.asset-detail-media .asset-media { aspect-ratio: 16 / 9; }
+.asset-detail-media .asset-img { object-fit: contain; max-height: 320px; }
+.asset-fill { position: absolute; inset: 0; overflow: hidden; }
+.asset-fill > .asset-media, .asset-fill > .asset-missing { width: 100%; height: 100%; }
+.asset-fill .asset-media .asset-img { object-fit: cover; }
+.asset-thumb > .asset-play, .asset-thumb > .asset-dur { pointer-events: none; z-index: 1; }
+.asset-thumb > .selbox, .asset-thumb > .typechip { z-index: 2; }
+.asset-media .asset-play-btn { position: absolute; inset: 0; margin: auto; }
+.cmp-thumb > .cmp-durchip { z-index: 1; pointer-events: none; }
+.cmp-thumb .asset-fill { border-radius: 10px; }
+.vid-stage > .asset-fill { z-index: 0; }
+.vid-stage .vid-stage-caption { position: absolute; left: 10px; bottom: 8px; z-index: 1; font-size: 13px; background: rgba(0,0,0,.55); color: #fff; padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+.vid-stage .asset-media .asset-img { object-fit: contain; }
+.asset-loading { background: var(--muted, #e5e7eb); }
+.char-face-photo { padding: 0; overflow: hidden; background: #0b0b14; }
+.char-face-photo .asset-img { width: 100%; height: 100%; object-fit: cover; }
+
+/* A sheet scrolls its own content (owner run of 21 Nov 2026): with the 15 px body text the Add model sheet
+   grew past a 720 px window and its Save button sat below the window, out of reach. */
+.sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }

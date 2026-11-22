@@ -28,7 +28,7 @@ public class PromptChatServiceTests
 
     private PromptChatService CreateService(RagOptions? aOptions = null)
         => new(objRegistry, objKeyStore, objTokenTracker, objHttpClientFactory,
-            aOptions ?? new RagOptions(), NullLogger<PromptChatService>.Instance);
+            aOptions ?? new RagOptions { SyntheticFallback = true }, NullLogger<PromptChatService>.Instance);
 
     private static RegistryModel TextChatModel(bool aVision = false, bool aEnabled = true, string? aEndpoint = null, string? aKeyModel = "gpt-4o")
         => new()

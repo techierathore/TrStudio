@@ -24,7 +24,7 @@
     <div>
         <h1 class="page-title">RunPod &amp; Ops</h1>
         <p class="page-sub" style="margin-bottom:0">
-            Spend guardrails across RunPod and closed APIs, worker health, and the generation log.
+            Your spending limits across your cloud GPU and paid online services, how the GPU is doing, and a log of every generation.
             The monthly cap spans all providers.
         </p>
     </div>
@@ -34,8 +34,8 @@
         <div data-testid="api-down-alert">
             <Alert Variant="AlertVariant.Warning" AccentBorder="true">
                 <LucideIcon Name="circle-alert" Size="16" />
-                <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-                <AlertDescription>Spend, worker health and the generation log couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+                <AlertTitle>Couldn't load your data</AlertTitle>
+                <AlertDescription>Spend, worker health and the generation log couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
             </Alert>
         </div>
     }
@@ -124,21 +124,21 @@
                     <div class="flex-between">
                         <h3 class="card-h3" style="margin:0">RunPod control</h3>
                         <Badge Variant="BadgeVariant.Outline" Class="@objRunPod.StateTone" data-testid="badge-status">
-                            <span class="dot @objRunPod.StateDot"></span> @objRunPod.WorkerState
+                            <span class="dot @objRunPod.StateDot"></span> @objRunPod.StateLabel
                         </Badge>
                     </div>
 
                     <div class="flex-row" style="margin:14px 0 6px;align-items:flex-start">
                         <div class="flex-col grow" style="gap:2px">
-                            <span style="font-weight:600;font-size:13px">Auto idle-stop</span>
-                            <span class="kpi-lbl">Scale endpoint to zero after 60s idle</span>
+                            <span style="font-weight:600;font-size:15px">Auto idle-stop</span>
+                            <span class="kpi-lbl">Switch the cloud GPU off after 60s idle</span>
                         </div>
                         <Switch Checked="objRunPod.AutoIdleStop" CheckedChanged="SetAutoIdleStopAsync" AriaLabel="Auto idle-stop" data-testid="switch" />
                     </div>
                     <Separator />
                     <div class="flex-row" style="margin-top:12px;align-items:flex-start">
                         <div class="flex-col grow" style="gap:2px">
-                            <span style="font-weight:600;font-size:13px">Endpoint state</span>
+                            <span style="font-weight:600;font-size:15px">Endpoint state</span>
                             <span class="kpi-lbl">@objRunPod.EndpointName · serverless</span>
                         </div>
                         <Button OnClick="StartEndpointAsync" data-testid="btn-start-endpoint">Start endpoint</Button>
@@ -463,7 +463,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error($"Couldn't reach the API — \"{aRow.Model}\" wasn't re-queued.", "Generation log");
+        ToastService.Error($"Something went wrong — \"{aRow.Model}\" wasn't re-queued.", "Generation log");
     }
 
     /// <summary>Saves the auto idle-stop toggle; on failure the switch returns to its saved value.</summary>
@@ -493,12 +493,12 @@
         }
 
         objRunPod.AutoIdleStop = vPrevious;
-        ToastService.Error("Couldn't reach the API — auto idle-stop wasn't changed.", "RunPod");
+        ToastService.Error("Something went wrong — auto idle-stop wasn't changed.", "RunPod");
     }
 
-    private Task StartEndpointAsync() => ControlRunPodAsync("start", "Endpoint start requested.");
+    private Task StartEndpointAsync() => ControlRunPodAsync("start", "Cloud GPU start requested.");
 
-    private Task StopEndpointAsync() => ControlRunPodAsync("stop", "Endpoint stop requested.");
+    private Task StopEndpointAsync() => ControlRunPodAsync("stop", "Cloud GPU stop requested.");
 
     private async Task ControlRunPodAsync(string aAction, string aFallbackMessage)
     {
@@ -517,7 +517,7 @@
             // Fall through to the honest failure toast.
         }
 
-        ToastService.Error($"Couldn't reach the API — the {aAction} request wasn't sent.", "RunPod");
+        ToastService.Error($"Something went wrong — the {aAction} request wasn't sent.", "RunPod");
     }
 
     private static (string, string) OutcomeTone(string aOutcome) => aOutcome.ToLowerInvariant() switch
@@ -586,11 +586,17 @@
         /// <summary>Whether RunPod's health check failed for the configured endpoint.</summary>
         public bool Unreachable { get; set; }
 
-        /// <summary>Badge tone reflecting whether the endpoint is warm, cold or scaled to zero.</summary>
-        public string StateTone => ColdStart || Unreachable ? "badge-warn" : "badge-ok";
+        /// <summary>
+        /// Badge tone: a warm endpoint and one resting scaled to zero (the normal state with auto idle-stop, which is
+        /// what stops the spend) are fine; only an endpoint that does not answer is a warning (docs/mockups/admin-ops.html).
+        /// </summary>
+        public string StateTone => Unreachable ? "badge-warn" : "badge-ok";
 
         /// <summary>Status-dot tone paired with <see cref="StateTone"/>.</summary>
-        public string StateDot => ColdStart || Unreachable ? "warn" : "ok";
+        public string StateDot => Unreachable ? "warn" : "ok";
+
+        /// <summary>The state in the owner's words: a cold endpoint is "scaled to zero".</summary>
+        public string StateLabel => !Unreachable && ColdStart ? "scaled to zero" : WorkerState;
     }
 
     private sealed record LogRow(

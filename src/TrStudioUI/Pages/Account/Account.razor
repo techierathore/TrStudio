@@ -20,15 +20,15 @@
 
 <div class="acct-page">
 <h1 class="page-title">Account &amp; spend</h1>
-<p class="page-sub">Profile, subscription and usage — identity and licensing are read-only from AppManager.</p>
+<p class="page-sub">Your profile, plan and how much you have used. Name and plan are changed on your account portal.</p>
 
 @if (objApiDown)
 {
     <div data-testid="api-down-alert" style="margin-bottom:14px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
-            <AlertTitle>Couldn't reach the API — data unavailable</AlertTitle>
-            <AlertDescription>Your account snapshot couldn't be loaded. Check that TrStudioApi is running and reload.</AlertDescription>
+            <AlertTitle>Couldn't load your data</AlertTitle>
+            <AlertDescription>Your account snapshot couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     </div>
 }
@@ -51,7 +51,7 @@
                 <div class="flex-col" style="gap:2px">
                     <b style="font-size:15px">@objProfile.Name</b>
                     <span class="muted">@objProfile.Email</span>
-                    <span class="muted-sm">AppManager userId · @objProfile.UserId · joined @objProfile.Joined</span>
+                    <span class="muted-sm">Account ID · @objProfile.UserId · joined @objProfile.Joined</span>
                 </div>
                 <div class="grow"></div>
                 <Button Variant="ButtonVariant.Outline" OnClick="ManageInAppManager" data-testid="btn-manage-in-appmanager">
@@ -75,7 +75,7 @@
             <div data-testid="license-unavailable">
                 <Alert Variant="AlertVariant.Warning" Class="acct-alert">
                     <AlertTitle>License unavailable</AlertTitle>
-                    <AlertDescription>AppManager LicenseSvc could not be reached — tier features may be limited until it recovers.</AlertDescription>
+                    <AlertDescription>Your plan details could not be loaded — some features may be limited until they are.</AlertDescription>
                 </Alert>
             </div>
         }
@@ -88,14 +88,14 @@
                 </div>
                 <Badge Variant="BadgeVariant.Outline" Class="@(objLicense.Gated ? "acct-badge-warn" : "acct-badge-tier")" data-testid="badge-pro">@objLicense.TierBadge</Badge>
             </div>
-            <div class="muted-sm" style="margin-bottom:12px">@objLicense.RenewalLabel · read-only from AppManager LicenseSvc</div>
+            <div class="muted-sm" style="margin-bottom:12px">@objLicense.RenewalLabel · managed on your account portal</div>
             @if (objLicense.Gated)
             {
                 <Button Class="acct-cta" OnClick="Upgrade" data-testid="btn-upgrade-to-studio-higher-cap">Renew / upgrade to restore access</Button>
             }
             else
             {
-                <Button Class="acct-cta" OnClick="Upgrade" data-testid="btn-upgrade-to-studio-higher-cap">Upgrade to a higher cap in AppManager</Button>
+                <Button Class="acct-cta" OnClick="Upgrade" data-testid="btn-upgrade-to-studio-higher-cap">Upgrade to a higher cap on your account portal</Button>
             }
         }
     </Card>
@@ -163,7 +163,7 @@
             </div>
             @if (objSpend.MonthlyCapUsd > 0)
             {
-                <div class="acct-kpi-big">@Money(objSpend.SpentToDateUsd) <span class="muted" style="font-size:14px;font-weight:500">/ @Money(objSpend.MonthlyCapUsd)</span></div>
+                <div class="acct-kpi-big">@Money(objSpend.SpentToDateUsd) <span class="muted" style="font-size:15px;font-weight:500">/ @Money(objSpend.MonthlyCapUsd)</span></div>
                 <div class="muted-sm" style="margin:4px 0 8px">@Pct(objSpend.SpentToDateUsd, objSpend.MonthlyCapUsd)% of monthly cap</div>
                 <Progress Value="@PctValue(objSpend.SpentToDateUsd, objSpend.MonthlyCapUsd)" Class="acct-prog"
                           IndicatorClass="@(objSpend.OverCap ? "acct-ind-danger" : objSpend.NearCap ? "acct-ind-warn" : "acct-ind-ok")" data-testid="progress-3" />
@@ -201,7 +201,7 @@
 {
     <Card Class="acct-card" style="margin-bottom:14px" data-testid="card-spend-split-runpod-vs-closed-api">
         <div class="flex-between">
-            <h3 class="card-h3" style="margin:0">Spend split — RunPod vs closed APIs</h3>
+            <h3 class="card-h3" style="margin:0">Spend split — your cloud GPU vs paid online services</h3>
             <span class="muted-sm">cycle: @CycleLabel</span>
         </div>
         <div class="acct-splitbar" role="img" aria-label="RunPod @SplitPct(objSpend.RunPodUsd)%, closed APIs @SplitPct(objSpend.ClosedApiUsd)%">
@@ -246,7 +246,7 @@
     </div>
     @if (!objLoading)
     {
-        <div class="seg-hint">Showing @Math.Min(FilteredJobs.Count, 8) of @objSpend.JobCount jobs this cycle · spend tracked against RunPod + closed APIs; local-GPU runs are $0.00.</div>
+        <div class="seg-hint">Showing @Math.Min(FilteredJobs.Count, 8) of @objSpend.JobCount jobs this cycle · spend tracked against your cloud GPU + paid online services; local-GPU runs are $0.00.</div>
     }
 </Card>
 </div>
@@ -369,7 +369,7 @@
         var vModels = new Dictionary<string, CatalogModelResponse>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new())
+            foreach (var vModel in await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models + "?all=true") ?? new())
             {
                 vModels[vModel.Id] = vModel;
             }
@@ -394,10 +394,10 @@
     }
 
     private void ManageInAppManager()
-        => ToastService.Show("Identity is managed in AppManager — opening the account portal.", "AppManager");
+        => ToastService.Show("Your name and sign-in are managed on your account portal — opening it.", "AppManager");
 
     private void Upgrade()
-        => ToastService.Show("Licensing is managed in AppManager LicenseSvc — opening the upgrade flow.", "Upgrade");
+        => ToastService.Show("Your plan is managed on your account portal — opening the upgrade page.", "Upgrade");
 
     /// <summary>The current billing cycle (the calendar month, as the spend ledger counts it), e.g. "1 Nov – 30 Nov 2026".</summary>
     private static string CycleLabel
