@@ -17,11 +17,11 @@ Amended 17 Nov 2026 (owner): three video features come into this phase from the 
 
 ## 2. Screens and flow
 
-This phase adds no new screen. It changes controls on phase-1 screens (on 17 Nov 2026 also Avatar studio, Video studio and Content policy), which are listed in [phase 1](TrStudio-BRD.md). In each changed mockup the new controls are marked `data-tf-phase="3"`.
+This phase adds one new screen, Admin — Provider (owner test of 22 Nov 2026). It changes controls on phase-1 screens (on 17 Nov 2026 also Avatar studio, Video studio and Content policy), which are listed in [phase 1](TrStudio-BRD.md). In each changed mockup the new controls are marked `data-tf-phase="3"`.
 
 | Screen | Route | Role | Mockup | Fields |
 |---|---|---|---|---|
-| Login (phase 1) | `/login` | Anyone | [mockup](mockups/login.html) | email, password, remember me, sign-in settings notice, sign-in service alert, sign in again notice |
+| Login (phase 1) | `/login` | Anyone | [mockup](mockups/login.html) | email, password, forgot password link, remember me, sign in, one divider, create an account link, sign-in settings notice, sign-in service alert, sign in again notice |
 | Register (phase 1) | `/register` | Anyone | [mockup](mockups/register.html) | name, email, password |
 | Setup required (phase 1) | `/setup-required` | Anyone signed in | [mockup](mockups/setup-required.html) | data folder, start-up problem |
 | Image studio (phase 1) | `/image` | Creator | [mockup](mockups/image-studio.html) | model, prompt, job state |
@@ -29,9 +29,10 @@ This phase adds no new screen. It changes controls on phase-1 screens (on 17 Nov
 | Avatar studio (phase 1) | `/avatar` | Creator | [mockup](mockups/avatar-studio.html) | script brief, generated script, digital twin (person, pictures, clip, voice, line), multi-shot (subject, shots, price) |
 | Character library (phase 1) | `/avatar/characters` | Creator | [mockup](mockups/character-library.html) | bible search |
 | Admin — RunPod & ops (phase 1) | `/admin/ops` | Operator | [mockup](mockups/admin-ops.html) | queued, running |
-| Admin — Model & Provider Registry (phase 1) | `/admin/registry` | Operator | [mockup](mockups/admin-registry.html) | RunPod, HeyGen, closed-API and model keys, key-protection note |
-| Admin — Content policy (NSFW) (phase 1) | `/admin/policy` | Owner | [mockup](mockups/admin-policy.html) | digital twins switch |
-| Admin — Hardware & guided setup (phase 1) | `/admin/setup/hardware` | Operator | [mockup](mockups/admin-hardware.html) | status in plain words, user menu (Account, Sign out), role beside the name |
+| Admin — Model & Provider Registry (phase 1) | `/admin/registry` | Operator | [mockup](mockups/admin-registry.html) | connected providers each with its models, Add provider button, text model for scripts and captions, key-protection note |
+| Admin — Provider | `/admin/registry/provider/{provider}`, `/admin/registry/provider/new` for the list | Operator | [mockup](mockups/admin-provider.html) | provider list (Venice, HeyGen, fal.ai, RunPod, ComfyUI, Custom), key, RunPod endpoint id, ComfyUI address, Custom address, Connect, connection result, provider's models to tick, Add model (name, what it makes, provider model id), Advanced settings table, Disconnect |
+| Admin — Content policy (NSFW) (phase 1) | `/admin/policy` | Owner | [mockup](mockups/admin-policy.html) | digital twins switch, confirm dialog with Cancel button |
+| Admin — Hardware & guided setup (phase 1) | `/admin/setup/hardware` | Operator | [mockup](mockups/admin-hardware.html) | screen name in the top bar, status in plain words, nothing-connected line with next step, disk warning under 20 GB, user menu (Account, Sign out), role beside the name |
 | Gallery (phase 1) | `/gallery` | Creator | [mockup](mockups/gallery.html) | picture thumbnails, clip poster frames, clip and audio players |
 | Projects (phase 1) | `/projects` | Creator | [mockup](mockups/projects.html) | picture thumbnails, clip poster frames |
 | Comparison view (phase 1) | `/compare` | Creator | [mockup](mockups/compare.html) | picture thumbnails, clip poster frames |
@@ -204,15 +205,15 @@ Owner, 21 Nov 2026, testing the Mac app on a 4K monitor: text did not grow with 
   - *Acceptance:* When a signed-in user clicks their first name at the top right, then a menu with Account and Sign out opens and the user stays signed in.
 - **BRD-187** — The role shows beside the user's name, not beside the logo. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
   - *Acceptance:* When a signed-in admin looks at any screen, then "admin" shows beside their first name at the top right and not beside the logo.
-- **BRD-188** — A provider is off until its key is saved and its connection test has passed. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
-  - *Acceptance:* When an admin opens Registry & providers with no key saved for HeyGen, then its switch is off and cannot be switched on.
+- **BRD-188** — A provider is off until its key is saved and its connection test has passed (amended 2026-11-23: Connect on the provider's own screen is the only way on). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin with no HeyGen key looks on Registry & Providers, then HeyGen is not listed, and only Connect on Admin — Provider switches it on.
 - **BRD-189** — On an existing library every provider without a key is switched off once, and nothing else changes. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When the app starts on a library where a provider with no key is switched on, then it is switched off and every other value stays the same.
 - **BRD-190** — Test rows never show in the app a person uses. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When anyone opens Registry & providers or a studio in the Mac app, then no Stub Echo, Stub Voice or synthetic-text row shows.
-- **BRD-191** — A model whose provider is not connected says so and cannot be picked in any studio. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
-  - *Acceptance:* When an admin views a model whose provider is not connected on Admin — Model & Provider Registry, then it says "provider not connected" and no studio offers it.
-- **BRD-192** — Registry's model list has a switch "Only what I can use now", on by default. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+- **BRD-191** — A model whose provider is not connected is not listed on Registry & Providers, and no studio offers it (amended 2026-11-23, owner run of 22 Nov 2026). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin opens Registry & Providers while HeyGen is not connected, then no HeyGen model is listed there and no studio offers one.
+- ~~BRD-192~~ (removed 2026-11-23: Registry & Providers shows only connected providers and their models, so the switch has nothing to do — owner run of 22 Nov 2026) — Registry's model list has a switch "Only what I can use now", on by default. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin opens Registry & providers, then "Only what I can use now" is on and only models whose provider is connected are listed.
 - **BRD-193** — Every page's title line and helper text say what it is for in plain words. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When anyone opens any screen, then its title line and helper text contain no developer words such as API, schema, node, spine or stub.
@@ -226,6 +227,39 @@ Owner, 21 Nov 2026, testing the Mac app on a 4K monitor: text did not grow with 
   - *Acceptance:* When a clip finishes on Video studio, then its preview shows that clip, ready to play.
 - **BRD-198** — A character card shows the character's picture when one exists. *Screen:* Character library · *Mockup:* [mockup](mockups/character-library.html)
   - *Acceptance:* When a creator opens a character with a saved picture on Character library, then its card shows that picture instead of initials.
+
+### Owner test of 22 Nov 2026
+
+Owner, 22 Nov 2026, testing the Mac app again (screenshots in `docs/screenshots/Nov-22-Run/`): Login explained how sign-in works inside, the app opened on Hardware & Setup with providers connected, menus opened outside the window, models showed up on their own when a key was saved, adding a model asked for settings nobody knows, and a Cancel did nothing. Each item below is one behaviour that run asked for.
+
+- **BRD-199** — The Login card holds only Email, Password with Forgot password, Remember me, Sign in, one divider and "New to TrStudio? Create an account"; Register and Forgot password carry no text about how sign-in works inside and no setup link either. *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
+  - *Acceptance:* When a user opens Login, Register or Forgot password, then no text about how sign-in works inside and no setup link shows.
+- **BRD-200** — Every screen's top bar shows the screen's name, or its group and the screen; never the app's name as a step. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When a signed-in user opens Hardware & Setup, then the top bar reads "Environment › Hardware & Setup" and the app's name is not a step in it.
+- **BRD-201** — Once at least one provider is connected, sign-in opens Creator studio (an Operator: Registry & Providers); Hardware & Setup opens first only while nothing is connected, and then says in one plain line what to do next. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When an admin signs in with nothing connected, then Hardware & Setup opens with one plain line saying to connect a provider on Registry & Providers.
+- **BRD-202** — A disk warning shows only when free space is under 20 GB, says it is too little to install a large local model, and links to nothing about cloud pods; a setup step with nothing behind it is not shown. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When an admin opens Hardware & Setup with 113 GB free, then no disk warning and no Network volume step show.
+- **BRD-203** — The user menu and every list or menu opens fully inside the window at every zoom level; no screen ever scrolls sideways. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
+  - *Acceptance:* When a signed-in user opens the user menu at 200% zoom on Hardware & Setup, then the whole menu is inside the window and the page cannot scroll sideways.
+- **BRD-204** — Registry & Providers shows the connected providers, each with its models, and one button, Add provider; no switch, and no model whose provider is not connected. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin opens Registry & Providers with Venice connected, then Venice shows with its models, one Add provider button shows, and no switch shows.
+- **BRD-205** — Add provider is a screen of its own listing Venice, HeyGen, fal.ai, RunPod, ComfyUI and, last, Custom; for a known provider the app fills in the address and the user enters only what it needs (a key; RunPod: endpoint id and key; ComfyUI: the address it answers on); only Custom asks for an address. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
+  - *Acceptance:* When an admin picks Venice on Admin — Provider, then only a key field shows and no address field.
+- **BRD-206** — One button, Connect, saves the key, tests the connection and, when the test passes, switches the provider on; a failed test says why in plain words and nothing is switched on. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
+  - *Acceptance:* When an admin enters a wrong Venice key and presses Connect on Admin — Provider, then a plain line says why the test failed and Venice stays off.
+- **BRD-207** — The provider screen then lists that provider's models: for Venice the app fetches its list and the user ticks the ones wanted; under it, Add model for one not listed, with the provider set and only plain fields (name, what it makes, the provider's model id); the settings table is filled by the app and editable only under a closed "Advanced". *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
+  - *Acceptance:* When an admin opens Add model on a connected Venice on Admin — Provider, then it asks only name, what it makes and provider model id, with Advanced closed.
+- **BRD-208** — Opening a connected provider from Registry & Providers gives the same screen: change the key, test again, add or remove its models, disconnect. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
+  - *Acceptance:* When an admin opens connected Venice from Registry & Providers, then Admin — Provider shows its key field, Connect, its models and Disconnect.
+- **BRD-209** — The text model for scripts and captions is chosen in one place on Registry & Providers, from the chat models of connected providers only. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin opens the text model chooser on Registry & Providers, then it lists only chat models of connected providers.
+- **BRD-210** — Every Cancel in a confirm dialog or side panel is a real button that closes it and changes nothing. *Screen:* Admin — Content policy (NSFW) · *Mockup:* [mockup](mockups/admin-policy.html)
+  - *Acceptance:* When the owner presses Cancel in a confirm dialog on Content policy, then the dialog closes and no setting changes.
+- **BRD-211** — A model the app knows of enters a user's list only when that user adds or ticks it; nothing appears on its own when a key is saved. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When an admin connects Venice and ticks no model on Admin — Provider, then Registry & Providers lists no Venice model.
+- **BRD-212** — One user's models, provider keys and library never show for another user of this Mac: each signed-in user has a library of their own; the library that exists today stays with the owner (the first Owner sign-in). *Screen:* Setup required · *Mockup:* [mockup](mockups/setup-required.html)
+  - *Acceptance:* When a second user signs in on this Mac after the owner, then none of the owner's models, keys, pictures or clips show.
 
 ## 4. Non-functional requirements
 
@@ -241,6 +275,7 @@ Owner, 21 Nov 2026, testing the Mac app on a 4K monitor: text did not grow with 
 | BRD-175 | Privacy | Joining clips happens on this computer with Apple's AVFoundation; nothing is uploaded | When clips are joined, then no network request is made and the Mac app's joiner is AVFoundation. |
 | BRD-176 | Brand | The app icon and the splash use the approved logo files unchanged | When the Mac app is built, then its icon and splash files match the approved logo files byte for byte. |
 | BRD-184 | Testing | A check on the built Mac app measures real text on every screen it can reach, at the first-open level and after two Cmd+= steps (owner, 21 Nov 2026) | When the owner runs the real-app check on Login and every screen it reaches, then it fails if text does not grow with the zoom or falls under 13 px. |
+| BRD-213 | Testing | No check opens or changes the owner's own library: the real-app checks open the app on a named test library, and the test helpers refuse the owner's library (owner, 22 Nov 2026) | When the owner runs the real-app checks on Login, then the app opens on a named test library and a test helper refuses the owner's library. |
 
 ### Later versions
 
@@ -259,26 +294,27 @@ Deferred on 14 Nov 2026, each with its reason. No row of the first version waits
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-22.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
+**Snapshot as of 2026-11-23.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
-| Login | 15 | 15 | 0 | Done |
+| Login | 16 | 16 | 0 | Done |
 | Register | 1 | 1 | 0 | Done |
-| Setup required | 5 | 5 | 0 | Done |
+| Setup required | 6 | 6 | 0 | Done |
 | Image studio | 4 | 4 | 0 | Done |
 | Video studio | 5 | 5 | 0 | Done |
 | Admin — RunPod & ops | 1 | 1 | 0 | Done |
-| Admin — Model & Provider Registry | 10 | 10 | 0 | Done |
+| Admin — Model & Provider Registry | 12 | 12 | 0 | Done |
 | Avatar studio | 12 | 12 | 0 | Done |
 | Character library | 2 | 2 | 0 | Done |
-| Non-functional | 10 | 10 | 0 | Done |
+| Non-functional | 11 | 11 | 0 | Done |
 | Other | 0 | 0 | 0 | Not applicable |
 | RAG / AI requirements | 0 | 0 | 0 | Not applicable |
-| Admin — Content policy (NSFW) | 1 | 1 | 0 | Done |
+| Admin — Content policy (NSFW) | 2 | 2 | 0 | Done |
 | Registry & providers | 1 | 1 | 0 | Done |
-| Admin — Hardware & guided setup | 3 | 3 | 0 | Done |
+| Admin — Hardware & guided setup | 7 | 7 | 0 | Done |
 | Gallery | 2 | 2 | 0 | Done |
+| Admin — Provider | 4 | 4 | 0 | Done |
 
 ## 6. Where the rest lives
 

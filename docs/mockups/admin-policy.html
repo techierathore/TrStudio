@@ -143,7 +143,7 @@ tr.sel td{background:var(--sel)}
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
-  <span class="crumb">Admin</span><span class="crumb">/</span><span class="crumb here">Content Policy</span>
+  <span class="crumb" data-tf-phase="3" data-testid="crumb-group">Governance</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Content Policy</span>
   <span class="spacer"></span>
   <span class="badge brand" data-testid="badge-personal-mode-owner">Personal mode · owner</span>
   <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
@@ -169,6 +169,16 @@ tr.sel td{background:var(--sel)}
         </div>
       </div>
       <div class="switch" id="nsfwSwitch" role="switch" aria-checked="false" aria-label="Unrestricted content mode"></div>
+    </div>
+  </div>
+
+  <!-- BRD-210 (23 Nov 2026): the confirm dialog that turning the mode on opens. Cancel is a real outline button beside the action, with a gap; it closes the dialog and changes nothing. -->
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="dlg-nsfw-title" data-tf-phase="3" data-tf-state="confirm-open" data-testid="dialog-confirm-nsfw" style="border-color:var(--brand-bd);box-shadow:var(--glow)">
+    <h3 id="dlg-nsfw-title" style="margin:0 0 6px">Turn on unrestricted mode?</h3>
+    <p class="muted" style="font-size:13px;margin:0 0 14px">Only for fully synthetic adult (18+) characters. The safety floors below stay on.</p>
+    <div class="row" style="justify-content:flex-end;gap:10px">
+      <button class="btn outline" type="button" onclick="this.closest('[role=dialog]').style.display='none'" data-testid="btn-dialog-cancel">Cancel</button>
+      <button class="btn brand" type="button" onclick="alert('Turn on: done in the built app')" data-testid="btn-dialog-confirm">Turn on</button>
     </div>
   </div>
 

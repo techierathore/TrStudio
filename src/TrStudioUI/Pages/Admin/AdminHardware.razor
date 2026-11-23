@@ -5,6 +5,7 @@
 @inject IAuthSession AuthSession
 @implements IDisposable
 @using Microsoft.AspNetCore.Components.Sections
+@using TrStudioUI.Services
 
 @*
     Admin Hardware & guided setup (REQ-UI-070). Readiness summary cards (GPU / memory /
@@ -40,6 +41,21 @@
             What this Mac can do, and the steps that get it ready to make images and video on its own.
         </p>
     </div>
+
+    @if (objNothingConnected)
+    {
+        @* Owner run 22 Nov 2026: sign-in opens here only while nothing is connected, so say what to do next. *@
+        <div data-testid="next-step-line">
+            <Alert Variant="AlertVariant.Info" AccentBorder="true">
+                <LucideIcon Name="info" Size="16" />
+                <AlertDescription>
+                    Nothing is connected yet. Add a provider on
+                    <a href="/admin/registry" class="hw-link" data-testid="link-registry">Registry &amp; Providers</a>
+                    to start making pictures and clips.
+                </AlertDescription>
+            </Alert>
+        </div>
+    }
 
     @if (objApiDown)
     {
@@ -172,10 +188,10 @@
             <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="alert-warn">
                 <AlertTitle>Disk space low</AlertTitle>
                 <AlertDescription>
-                    Only @objFreeDiskGb.ToString("0") GB of @objTotalDiskGb.ToString("0") GB is free on this Mac —
-                    large checkpoints may not fit. Attach a network volume before installing from the
+                    Only @objFreeDiskGb.ToString("0") GB free on this Mac: enough for pictures and clips, but too
+                    little to install a large local model (most need 10–25 GB). Free some space in Finder before
+                    installing from the
                     <a href="/admin/models" class="hw-link" data-testid="link-model-library">Model Library</a>.
-                    <a href="/admin/ops" class="hw-link" data-testid="link-configure-volume">Configure volume →</a>
                 </AlertDescription>
             </Alert>
         </div>
@@ -190,6 +206,13 @@
     private bool objRedetecting;
     private bool objApiDown;
     private bool objLowDisk;
+    private bool objNothingConnected;
+
+    /// <summary>
+    /// Free space under which the disk counts as low (owner run 22 Nov 2026). The app's own work (pictures,
+    /// clips) needs little; only installing a large local model needs 10 to 25 GB.
+    /// </summary>
+    private const double LowDiskGb = 20.0;
     private double objFreeDiskGb;
     private double objTotalDiskGb;
     private string objComfyAddress = "http://127.0.0.1:8188";
@@ -265,6 +288,12 @@
         await TryLoadCapabilitiesAsync(vHasSession);
         await TryLoadSetupAsync(vHasSession);
         await TryLoadComfyUiAsync(vHasSession);
+        if (vHasSession)
+        {
+            // The next-step line shows only while no provider key is saved and switched on.
+            objNothingConnected = !await LandingResolver.AnyProviderConnectedAsync(HttpClientFactory.CreateClient("TrStudioApi"));
+        }
+
         objCapabilitiesLoading = false;
         StateHasChanged();
     }
@@ -400,7 +429,7 @@
         var vDiskUsedPct = aReport.TotalDiskGb > 0
             ? (aReport.TotalDiskGb - aReport.FreeDiskGb) / aReport.TotalDiskGb * 100.0
             : 0.0;
-        var vLowDisk = aReport.FreeDiskGb < aReport.TotalDiskGb * 0.25;
+        var vLowDisk = aReport.FreeDiskGb < LowDiskGb;
 
         // Drive the page-level low-disk Alert from the LIVE report only (never a canned warning).
         objLowDisk = vLowDisk;
@@ -412,7 +441,7 @@
             new("GPU cores", aReport.GpuCoreCount is > 0 ? $"{aReport.GpuCoreCount}-core" : "—", aReport.OsDescription, false, null),
             new("Unified memory", aReport.UnifiedMemoryGb is > 0 ? $"{aReport.UnifiedMemoryGb:0} GB" : $"{aReport.TotalRamGb:0} GB", "unified memory", false, null),
             new("MPS + CoreML", aReport.HasMpsCoreMl ? "Enabled" : "Unavailable", aReport.HasMpsCoreMl ? "Metal · ANE available" : "CPU only", !aReport.HasMpsCoreMl, null),
-            new("Disk free", $"{aReport.FreeDiskGb:0} GB", $"of {aReport.TotalDiskGb:0} GB · large models → volume", vLowDisk, vDiskUsedPct)
+            new("Disk free", $"{aReport.FreeDiskGb:0} GB", vLowDisk ? $"of {aReport.TotalDiskGb:0} GB · too little for a large local model" : $"of {aReport.TotalDiskGb:0} GB", vLowDisk, vDiskUsedPct)
         };
     }
 
@@ -420,7 +449,9 @@
     /// Initializes the stepper with the static step DEFINITIONS only (legitimate provisioning config:
     /// the real backend step keys + titles) in a neutral not-yet-checked state — no fake versions,
     /// completion ticks or progress. The live <c>GET /admin/setup</c> snapshot supplies every state.
-    /// The network-volume row has no backing step and stays disabled.
+    /// The "Network volume mount" row was removed (owner run 22 Nov 2026): it had no setup step behind it,
+    /// so its Start button did nothing. The engine's step list has no "no handler" flag, so the row is
+    /// simply not defined here; only steps with a real key are ever shown.
     /// </summary>
     private void InitializeStepDefinitions()
     {
@@ -428,7 +459,6 @@
         {
             new() { StepKey = "OnnxRuntime", Title = "ONNX Runtime", Detail = "State not loaded yet.", DotClass = "", DotLabel = "1", ActionLabel = "Start", Disabled = false, Progress = null },
             // The Python and managed-ComfyUI steps are Windows only (ADR-029); the live snapshot adds them there. On Mac none is offered.
-            new() { StepKey = string.Empty, Title = "Network volume mount", Detail = "For large checkpoints — no backing setup step yet", DotClass = "", DotLabel = "2", ActionLabel = "Start", Disabled = true, Progress = null }
         };
     }
 
@@ -458,11 +488,11 @@
             var vStatus = await vResponse.Content.ReadFromJsonAsync<SetupStatus>();
             if (vStatus is { Steps.Length: > 0 })
             {
-                // The live steps replace the neutral ones; the network-volume row has no backing step and stays.
-                var vVolumeRow = objSteps.Last(aStep => string.IsNullOrEmpty(aStep.StepKey));
-                objSteps = vStatus.Steps.Select((aStep, aIndex) => MapSetupStep(aStep, aIndex)).ToList();
-                vVolumeRow.DotLabel = (objSteps.Count + 1).ToString();
-                objSteps.Add(vVolumeRow);
+                // The live steps replace the neutral ones; a step with no key has nothing behind it and is not shown.
+                objSteps = vStatus.Steps
+                    .Where(aStep => !string.IsNullOrWhiteSpace(aStep.StepKey))
+                    .Select((aStep, aIndex) => MapSetupStep(aStep, aIndex))
+                    .ToList();
                 // A step still running (started before this page opened) is followed until it ends.
                 foreach (var vRunning in objSteps.Where(aStep => aStep.Progress is not null))
                 {

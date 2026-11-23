@@ -44,7 +44,7 @@ dotnet build src/TrStudio/TrStudio.csproj -f net10.0-maccatalyst
 open src/TrStudio/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/TrStudio.app
 ```
 
-On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vectors.db`) in the user's app data folder; jobs run inside the app. The owner's copy is installed at `/Applications/TrStudio.app` (Debug, signed, 20 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.
+On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vectors.db`) in the user's app data folder; jobs run inside the app. The owner's copy is installed at `/Applications/TrStudio.app` (Debug, signed, 23 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.
 
 **Phase 2 (Venice):** sign in as user 1 or 3, open Registry & providers, add provider `Venice` with address `https://api.venice.ai/api/v1` and the Venice API key (kept in the local database, protected by the Mac Keychain for that user), press Test connection, then add one registry row per Venice model and task.
 
@@ -54,53 +54,53 @@ On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vector
 
 Screens degrade cleanly where a model, key or service is missing; those steps are marked "needs".
 
-### Owner's test, 22 Nov 2026 — 1. Open, read, zoom
+### Owner's test, 23 Nov 2026 — 1. Open and read
 - **Sign in as:** nobody yet
-- **Steps:** 1) Finder › Applications › TrStudio, double-click 2) read the Login screen without leaning in 3) click once inside the window, press Cmd and = twice, then Cmd and − twice
-- **Expected:** on the 4K monitor the app opens at 150%, on the laptop's own screen at 100%; every word is comfortable to read, the smallest line (the grey line under "Welcome back to TrStudio") included. With Cmd+= the words grow together with the boxes; Cmd+− puts it back. Free. All eight parts: about 40 minutes, about 0.15 USD
-- **Covers:** REQ-UI-109, REQ-UI-110, REQ-UI-111, REQ-FN-104
+- **Steps:** 1) Finder › Applications › TrStudio, double-click 2) click once inside the window 3) press Cmd and = twice, then Cmd and − twice
+- **Expected:** the Login card holds only Email, Password with "Forgot password?", "Remember me on this computer for 30 days", Sign in, one line, and "New to TrStudio? Create an account". The words grow with the boxes on Cmd+= and go back on Cmd+−. Free. All eight parts: about 40 minutes, about 0.15 USD
+- **Covers:** REQ-UI-124, REQ-UI-109, REQ-UI-110, REQ-UI-111
 
-### Owner's test, 22 Nov 2026 — 2. Sign in, the top bar
+### Owner's test, 23 Nov 2026 — 2. Sign in, the top bar, your menu
 - **Sign in as:** user 1
-- **Steps:** 1) type user 1's email and password, leave "Remember me" unticked, click Sign in 2) look at the top right 3) rest the pointer on the pill left of Re-detect 4) click your first name 5) press Esc
-- **Expected:** you land on Hardware & Setup. Top right: "admin" beside your first name; no "API" pill; the pill says "Local models need ComfyUI" and its hover line says why. Clicking your name opens a small menu with Account and Sign out; nothing signs you out. Free
-- **Covers:** REQ-UI-112, REQ-UI-113, REQ-UI-114, REQ-UI-070, REQ-UI-080, REQ-UI-005
+- **Steps:** 1) type user 1's email and password, leave "Remember me" unticked, click Sign in 2) read the top bar and the page 3) click your first name at the top right 4) press Esc
+- **Expected:** with no provider connected you land on Hardware & Setup with one line, "Nothing is connected yet. Add a provider on Registry & Providers…". The bar reads "Environment › Hardware & Setup". No disk warning (it shows only under 20 GB free) and no "Network volume mount" step. Account and Sign out open fully inside the window; the page never scrolls sideways. Free
+- **Covers:** REQ-FN-120, REQ-UI-125, REQ-UI-126, REQ-UI-127, REQ-UI-113
 
-### Owner's test, 22 Nov 2026 — 3. Registry: nothing on without a key
+### Owner's test, 23 Nov 2026 — 3. Registry & Providers, Add provider
 - **Sign in as:** user 1
-- **Steps:** 1) Registry & Providers 2) read the line under the title 3) look at HeyGen, fal.ai, RunPod and Venice under Provider keys 4) switch "Only what I can use now" off, look at the list, switch it on again
-- **Expected:** one plain sentence says what the page is for. Every provider shows "off" with "Off until you save a key and its connection test passes", and its switch cannot be turned on. With the switch on the list says nothing is connected yet; switched off, each model says "provider not connected". No "Stub Echo", "Stub Voice" or "DEV SYNTHETIC" row anywhere. Free
-- **Covers:** REQ-UI-071, REQ-FN-118, REQ-FN-119, REQ-UI-115, REQ-UI-116, REQ-UI-117, REQ-UI-118
+- **Steps:** 1) Registry & Providers 2) click Add provider 3) click Venice
+- **Expected:** Registry & Providers says nothing is connected yet and has one button, Add provider, and the "Text model for scripts and captions" card. Add provider lists Venice, HeyGen, fal.ai, RunPod, ComfyUI and, last, Custom. Venice asks only for its key, never an address. Free
+- **Covers:** REQ-UI-128, REQ-UI-129, REQ-UI-133
 
-### Owner's test, 22 Nov 2026 — 4. Venice key and three models
+### Owner's test, 23 Nov 2026 — 4. Venice key and three models
 - **Sign in as:** user 1
-- **Steps:** 1) Registry & Providers › Venice: Address `https://api.venice.ai/api/v1`, paste your key, Save keys 2) Test connection 3) turn on Enable Venice, Save keys 4) + Add model, Provider Venice, Provider model id `venice-sd35`, Fill from Venice, Save 5) the same with `wan-3-0-text-to-video`, Display name `Wan 3.0 text to video`, Save 6) + Add model, Display name `Gemma 4 on Venice`, Task text-chat, Endpoint as in step 1, Chat model `google-gemma-4-26b-a4b-it`, API key: your key, Save
-- **Expected:** step 2 shows a green Connected; only then can Venice be switched on. The three new rows show in the list with provider Venice. Free
-- **Covers:** REQ-FN-075, REQ-UI-083, REQ-UI-084, REQ-UI-097, REQ-FN-118
+- **Steps:** 1) on Venice, paste your Venice key, click Connect 2) under Models, type `sd35` in "Find a model…" and tick Venice SD35 3) type `wan-3-0-text` and tick Wan 3.0 text to video 4) type `gemma-4` and tick the Gemma 4 text model 5) click "← Registry & Providers" 6) in "Text model for scripts and captions" pick the Gemma 4 model
+- **Expected:** step 1 says "Connected. Venice accepted the key." (a wrong key says "Venice refused this key…" and Venice stays off). Registry & Providers then shows Venice with exactly the three ticked models. Free
+- **Covers:** REQ-FN-122, REQ-UI-131, REQ-UI-132, REQ-FN-123, REQ-UI-083, REQ-UI-084
 
-### Owner's test, 22 Nov 2026 — 5. Image studio waits for the picture
+### Owner's test, 23 Nov 2026 — 5. A picture
 - **Sign in as:** user 1
 - **Steps:** 1) Switch to Creator studio › Image Studio, Model "Venice SD35 — Cloud · Venice" 2) Prompt `a red apple on a wooden table, soft morning light`, click Generate 3) wait 4) Gallery, click the new IMAGE 1:1 card
-- **Expected:** the studio shows it is working, never "Ready" with nothing, and after about 15 seconds the apple picture is in the result tile. In Gallery the card shows the picture itself, not a coloured tile; its details show the Venice price. About 0.01 USD
+- **Expected:** the studio shows it is working, then the apple picture is in the result tile; the Gallery card shows the picture and its details show the Venice price. About 0.01 USD
 - **Covers:** REQ-UI-086, REQ-UI-119, REQ-UI-020, REQ-UI-050, REQ-UI-120
 
-### Owner's test, 22 Nov 2026 — 6. Video studio: a clip that plays
+### Owner's test, 23 Nov 2026 — 6. A 2-second clip
 - **Sign in as:** user 1
-- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 text to video — Cloud · Venice" 2) Duration 2s, Resolution 480p, Aspect ratio 16:9, Character empty 3) type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt 4) when done, click play on the preview 5) Gallery, click the new VIDEO card, click play
-- **Expected:** "Venice: processing · n%" and the price for 1 to 3 minutes; then the preview shows a frame of the clip and plays it. In Gallery the card shows a frame of it and the details play it. About 0.13 USD
+- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 text to video — Cloud · Venice" 2) Duration 2s, Resolution 480p, Aspect ratio 16:9 3) type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt 4) when done, click play on the preview
+- **Expected:** "Venice: processing · n%" and the price, then the preview plays the clip. About 0.13 USD
 - **Covers:** REQ-UI-040, REQ-UI-089, REQ-FN-081, REQ-UI-121, REQ-UI-122
 
-### Owner's test, 22 Nov 2026 — 7. Prompt studio, Projects, Comparison
+### Owner's test, 23 Nov 2026 — 7. A chat reply
 - **Sign in as:** user 1
-- **Steps:** 1) Prompt Studio, Model "Gemma 4 on Venice", click New chat, type `Write one short image prompt for a Diwali poster with a rangoli.` and send 2) Projects, click the newest run 3) Gallery, tick the apple picture and the boat clip, click Compare
-- **Expected:** a real reply within about 10 seconds; the Model list offers only Gemma 4 on Venice (GPT-4o and Llama have no key, so they are not offered). Projects and Comparison show the real picture and a frame of the real clip; the clip plays on press. Under 0.01 USD
-- **Covers:** REQ-UI-081, REQ-UI-082, REQ-UI-051, REQ-UI-052, REQ-UI-120
+- **Steps:** 1) Prompt Studio, Model: the Gemma 4 text model, click New chat 2) type `Write one short image prompt for a Diwali poster with a rangoli.` and send
+- **Expected:** a real reply within about 10 seconds; the Model list offers only the text models you ticked. Under 0.01 USD
+- **Covers:** REQ-UI-081, REQ-UI-082
 
-### Owner's test, 22 Nov 2026 — 8. Look only, then sign out
+### Owner's test, 23 Nov 2026 — 8. Cancel, look only, sign out
 - **Sign in as:** user 1
-- **Steps:** 1) open Characters, Avatar Studio, Voice Studio, Library and Account 2) Switch to Management: RunPod & Ops, Model Sources, Model Library, ComfyUI Import, Content Policy 3) click your first name › Sign out, then TrStudio menu › Quit
-- **Expected:** each screen opens without an error and reads at the same comfortable size. A character card shows its initials (the app has no way yet to give a character a picture). Skip today: Avatar Render, Generate voice, Voice studio's voices, the digital twin, Export buttons. Free
-- **Covers:** REQ-UI-011, REQ-UI-123, REQ-UI-010, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
+- **Steps:** 1) Switch to Management › Content Policy, click the Unrestricted (NSFW) switch, click Cancel 2) Hardware & Setup, RunPod & Ops, Model Sources, Model Library, ComfyUI Import 3) Switch to Creator studio: Avatar Studio, Characters, Voice Studio, Gallery, Projects, Library, Account 4) click your first name › Sign out, then TrStudio › Quit
+- **Expected:** Cancel is a real button beside "Enable NSFW mode"; it closes the dialog and the switch stays off. Each screen opens without an error and reads at the same size. Free
+- **Covers:** REQ-UI-075, REQ-UI-134, REQ-UI-010, REQ-UI-011, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
 
 ### Register (`/register`)
 - **Sign in as:** nobody; then user 1 for the email-in-use path
@@ -111,8 +111,8 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 ### Login (`/login`)
 - **Sign in as:** users 1 to 4
 - **Steps:** 1) open the app signed out 2) sign in with "Remember me on this computer for 30 days" ticked, note the landing screen 3) quit and reopen 4) sign out, reopen 5) sign in unticked, quit and reopen
-- **Expected:** each role lands as in the table above; bad credentials show a danger alert; step 3 opens signed in; steps 4 and 5 ask for sign-in; a refused or expired kept sign-in shows "Please sign in again" with a plain message
-- **Covers:** REQ-UI-001, REQ-UI-105, REQ-UI-106, REQ-FN-012, REQ-FN-016, REQ-FN-100, REQ-FN-101, BRD-57, BRD-84
+- **Expected:** the card holds only the sign-in fields, Remember me, Sign in, Forgot password and Create an account; an Owner lands on Hardware & Setup while nothing is connected, else on Creator studio; step 3 opens signed in; steps 4 and 5 ask for sign-in; a refused or expired kept sign-in shows "Please sign in again"
+- **Covers:** REQ-UI-001, REQ-UI-124, REQ-FN-120, REQ-UI-105, REQ-UI-106, REQ-FN-012, REQ-FN-016, REQ-FN-100, REQ-FN-101, BRD-57, BRD-84
 
 ### Forgot password (`/forgot-password`)
 - **Sign in as:** nobody
@@ -127,10 +127,10 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Covers:** REQ-UI-004, REQ-FN-017, BRD-85
 
 ### Admin — Hardware & setup (`/admin/setup`)
-- **Sign in as:** user 3
-- **Steps:** 1) open `/admin/setup/hardware` 2) open `/admin/setup` 3) run a setup step
-- **Expected:** live GPU, CPU, memory, MPS and disk with a verdict; steps run (unknown step 400, running step 409); needs a host environment to finish provisioning
-- **Covers:** REQ-UI-070, REQ-FN-008 to REQ-FN-010, BRD-8 to BRD-10
+- **Sign in as:** user 1
+- **Steps:** 1) open Hardware & Setup 2) read the cards and the steps 3) click your first name
+- **Expected:** live GPU, memory, MPS and disk; a disk warning only under 20 GB, saying it is too little for a large local model, with no link to cloud pods; no step with nothing behind it; the bar reads "Environment › Hardware & Setup"; the menu opens inside the window
+- **Covers:** REQ-UI-070, REQ-UI-126, REQ-UI-125, REQ-UI-127, REQ-FN-008 to REQ-FN-010, BRD-8 to BRD-10
 
 ### Admin — Model Sources (`/admin/sources`)
 - **Sign in as:** user 3
@@ -145,10 +145,16 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Covers:** REQ-UI-076, REQ-FN-011, BRD-11
 
 ### Admin — Model & Provider Registry (`/admin/registry`)
-- **Sign in as:** user 3
-- **Steps:** 1) add a registry row with a parameters schema 2) open Image studio 3) on the providers panel add a HeyGen or aggregator key
-- **Expected:** the studio renders the new row's controls with no code change; keys are masked on read (`****2345`); edits persist across reload
-- **Covers:** REQ-UI-071, REQ-FN-006, REQ-FN-007, BRD-6, BRD-7, BRD-73, BRD-77
+- **Sign in as:** user 1
+- **Steps:** 1) open Registry & Providers 2) click a connected provider's name 3) back, pick a model in "Text model for scripts and captions"
+- **Expected:** only connected providers show, each with the models you added, and one button, Add provider; no switch, no key column, no model of an unconnected provider; the text model list holds only chat models of connected providers
+- **Covers:** REQ-UI-071, REQ-UI-128, REQ-UI-133, REQ-FN-123, REQ-UI-116, REQ-UI-104
+
+### Admin — Provider (`/admin/registry/provider/new`, `/admin/registry/provider/{provider}`)
+- **Sign in as:** user 1
+- **Steps:** 1) Registry & Providers › Add provider 2) click RunPod, then ComfyUI, then Custom, reading their fields 3) open a connected provider, tick and untick a model, click Disconnect, then Cancel
+- **Expected:** RunPod asks for its endpoint id and key, ComfyUI for its address, Custom for a name, an address and a key; every other provider for its key only. Connect switches a provider on only when its test passes; Cancel leaves it connected
+- **Covers:** REQ-UI-129, REQ-FN-122, REQ-UI-131, REQ-UI-132, REQ-FN-116
 
 ### Admin — ComfyUI import & debug (`/admin/comfy/import`)
 - **Sign in as:** user 3
@@ -164,9 +170,9 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 
 ### Admin — Content policy (NSFW) (`/admin/policy`)
 - **Sign in as:** user 1 in personal mode
-- **Steps:** 1) switch Unrestricted on 2) confirm 3) submit a minor or public-figure prompt
-- **Expected:** the switch moves only after confirmation; synthetic adult content allowed; the floors still block with 403; the switch is forced off in multi-user mode
-- **Covers:** REQ-UI-075, BRD-79, BRD-80
+- **Steps:** 1) switch Unrestricted on 2) click Cancel 3) switch it on again and confirm 4) submit a minor or public-figure prompt
+- **Expected:** Cancel is a real button that closes the dialog and leaves the switch off; the switch moves only after confirmation; the floors still block with 403
+- **Covers:** REQ-UI-075, REQ-UI-134, BRD-79, BRD-80
 
 ### Avatar studio (`/avatar`)
 - **Sign in as:** user 1
@@ -246,17 +252,14 @@ The first line runs the unit tests (497 pass, 18 skipped on 15 Nov 2026) and the
 
 ## Known limitations
 
-- What still shows a placeholder instead of a real result (checked 20 Nov 2026): Gallery, Projects and Comparison draw every picture and clip as a coloured tile; no clip or audio plays anywhere in the app; Video studio's preview is a line of text; Character library cards are a coloured tile with an initial (creating a character makes no picture); Avatar studio's Render, Voice studio and Avatar's Generate voice give made-up results; Trim, Reframe, Add audio, Split, Upscale to 1080p, Export MP4 or WAV, Remove background, picture Upscale, Gallery's Reproduce, Projects' Rename and Account's Upgrade only show a message.
-- Real results through Venice today: Prompt studio replies, pictures, 2-second and longer clips, multi-shot prices, joined clips; each is saved and priced, and shows only as a coloured tile (above).
-- Image studio shows no picture from a real Venice model: it stops waiting after 2 seconds; the picture is saved to Gallery (REQ-UI-086, found 20 Nov 2026, next `*fix-issues TrStudio REQ-UI-086`).
-- Picture edit (image to image) and Video studio's Image → Video were not checked on real Venice; the code read of 20 Nov 2026 suggests the reference picture and the prompt are not sent.
-- Needs a model or service this Mac does not have: ComfyUI runs (REQ-FN-045 to REQ-FN-047), RunPod (REQ-FN-028), HeyGen and fal.ai, local ONNX pictures, local voice, lip-sync and Whisper captions (moved to a later version 20 Nov 2026: REQ-FN-031, REQ-FN-037, REQ-FN-038, REQ-RAG-002, joining REQ-FN-117).
+- Lists that use the Mac's own menu (Image studio's Model, Avatar studio's Preset voice, the Export presets) are drawn by macOS at its own small size beside the field; page zoom cannot enlarge them. Lists drawn by the app follow the zoom.
+- The paid Venice steps (a picture, a 2-second clip, a chat reply) were not run on 23 Nov 2026: no Venice key is in the test settings, and the owner's own key sits in the owner's library, which no check opens. Connect with a made-up key was run on the real app and refused in plain words.
+- Needs a model or service this Mac does not have: ComfyUI runs (REQ-FN-045 to REQ-FN-047), RunPod (REQ-FN-028), local ONNX pictures, local voice, lip-sync and Whisper captions (later version: REQ-FN-031, REQ-FN-037, REQ-FN-038, REQ-RAG-002, REQ-FN-117).
 - Premium tier gating (REQ-FN-014) needs a Premium licence on user 4.
 - Data residency and retention (REQ-NFR-010) are deployment settings.
-- Not built (could-haves): webhooks and the MCP server; their tests wait for the feature. The digital twin, multi-shot assembly and making a clip longer are built on Venice (17 Nov 2026); clips are joined in the Mac app with Apple's AVFoundation. The digital twin is off until the owner turns it on in Content policy, and needs the recorded consent of the person shown.
-- Every studio needs at least one enabled model source and one ready registry model; the development seed provides `stub-echo` and `onnx-sdxl-local`.
-- Libraries: TrBlazeUI 2.2.5 and TechieRag 1.1.5 from nuget.org. TrBlazeUI TR-015 and TR-016 are open and block nothing; TechieRag TR-RAG-002 to TR-RAG-006 are open and none blocks; TechieFlow TF-011 blocks the mockup check of four Video studio rows.
-- Each screen's sample data for the checks comes from `tests/verify/seed/<screen>.sh`, run against the test host (decision 11); a fresh app shows its own, mostly empty, data instead.
+- Not built (could-haves): webhooks and the MCP server. The digital twin is off until the owner turns it on in Content policy and needs the recorded consent of the person shown.
+- Libraries: TrBlazeUI 2.2.5 and TechieRag 1.1.5 from nuget.org. TrBlazeUI TR-015 to TR-018 are open and block nothing (TR-017: Cancel in a confirm dialog; TR-018: lists placed wrongly under zoom; both worked around in TrStudio). TechieRag TR-RAG-002 to TR-RAG-006 are open and none blocks.
+- Each screen's sample data for the checks comes from `tests/verify/seed/<screen>.sh`, run against the test host; a fresh app shows its own, mostly empty, data instead.
 
 ## Platform notes
 
@@ -271,6 +274,8 @@ bash tools/mac-signing/renew-mac-profile.sh
 Then build as usual; it prints the new end dates. If it says the Apple ID needs signing in, sign in under Xcode › Settings › Accounts and run it again. To see the app's Keychain items (names and dates only, never a value): `bash tools/mac-signing/keychain-list.sh`.
 
 **Windows (later version):** the Windows head stays in the project; on a Windows machine, `dotnet build src/TrStudio/TrStudio.csproj -f net10.0-windows10.0.19041.0`. No step of the first version needs Windows.
+
+**Each user's own library (23 Nov 2026):** every user who signs in has a library of their own under the app's data folder (`users/<AppManager id>/`); the library that existed before stays with the first Owner who signs in (`library-owner.json`). A Debug build started with `--library test-<name>` opens a test library beside it, never the owner's; the real-app scripts always start it that way (`Verify.Mac.TestLibrary` in `tests/verify/testsettings.json`) and refuse to run on the owner's library.
 
 **Checking the real Mac app with the framework's driver:** Appium's mac2 driver needs macOS Automation Mode on without a password prompt (`sudo automationmodetool enable-automationmode-without-authentication`, done on this Mac by 18 Nov 2026). `tf-verify-boot.sh start --head maccatalyst --project src/TrStudio/TrStudio.csproj` starts Appium and the app; `node tests/verify/mac-real-app.mjs <step>` signs in, signs out, quits, opens, clicks (`scrollclick` scrolls a control into view first) and takes window screenshots.
 

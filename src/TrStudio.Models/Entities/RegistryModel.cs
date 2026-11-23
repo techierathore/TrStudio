@@ -88,6 +88,13 @@ public class RegistryModel
     public int? MaxInputImages { get; set; }
 
     /// <summary>
+    /// True when the user added this model to their own list (BRD-211). A row the app ships is a catalogue
+    /// entry, false until the user ticks it on the provider's screen; only added rows are listed on
+    /// Registry &amp; Providers and offered in the studios.
+    /// </summary>
+    public bool AddedByUser { get; set; } = true;
+
+    /// <summary>
     /// Filled by the engine on listings (never stored): true when the row's provider is connected
     /// (key saved and switched on for key providers; installed for local rows). One definition in
     /// <c>ProviderConnectionSnapshot</c>.

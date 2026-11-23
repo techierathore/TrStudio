@@ -141,19 +141,29 @@ tr.sel td{background:var(--sel)}
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
-  <span class="crumb">Admin</span><span class="crumb">/</span><span class="crumb here">Hardware &amp; Setup</span>
+  <span class="crumb" data-tf-phase="3" data-testid="crumb-group">Environment</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Hardware &amp; Setup</span>
   <span class="spacer"></span>
   <span class="badge ok" data-testid="badge-status" title="This Mac has what it needs to run image and video models on its own."><span class="dot ok"></span>This Mac can run local models</span>
   <button class="btn outline" data-act="Re-detect" onclick="/* shows Working then Done: page script */" data-testid="btn-re-detect">Re-detect</button>
   <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
   <span class="badge" data-testid="badge-admin">admin</span>
-  <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
+  <div class="usermenu" data-testid="user-menu" style="position:relative">
+    <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
+    <!-- BRD-203: the menu opens inward, its right edge on the chip's right edge, so it stays inside the window at every zoom level -->
+    <div class="card" data-tf-phase="3" data-tf-state="popup-open" data-testid="user-menu-popup" style="position:absolute;right:0;top:40px;min-width:180px;padding:6px;z-index:50">
+      <a href="account.html" data-testid="menu-account" style="display:block;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none">Account</a>
+      <a href="login.html" data-testid="menu-sign-out" style="display:block;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none">Sign out</a>
+    </div>
+  </div>
 </header>
 <div class="content grid" style="max-width:1100px" data-testid="content">
   <div>
     <h1 class="h">Hardware &amp; Setup</h1>
     <p class="sub" style="margin-bottom:0">What this Mac can do, and the steps that get it ready to make images and video on its own.</p>
   </div>
+
+  <!-- BRD-201: shown only while no provider is connected; sign-in opens this screen first only then -->
+  <div class="alert" data-tf-phase="3" data-tf-state="nothing-connected" data-testid="alert-nothing-connected">Nothing is connected yet. Connect a provider on <a href="admin-registry.html" style="color:inherit;font-weight:600" data-testid="link-registry-providers">Registry &amp; Providers</a> to start making pictures and clips.</div>
 
   <!-- Capability detection -->
   <div class="grid" style="grid-template-columns:repeat(4,1fr)">
@@ -173,16 +183,16 @@ tr.sel td{background:var(--sel)}
       <div class="lbl">Metal 3 · ANE available</div>
     </div>
     <div class="card kpi" data-testid="card-4" data-tf-sample>
-      <div class="row"><span class="lbl">Disk free</span><span class="spacer"></span><span class="badge warn" data-testid="badge-low">low</span></div>
-      <div class="big">412 GB</div>
-      <div class="prog" style="margin:4px 0 4px" data-testid="progress"><i style="width:80%"></i></div>
-      <div class="lbl">of 2 TB used · large models → volume</div>
+      <div class="row"><span class="lbl">Disk free</span><span class="spacer"></span><span class="badge ok" data-tf-phase="3" data-testid="badge-low">ready</span></div>
+      <div class="big">113 GB</div>
+      <div class="prog" style="margin:4px 0 4px" data-testid="progress"><i style="width:89%"></i></div>
+      <div class="lbl">free of 1 TB</div>
     </div>
   </div>
 
   <!-- Guided setup wizard -->
   <div class="card" data-testid="card-guided-setup">
-    <div class="row"><h3 style="margin:0">Guided setup</h3><span class="spacer"></span><span class="badge brand" data-testid="badge-2-of-4-complete">1 of 2 complete</span></div>
+    <div class="row"><h3 style="margin:0">Guided setup</h3><span class="spacer"></span><span class="badge brand" data-tf-phase="3" data-testid="badge-2-of-4-complete">1 of 1 complete</span></div>
     <p class="muted" style="margin:6px 0 4px;font-size:13px">Gets a separate set of tools ready for TrStudio, so nothing else on this Mac is touched.</p>
     <!-- Changed 19 Nov 2026 (owner decision 17B, ADR-029): on Mac there is no Python or managed-ComfyUI
          download step (the App Sandbox stays); ComfyUI is connected by its address in the card below. The
@@ -192,11 +202,7 @@ tr.sel td{background:var(--sel)}
       <div class="body"><div class="t">ONNX Runtime</div><div class="muted" style="font-size:13px">CoreML execution provider installed · v1.20.1</div></div>
       <button class="btn outline" data-act="Reinstall" onclick="/* shows Working then Done: page script */" data-testid="btn-reinstall">Reinstall</button>
     </div>
-    <div class="step">
-      <div class="stepdot">2</div>
-      <div class="body"><div class="t">Network volume mount</div><div class="muted" style="font-size:13px">For large checkpoints (SDXL, Hunyuan-Avatar)</div></div>
-      <button class="btn brand" disabled style="opacity:.5;cursor:not-allowed" onclick="alert('Start: done in the built app')" data-testid="btn-start">Start</button>
-    </div>
+    <!-- BRD-202 (23 Nov 2026): the Network volume step had nothing behind it and is not shown. -->
   </div>
 
   <!-- ComfyUI on Mac (owner decision 17B, 19 Nov 2026): the sandboxed Mac app connects to a ComfyUI that runs on its own -->
@@ -210,7 +216,8 @@ tr.sel td{background:var(--sel)}
     <p class="muted" style="font-size:13px;margin:6px 0 0" data-testid="text-comfyui-result">Connected to ComfyUI 0.3.44 at http://127.0.0.1:8188.</p>
   </div>
 
-  <div class="alert warn" data-testid="alert-warn"><b>Disk space low.</b> The 24 GB Hunyuan-Avatar checkpoint exceeds local free space — attach a network volume before installing from the <a href="admin-models.html" style="color:inherit;font-weight:600" data-testid="link-model-library">Model Library</a>. <a href="admin-ops.html" style="color:inherit;font-weight:600" data-testid="link-configure-volume">Configure volume →</a></div>
+  <!-- BRD-202: shown only when free space is under 20 GB; links to nothing about cloud pods -->
+  <div class="alert warn" data-tf-phase="3" data-tf-state="low-disk" data-testid="alert-warn"><b>Disk space low.</b> Less than 20 GB is free on this Mac. That is too little to install a large local model.</div>
 </div>
 </div>
 </div>

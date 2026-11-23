@@ -53,6 +53,20 @@ public static class NavRouteMatcher
         return vBest;
     }
 
+    /// <summary>
+    /// Finds the label of the sidebar group an item sits in (e.g. Environment, Models, Studios).
+    /// </summary>
+    /// <param name="aConfig">The host navigation configuration.</param>
+    /// <param name="aItem">The item to look for.</param>
+    /// <returns>The group label, or null when the item sits in no group.</returns>
+    public static string? FindGroupLabel(AppNavigationConfig aConfig, AppNavItem aItem)
+    {
+        ArgumentNullException.ThrowIfNull(aConfig);
+        ArgumentNullException.ThrowIfNull(aItem);
+
+        return aConfig.Groups.FirstOrDefault(aGroup => aGroup.Items.Contains(aItem))?.Label;
+    }
+
     /// <summary>Normalizes a route to a lower-case, leading-slash, no-trailing-slash path without query/hash.</summary>
     /// <param name="aPath">Raw path or href.</param>
     /// <returns>The normalized path (empty string for the root).</returns>

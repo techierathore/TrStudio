@@ -41,6 +41,8 @@ public class ModelCatalogService : IModelCatalogService
         // generation model — keep it out of the generation studios' picker so no studio can pick it.
         return vModels
             .Where(aModel => aModel.Task != GenerationTaskType.TextChat)
+            // BRD-211: only the models the user added; a catalogue row the app ships waits to be ticked.
+            .Where(aModel => aModel.AddedByUser)
             .Where(aModel => !vDisabledProviders.Contains(aModel.ProviderKind.ToString()))
             // REQ-UI-115/116: no test rows, and a model whose provider is not connected is left out, so no studio can pick it.
             .Where(aModel => vSnapshot is null || (!vSnapshot.IsHidden(aModel) && vSnapshot.IsConnected(aModel)))
@@ -111,11 +113,12 @@ public class ModelCatalogService : IModelCatalogService
         var vModels = await objRegistryRepository.ListAsync(false, aCancellationToken).ConfigureAwait(false);
         if (objConnections is null)
         {
-            return vModels;
+            return vModels.Where(aModel => aModel.AddedByUser).ToList();
         }
 
         var vSnapshot = await objConnections.SnapshotAsync(aCancellationToken).ConfigureAwait(false);
-        var vShown = vModels.Where(aModel => !vSnapshot.IsHidden(aModel)).ToList();
+        // BRD-211: the user's own list only; catalogue rows are offered on the provider's screen instead.
+        var vShown = vModels.Where(aModel => aModel.AddedByUser && !vSnapshot.IsHidden(aModel)).ToList();
         foreach (var vModel in vShown)
         {
             vModel.NotConnectedReason = vSnapshot.NotConnectedReason(vModel);
@@ -130,7 +133,7 @@ public class ModelCatalogService : IModelCatalogService
     {
         var vModels = await objRegistryRepository.ListAsync(true, aCancellationToken).ConfigureAwait(false);
         var vSnapshot = objConnections is null ? null : await objConnections.SnapshotAsync(aCancellationToken).ConfigureAwait(false);
-        var vChat = vModels.Where(aModel => aModel.Task == GenerationTaskType.TextChat).ToList();
+        var vChat = vModels.Where(aModel => aModel.Task == GenerationTaskType.TextChat && aModel.AddedByUser).ToList();
         if (vSnapshot is not null)
         {
             // Prompt Studio's picker lists every enabled text row, but says which cannot answer yet.

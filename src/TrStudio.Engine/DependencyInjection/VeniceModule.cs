@@ -21,6 +21,9 @@ public static class VeniceModule
     {
         aServices.AddHttpClient(VeniceClient.HttpClientName, aClient => aClient.Timeout = TimeSpan.FromMinutes(5));
         aServices.TryAddSingleton<VeniceClient>();
+        // Owner run of 22 Nov 2026, point 3 (BRD-204 to BRD-211): the known providers' addresses and the provider screen's service.
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Registry.ProviderAddresses>();
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Registry.ProviderSetupService>();
         aServices.TryAddSingleton<IVeniceConnectionReader, VeniceConnectionReader>();
         aServices.TryAddSingleton<VeniceAssetIo>();
 

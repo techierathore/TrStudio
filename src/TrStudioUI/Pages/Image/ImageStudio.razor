@@ -45,12 +45,20 @@
     <div class="studio-col">
         <Card Class="image-card" data-testid="card-model">
             <h3 class="card-h3">Model</h3>
-            <NativeSelect TValue="string" Value="@objSelectedModelId" ValueChanged="OnModelChangedAsync" Placeholder="Select a model" Class="w-full" aria-label="Model" data-testid="field-1">
-                @foreach (var vModel in VisibleModels)
-                {
-                    <option value="@vModel.Id">@ImageModelFilter.OptionLabel(vModel)</option>
-                }
-            </NativeSelect>
+            @* A closed native select shows one line and cuts a long name such as "Wan 3.0 text to video — Cloud ·
+               Venice" (verify of 23 Nov 2026, 1280 px). As on Video studio, the chosen name is drawn in a label that
+               wraps; the real select lies on top of it, invisible, so a click or the keyboard still opens the list. *@
+            <div class="select-wrap" data-testid="image-model-box">
+                <div class="select-wrap-label rounded-md border border-input bg-background text-sm" aria-hidden="true" data-testid="image-model-chosen">
+                    @(SelectedModel is not null ? ImageModelFilter.OptionLabel(SelectedModel) : "Select a model")
+                </div>
+                <NativeSelect TValue="string" Value="@objSelectedModelId" ValueChanged="OnModelChangedAsync" Placeholder="Select a model" Class="w-full select-wrap-native" aria-label="Model" data-testid="field-1">
+                    @foreach (var vModel in VisibleModels)
+                    {
+                        <option value="@vModel.Id">@ImageModelFilter.OptionLabel(vModel)</option>
+                    }
+                </NativeSelect>
+            </div>
             @if (SelectedModel is not null && ImageModelFilter.IsVenice(SelectedModel))
             {
                 @* REQ-UI-085 badge + REQ-UI-096 notice: shown only when a Venice row is picked. *@

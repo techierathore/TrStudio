@@ -26,7 +26,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Mockup:** [docs/mockups/register.html](./mockups/register.html) · **Role(s):** new user · **BRD:** BRD-83 · **REQ:** REQ-UI-002
 
-**Layout (one line):** centered single `Card` (matches Login); name/email/password/confirm fields; **account-type selector (Creator / Admin)**; create-account button; "already have an account? Sign in" link. Creates the account via the AppManager API.
+**Layout (one line):** centered single `Card` (matches Login); name/email/password/confirm fields; **account-type selector (Creator / Admin)**; create-account button; "already have an account? Sign in" link, with no text about how sign-in works inside (23 Nov 2026, BRD-199). Creates the account via the AppManager API.
 
 **Component map:**
 
@@ -56,7 +56,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Mockup:** [docs/mockups/login.html](./mockups/login.html) · **Role(s):** all · **BRD:** BRD-57 · **REQ:** REQ-UI-001
 
-**Layout (one line):** centered single `Card` on a warm canvas; brand mark; email/password fields; primary sign-in button; "via AppManager" note.
+**Layout (one line):** centered single `Card` on a warm canvas; brand mark; email/password fields with Forgot password; Remember me; primary sign-in button; one divider, then "New to TrStudio? Create an account" (changed 23 Nov 2026, BRD-199: no text about how sign-in works inside and no setup link).
 
 **Component map:**
 
@@ -66,11 +66,9 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Email | `Field` + `Input` (Email) | `objEmail` | invalid → `FieldError` |
 | Password | `Field` + `Input` (Password) | `objPassword` (RSA-encrypted in transit) | invalid → `FieldError` |
 | Submit | `Button` (primary, Submit) | sign in | loading → `Spinner` |
-| Auth note | `TypographyMuted` | "Authenticated via AppManager" | error → `Alert` (Danger) |
-| Register link | `Button` (Link) | "Create an account" → `/register` | — |
+| Divider and register link (phase 3) | `Separator` + `Button` (Link) | one divider, then "New to TrStudio? Create an account" → `/register` | `divider-create-account` |
 | Missing settings (phase 3) | `Alert` (Warning) | build has no AppManager id or key; Sign in disabled | `alert-missing-sign-in-settings` |
 | Unreachable (phase 3) | `Alert` (Danger) | AppManager cannot be reached | `alert-sign-in-unreachable` |
-| Local data note (phase 3) | `TypographyMuted` | work stays on this computer | `note-local-data` |
 
 **Fields:**
 
@@ -78,6 +76,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 |---|---|---|---|
 | Email | email | yes | valid email |
 | Password | password | yes | not empty; Sign in disabled until both fields are valid |
+| Remember me | checkbox | no | keeps the sign-in on this computer for 30 days |
 
 **Notes / interactions:** no local password store; the generic superadmin `admin@appmanager.local` signs in here too. **Login has no role selector** — the role comes from the AppManager account; on success the user is routed to their **role-based default landing page (BRD-84)** (Owner/Creator → `/avatar`, Operator/Admin → `/admin/ops`, or into the first-run setup gate BRD-85). The mockup's Sign-in demonstrates the owner path (redirects to `/avatar`); the role-specific landings are demonstrated on the Register screen's account-type selector. "Forgot password?" links to the Forgot-password screen. **Empty/loading/error:** disabled button until both fields valid; `Alert` on auth failure.
 
@@ -85,7 +84,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Mockup:** [docs/mockups/forgot-password.html](./mockups/forgot-password.html) · **Role(s):** all · **BRD:** BRD-57 · **REQ:** REQ-UI-003
 
-**Layout (one line):** centered single `Card` (matches Login); email field + "Send reset link"; AppManager note; back-to-login link.
+**Layout (one line):** centered single `Card` (matches Login); email field + "Send reset link"; back-to-login link (23 Nov 2026, BRD-199: no text about how sign-in works inside).
 
 **Component map:**
 
@@ -94,7 +93,6 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Brand | `LucideIcon` + heading | "Reset your password" | — |
 | Email | `Field` + `Input` (Email) | `objEmail` | invalid → `FieldError` |
 | Submit | `Button` (primary, Submit) | "Send reset link" (→ AppManager API) | loading → `Spinner`; sent → `Alert` (Success) |
-| AppManager note | `TypographyMuted` | reset completes through AppManager; TrStudio never stores passwords | — |
 | Back link | `Button` (Link) | "← Back to sign in" → `/login` | — |
 
 **Fields:**
@@ -472,7 +470,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Mockup:** [docs/mockups/admin-hardware.html](./mockups/admin-hardware.html) · **Role(s):** Operator/Admin · **BRD:** BRD-8, BRD-9, BRD-10 · **REQ:** REQ-UI-070
 
-**Layout (one line):** readiness summary cards (GPU cores / unified memory / MPS-CoreML / disk); a guided-setup stepper; disk alert links to the Model Library screen for installs.
+**Layout (one line):** top bar "Environment › Hardware & Setup"; while nothing is connected, one plain line pointing to Registry & Providers; readiness summary cards (GPU cores / unified memory / MPS-CoreML / disk); a guided-setup stepper; a disk warning only under 20 GB free.
 
 **Component map:**
 
@@ -480,9 +478,12 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 |--------|-------------------|---------------|--------|
 | Admin sidebar | `Sidebar` | Hardware & Setup / RunPod & Ops · Model Sources / Model Library / Registry & Providers / ComfyUI Import · Content Policy | active highlighted |
 | Readiness | 4× `Card` + `Badge` (ready/warn) | detected capabilities | detecting → `Skeleton` |
-| Guided setup | `Card` + steps + `Button`s | ONNX install, network volume (on Mac no Python or ComfyUI download step, decision 17B) | running → `Progress` |
+| Guided setup | `Card` + steps + `Button`s | ONNX install (on Mac no Python or ComfyUI download step, decision 17B; no Network volume step, BRD-202) | running → `Progress` |
 | ComfyUI (`card-comfyui-address`) | `Card` + `Input` + `Button` + `Badge` | address of a ComfyUI that runs on its own; Connect checks it and keeps it | Connected (version) / Not connected with the reason |
-| Disk / install hand-off | `Alert` (Warning) + link | low-disk warning; installs happen on the **Model Library** screen | — |
+| Top bar (phase 3) | `Breadcrumb` | the screen's group and name, never the app's name (BRD-200) | `crumb-group`, `crumb-screen` |
+| Nothing connected (phase 3) | `Alert` + link | "Nothing is connected yet" with a link to Registry & Providers (BRD-201) | `alert-nothing-connected`, only while no provider is connected |
+| Disk warning | `Alert` (Warning) | under 20 GB free: too little to install a large local model; no link (BRD-202) | `alert-warn`, only under 20 GB free |
+| User menu (phase 3) | `DropdownMenu` | Account, Sign out; opens inward, inside the window at every zoom level (BRD-203) | `user-menu-popup` |
 
 **Fields:**
 
@@ -490,7 +491,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 |---|---|---|---|
 | ComfyUI address | text (URL) | no | must answer `/system_stats`; a silent address keeps nothing |
 
-**Notes / interactions:** isolated env never collides with system Python; big models → network volume. **Empty/loading/error:** skeletons while detecting; `Alert` on install failure.
+**Notes / interactions:** isolated env never collides with system Python. Sign-in opens this screen first only while nothing is connected; otherwise a Creator lands on Creator studio and an Operator on Registry & Providers (BRD-201). **Empty/loading/error:** skeletons while detecting; `Alert` on install failure.
 
 ### Screen: Admin — Model Sources (/admin/sources)
 
@@ -549,42 +550,57 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 ### Screen: Admin — Model & Provider Registry (/admin/registry)
 
-**Mockup:** [docs/mockups/admin-registry.html](./mockups/admin-registry.html) · **Role(s):** Operator/Admin · **BRD:** BRD-6, BRD-7, BRD-77 · **REQ:** REQ-UI-071
+**Mockup:** [docs/mockups/admin-registry.html](./mockups/admin-registry.html) · **Role(s):** Operator/Admin · **BRD:** BRD-6, BRD-7, BRD-77, BRD-204, BRD-209, BRD-211 · **REQ:** REQ-UI-071
+
+**Layout (one line):** changed 23 Nov 2026 (marked `data-tf-phase="3"`): top bar "Models › Registry & Providers" with one **Add provider** button; the key protection note; the text-model card; one card per connected provider listing the models the user added or ticked.
 
 **Component map:**
 
 | Region | TrBlazeUI control | Shows / binds | States |
 |--------|-------------------|---------------|--------|
-| Registry table | `DataTable` | id, displayName, task, providerType, tier `Badge`, license, safetyClass | filter/sort |
-| Add / edit | `Sheet` (right) | row fields + declarative params editor | saving → `Spinner` |
-| Params editor | repeated `Field` rows (`Input`/`Select`/`Switch`) | key/type/required/default | validation inline |
-| Provider keys | `Card` + `Input` (Password) per provider + `Switch` (enabled) | HeyGen / aggregator keys (encrypted) | masked; never logged |
-| Keys (phase 3) | `Alert`, `Input`, `Select` | protection note; RunPod; text model | Configured |
-| Venice card (phase 2) | `Card`, `Input`, `Switch`, `Button` (Test connection) | address, masked key (BRD-93..95) | "Connected" or Venice's error |
-| Venice row (phase 2) | `Select`, `Input`, 2 `Checkbox` | model id, task, abilities (BRD-96..97) | "Venice" `Badge` |
-| Fill from Venice (phase 2) | `Button` | fills the row, unsaved (BRD-122) | error → `Alert` |
+| Add provider | `Button` (brand) | opens `/admin/registry/provider/new` | `btn-add-provider` |
+| Key protection note | `Alert` | keys stay on this computer, protected for this user | `key-protection-note` |
+| Text model | `Card` + `Select` | the model for scripts and captions, from the chat models of connected providers only (BRD-209) | `card-text-model` |
+| Provider cards | `Card` + `Table` per connected provider | its added models and what each makes; Open → its Provider screen | `provider-cards`; none connected → `empty-no-provider` |
 
 **Fields:**
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| Search registry | text | no | free text |
-| Id | text | yes | unique, lowercase, no spaces |
-| Display name | text | yes | 1 to 120 characters |
-| Task | select | yes | a generation task |
-| Provider | select | yes | a provider kind |
-| Tier | select | yes | Fast / High / Premium |
-| Params schema | editor rows | no | key, type, required, default per row |
-| Provider key (HeyGen, fal.ai …) | password | no | write-only, masked |
-| Venice address (phase 2) | url | yes | https |
-| Venice API key (phase 2) | password | yes | masked |
-| Provider model id (phase 2) | text | Venice | model id |
-| Takes a reference picture (phase 2) | checkbox | no | — |
-| Keeps a fixed character (phase 2) | checkbox | no | — |
+| Text model for scripts and captions | select | no | a chat model of a connected provider |
 
-**Notes:** the params schema drives the studios' controls; `/admin/providers` renders the provider panel. **States:** empty: `Empty` CTA · loading: skeleton rows · error: `Alert`; secrets masked.
+**Notes:** no "Only what I can use now" switch, no key column and no Add model sheet. A model whose provider is not connected is not listed (BRD-191), and a model enters the list only when the user adds or ticks it (BRD-211). Phase 1's registry table, edit sheet and params editor and phase 2's Venice card, model row and Fill from Venice moved to Admin — Provider on 23 Nov 2026; the params editor is its closed Advanced. **States:** empty: `Empty` with Add provider · loading: skeleton cards · error: `Alert`; keys never shown.
 
-**Phase 2:** Venice card; one row per Venice model and task; Fill from Venice.
+### Screen: Admin — Provider (/admin/registry/provider/{provider})
+
+**Mockup:** [docs/mockups/admin-provider.html](./mockups/admin-provider.html) · **Role(s):** Operator/Admin · **BRD:** BRD-205, BRD-206, BRD-207, BRD-208 · **REQ:** REQ-UI-129, REQ-FN-122, REQ-UI-131, REQ-UI-132
+
+**Layout (one line):** new 23 Nov 2026. Left, the provider list (`/admin/registry/provider/new`); right, the selected provider (`/admin/registry/provider/{provider}`): only the fields it needs, Connect and its result, its models to tick, Add model with a closed Advanced, Disconnect. The mockup draws both states on one page.
+
+**Component map:**
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| Provider list | `Card` + links | Venice, HeyGen, fal.ai, RunPod, ComfyUI, last Custom | `provider-list` |
+| What it needs | `Field` + `Input` | a key; RunPod endpoint id and key; ComfyUI its address; Custom address and key. The app fills in a known provider's address | `fields-runpod`, `fields-comfyui`, `fields-custom` |
+| Connect | `Button` (brand) + result line | saves the key, tests, switches on when the test passes | `text-connect-result`; failed → `text-connect-error` |
+| Provider's models | `Card` + `Checkbox` list | the provider's list (Venice fetched); ticked ones enter the user's list | `list-provider-models` |
+| Add model | `Card` + `Input`, `Select` | name, what it makes, provider model id; provider set | `card-add-model` |
+| Advanced | `Collapsible` (closed) + `Field` rows | settings table filled by the app | `details-advanced` |
+| Disconnect | `Button` (Outline) | removes the key | asks to confirm |
+
+**Fields:**
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| Key | password | yes, except ComfyUI | masked |
+| RunPod endpoint id | text | RunPod | not empty |
+| ComfyUI or Custom address | url | ComfyUI, Custom | must answer the test |
+| Name | text | Add model | 1 to 120 characters |
+| What it makes | select | Add model | pictures, clips, voice or text |
+| Provider model id | text | Add model | not empty |
+
+**Notes / interactions:** opening a connected provider from Registry & Providers gives this screen to change the key, test again, add or remove models and disconnect (BRD-208). **Empty/loading/error:** a failed test says why in plain words; a spinner while the provider's list loads.
 
 ### Screen: Admin — ComfyUI import & debug (/admin/comfy/import)
 
@@ -652,7 +668,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Region | TrBlazeUI control | Shows / binds | States |
 |--------|-------------------|---------------|--------|
 | Mode toggle | `Card` + `Switch` ("Unrestricted / NSFW mode") | `objNsfwEnabled` (off by default) | disabled + note when multi-user/SaaS (auto-off) |
-| Confirm gate | `AlertDialog` | "Synthetic adult (18+) personas only — confirm" | blocks until confirmed |
+| Confirm gate | `AlertDialog` | "Synthetic adult (18+) personas only — confirm"; an outline **Cancel** button beside the action, with a gap, closes it and changes nothing (BRD-210) | `dialog-confirm-nsfw`, `btn-dialog-cancel` |
 | Log retention (`card-log-retention`) | `Card` + `Input` (number) + `Button` | "Keep log rows for N days" (0 = for ever); Save reports rows removed; pictures and clips never removed (decision 19A) | saved / error |
 | Always-locked floors | `Alert` (Warning) + list | CSAM · real-person/NCII · minors · public-figure · provenance · audit — "cannot be disabled" | static |
 | Scope note | `TypographyMuted` | "Applies only to characters flagged synthetic + adult; personal mode only" | — |
@@ -693,6 +709,8 @@ flowchart LR
   AH --> AS["Admin — Model Sources"]
   AH --> AM["Admin — Model Library"]
   AH --> AR["Admin — Model & Provider Registry"]
+  AR --> APV["Admin — Provider"]
+  APV --> AR
   AH --> ACI["Admin — ComfyUI import & debug"]
   AH --> AP["Admin — Content policy (NSFW)"]
   AC --> L

@@ -59,6 +59,12 @@ test.beforeAll(async () => {
       send(aResponse, 200, vType === 'video' ? VideoList : vType === 'image' ? ImageList : { data: [] });
       return;
     }
+    // The key check (owner run of 22 Nov 2026): Venice's model list is public, this address is not.
+    if (vUrl.pathname.endsWith('/api_keys/rate_limits')) {
+      if (!vAuth) { send(aResponse, 401, { error: 'Authentication failed' }); return; }
+      send(aResponse, 200, { data: {} });
+      return;
+    }
     if (vUrl.pathname.endsWith('/image/generate')) {
       send(aResponse, 200, { id: 'fake-1', images: [OnePixelPng] });
       return;
@@ -122,67 +128,70 @@ async function openOwnerSession(aPage: Page, aRequest: APIRequestContext) {
   await aPage.waitForURL((aUrl) => !aUrl.pathname.startsWith('/dev/session'), { timeout: 30000 });
 }
 
-async function openRegistry(aPage: Page) {
-  await aPage.goto('/admin/registry');
-  await expect(aPage.getByTestId('provider-venice')).toBeVisible({ timeout: 30000 });
+// Owner run of 22 Nov 2026 (BRD-205): the app knows Venice's address, so the stand-in's address is set
+// through the test host's own route, never typed. Venice is connected on its own provider screen.
+async function openVenice(aPage: Page) {
+  await aPage.goto('/admin/registry/provider/venice');
+  await expect(aPage.getByTestId('card-connect')).toBeVisible({ timeout: 30000 });
   await settle(aPage);
 }
 
-// Types Venice's address and a key into the Venice card, switches it on and saves (no Venice call).
-async function saveVenice(aPage: Page, aKey: string) {
-  await openRegistry(aPage);
-  await typeInto(aPage, '[data-testid=field-venice-address]', objBaseUrl);
-  await typeInto(aPage, '[data-testid=field-venice-key]', aKey);
-  // REQ-FN-118 (owner run of 21 Nov 2026): Venice stays off until its key is saved and its connection
-  // test has passed, so the key is saved and tested first, and the switch goes on after.
-  await aPage.getByRole('button', { name: 'Save keys' }).click();
+async function openRegistry(aPage: Page) {
+  await aPage.goto('/admin/registry');
+  await expect(aPage.getByTestId('btn-add-provider')).toBeVisible({ timeout: 30000 });
   await settle(aPage);
-  await aPage.getByTestId('btn-test-connection').click();
-  await settle(aPage);
-  const vSwitch = aPage.getByTestId('switch-venice');
-  if ((await vSwitch.getAttribute('aria-checked')) !== 'true' && !(await vSwitch.isDisabled())) {
-    await vSwitch.click();
-    await aPage.getByRole('button', { name: 'Save keys' }).click();
-    await settle(aPage);
+}
+
+// Points Venice at the stand-in, pastes a key and presses Connect (save, test, switch on when it passes).
+async function saveVenice(aPage: Page, aKey: string, aRequest?: APIRequestContext) {
+  if (aRequest) {
+    const vSet = await aRequest.post(`/test/provider-address?provider=venice&address=${encodeURIComponent(objBaseUrl)}`);
+    expect(vSet.ok()).toBeTruthy();
   }
+  await openVenice(aPage);
+  await typeInto(aPage, '[data-testid=field-provider-key]', aKey);
+  await aPage.getByTestId('btn-connect').click();
+  await expect(aPage.getByTestId('connect-result')).toBeVisible({ timeout: 30000 });
+  await settle(aPage);
 }
 
 async function noCircuitCrash(aPage: Page) {
   await expect(aPage.locator('#blazor-error-ui'), 'the page crashed (Blazor "An unhandled error has occurred")').toBeHidden();
 }
 
-async function pickOption(aPage: Page, aTrigger: string, aOption: string | RegExp) {
-  await aPage.locator(aTrigger).locator('button, [role=combobox]').first().click();
-  await aPage.getByRole('option', { name: aOption }).click();
+async function isTicked(aBox: import('@playwright/test').Locator) {
+  const vState = (await aBox.getAttribute('aria-checked')) ?? (await aBox.getAttribute('data-state'));
+  return vState === 'true' || vState === 'checked';
 }
 
-// Adds a Venice registry row through the Add model sheet, filled from the stand-in Venice's model list.
+// Ticks one model of Venice's own list on the Venice screen (BRD-207); the app fills its settings.
 async function addVeniceRow(aPage: Page, aProviderModelId: string, aSave: boolean) {
-  await aPage.getByTestId('btn-add-model').click();
-  await aPage.waitForTimeout(1000);
-  // Seen 2026-11-14: opening the Add / Edit model sheet ends the page (Select at AdminRegistry.razor:262
-  // carries data-testid, which TrBlazeUI's Select has no parameter for).
+  await openVenice(aPage);
   await noCircuitCrash(aPage);
-  await expect(aPage.getByTestId('venice-model-fields')).toBeVisible({ timeout: 15000 });
-  await pickOption(aPage, '[data-testid=venice-model-fields] [data-slot=field]:first-child', 'Venice');
-  await typeInto(aPage, '[data-testid=field-provider-model-id]', aProviderModelId);
-  await aPage.getByTestId('btn-fill-from-venice').click();
-  await expect(aPage.getByTestId('venice-fill-error')).toHaveCount(0);
-  if (aSave) {
-    await aPage.getByRole('button', { name: 'Save', exact: true }).click();
-    await settle(aPage);
+  const vBox = aPage.getByTestId(`tick-${aProviderModelId}`);
+  await expect(vBox).toBeVisible({ timeout: 30000 });
+  if (aSave && !(await isTicked(vBox))) {
+    await vBox.click();
+    await expect.poll(async () => isTicked(aPage.getByTestId(`tick-${aProviderModelId}`)), { timeout: 15000 }).toBeTruthy();
   }
+  await settle(aPage);
 }
 
-test('REQ-FN-075 Venice address and key saved on Registry, key masked', async ({ page, request }) => {
-  await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
-  await noCircuitCrash(page);
+async function registryRow(aRequest: APIRequestContext, aId: string) {
+  const vResponse = await aRequest.get(`/test/registry-model?id=${aId}`);
+  expect(vResponse.ok(), `registry row ${aId}`).toBeTruthy();
+  return (await vResponse.json()).model;
+}
 
+test('REQ-FN-075 Venice key saved on its own screen, address never typed, key masked', async ({ page, request }) => {
+  await openOwnerSession(page, request);
+  await saveVenice(page, GoodKey, request);
+  await noCircuitCrash(page);
+  await expect(page.getByTestId('connect-result')).toContainText('Connected');
   await page.reload();
-  await openRegistry(page);
-  await expect(page.getByTestId('field-venice-address')).toHaveValue(objBaseUrl);
-  const vKey = page.getByTestId('field-venice-key');
+  await openVenice(page);
+  await expect(page.getByTestId('field-provider-address')).toHaveCount(0);
+  const vKey = page.getByTestId('field-provider-key');
   await expect(vKey).toHaveValue('');
   const vPlaceholder = (await vKey.getAttribute('placeholder')) ?? '';
   expect(vPlaceholder).toContain('7Qx2');
@@ -190,59 +199,56 @@ test('REQ-FN-075 Venice address and key saved on Registry, key masked', async ({
   expect(await page.content()).not.toContain(GoodKey);
 });
 
-test('REQ-UI-083 Test connection shows Venice own error text, then Connected', async ({ page, request }) => {
+test('REQ-UI-083 REQ-FN-122 Connect says plainly why a key is refused and switches on only when it passes', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, WrongKey);
-  await page.getByTestId('btn-test-connection').click();
-  await expect(page.getByTestId('venice-error')).toHaveText('Venice: Authentication failed (HTTP 401)', { timeout: 30000 });
-  await expect(page.getByTestId('badge-connected')).toHaveCount(0);
-
-  await typeInto(page, '[data-testid=field-venice-key]', GoodKey);
-  await page.getByTestId('btn-test-connection').click();
-  await expect(page.getByTestId('badge-connected')).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId('venice-error')).toHaveCount(0);
+  await saveVenice(page, WrongKey, request);
+  await expect(page.getByTestId('connect-result')).toContainText('Venice refused this key', { timeout: 30000 });
+  await expect(page.getByTestId('provider-state')).toHaveText('Not connected');
+  await typeInto(page, '[data-testid=field-provider-key]', GoodKey);
+  await page.getByTestId('btn-connect').click();
+  await expect(page.getByTestId('connect-result')).toContainText('Connected', { timeout: 30000 });
+  await expect(page.getByTestId('provider-state')).toHaveText('Connected');
 });
 
-test('REQ-UI-097 Fill from Venice fills task, abilities, durations and sizes unsaved', async ({ page, request }) => {
+test('REQ-UI-097 REQ-UI-131 ticking a Venice model fills its task, abilities, durations and sizes from Venice', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
-  // Rows saved by earlier checks on the same test host stay in its database; count them first.
-  const vSavedBefore = await page.getByTestId('table-1').getByRole('row').filter({ hasText: 'Fake R2V' }).count();
-  await addVeniceRow(page, 'fake-reference-to-video', false);
-  await expect(page.locator('#takes-reference-picture')).toBeChecked();
-  await expect(page.locator('#keeps-fixed-character')).toBeChecked();
-  await expect(page.getByTestId('param-values').filter({ hasText: 'duration' })).toContainText('5s, 10s');
-  await expect(page.getByTestId('param-values').filter({ hasText: 'resolution' })).toContainText('480p');
-  await expect(page.getByTestId('param-values').filter({ hasText: 'aspectRatio' })).toContainText('16:9');
-  // Unsaved: the table has no more such rows than before the fill.
-  await expect(page.getByTestId('table-1').getByRole('row').filter({ hasText: 'Fake R2V' })).toHaveCount(vSavedBefore);
-});
-
-test('REQ-UI-084 a saved Venice model row lists with a Venice badge', async ({ page, request }) => {
-  await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-reference-to-video', true);
-  const vRow = page.getByTestId('table-1').getByRole('row').filter({ hasText: 'Fake R2V' });
-  await expect(vRow).toHaveCount(1, { timeout: 15000 });
-  await expect(vRow.locator('[data-testid^="badge-venice"]')).toBeVisible();
+  const vRow = await registryRow(request, 'venice-fake-reference-to-video');
+  expect(vRow.takesReferencePicture).toBeTruthy();
+  expect(vRow.keepsFixedCharacter).toBeTruthy();
+  const vParams = Object.fromEntries((vRow.params as { key: string; values: string[] }[]).map((aParam) => [aParam.key, aParam.values]));
+  expect(vParams['duration']).toEqual(['5s', '10s']);
+  expect(vParams['resolution']).toEqual(['480p']);
+  expect(vParams['aspectRatio']).toEqual(['16:9']);
+  // The settings table is closed under Advanced, never open on the screen.
+  expect(await page.getByTestId('advanced').getAttribute('open')).toBeNull();
 });
 
-test('REQ-FN-077 reference picture and fixed character ticks remain after reload', async ({ page, request }) => {
+test('REQ-UI-084 REQ-UI-128 a ticked Venice model lists under Venice on Registry & Providers', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
+  await addVeniceRow(page, 'fake-reference-to-video', true);
+  await openRegistry(page);
+  await expect(page.getByTestId('provider-card-venice')).toContainText('Fake R2V', { timeout: 15000 });
+});
+
+test('REQ-FN-077 reference picture and fixed character remain after reload', async ({ page, request }) => {
+  await openOwnerSession(page, request);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-reference-to-video', true);
   await page.reload();
-  await openRegistry(page);
-  const vRow = page.getByTestId('table-1').getByRole('row').filter({ hasText: 'Fake R2V' });
-  await vRow.getByRole('button', { name: 'Edit model' }).click();
-  await noCircuitCrash(page);
-  await expect(page.locator('#takes-reference-picture')).toBeChecked({ timeout: 15000 });
-  await expect(page.locator('#keeps-fixed-character')).toBeChecked();
+  await openVenice(page);
+  await expect(page.getByTestId('tick-fake-reference-to-video')).toBeVisible({ timeout: 30000 });
+  expect(await isTicked(page.getByTestId('tick-fake-reference-to-video'))).toBeTruthy();
+  const vRow = await registryRow(request, 'venice-fake-reference-to-video');
+  expect(vRow.takesReferencePicture).toBeTruthy();
+  expect(vRow.keepsFixedCharacter).toBeTruthy();
 });
 
 test('REQ-UI-085 Image studio lists an enabled Venice picture row badged Cloud Â· Venice', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-pic', true);
   await page.goto('/image');
   await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
@@ -253,7 +259,7 @@ test('REQ-UI-085 Image studio lists an enabled Venice picture row badged Cloud Â
 
 test('REQ-UI-096 picking a Venice model shows the sent-to-Venice notice', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-pic', true);
   await page.goto('/image');
   await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
@@ -266,7 +272,7 @@ test('REQ-UI-096 picking a Venice model shows the sent-to-Venice notice', async 
 
 test('REQ-UI-086 generating with a Venice model shows Venice picture in a result tile', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-pic', true);
   await page.goto('/image');
   await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
@@ -284,7 +290,7 @@ test('REQ-UI-086 generating with a Venice model shows Venice picture in a result
 
 test('REQ-UI-089 Text to video lists Venice text-to-video rows badged', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-t2v', true);
   await page.goto('/video');
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
@@ -297,9 +303,8 @@ test('REQ-UI-089 Text to video lists Venice text-to-video rows badged', async ({
 
 test('REQ-UI-091 Image to video lists only image-to-video rows', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-reference-to-video', true);
-  await openRegistry(page);
   await addVeniceRow(page, 'fake-t2v', true);
   await page.goto('/video');
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
@@ -316,7 +321,7 @@ test('REQ-UI-091 Image to video lists only image-to-video rows', async ({ page, 
 const RedPng = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==';
 test('REQ-FN-052 pinned first and last frames reach Venice as the start and end pictures', async ({ page, request }) => {
   await openOwnerSession(page, request);
-  await saveVenice(page, GoodKey);
+  await saveVenice(page, GoodKey, request);
   await addVeniceRow(page, 'fake-reference-to-video', true);
   await page.goto('/video');
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });

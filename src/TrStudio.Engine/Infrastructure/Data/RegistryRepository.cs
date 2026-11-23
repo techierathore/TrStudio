@@ -17,7 +17,7 @@ public class RegistryRepository : IRegistryRepository
         "\"RegistryModelId\" AS \"Id\", \"DisplayName\", \"Task\", \"ProviderKind\", \"Tier\", \"WorkflowRef\", " +
         "\"HardwareRequirementsJson\", \"ParamsJson\", \"LanguagesJson\", \"License\", \"SafetyClass\", " +
         "\"CostJson\", \"IsReady\", \"IsEnabled\", \"Endpoint\", \"ChatModel\", \"VisionCapable\", " +
-        "\"ProviderModelId\", \"TakesReferencePicture\", \"KeepsFixedCharacter\", \"MaxInputImages\"";
+        "\"ProviderModelId\", \"TakesReferencePicture\", \"KeepsFixedCharacter\", \"MaxInputImages\", \"AddedByUser\"";
 
     /// <summary>
     /// The idempotent upsert over <c>"RegistryModel"</c>. The text-chat columns
@@ -31,12 +31,12 @@ public class RegistryRepository : IRegistryRepository
         "\"Tier\", \"WorkflowRef\", \"HardwareRequirementsJson\", \"ParamsJson\", \"LanguagesJson\", " +
         "\"License\", \"SafetyClass\", \"CostJson\", \"IsReady\", \"IsEnabled\", " +
         "\"Endpoint\", \"ChatModel\", \"VisionCapable\", " +
-        "\"ProviderModelId\", \"TakesReferencePicture\", \"KeepsFixedCharacter\", \"MaxInputImages\", \"UpdatedUtc\") " +
+        "\"ProviderModelId\", \"TakesReferencePicture\", \"KeepsFixedCharacter\", \"MaxInputImages\", \"AddedByUser\", \"UpdatedUtc\") " +
         "VALUES (@Id, @DisplayName, @Task, @ProviderKind, @Tier, @WorkflowRef, " +
         "@HardwareRequirementsJson, @ParamsJson, @LanguagesJson, " +
         "@License, @SafetyClass, @CostJson, @IsReady, @IsEnabled, " +
         "@Endpoint, @ChatModel, @VisionCapable, " +
-        "@ProviderModelId, @TakesReferencePicture, @KeepsFixedCharacter, @MaxInputImages, now()) " +
+        "@ProviderModelId, @TakesReferencePicture, @KeepsFixedCharacter, @MaxInputImages, @AddedByUser, now()) " +
         "ON CONFLICT (\"RegistryModelId\") DO UPDATE SET " +
         "\"DisplayName\" = EXCLUDED.\"DisplayName\", \"Task\" = EXCLUDED.\"Task\", " +
         "\"ProviderKind\" = EXCLUDED.\"ProviderKind\", \"Tier\" = EXCLUDED.\"Tier\", " +
@@ -51,6 +51,7 @@ public class RegistryRepository : IRegistryRepository
         "\"TakesReferencePicture\" = EXCLUDED.\"TakesReferencePicture\", " +
         "\"KeepsFixedCharacter\" = EXCLUDED.\"KeepsFixedCharacter\", " +
         "\"MaxInputImages\" = EXCLUDED.\"MaxInputImages\", " +
+        "\"AddedByUser\" = EXCLUDED.\"AddedByUser\", " +
         "\"UpdatedUtc\" = now()";
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
@@ -116,7 +117,8 @@ public class RegistryRepository : IRegistryRepository
             aModel.ProviderModelId,
             aModel.TakesReferencePicture,
             aModel.KeepsFixedCharacter,
-            aModel.MaxInputImages
+            aModel.MaxInputImages,
+            aModel.AddedByUser
         }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
     }
 
@@ -169,6 +171,7 @@ public class RegistryRepository : IRegistryRepository
         public bool TakesReferencePicture { get; set; }
         public bool KeepsFixedCharacter { get; set; }
         public int? MaxInputImages { get; set; }
+        public bool AddedByUser { get; set; } = true;
 
         public RegistryModel ToEntity() => new()
         {
@@ -192,7 +195,8 @@ public class RegistryRepository : IRegistryRepository
             ProviderModelId = ProviderModelId,
             TakesReferencePicture = TakesReferencePicture,
             KeepsFixedCharacter = KeepsFixedCharacter,
-            MaxInputImages = MaxInputImages
+            MaxInputImages = MaxInputImages,
+            AddedByUser = AddedByUser
         };
     }
 }

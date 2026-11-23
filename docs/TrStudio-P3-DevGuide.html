@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Developer Guide, phase 3</h1>
-    <div class="subtitle">Rendered 2026-11-20 &middot; source <code>TrStudio-P3-DevGuide.md</code></div>
+    <div class="subtitle">Rendered 2026-11-23 &middot; source <code>TrStudio-P3-DevGuide.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -119,6 +119,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#setup-required-setup-required">Setup required (/setup-required)</a></li>
         <li class="h3"><a href="#admin-hardware-setup-comfyui-address-admin-setup-hardware">Admin — Hardware &amp;amp; setup, ComfyUI address (/admin/setup/hardware)</a></li>
         <li class="h3"><a href="#admin-model-provider-registry-admin-registry">Admin — Model &amp;amp; Provider Registry (/admin/registry)</a></li>
+        <li class="h3"><a href="#admin-provider-admin-registry-provider-provider">Admin — Provider (/admin/registry/provider/{provider})</a></li>
         <li class="h3"><a href="#admin-runpod-ops-admin-ops">Admin — RunPod &amp;amp; ops (/admin/ops)</a></li>
         <li class="h3"><a href="#admin-content-policy-log-retention-and-digital-twins-admin-policy">Admin — Content policy, log retention and digital twins (/admin/policy)</a></li>
         <li class="h3"><a href="#avatar-studio-digital-twin-and-multi-shot-avatar">Avatar studio — digital twin and multi-shot (/avatar)</a></li>
@@ -271,26 +272,36 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Calculations on this screen:</strong> none. The Python and managed-ComfyUI steps are offered on Windows only (<code>AdminHardware.razor:411</code>).</p>
 <h3 id="admin-model-provider-registry-admin-registry"><a id="admin--model--provider-registry-adminregistry"></a>Admin — Model &amp; Provider Registry (<code>/admin/registry</code>)<a class="anchor-link" href="#admin-model-provider-registry-admin-registry">#</a></h3>
 <p><img src="screenshots/TrStudio/owner-admin-registry.png" alt="Registry and providers" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-registry-mobile.png">390 wide</a></p>
-<p>Renders (test host, headless, 15 Nov) at 1280 and 390 wide, light and dark, as Owner. Some mockup control names are missing (decision 11). It adds the keys note (<code>AdminRegistry.razor:111</code>) and always lists RunPod, HeyGen and ClosedApi (<code>:591</code>). Remove key (<code>:139</code>, confirm <code>:131</code>) came on 17 Nov; not runtime-checked.</p>
-<p><strong>Call chain:</strong> <code>AdminRegistry.razor:SaveKeysAsync</code> → <code>PUT /api/v1/admin/providers/keys</code> (<code>RegistryEndpoints.UpsertProviderKeyAsync</code>) → <code>AesGcmKeyStore.StoreAsync</code>, <code>DesktopProviderSettings.RefreshAsync</code> → <code>ProviderKeyRepository.UpsertAsync</code> → <code>ProviderKey</code>. Remove key: <code>RemoveKeyAsync</code> → <code>DELETE /api/v1/admin/providers/keys/{name}</code> (<code>RegistryEndpoints.DeleteProviderKeyAsync</code>) → <code>AesGcmKeyStore.DeleteAsync</code> → <code>ProviderKeyRepository.DeleteAsync</code></p>
+<p>Rebuilt 23 Nov 2026 (owner run of 22 Nov, point 3). Renders on the test host at 1280 and 390 wide, light and dark, as Owner, and on the real Mac app (test library, 23 Nov). Connected providers each with the models the user added, one Add provider button, the text-model card; the keys note stays (REQ-UI-104).</p>
+<p><strong>Call chain:</strong> <code>AdminRegistry.razor:LoadAsync</code> → <code>GET /api/v1/admin/provider-setup</code> (<code>ProviderSetupEndpoints.cs:20</code>) → <code>ProviderSetupService.ListAsync</code> → <code>ProviderKeyRepository.ListAsync</code>, <code>RegistryRepository.ListAsync</code> → <code>ProviderKey</code>, <code>RegistryModel</code>. Text model: <code>ChooseTextModelAsync</code> → <code>PUT /api/v1/admin/script-text-model</code> → <code>ProviderSetupService.ChooseScriptTextModelAsync</code> → <code>AppSettingStore.SetAsync</code> (<code>TextModel:ForScripts</code>)</p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
 <tbody>
-<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:564</code></td><td><code>TryLoadRegistryAsync</code></td><td><code>vKeys.StatusCode</code></td><td>200 for Owner or Operator</td></tr>
-<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:613</code></td><td><code>TryLoadRegistryAsync</code></td><td><code>objKeyNote</code></td><td>"Keys stay on this computer … (the macOS Keychain)."</td></tr>
-<tr><td><code>src/TrStudio.InProcess/Routes/DesktopProviderEndpoints.cs:24</code></td><td><code>MapDesktopProviderEndpoints</code></td><td><code>aProtector.Description</code></td><td><code>the macOS Keychain</code> on Mac; the test host's in-memory key on the test host</td></tr>
-<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:954</code></td><td><code>SaveKeysAsync</code></td><td><code>vKey.ProviderName</code></td><td>the row being saved; check <code>vKey.Value</code> is non-empty, never print it</td></tr>
-<tr><td><code>src/TrStudio.InProcess/Routes/RegistryEndpoints.cs:187</code></td><td><code>UpsertProviderKeyAsync</code></td><td><code>aRequest.ProviderName</code></td><td>the same name; a Keychain refusal answers 503 in plain words (<code>:193</code>)</td></tr>
-<tr><td><code>src/TrStudio.Engine/Infrastructure/Security/AesGcmKeyStore.cs:146</code></td><td><code>DeriveKey</code></td><td><code>objKeyProtector</code></td><td>not null, so no configuration key is read</td></tr>
-<tr><td><code>src/TrStudio.Engine/Infrastructure/Data/ProviderKeyRepository.cs:39</code></td><td><code>UpsertAsync</code></td><td><code>aIsEnabled</code></td><td>the row's switch</td></tr>
-<tr><td><code>src/TrStudio.Engine/Infrastructure/Security/DesktopProviderSettings.cs:84</code></td><td><code>RefreshAsync</code></td><td><code>objRunPod.ApiKey.Length</code></td><td>above zero after a RunPod key is saved</td></tr>
-<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:1027</code></td><td><code>RemoveKeyAsync</code></td><td><code>aKey.ProviderName</code></td><td>the confirmed row</td></tr>
-<tr><td><code>src/TrStudio.InProcess/Routes/RegistryEndpoints.cs:242</code></td><td><code>DeleteProviderKeyAsync</code></td><td><code>aProviderName</code></td><td>the same; <code>RefreshAsync</code> (<code>:244</code>) drops it at once; answers 204</td></tr>
-<tr><td><code>src/TrStudio.Engine/Infrastructure/Data/ProviderKeyRepository.cs:100</code></td><td><code>DeleteAsync</code></td><td><code>aProviderName</code></td><td>its <code>ProviderKey</code> row is gone</td></tr>
-<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:1040</code></td><td><code>RemoveKeyAsync</code></td><td><code>KnownOrder(aKey.ProviderName)</code></td><td>a known provider stays listed, empty; any other leaves the list</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:161</code></td><td><code>LoadAsync</code></td><td><code>objProviders</code></td><td>every known provider; only <code>Connected</code> ones are drawn</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ModelCatalogService.cs:45</code></td><td><code>ListVisibleAsync</code></td><td><code>aModel.AddedByUser</code></td><td>true for every model a studio lists (BRD-211)</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminRegistry.razor:186</code></td><td><code>ChooseTextModelAsync</code></td><td><code>aModelId</code></td><td>a chat model of a connected provider</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:481</code></td><td><code>ChooseScriptTextModelAsync</code></td><td><code>vChoice.Options</code></td><td>holds <code>aModelId</code>, else false (400)</td></tr>
 </tbody>
 </table>
-<p><strong>Calculations on this screen:</strong> <code>AesGcmKeyStore.Mask</code> (<code>AesGcmKeyStore.cs:97</code>) shows the last four characters only.</p>
+<h3 id="admin-provider-admin-registry-provider-provider"><a id="admin--provider-adminregistryproviderprovider"></a>Admin — Provider (<code>/admin/registry/provider/{provider}</code>)<a class="anchor-link" href="#admin-provider-admin-registry-provider-provider">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-admin-provider.png" alt="Provider screen" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-provider-mobile.png">390 wide</a> · <a href="screenshots/TrStudio/mac-venice-refused.png">real Mac app, a made-up key refused</a></p>
+<p>New 23 Nov 2026 (BRD-205 to BRD-208). <code>new</code> lists the known providers and Custom; a provider's key opens its screen. Renders on the test host (1280 and 390, light and dark) and on the real Mac app.</p>
+<p><strong>Call chain:</strong> <code>AdminProvider.razor:ConnectAsync</code> → <code>POST /api/v1/admin/provider-setup/{key}/connect</code> → <code>ProviderSetupService.ConnectAsync</code> → <code>AesGcmKeyStore.StoreAsync</code>, <code>ProviderKeyRepository.SetEnabledAsync(false)</code>, <code>SetBaseUrlAsync</code> → <code>TestAsync</code> (Venice: <code>VeniceClient.CheckKeyAsync</code>, <code>GET /api_keys/rate_limits</code>; HeyGen, RunPod: <code>ProviderConnectionTester.TestAsync</code>; Custom: <code>GET {address}/models</code>) → <code>SetEnabledAsync(true)</code> only on a pass. Ticking: <code>TickAsync</code> → <code>POST …/models</code> (<code>AddModelAsync</code>) or <code>DELETE …/models/{id}</code> (<code>RemoveModelAsync</code>) → <code>RegistryRepository.UpsertAsync</code> / <code>DeleteAsync</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminProvider.razor:402</code></td><td><code>ConnectAsync</code></td><td><code>objResult.Connected</code></td><td>true only when the provider's test passed</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:149</code></td><td><code>ConnectAsync</code></td><td><code>vAddress</code></td><td>the app's own address for a known provider; never typed</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:612</code></td><td><code>TestAsync</code></td><td><code>vConnected</code></td><td>false for a made-up Venice key (401 from <code>rate_limits</code>)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Venice/VeniceClient.cs:58</code></td><td><code>CheckKeyAsync</code></td><td>the response</td><td>200 for a real key; a refusal throws <code>VeniceApiException</code></td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:265</code></td><td><code>ModelsAsync</code></td><td><code>vResponse.Available</code></td><td>Venice's own list (five types) plus the app's catalogue rows of this provider</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminProvider.razor:460</code></td><td><code>TickAsync</code></td><td><code>aOn</code></td><td>true adds, false takes out</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:338</code></td><td><code>AddModelAsync</code></td><td><code>vModel.AddedByUser</code></td><td>true; a Venice text model also gets the Venice key under its own id</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:434</code></td><td><code>RemoveModelAsync</code></td><td><code>IsCatalogueId(vRow.Id)</code></td><td>true: back to the catalogue (<code>AddedByUser = 0</code>), else the row is deleted</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminProvider.razor:491</code></td><td><code>AddModelAsync</code></td><td><code>objAddProblem</code></td><td>null on success; Venice's own reason otherwise</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:236</code></td><td><code>DisconnectAsync</code></td><td><code>vStoreName</code></td><td>the provider's key row (fal.ai also its older ClosedApi row) is gone</td></tr>
+</tbody>
+</table>
 <h3 id="admin-runpod-ops-admin-ops"><a id="admin--runpod--ops-adminops"></a>Admin — RunPod &amp; ops (<code>/admin/ops</code>)<a class="anchor-link" href="#admin-runpod-ops-admin-ops">#</a></h3>
 <p><img src="screenshots/TrStudio/owner-admin-ops.png" alt="RunPod and ops" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-ops-mobile.png">390 wide</a></p>
 <p>Renders (test host, headless, 15 Nov) at 1280 and 390 wide, light and dark, signed in as Owner. Some mockup control names are missing (decision 11). Phase 3 reads queue depth from the local database instead of Hangfire.</p>
@@ -366,28 +377,25 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <h2 id="cross-cutting-flows">Cross-cutting flows<a class="anchor-link" href="#cross-cutting-flows">#</a></h2>
 <p>Only the flows phase 3 changed are here. For the rest (the role-gated shell, the creator studios, provider routing) see <a href="devguides/TrStudio-DevGuide.html">docs/devguides/TrStudio-DevGuide.md</a>.</p>
 <h3 id="start-up-and-the-local-store">Start-up and the local store<a class="anchor-link" href="#start-up-and-the-local-store">#</a></h3>
-<p><strong>Call chain:</strong> <code>MauiProgram.CreateMauiApp</code> → <code>EngineHost.Create</code> → <code>EngineHost.StartAsync</code> → <code>SqliteDatabaseMigrator.MigrateDatabase</code> → <code>TrStudio.db</code></p>
+<p><strong>Call chain:</strong> <code>MauiProgram.CreateMauiApp</code> → <code>DesktopLibrary.Choose</code> (a <code>--library test-&lt;name&gt;</code> in a Debug build) → <code>LibraryRouter.Create</code> → <code>EngineHost.Create</code> → <code>LibraryRouter.StartAsync</code> → <code>EngineHost.StartAsync</code> → <code>SqliteDatabaseMigrator.MigrateDatabase</code> → <code>TrStudio.db</code></p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
 <tbody>
-<tr><td><code>src/TrStudio/MauiProgram.cs:48</code></td><td><code>CreateMauiApp</code></td><td><code>vDataFolder</code></td><td>app data folder plus <code>TrStudio</code></td></tr>
-<tr><td><code>src/TrStudio.InProcess/EngineHost.cs:77</code></td><td><code>Create</code></td><td><code>vDatabasePath</code></td><td>the data folder plus <code>TrStudio.db</code></td></tr>
-<tr><td><code>src/TrStudio.InProcess/EngineHost.cs:164</code></td><td><code>Create</code></td><td><code>vRoutes</code></td><td>every route mapped by <code>RouteMap.MapAll</code></td></tr>
-<tr><td><code>src/TrStudio.InProcess/EngineHost.cs:182</code></td><td><code>StartAsync</code></td><td><code>AppliedScripts</code></td><td>new scripts only</td></tr>
-<tr><td><code>src/TrStudio.InProcess/EngineHost.cs:191</code></td><td><code>StartAsync</code></td><td>provider settings</td><td>loaded from <code>ProviderKey</code></td></tr>
-<tr><td><code>src/TrStudio.InProcess/EngineHost.cs:200</code></td><td><code>StartAsync</code></td><td><code>vHosted</code></td><td>includes <code>LocalMaintenanceService</code> (kept ComfyUI address, log purge)</td></tr>
+<tr><td><code>src/TrStudio/MauiProgram.cs:54</code></td><td><code>CreateMauiApp</code></td><td><code>vLibrary.DataFolder</code></td><td>app data folder plus <code>TrStudio</code>; a test library under <code>TrStudio-test-libraries/&lt;name&gt;</code></td></tr>
+<tr><td><code>src/TrStudio.InProcess/DesktopLibrary.cs:41</code></td><td><code>Choose</code></td><td><code>Refusal</code></td><td>null, or why no library opens (a name that is not <code>test-…</code>)</td></tr>
+<tr><td><code>src/TrStudio.InProcess/EngineHost.cs:180</code></td><td><code>StartAsync</code></td><td><code>StartupProblem</code></td><td>the refusal; nothing is created</td></tr>
+<tr><td><code>src/TrStudio/MauiProgram.cs:61</code></td><td><code>CreateMauiApp</code></td><td><code>vLibraries.Root</code></td><td>the engine over the data folder itself</td></tr>
+<tr><td><code>src/TrStudio.InProcess/LibraryRouter.cs:147</code></td><td><code>IsOwner</code></td><td><code>library-owner.json</code></td><td>written once, for the first Owner who signs in</td></tr>
+<tr><td><code>src/TrStudio.InProcess/LibraryRouter.cs:176</code></td><td><code>OpenLibraryAsync</code></td><td><code>vFolder</code></td><td><code>users/&lt;AppManager id&gt;</code> for every other user</td></tr>
 </tbody>
 </table>
 <h3 id="in-process-route-handler">In-process route handler<a class="anchor-link" href="#in-process-route-handler">#</a></h3>
-<p><strong>Call chain:</strong> named <code>TrStudioApi</code> client (<code>MauiProgram.cs:71</code>) → <code>MauiAuthTokenHandler.SendAsync</code> → <code>InProcessEngineHandler.AnswerAsync</code> → <code>RouteTable.Find</code> → <code>RouteInvoker.InvokeAsync</code></p>
+<p><strong>Call chain:</strong> named <code>TrStudioApi</code> client → <code>MauiAuthTokenHandler.SendAsync</code> → <code>InProcessEngineHandler.AnswerAsync</code> → <code>LibraryRouter.HostForAsync</code> (the signed-in user's own library) → <code>RouteTable.Find</code> → <code>RouteInvoker.InvokeAsync</code></p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
 <tbody>
-<tr><td><code>src/TrStudio/Auth/MauiAuthTokenHandler.cs:36</code></td><td><code>SendAsync</code></td><td><code>aRequest.Headers.Authorization.Scheme</code></td><td><code>Bearer</code> when signed in</td></tr>
-<tr><td><code>src/TrStudio.InProcess/InProcessEngineHandler.cs:50</code></td><td><code>AnswerAsync</code></td><td><code>vRoute.Template</code></td><td>the route asked for; null answers 404 or 405</td></tr>
-<tr><td><code>src/TrStudio.InProcess/InProcessEngineHandler.cs:64</code></td><td><code>AnswerAsync</code></td><td><code>vUser</code></td><td>the signed-in user's claims</td></tr>
-<tr><td><code>src/TrStudio.InProcess/InProcessEngineHandler.cs:103</code></td><td><code>AnswerAsync</code></td><td><code>vResult</code></td><td>the route's result; an exception answers 500 <code>ENGINE_ERROR</code> (<code>:123</code>)</td></tr>
-<tr><td><code>src/TrStudio.InProcess/Hosting/RouteTable.cs:260</code></td><td><code>Find</code></td><td><code>aPathExists</code></td><td>true for a known path</td></tr>
+<tr><td><code>src/TrStudio.InProcess/InProcessEngineHandler.cs:68</code></td><td><code>AnswerAsync</code></td><td><code>vHost.DatabasePath</code></td><td>the signed-in user's own <code>TrStudio.db</code>; the root one when nobody is signed in</td></tr>
+<tr><td><code>src/TrStudio.InProcess/LibraryRouter.cs:93</code></td><td><code>HostForAsync</code></td><td><code>vUserId</code></td><td>the claim <code>NameIdentifier</code> of the session</td></tr>
 </tbody>
 </table>
 <h3 id="sign-in-with-the-built-in-application-id-and-key">Sign-in with the built-in application id and key<a class="anchor-link" href="#sign-in-with-the-built-in-application-id-and-key">#</a></h3>

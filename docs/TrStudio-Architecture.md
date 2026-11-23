@@ -25,7 +25,7 @@ One row per stack question; the project predates them, so every answer is read f
 | Q6 | Tests | xUnit with NSubstitute: `tests/unit/TrStudio.Tests.Unit` and `tests/integration/TrStudio.Tests.Integration`; Playwright tests in `tests/verify/`. Settings: committed `testsettings.json` (empty values) overlaid by `testsettings.Local.json`, never environment variables. From phase 3 headless checks drive `tests/TrStudio.TestHost`, a never-shipped host of the same screens and engine on SQLite. | code |
 | Q7 | Layout and naming | `src/` and `tests/`. From phase 3 the app is `TrStudio` (`src/TrStudio/TrStudio.csproj`, no "Desktop" suffix); libraries `TrStudio.Engine`, `TrStudio.Models`, `TrStudioUI`, `TrStudioDb` and `TrStudio.InProcess` (in-process routes); test host `tests/TrStudio.TestHost`. Web head deleted (ADR-022); `TrStudioApi` and PostgreSQL scripts stay on disk, out of the build (§2). | code |
 | Q8 | User interface | TrBlazeUI on Blazor (`TrStudioUI` Razor Class Library) in the MAUI Blazor Hybrid app (Mac first; Windows head later); the test host renders it with interactive server rendering. | code |
-| Q11 | Standing rules | Log files go under the build output folder, never the repository root; no unnecessary root folders. No setting comes from an environment variable. Provider addresses and keys never go in appsettings or code. | code |
+| Q11 | Standing rules | Log files go under the build output folder, never the repository root; no unnecessary root folders. No setting comes from an environment variable. Provider addresses and keys never go in appsettings or code; known providers' public addresses excepted (ADR-032). | code |
 
 Required packages: `TrBlazeUI.Components`, `TrBlazeUI.Icons.Lucide`, `TechieRag`, `Dapper`, `dbup-sqlite`, `Microsoft.Data.Sqlite`, `Serilog.Extensions.Logging`, `xunit`
 
@@ -50,6 +50,7 @@ Required packages: `TrBlazeUI.Components`, `TrBlazeUI.Icons.Lucide`, `TechieRag`
 | Migrations | **DbUp** (`TrStudioDb` project; `dbup-sqlite` from phase 3) | — | Embedded SQL scripts run on every app start |
 | Object storage | Object store (assets) + RunPod network volume (models) | — | Big media models on `$0.07/GB/mo` network volume |
 | Auth / Identity | **AppManager** (external child-app API) | — | JWT, RSA-encrypted passwords; from phase 3 `X-App-Id` + `X-Api-Key` built in, no secret (ADR-019); **not** the app DB |
+| List and menu placement | **Floating UI** (`@floating-ui/dom`, MIT) | 1.5.3 | Places lists and menus under CSS zoom (ADR-034) |
 | Logging / Telemetry | **Serilog** (structured) + **OpenTelemetry** | — | Queue/memory/latency/spend metrics, traceable job IDs |
 | Packaging | ~~Docker (`TrStudioApi` + workers)~~ **from phase 3: desktop app installer** (Mac first; Windows later) + RunPod template image | — | Docker and hosting set aside |
 
@@ -280,11 +281,13 @@ flowchart LR
 ```
 
 - **Start-up.** Find the per-user data folder (`FileSystem.AppDataDirectory` on Mac; `%LOCALAPPDATA%\TrStudio` in the later Windows version), run the SQLite scripts, recover jobs, start workers, show Login. A failure shows the folder and reason on Setup required.
+- **One library per user (ADR-031, ADR-035).** Each user's database, pictures, clips and keys live in `users/<AppManager userId>/` under the data folder; sessions and "Remember me" stay in the data folder itself.
 - **Routes.** Each API endpoint file has a twin in `TrStudio.InProcess/Routes` with the same path and answer shape, binding route values, query, JSON body, signed-in user and services as before. Admin routes keep the Owner or Operator check.
 - **Session.** Login posts to the in-process `/api/v1/auth/login`, which calls AppManager and keeps user, role and token in the local session that every route reads; signed out, protected routes answer 401.
 - **Remember me (ADR-021).** `RememberedSignInStore` keeps the refresh token in `remembered-sign-in.bin`, encrypted with the `IKeyProtector` key. On open, Login calls `/api/v1/auth/resume`, which renews it through `AuthSvc/refresh` and opens the session; ended or refused, it is removed; unreachable, it stays.
 - **Jobs.** `JobOrchestrator` stores the job Queued and signals the runner; workers (default 2) claim the oldest Queued row with `UPDATE … WHERE State = 'Queued'`, so a row runs once. Venice video polling is its own job step, its queue id kept on the row.
 - **Keys.** `IKeyProtector` gives `AesGcmKeyStore` its 256-bit key: Mac, a generic-password Keychain item for the app's service name; Windows (later), a DPAPI current-user blob in the data folder; test host, a test-only key file in its temporary folder.
+- **Providers (ADR-032, ADR-033).** Known providers' public addresses ship in the app; Connect stores the address with the key. Only `AddedByUser` registry rows reach studios.
 - **Test host.** `tests/TrStudio.TestHost` registers the same `TrStudio.InProcess` handler with a temporary data folder and serves the screens with interactive server rendering for Playwright; the desktop project does not reference it.
 
 ### Model and provider registry
@@ -491,6 +494,11 @@ One row per decision; every added package has a row saying why. Dates before 202
 | 2026-11-19 | ADR-030: Retention (decision 19A). Content policy has "Keep log rows for N days" (default 0, keep for ever). At start and daily, `GenerationLog` and `SafetyAuditEntry` rows older than N days are removed; pictures, clips and provenance never are | REQ-NFR-010 asked for a retention setting; removing outputs could lose a person's work (BRD-78) | planned |
 | 2026-11-19 | Owner decisions 16 to 20 answered (18 Nov 2026, night): 16A, one Keychain unlock item stays (ADR-020 unchanged; removing a key removes its encrypted row); 17B (ADR-029); 18 C for REQ-FN-019, 020, 021 (join BRD-159, local pictures on Mac) and REQ-FN-053 (waits for a frame-interpolation model), A for the ComfyUI rows (REQ-FN-045 to 047) and the RunPod row (REQ-FN-028); 19A: REQ-NFR-003 not applicable, replaced by REQ-NFR-022, plus ADR-030; 20B, one clip on Seedance 2.0, then A if it also redraws the end: it did not (ends 10.4 of 255 from the pinned frame), so the pass mark of 40 stays and live runs use `Venice:Models:EndFrame` | `docs/OldDocs/TrStudio-Decision-Request-20261119.md` | answered |
 | 2026-11-20 | Owner decision 18C extended (owner, 19 Nov 2026, night): REQ-FN-031, 037, 038 and REQ-RAG-002 need a local voice, lip-sync or Whisper model the Mac app does not ship; they join new later-version item BRD-180 (REQ-FN-117) and are not applicable in phase 1 | the same answer as decision 18 gave the other local-only rows | planned (BRD-180) |
+| 2026-11-23 | ADR-031: One library per signed-in user, `users/<AppManager userId>/` (database, pictures, clips, keys); one engine per library, switched at sign-in; sessions and "Remember me" stay in the data folder; the existing library goes to the first Owner sign-in, recorded in `library-owner.json` | Users must not see each other's work | planned (BRD-212) |
+| 2026-11-23 | ADR-032: Known providers (Venice, HeyGen, fal.ai, RunPod, ComfyUI default) and their public addresses ship in the app; Connect stores the address with the key. Reverses ADR-014's "no Venice address in code" for the public address only; keys never ship | Users enter only what a provider needs | planned (BRD-205) |
+| 2026-11-23 | ADR-033: Registry rows gain `AddedByUser`; shipped rows are a catalogue to tick; only added rows reach studios and Registry. Both Wan 3.0 rows stay: features use them by id | Models appeared unasked | planned (BRD-211) |
+| 2026-11-23 | ADR-034: Package Floating UI 1.5.3 (MIT), shipped in `TrStudioUI`, wrapped to place menus under the Mac app's CSS zoom; no CDN | Menus left the window | planned (BRD-203) |
+| 2026-11-23 | ADR-035: A Debug Mac build accepts `--library test-<name>`, opening `TrStudio-test-libraries/<name>` in the app's data area, never the owner's; other values stop the app with a plain message | Protect the owner's library | planned (BRD-213) |
 
 
 ## 7. Module responsibilities
@@ -498,7 +506,7 @@ One row per decision; every added package has a row saying why. Dates before 202
 | Module | Type | Responsibility | Depends on |
 |--------|------|----------------|------------|
 | `src/TrStudio` | Blazor app | **One app (Web + MAUI Hybrid desktop, Win/Mac)** — avatar/image/video/voice studios, gallery, projects AND the role-gated management surface | `TrStudioUI`, `TrStudio.Models`, `TrStudioApi` (HTTP) |
-| `src/TrStudioAdmin` | ~~Blazor app~~ **RETIRED 2026-07-05 (ADR-012)** — merged into `TrStudio`; its screens are in `TrStudioUI` under role-gated routes | ~~Management app (Web + MAUI Hybrid) — hardware detection, setup, model sources, registry editing, RunPod control, ComfyUI import/debug, ops, cost, content policy~~ | `TrStudioUI`, `TrStudio.Models`, `TrStudioApi` (admin-scoped HTTP) |
+| `src/TrStudioAdmin` | **Retired 2026-07-05 (ADR-012)** | Merged into `TrStudio`; its management screens are in `TrStudioUI` | — |
 | `src/TrStudioUI` | Razor Class Library | Shared TrBlazeUI layouts, screens and components for Web + desktop, incl. the role-gated management screens formerly in `TrStudioAdmin` | TrBlazeUI, `TrStudio.Models` |
 | `src/TrStudio.InProcess` | Class library (phase 3) | In-process routes, message handler, local session and start-up for the desktop app and test host | `TrStudio.Engine`, `TrStudio.Models`, `TrStudioDb` |
 | `src/TrStudioApi` | ASP.NET Core host, **set aside from phase 3** | Backend contract — generation, orchestrator wiring, registry, queue, cost, safety, auth, SignalR; runs `TrStudioDb` (DbUp) on startup | `TrStudio.Engine`, `TrStudio.Models`, `TrStudioDb` |
@@ -506,21 +514,21 @@ One row per decision; every added package has a row saying why. Dates before 202
 | `src/TrStudio.Models` | Class library | Shared models/DTOs/entities, **interfaces** (`IGenerationProvider`, repository contracts), provider/registry contracts, enums — used by every app, the RCL and the engine | (none) |
 | `src/TrStudioDb` | Class library | **DbUp** runner — embedded, ordered SQL scripts (schema, PgVector, registry/jobs/characters, seed); run on `TrStudioApi` startup | DbUp, `TrStudio.Models` (optional) |
 
-**`TrStudio.Models` — shared contract types.** Dependency-free: entity/DTO shapes, enums (tier, task, safetyClass), interfaces (`IGenerationProvider`, repository contracts). Apps, RCL, API host and engine all reference it, so types never drift.
+**`TrStudio.Models`** is dependency-free and shared by every project.
 
-**`TrStudio.Engine` — one engine, four folders.** The former Domain / Infrastructure / Providers / Workers projects are now folders of one assembly. `Infrastructure/` holds the **Dapper** layer (parameterized SQL, the per-user `userId` owner filter on every query — BRD-81); the other folders are as in the table.
+**`TrStudio.Engine`** is one assembly with four folders; `Infrastructure/` holds the Dapper layer with the per-user `userId` owner filter on every query (BRD-81).
 
-**`TrStudioApi` — the shared contract.** Management screens are *only UI*, calling admin-scoped endpoints. Any capability creator screens or later third parties need is a first-class endpoint, never buried in the admin app. Registry, job and generation services are shared; only setup/sources, ComfyUI import/debug, content policy and ops are admin-scoped. **The API runs `TrStudioDb` (DbUp)** before serving traffic.
+**`TrStudioApi`** (set aside from phase 3): management screens are only UI over admin-scoped endpoints (setup, sources, ComfyUI import, content policy, ops); every other capability is a shared endpoint.
 
-**Provider abstraction.** Each provider (`TrStudio.Engine/Providers/`, implementing `IGenerationProvider` from `TrStudio.Models`) gets one resolved model from the orchestrator and is treated uniformly: `submit → status → result → estimateCost`. One `ComfyUIProvider` serves *all* ComfyUI-backed models (avatar, lip-sync, video), each a workflow template (§6/§8).
+**Provider abstraction.** Every provider implements `IGenerationProvider` (`submit → status → result → estimateCost`); one `ComfyUIProvider` serves all ComfyUI-backed models, each a workflow template.
 
-**Prompt Studio chat path (F-PROMPT, added 2026-07-07).** No new projects: `TrStudioUI` adds the screen (`/prompt-studio` — chat pane, registry-driven LLM picker, image attachment, session list, prompt-use actions); `TrStudioApi` the `prompt-chat` endpoints; `TrStudio.Engine` the `Domain/` entities `PromptChatSession`/`PromptChatMessage` and the `Infrastructure/` `PromptChatService` (flow in §3.1); `TrStudioDb` the DbUp script for the two tables.
+**Prompt Studio chat path (F-PROMPT, 2026-07-07).** No new projects: the `/prompt-studio` screen, `prompt-chat` routes, `PromptChatSession`/`PromptChatMessage` with `PromptChatService` (§3.1), and one DbUp script.
 
 **Dapper + DbUp.** Dapper (parameterized SQL, no EF Core); `TrStudioDb` DbUp scripts create and upgrade the schema. From phase 3: one SQLite file per user (ADR-016), migrated at start; the July PostgreSQL, PgVector and Hangfire setup is set aside.
 
 ### Build roadmap (phased target, July 2026)
 
-The July build ran in ten dependency-ordered stages: spine (apps, provider seam, registry, queue, auth, storage), local image vertical, managed ComfyUI and RunPod, voice, avatar pipeline, ComfyUI pipeline screen, video and closed API, safety and provenance, polish with SaaS-ready seams, and Prompt Studio. Safety was in every provider from the image vertical on. All ten are built (BRD development status). November 2026 phases are in [TrStudio-Phases.md](TrStudio-Phases.md): phase 1 is everything above, phase 2 Venice, phase 3 the desktop app with the engine inside.
+The July build ran in ten stages, spine to Prompt Studio, all built. November 2026 phases are in [TrStudio-Phases.md](TrStudio-Phases.md): phase 1 is everything above, phase 2 Venice, phase 3 the desktop app with the engine inside.
 
 
 ## 8. Open questions
@@ -530,7 +538,7 @@ The July build ran in ten dependency-ordered stages: spine (apps, provider seam,
 - **HeyGen / aggregator price changes** — open-model parity keeps Premium optional.
 - **36 GB unified memory** is marginal for local video — heavy jobs go to RunPod/HeyGen; Mac does image and light lip-sync.
 - **Credentials at build and run:** the private-feed token (`read:packages`) and AppManager id and key (`appmanager.local.json`); provider keys are entered in the app.
-- **Deployment.** From phase 3 TrStudio ships as the desktop app, Mac first (Windows later, ADR-023); Docker image, hosting, Hangfire dashboard and PostgreSQL settings are set aside (checklist rows N/A with the reason). Mac signing and notarising are decided at UAT; the Windows installer comes with Windows. Hosting is decided after UAT, in the Deployment Checklist. Below: the set-aside July hosting plan.
+- **Deployment.** From phase 3 TrStudio ships as the desktop app, Mac first (Windows later, ADR-023); Docker, hosting, Hangfire dashboard and PostgreSQL settings are set aside (rows N/A with the reason); Mac signing is settled at UAT, the Windows installer comes with Windows, and hosting is decided after UAT in the Deployment Checklist. Below: the set-aside July hosting plan.
 
 ```mermaid
 flowchart LR
@@ -549,5 +557,5 @@ flowchart LR
 
 ### Sources harvested
 
-- `docs/TrStudio-Requirements-v0.3.md` — §2 app surface, §3 hardware/budget, §4 architecture, §4.2 provider abstraction, §4.3 registry, §5 model stack, §6 ComfyUI, §7 TechieRag, §11 stack, §12 build order, §13 risks.
+- `docs/TrStudio-Requirements-v0.3.md` (sections 2 to 13).
 - `docs/AppManager-api-usage-guide.md` — child-app integration model (referenced; stays in `docs/` as its own authority).

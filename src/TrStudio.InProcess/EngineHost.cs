@@ -86,7 +86,8 @@ public sealed class EngineHost : IAsyncDisposable
             ["AppManager:UseRemoteTokenValidation"] = "false",
             ["AppManager:AllowDevSymmetricTokens"] = "false",
             ["AppManager:PersonalMode"] = "true",
-            ["AppManager:DeviceId"] = DeviceIdentity.ReadOrCreate(aOptions.DataFolder),
+            // A refused test library opens nothing, so not even the device id file is written (BRD-213).
+            ["AppManager:DeviceId"] = aOptions.StartupRefusal is null ? DeviceIdentity.ReadOrCreate(aOptions.SignInFolder ?? aOptions.DataFolder) : "refused",
             // Owner decision 10: ONNX Runtime ships no Mac Catalyst library, so local ONNX pictures cannot run in the Mac app.
             ["Image:OnnxUnavailableReason"] = OperatingSystem.IsMacCatalyst()
                 ? TrStudio.Engine.Infrastructure.Jobs.JobQueueStore.OnnxUnavailableMessage
@@ -127,8 +128,8 @@ public sealed class EngineHost : IAsyncDisposable
         }
 
         vServices.AddSingleton(aOptions.KeyProtector);
-        vServices.AddSingleton<LocalSessionStore>();
-        vServices.AddSingleton(new RememberedSignInStore(aOptions.DataFolder, aOptions.KeyProtector, aOptions.Clock));
+        vServices.AddSingleton(aOptions.Sessions ?? new LocalSessionStore());
+        vServices.AddSingleton(new RememberedSignInStore(aOptions.SignInFolder ?? aOptions.DataFolder, aOptions.KeyProtector, aOptions.Clock));
         if (aOptions.SignInSource is { } vSource)
         {
             vServices.AddTransient(_ => vSource());
@@ -176,6 +177,13 @@ public sealed class EngineHost : IAsyncDisposable
     /// <returns>True when the engine is ready; false with <see cref="StartupProblem"/> set.</returns>
     public async Task<bool> StartAsync(CancellationToken aCancellationToken = default)
     {
+        if (Options.StartupRefusal is { } vRefusal)
+        {
+            StartupProblem = vRefusal;
+            Logger.LogError("No library was opened: {Reason}", vRefusal);
+            return false;
+        }
+
         try
         {
             Directory.CreateDirectory(DataFolder);

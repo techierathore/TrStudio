@@ -169,6 +169,38 @@ a.bg-primary:hover {
   flex: 1;
 }
 
+/* Owner run of 22 Nov 2026 (BRD-203): media queries do not see the Mac app's CSS zoom, so at 1.5 on a
+   1280-wide window the bar has about 850 px. The breadcrumb takes what is left on one line (cut with an
+   ellipsis) and the controls keep their size; when even the controls do not fit, the bar wraps onto a
+   second row instead of pushing the user menu out of the window. */
+.shell-topbar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 56px;
+}
+
+.shell-topbar > nav {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.shell-topbar > nav ol {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.shell-topbar > nav li {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-topbar > :not(nav):not(.shell-topbar-spacer) {
+  flex: none;
+}
+
 /* The SidebarInset content column (the flex-1 element that holds the topbar + .shell-content)
    defaults to min-width:auto, so a page with a hard-min-content child (a wide DataTable, a
    non-wrapping card/tab strip) inflates the WHOLE layout past the viewport at mobile widths
@@ -184,6 +216,30 @@ a.bg-primary:hover {
   overflow: auto;
   padding: 24px;
   min-width: 0;
+  /* Long words wrap instead of widening the page (owner run 22 Nov 2026, no sideways scrolling). break-word,
+     not anywhere: "anywhere" lets columns be sized as if every letter were a break point, which squeezed
+     labels to one letter per line ("G P U c o re s", "Premiu m") at 1.5 zoom. */
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+
+/* Nothing on any screen may make the page scroll sideways (owner run 22 Nov 2026, Log-Out-Issue.png).
+   `hidden` on html/body still lets a script or a focus change move the page sideways; `clip` does not,
+   and it makes no scroll box, so the sticky topbar and the fixed sidebar keep working. The content column
+   and the shell root above it clip; the content area keeps its own vertical scroll and hides sideways
+   overflow. Wide tables sit in their own .table-scroll box (overflow-x: auto) and still scroll inside it. */
+:has(> .shell-content),
+:has(> * > .shell-content) {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.shell-content {
+  overflow-x: hidden;
+}
+
+.table-scroll {
+  overflow-wrap: normal;
 }
 
 .shell-logo {
@@ -596,7 +652,14 @@ h1:focus {
 .kpi-grid {
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(4, 1fr);
+  /* Columns follow the room really there (zoom included), never a fixed four: a label is never squeezed
+     to one letter per line (owner run of 22 Nov 2026, BRD-203). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
+.kpi-grid .flex-between {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .kpi-big {
@@ -2722,11 +2785,18 @@ h1:focus {
 
 .avatar-seg > button {
   flex: 1;
+  /* A word never breaks inside a segment ("Premiu / m", "E / N" on the Mac at 1.5, 23 Nov 2026); a label may
+     still wrap between words, so a segment never pushes its column wider. */
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+  min-width: 0;
   border: none;
   border-right: 1px solid var(--border);
   background: transparent;
   color: var(--foreground);
-  padding: 7px 14px;
+  /* Narrow side padding: "Premium" fits its third of the Render tier card at 1280 px and at 1.5 zoom. */
+  padding: 7px 6px;
   font-size: 15px;
   cursor: pointer;
   font-family: inherit;
@@ -3329,7 +3399,7 @@ h1:focus {
   padding: 9px 32px 9px 12px;
   line-height: 20px;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%236b7280%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22%2F%3E%3C%2Fsvg%3E");
   background-repeat: no-repeat;
   background-size: 1rem;

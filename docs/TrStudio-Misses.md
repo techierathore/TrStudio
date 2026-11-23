@@ -3,22 +3,17 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 172 logged: 15 open, 157 fixed, 0 will not fix |
+| Count | 181 logged: 10 open, 171 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
 | Updated | 2026-11-22 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (15)
+## Open (10)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
-| MISS-TrStudio-20261122-11 (REQ-FN-101) | 2026-11-22 by gate | not sorted | no sentence recorded (regression, src) |
-| MISS-TrStudio-20261122-10 (REQ-FN-100) | 2026-11-22 by gate | not sorted | no sentence recorded (regression, src) |
-| MISS-TrStudio-20261122-01 (REQ-UI-106) | 2026-11-22 by gate | not sorted | no sentence recorded (regression, src) |
-| MISS-TrStudio-20261117-77 (REQ-FN-065) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
-| MISS-TrStudio-20261117-47 (REQ-FN-010) | 2026-11-17 by owner | the check was too weak | Real Mac app: Provision isolated Python refused the host as 'Mac Catalyst (Arm64)' (same Catalyst-is-not-macOS cause), and the row stayed at 0 % with the failure seen only after Logs (the page never followed the step). Both fixed (HostPlatform.IsMac; the page follows a running step). Then macOS refu |
-| MISS-TrStudio-20261117-40 (REQ-FN-065) | 2026-11-17 by gate | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261122-27 (REQ-UI-117) | 2026-11-22 by owner | the check was too weak | After saving the Venice key two models the user never added appeared: 'Wan 3.0 image to video (Venice)' and 'Wan 3.0 reference to video (Venice)'. Cause: they are rows the app adds for every user (script 1700_VeniceWan3Rows.sql, switched on), shown as soon as Venice is connected |
 | MISS-TrStudio-20261117-38 (REQ-FN-053) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-33 (REQ-FN-038) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-29 (REQ-FN-031) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
@@ -29,10 +24,18 @@
 | MISS-TrStudio-20261115-09 (REQ-FN-047) | 2026-11-15 by owner | the check was too weak | ComfyUI import: every model file a graph names is reported missing, because the dependency scan never asks ComfyUI what it holds; so a freshly imported real graph (one naming a checkpoint) never reads known-good and Save as model stays disabled. Needs a real ComfyUI to fix and prove. |
 | MISS-TrStudio-20261115-08 (REQ-FN-046) | 2026-11-15 by owner | the check was too weak | ComfyUI import: Run drew a made-up per-node progression ('Completed 5 of 5 nodes · live WebSocket preview') when the debug service could not be reached; it now says the service was not reached and shows no results |
 
-## Fixed (157)
+## Fixed (171)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TrStudio-20261122-29 (REQ-UI-083) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | On the real app a made-up Venice key showed 'Connected. Venice accepted the key.' Cause: the connection test listed Venice's models, which Venice answers for any key; only /api_keys/rate_limits checks the key (found 23 Nov 2026 during the owner's-test run) |
+| MISS-TrStudio-20261122-28 (REQ-UI-071) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Registry & Providers: a switch, a list of models that cannot be used, a key column where an address the app knows must be typed, an Add model panel with a Params schema table; the owner could not work out how to use a provider |
+| MISS-TrStudio-20261122-26 (REQ-UI-075) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | In the 'Enable Unrestricted (NSFW) mode?' dialog, Cancel is plain text squeezed against the purple button and does not respond. Cause: TrBlazeUI's AlertDialogCancel renders bare text; the same panel fault (nested or text-only Cancel) was in Library, Prompt studio and Model Sources |
+| MISS-TrStudio-20261122-25 (REQ-UI-113) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Clicking the name opens the Account and Sign out menu half off the screen; the page shifts sideways and gets a horizontal scroll bar |
+| MISS-TrStudio-20261122-24 (REQ-UI-070) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | 'Disk space low: only 113 GB of 647 GB is free' links to RunPod & Ops; the Network volume mount step says 'no backing setup step yet' and its Start does nothing |
+| MISS-TrStudio-20261122-23 (REQ-UI-005) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | The top bar reads 'TrStudio > Hardware & Setup'; the app's name is not a step of a path |
+| MISS-TrStudio-20261122-22 (REQ-UI-001) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | The Login card shows an APPMANAGER block about identity, licence and userId, and 'Workspace not set up yet? See the setup gate'; the card must hold only the sign-in fields, Remember me, Sign in, Forgot password and Create an account |
+| MISS-TrStudio-20261122-21 (REQ-UI-084) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Add model: the Provider list did not offer Venice although its key was saved and tested. Cause: under the Mac app's CSS zoom (1.5) popups were placed at 1.5 times their position, so the list began at the window's bottom edge and Venice was below it |
 | MISS-TrStudio-20261122-20 (REQ-FN-104) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: Cmd+= makes boxes, fields, buttons and the logo bigger and leaves every label the same tiny size; first open on the 4K monitor starts enlarged with unreadable text. Cause: in the Mac app's iPad-family WebKit, -webkit-text-size-adjust:100% (TrBlazeUI's base style) divides every font siz |
 | MISS-TrStudio-20261122-19 (REQ-UI-011) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: a character card shows a placeholder although the character has a picture. Cause: the card draws an initial on a gradient and never loads the character's saved picture. |
 | MISS-TrStudio-20261122-18 (REQ-UI-051) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: every picture and clip shows a placeholder tile instead of a real thumbnail or poster frame, and a clip cannot be played. Cause: the screens were built from the mockups' gradient art classes (art-a/b/c, art-v) and never load the saved file through the existing assets/{id}/content route |
@@ -42,6 +45,8 @@
 | MISS-TrStudio-20261122-14 (REQ-UI-005) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: the round T at the top right signed me out on one click, by accident. Cause: MainLayout wires the user chip straight to SignOutAsync (by design: the identity chip doubles as the sign-out control); it shows an initial, not the first name. |
 | MISS-TrStudio-20261122-13 (REQ-UI-080) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: a green API pill shows in the header although there is no API a user knows about. Cause: ApiStatusIndicator is left over from the phase 1-2 client/server design and polls the app's own in-process health, so it is always green. Also the role (admin) stands beside the logo, not with the |
 | MISS-TrStudio-20261122-12 (REQ-UI-070) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Owner 21 Nov: a green Node healthy pill shows with nothing connected and nobody knows what it means. Cause: the pill words the in-app readiness check in server terms (node) with no plain explanation; page text also says node. |
+| MISS-TrStudio-20261122-11 (REQ-FN-101) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261122-10 (REQ-FN-100) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261122-09 (REQ-UI-123) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261122-08 (REQ-UI-122) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261122-07 (REQ-UI-121) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
@@ -50,6 +55,7 @@
 | MISS-TrStudio-20261122-04 (REQ-UI-114) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261122-03 (REQ-UI-113) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261122-02 (REQ-UI-112) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261122-01 (REQ-UI-106) | 2026-11-22 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261121-16 (REQ-UI-060) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261121-15 (REQ-UI-020) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261121-14 (REQ-UI-082) | 2026-11-21 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
@@ -73,6 +79,7 @@
 | MISS-TrStudio-20261118-01 (REQ-FN-009) | 2026-11-18 by owner | 2026-11-18 by log-miss | the framework never said it | Hardware's ComfyUI badge stayed orange after a successful connect: the TrBlazeUI Badge kept its first Class (TR-016); fixed with @key; about 5 minutes to find (builder's smoke) |
 | MISS-TrStudio-20261117-79 (REQ-FN-025) | 2026-11-17 by owner | 2026-11-17 by log-miss | the app's spec | Gallery mockup gave each tile's picture art a fixed colour, but the art stands for the user's own picture, so its colour is data; the mockup now marks the tile art as sample data |
 | MISS-TrStudio-20261117-78 (REQ-FN-067) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261117-77 (REQ-FN-065) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-76 (REQ-FN-054) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-75 (REQ-FN-040) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-74 (REQ-FN-039) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
@@ -102,12 +109,14 @@
 | MISS-TrStudio-20261117-50 (REQ-UI-005) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-49 (REQ-FN-051) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Video studio's image-to-video sent only the start frame's file name, never the picture (same cause as REQ-FN-052); fixed. Live Venice clip 18 Nov: asked 2 s 9:16, got 480x848 2.04 s (/bin/zsh.05) |
 | MISS-TrStudio-20261117-48 (REQ-FN-052) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Video studio sent only the pinned frames' file names, never the pictures, so the model never saw them (also the start frame of every image-to-video job). Fixed: each frame is uploaded as the creator's own picture and sent as sourceAssetId / endImageAssetId; check p2-venice.spec.ts REQ-FN-052 |
+| MISS-TrStudio-20261117-47 (REQ-FN-010) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Real Mac app: Provision isolated Python refused the host as 'Mac Catalyst (Arm64)' (same Catalyst-is-not-macOS cause), and the row stayed at 0 % with the failure seen only after Logs (the page never followed the step). Both fixed (HostPlatform.IsMac; the page follows a running step). Then macOS refu |
 | MISS-TrStudio-20261117-46 (REQ-FN-008) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | the check was too weak | Real Mac app: Hardware & Setup said MPS + CoreML Unavailable, CPU only, and no GPU cores, on an Apple Silicon Mac. Root cause: inside the Mac app the engine is a Mac Catalyst process and IsOSPlatform(OSX) is false there, so the Apple probe never ran; the check ran only as plain macOS. Fixed with Hos |
 | MISS-TrStudio-20261117-45 (REQ-FN-016) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | said and ignored | Login's Sign in measured as neutral against the mockup's accent: the mockup's sign-in id sat on a plain wrapper, not on the button; moved onto the button (parity now PASS at 1280/390, light and dark) |
 | MISS-TrStudio-20261117-44 (REQ-UI-001) | 2026-11-17 by owner | 2026-11-17 by triage-and-fix | said and ignored | Login's Sign in measured as neutral against the mockup's accent: the mockup's sign-in id sat on a plain wrapper, not on the button; moved onto the button (parity now PASS at 1280/390, light and dark) |
 | MISS-TrStudio-20261117-43 (REQ-UI-040) | 2026-11-17 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Model box cut a long seeded model name at 1280 px (owner screen check 17 Nov); fixed with a wrapping label, check video-model-fit.spec.ts |
 | MISS-TrStudio-20261117-42 (REQ-RAG-005) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-41 (REQ-FN-067) | 2026-11-17 by gate | 2026-11-18 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
+| MISS-TrStudio-20261117-40 (REQ-FN-065) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-39 (REQ-FN-054) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (regression, src) |
 | MISS-TrStudio-20261117-37 (REQ-FN-052) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-36 (REQ-FN-051) | 2026-11-17 by gate | 2026-11-22 by triage-and-fix | not sorted | no sentence recorded (partial-implementation, src) |

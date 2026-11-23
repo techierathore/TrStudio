@@ -1,5 +1,6 @@
 @page "/login"
 @layout TrStudioUI.Layout.EmptyLayout
+@using TrStudioUI.Services
 @inject NavigationManager Navigation
 @inject IHttpClientFactory HttpClientFactory
 @inject IAuthSession AuthSession
@@ -9,7 +10,8 @@
     Sign-in screen (REQ-UI-001) — centered brand card on the bare EmptyLayout.
     Validates email/password client-side (submit stays disabled until valid), posts to
     the AppManager-backed /api/v1/auth/login, surfaces auth failures in a Danger Alert
-    and routes to the setup-gate-aware role landing on success (BRD-84). "Remember me" (owner
+    and routes to the role landing on success (BRD-84); the landing opens the Creator studio, or Registry
+    for an Operator, once a provider is connected (owner run 22 Nov 2026). "Remember me" (owner
     decision 6B, BRD-153 to BRD-157) keeps the sign-in on this computer for 30 days; on open, a kept
     sign-in is used without asking.
 *@
@@ -128,17 +130,8 @@
         }
     </Button>
 
-    <div class="auth-divline">AppManager</div>
-    <div class="auth-note">
-        Your identity and license are managed by AppManager. TrStudio never stores your password —
-        only your AppManager userId.
-    </div>
-    <div class="auth-note" data-testid="note-local-data">
-        Your work stays on this computer, in your own TrStudio folder. Nothing to install or configure.
-    </div>
-
-    <div class="auth-switch" style="margin-top:6px">Workspace not set up yet? <a href="/setup-required" data-testid="setup-required-link">See the setup gate</a></div>
-    <div class="auth-switch">New to TrStudio? <a href="/register" data-testid="link-create-an-account">Create an account</a></div>
+    @* One divider only: the line above "New to TrStudio?" (owner run 22 Nov 2026). *@
+    <div class="auth-switch" data-testid="divider-create-account">New to TrStudio? <a href="/register" data-testid="link-create-an-account">Create an account</a></div>
 </Card>
 
 @code {
@@ -200,7 +193,7 @@
                 if (vResumed?.Session is not null)
                 {
                     await AuthSession.SetAsync(vResumed.Session, vResumed.Email);
-                    Navigation.NavigateTo(ResolveLanding(vResumed.Session));
+                    Navigation.NavigateTo(await ResolveLandingAsync(vResumed.Session));
                     return;
                 }
             }
@@ -265,7 +258,7 @@
                     await AuthSession.SetAsync(vSession, objEmail);
                 }
 
-                Navigation.NavigateTo(ResolveLanding(vSession));
+                Navigation.NavigateTo(await ResolveLandingAsync(vSession));
                 if (!string.IsNullOrWhiteSpace(vSession?.NotKeptReason))
                 {
                     // Owner run 16 Nov 2026: "Remember me" could not be kept (an unsigned Mac build); say why
@@ -301,20 +294,23 @@
         }
     }
 
-    /// <summary>Resolves the post-login landing path from the session (setup-gate aware).</summary>
-    private static string ResolveLanding(LoginResponse? aSession)
+    /// <summary>
+    /// Resolves the post-login landing path. A Creator keeps the landing the sign-in gave. An Owner or
+    /// Operator opens Hardware and setup while nothing is connected, then the Creator studio (Owner) or
+    /// Registry and providers (Operator) once a provider is connected.
+    /// </summary>
+    private async Task<string> ResolveLandingAsync(LoginResponse? aSession)
     {
         if (aSession is null)
         {
             return "/avatar";
         }
 
-        if (!string.IsNullOrWhiteSpace(aSession.DefaultLandingPath))
-        {
-            return aSession.DefaultLandingPath;
-        }
-
-        return aSession.Role == UserRole.Operator ? "/admin/ops" : "/avatar";
+        var vGiven = !string.IsNullOrWhiteSpace(aSession.DefaultLandingPath)
+            ? aSession.DefaultLandingPath
+            : (aSession.Role == UserRole.Operator ? "/admin/ops" : "/avatar");
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        return await LandingResolver.ResolveAsync(vClient, aSession.Role, vGiven, aSession.Token);
     }
 
     /// <summary>Extracts a human-readable message from an API ProblemDetails response.</summary>

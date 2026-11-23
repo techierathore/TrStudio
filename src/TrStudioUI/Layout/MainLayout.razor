@@ -26,14 +26,19 @@
             <SidebarTrigger />
             <Breadcrumb>
                 <BreadcrumbList>
-                    <BreadcrumbItem>
-                        <BreadcrumbLink Href="/">@Shell.Current.AppName</BreadcrumbLink>
-                    </BreadcrumbItem>
+                    @* The app's own name is never a step of the path: the screen's name alone, or
+                       "Group > Screen" where the screen sits in a sidebar group (owner run 22 Nov 2026). *@
                     @if (objActiveItem is not null)
                     {
-                        <BreadcrumbSeparator />
+                        @if (!string.IsNullOrEmpty(objActiveGroup))
+                        {
+                            <BreadcrumbItem>
+                                <span data-testid="crumb-group">@objActiveGroup</span>
+                            </BreadcrumbItem>
+                            <BreadcrumbSeparator />
+                        }
                         <BreadcrumbItem>
-                            <BreadcrumbPage>@objActiveItem.Label</BreadcrumbPage>
+                            <BreadcrumbPage data-testid="crumb-screen">@objActiveItem.Label</BreadcrumbPage>
                         </BreadcrumbItem>
                     }
                 </BreadcrumbList>
@@ -47,6 +52,7 @@
                 <Badge Variant="BadgeVariant.Outline" Class="text-xs" data-testid="@($"badge-{Shell.Current.AppBadge}")">@Shell.Current.AppBadge</Badge>
             }
             @* Identity chip: shows the first name and opens a small menu; nothing signs out on a single click. *@
+            <span class="shell-usermenu" data-testid="user-menu">
             <DropdownMenu>
                 <DropdownMenuTrigger AsChild="true">
                     <Button Variant="ButtonVariant.Ghost" Class="shell-userchip brand-gradient" data-testid="user-chip"
@@ -65,6 +71,7 @@
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+            </span>
         </header>
         <main class="shell-content" data-testid="content">
             @if (objAccessDenied)
@@ -98,6 +105,7 @@
         ["login", "register", "forgot-password", "setup-required", "dev/session", "dev/desktop"];
 
     private AppNavItem? objActiveItem;
+    private string? objActiveGroup;
     private string objUserName = "Account";
     private bool objSignedIn;
     private bool objSessionResolved;
@@ -230,11 +238,13 @@
     /// <summary>Re-renders the shell when the resolved role or active surface changes.</summary>
     private void HandleShellChanged()
     {
+        // The surface (creator or management) can change after the first render: the breadcrumb follows it.
+        UpdateActiveItem();
         EvaluateGuard();
         InvokeAsync(StateHasChanged);
     }
 
-    /// <summary>Recomputes the breadcrumb leaf, the login gate and the route guard when the route changes.</summary>
+    /// <summary>Recomputes the breadcrumb (group and screen), the login gate and the route guard when the route changes.</summary>
     private void HandleLocationChanged(object? aSender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs aArgs)
     {
         if (objSessionResolved && RedirectAnonymous())
@@ -247,10 +257,11 @@
         InvokeAsync(StateHasChanged);
     }
 
-    /// <summary>Resolves the active nav item for the breadcrumb from the current route.</summary>
+    /// <summary>Resolves the active nav item and its group for the breadcrumb from the current route.</summary>
     private void UpdateActiveItem()
     {
         objActiveItem = NavRouteMatcher.FindActive(Shell.Current, Navigation.ToBaseRelativePath(Navigation.Uri));
+        objActiveGroup = objActiveItem is null ? null : NavRouteMatcher.FindGroupLabel(Shell.Current, objActiveItem);
     }
 
     /// <summary>Denies rendering of a management route for a role that lacks management access (REQ-FN-072).</summary>

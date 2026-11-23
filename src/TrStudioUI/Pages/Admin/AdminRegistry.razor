@@ -2,1551 +2,206 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
-@using Microsoft.AspNetCore.Components.Sections
-@using TrBlazeUI.Components.Table
+@inject NavigationManager Navigation
 @using TrBlazeUI.Components.NativeSelect
 
 @*
-    Admin Registry & providers (REQ-UI-071). A filter/sortable DataTable of registry rows
-    (id, name, task, provider, tier Badge, license, safety Badge), an add/edit Sheet carrying
-    the declarative params-schema editor (key/type/required/default rows with validation), and
-    a Provider-keys panel of masked write-only Password inputs with an enabled Switch. Consumes
-    the registry + provider-key endpoints with a representative fallback while unauthenticated.
-    Phase 2 (REQ-UI-083/084/097): Venice provider card (address, masked key, enabled, Test
-    connection), Provider / Provider model id / Fill from Venice and two ability checkboxes in the
-    edit sheet, and a Venice badge in the table. No Venice address, key or model id lives in code.
-    Control names follow docs/mockups/admin-registry.html (the search box and + Add model sit in the
-    topbar; the mockup's inline Edit model card is this Sheet, drawn open as state "edit-open").
+    Registry & Providers (REQ-UI-071), rebuilt for the owner run of 22 Nov 2026, point 3 (BRD-204, BRD-209,
+    BRD-211). It shows the providers the user has connected, each with the models the user added, and one
+    button, Add provider, which opens the provider screen (/admin/registry/provider/new). Opening a
+    provider gives the same screen for it (BRD-208). No switch, no key column, no model whose provider is
+    not connected, no settings table. The text model for scripts and captions is chosen here, from the
+    chat models of connected providers (BRD-209). Where keys are kept is said once (REQ-UI-104).
 *@
 
 <PageTitle>TrStudio — Registry &amp; Providers</PageTitle>
 
-<SectionContent SectionName="topbar-context">
-    <Input @bind-Value="objSearch" @bind-Value:event="oninput" Placeholder="Search registry…" Class="registry-search"
-           aria-label="Search registry" data-testid="field-search-registry" />
-    <Button OnClick="OpenAddSheet" Class="registry-add" data-testid="btn-add-model">+ Add model</Button>
-</SectionContent>
-
 <div class="stack registry-page">
-    <div>
-        <h1 class="page-title">Registry &amp; Providers</h1>
-        <p class="page-sub" style="margin-bottom:0">
-            Choose which models and providers creators can use, and turn each one on or off.
-        </p>
+    <div class="flex-between registry-head">
+        <div>
+            <h1 class="page-title">Registry &amp; Providers</h1>
+            <p class="page-sub" style="margin-bottom:0">
+                The providers you have connected and the models you use from each.
+            </p>
+        </div>
+        <Button OnClick="@(() => Navigation.NavigateTo("/admin/registry/provider/new"))" data-testid="btn-add-provider">Add provider</Button>
     </div>
 
-    <div class="registry-layout">
-        <div class="stack" style="gap:12px">
-        @* REQ-UI-117: only what can be used now, on by default. *@
-        <div class="flex-row registry-filter" data-testid="registry-filter">
-            <Switch @bind-Checked="objOnlyUsable" AriaLabel="Only what I can use now" data-testid="switch-only-usable" />
-            <Label>Only what I can use now</Label>
-            <span class="kpi-lbl" style="font-size:13px">@(objOnlyUsable ? "models whose provider is connected" : "every model, connected or not")</span>
-        </div>
-        <Card Class="p-0 overflow-hidden" data-testid="card-1">
-            <div class="table-scroll">
-                <Table Class="registry-table" data-testid="table-1">
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>id</TableHead>
-                            <TableHead>name</TableHead>
-                            <TableHead>task</TableHead>
-                            <TableHead>provider</TableHead>
-                            <TableHead>tier</TableHead>
-                            <TableHead>license</TableHead>
-                            <TableHead>safety</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        @if (objLoading)
-                        {
-                            <TableRow><TableCell colspan="7" Class="kpi-lbl">Loading the registry…</TableCell></TableRow>
-                        }
-                        else if (VisibleRows.Count == 0)
-                        {
-                            <TableRow><TableCell colspan="7" Class="kpi-lbl">@EmptyText</TableCell></TableRow>
-                        }
-                        @{
-                            var vBadgeCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-                        }
-                        @foreach (var vRow in objLoading ? new List<RegistryRow>() : VisibleRows)
-                        {
-                            var vSuffix = vRow.IsVenice ? "-venice" : string.Empty;
-                            var vProviderId = vRow.IsVenice ? NextId(vBadgeCounts, "badge-venice") : null;
-                            var vTierId = NextId(vBadgeCounts, $"badge-{vRow.Tier}{vSuffix}");
-                            var vSafetyId = NextId(vBadgeCounts, $"badge-{vRow.Safety}{vSuffix}");
-                            <TableRow Class="@(objSheetOpen && !objIsNew && vRow.Id == objEditId ? "registry-row sel" : "registry-row")"
-                                      @onclick="@(() => OpenEditSheet(vRow))">
-                                <TableCell>
-                                    <button type="button" class="registry-id" aria-label="@($"Edit model {vRow.Name}")"
-                                            @onclick="@(() => OpenEditSheet(vRow))" @onclick:stopPropagation="true">@vRow.Id</button>
-                                </TableCell>
-                                <TableCell>
-                                    <div><b>@vRow.Name</b></div>
-                                    <div class="kpi-lbl" style="font-size:13px">@vRow.Subtitle</div>
-                                </TableCell>
-                                <TableCell>@vRow.Task</TableCell>
-                                <TableCell>
-                                    @if (vRow.IsVenice)
-                                    {
-                                        <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="@vProviderId">Venice</Badge>
-                                    }
-                                    else
-                                    {
-                                        @vRow.Provider
-                                    }
-                                    @if (!vRow.Connected)
-                                    {
-                                        <div><Badge Variant="BadgeVariant.Outline" Class="badge-warn" title="@vRow.Reason" data-testid="@NextId(vBadgeCounts, "badge-not-connected")">provider not connected</Badge></div>
-                                        <div class="kpi-lbl" style="font-size:13px">@vRow.Reason</div>
-                                    }
-                                </TableCell>
-                                <TableCell><Badge Variant="BadgeVariant.Outline" Class="@vRow.TierTone" data-testid="@vTierId">@vRow.Tier</Badge></TableCell>
-                                <TableCell>@vRow.License</TableCell>
-                                <TableCell>
-                                    <Badge Variant="BadgeVariant.Outline" Class="@vRow.SafetyTone" data-testid="@vSafetyId">@vRow.Safety</Badge>
-                                </TableCell>
-                            </TableRow>
-                        }
-                    </TableBody>
-                </Table>
-            </div>
-        </Card>
-        </div>
+    @if (objKeyNote is not null)
+    {
+        @* Phase 3 (REQ-UI-104): where the keys are kept and what protects them. *@
+        <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="key-protection-note">
+            <AlertDescription>@objKeyNote</AlertDescription>
+        </Alert>
+    }
 
-        <Card data-testid="card-provider-keys">
-            <CardHeader>
-                <CardTitle>Provider keys</CardTitle>
-                <CardDescription>Encrypted at rest · never logged.</CardDescription>
-            </CardHeader>
-            <CardContent Class="flex-col">
-                @if (objKeyNote is not null)
-                {
-                    @* Phase 3 (REQ-UI-104): where the keys are kept and what protects them. *@
-                    <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="key-protection-note">
-                        <AlertDescription>@objKeyNote</AlertDescription>
-                    </Alert>
-                }
-                @foreach (var vKey in objProviderKeys)
-                {
-                    var vSlug = KeySlug(vKey);
-                    <div data-testid="@($"provider-{vSlug}")">
-                        <div class="flex-between">
-                            <div class="flex-row">
-                                <Label>@KeyLabel(vKey)</Label>
-                                @if (vKey.Stored)
-                                {
-                                    <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="@($"badge-{vSlug}-configured")">Configured</Badge>
-                                    @* Owner, 17 Nov 2026: a stored key can be removed here, after one confirming click. *@
-                                    @if (objConfirmRemove == vKey.ProviderName)
-                                    {
-                                        <Button Variant="ButtonVariant.Destructive" Size="ButtonSize.Small" OnClick="@(() => RemoveKeyAsync(vKey))"
-                                                aria-label="@($"Confirm remove {KeyLabel(vKey)} key")" data-testid="@($"btn-remove-{vSlug}-confirm")">Remove</Button>
-                                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => objConfirmRemove = null)"
-                                                aria-label="@($"Keep {KeyLabel(vKey)} key")" data-testid="@($"btn-remove-{vSlug}-keep")">Keep</Button>
-                                    }
-                                    else
-                                    {
-                                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => objConfirmRemove = vKey.ProviderName)"
-                                                aria-label="@($"Remove {KeyLabel(vKey)} key")" data-testid="@($"btn-remove-{vSlug}")">Remove key</Button>
-                                    }
-                                }
-                            </div>
-                            <div class="flex-row">
-                                <span class="kpi-lbl" style="font-size:13px">@(vKey.Enabled ? "enabled" : "off")</span>
-                                <Switch @bind-Checked="vKey.Enabled" Disabled="@(!vKey.Stored)" AriaLabel="@($"Enable {KeyLabel(vKey)}")" data-testid="@SwitchId(vKey, vSlug)" />
-                            </div>
-                        </div>
-                        @if (!vKey.Stored)
-                        {
-                            <div class="kpi-lbl" style="font-size:13px" data-testid="@($"hint-{vSlug}-off")">Off until you save a key and its connection test passes.</div>
-                        }
-                        @if (vKey.Message is not null)
-                        {
-                            <div class="field-err" style="margin-top:6px" data-testid="@($"msg-{vSlug}")">@vKey.Message</div>
-                        }
-                        @if (vKey.ProviderName == RunPodProvider)
-                        {
-                            @* Phase 3 (REQ-FN-096): the RunPod endpoint id is kept beside its key. *@
-                            <Label Class="mt-2">Endpoint id</Label>
-                            <Input @bind-Value="vKey.Account" Class="mt-1" Placeholder="Your RunPod serverless endpoint id"
-                                   data-testid="field-runpod-endpoint" />
-                            <Label Class="mt-2">API key</Label>
-                        }
-                        <Input Type="InputType.Password" @bind-Value="vKey.Value" Class="mt-2"
-                               Placeholder="@(vKey.Stored ? $"Stored {vKey.MaskedKey} · enter a new key to replace" : "Enter the key")"
-                               data-testid="@(vKey.ProviderName == RunPodProvider ? "field-runpod-key" : $"field-{vSlug}")" />
-                    </div>
-                    @if (vKey.ProviderName == RunPodProvider)
-                    {
-                        @* Phase 3 (REQ-RAG-006): scripts and captions use the enabled text-chat row that has an
-                           address, a model and a key; the list shows which one that is. *@
-                        <div data-testid="provider-text-model">
-                            <div class="flex-between">
-                                <Label>Text model (scripts and captions)</Label>
-                                <span class="kpi-lbl" style="font-size:13px">from the enabled text-chat row</span>
-                            </div>
-                            <NativeSelect TValue="string" Value="@TextModelInUse" disabled Class="w-full mt-2"
-                                          aria-label="Text model (scripts and captions)" data-testid="field-text-model">
-                                @if (TextChatRows.Count == 0)
-                                {
-                                    <option value="">No text-chat row yet</option>
-                                }
-                                @foreach (var vText in TextChatRows)
-                                {
-                                    <option value="@vText.Id">@TextModelLabel(vText)</option>
-                                }
-                            </NativeSelect>
-                        </div>
-                    }
-                }
-                <div data-testid="provider-venice">
-                    <div class="flex-between">
-                        <div class="flex-row">
-                            <Label>Venice</Label>
-                            <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-cloud-venice">Cloud</Badge>
-                        </div>
-                        <div class="flex-row">
-                            <span class="kpi-lbl" style="font-size:13px">@(objVenice.Enabled ? "enabled" : "off")</span>
-                            <Switch @bind-Checked="objVenice.Enabled" Disabled="@(string.IsNullOrEmpty(objVenice.MaskedKey))" AriaLabel="Enable Venice" data-testid="switch-venice" />
-                        </div>
-                    </div>
-                    @if (string.IsNullOrEmpty(objVenice.MaskedKey))
-                    {
-                        <div class="kpi-lbl" style="font-size:13px" data-testid="hint-venice-off">Off until you save a key and its connection test passes.</div>
-                    }
-                    <Field Class="mt-2">
-                        <FieldLabel>Address</FieldLabel>
-                        <FieldContent>
-                            <Input @bind-Value="objVenice.BaseUrl" Placeholder="https://… (Venice API address)" data-testid="field-venice-address" />
-                        </FieldContent>
-                    </Field>
-                    <Field Class="mt-2">
-                        <FieldLabel>API key</FieldLabel>
-                        <FieldContent>
-                            <Input Type="InputType.Password" @bind-Value="objVenice.NewKey"
-                                   Placeholder="@(string.IsNullOrEmpty(objVenice.MaskedKey) ? "Enter the Venice key" : objVenice.MaskedKey)"
-                                   data-testid="field-venice-key" />
-                        </FieldContent>
-                    </Field>
-                    <div class="flex-row mt-2">
-                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="TestVeniceAsync" Class="whitespace-nowrap shrink-0"
-                                Disabled="@objVenice.Testing" data-testid="btn-test-connection">
-                            @(objVenice.Testing ? "Testing…" : "Test connection")
-                        </Button>
-                        @if (objVenice.Connected == true)
-                        {
-                            <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="badge-connected">Connected</Badge>
-                        }
-                    </div>
-                    @if (objVenice.Connected == false && !string.IsNullOrWhiteSpace(objVenice.Message))
-                    {
-                        <div class="field-err" style="margin-top:6px" data-testid="venice-error">@objVenice.Message</div>
-                    }
-                </div>
-                <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="alert-info">
-                    <AlertDescription>
-                        Keys are write-only — saved values are masked and cannot be read back.
-                    </AlertDescription>
-                </Alert>
-                <Button Variant="ButtonVariant.Outline" OnClick="SaveKeysAsync">Save keys</Button>
+    @if (objLoading)
+    {
+        <Skeleton Class="h-24 w-full" />
+    }
+    else if (objLoadError is not null)
+    {
+        <Alert Variant="AlertVariant.Danger" data-testid="registry-load-error">
+            <AlertDescription>@objLoadError</AlertDescription>
+        </Alert>
+    }
+    else if (Connected.Count == 0)
+    {
+        <Card data-testid="registry-empty">
+            <CardContent Class="registry-empty">
+                <p style="margin:0">Nothing is connected yet. Press <b>Add provider</b> to connect Venice, HeyGen, fal.ai, RunPod, ComfyUI or another provider.</p>
             </CardContent>
         </Card>
-    </div>
-</div>
-
-<Sheet @bind-Open="objSheetOpen">
-    <SheetContent Class="w-[400px] sm:w-[560px] sheet-scroll" data-testid="card-edit-model">
-        <SheetHeader>
-            <div class="flex-row">
-                <SheetTitle>@(objIsNew ? "Add model" : "Edit model")</SheetTitle>
-                @if (!objIsNew && !string.IsNullOrWhiteSpace(objEditId))
-                {
-                    <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="@($"badge-{objEditId}")">@objEditId</Badge>
-                }
-            </div>
-            <SheetDescription>
-                A model creators can pick in the studios. The settings below become the controls they see.
-            </SheetDescription>
-        </SheetHeader>
-
-        <div class="flex-col" style="padding:16px 0">
-            <Field>
-                <FieldLabel>Display name</FieldLabel>
-                <FieldContent>
-                    <Input @bind-Value="objEditName" Placeholder="e.g. MuseTalk" data-testid="field-display-name" />
-                </FieldContent>
-            </Field>
-
-            <div class="flex-row" style="align-items:flex-start">
-                <Field Class="grow">
-                    <FieldLabel>Task</FieldLabel>
-                    <FieldContent>
-                        <Select @bind-Value="objEditTask" TValue="string" Class="w-full">
-                            <SelectTrigger data-testid="field-task"><SelectValue Placeholder="Select task" /></SelectTrigger>
-                            <SelectContent>
-                                @foreach (var vTask in objTaskOptions)
-                                {
-                                    <SelectItem Value="@vTask" Text="@vTask" TValue="string">@vTask</SelectItem>
-                                }
-                            </SelectContent>
-                        </Select>
-                    </FieldContent>
-                </Field>
-                <Field Class="grow">
-                    <FieldLabel>Tier</FieldLabel>
-                    <FieldContent>
-                        <Select @bind-Value="objEditTier" TValue="string" Class="w-full">
-                            <SelectTrigger data-testid="field-tier"><SelectValue Placeholder="Select tier" /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem Value="@("fast")" Text="fast" TValue="string">fast</SelectItem>
-                                <SelectItem Value="@("high")" Text="high" TValue="string">high</SelectItem>
-                                <SelectItem Value="@("premium")" Text="premium" TValue="string">premium</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </FieldContent>
-                </Field>
-            </div>
-
-            @if (objEditIsTextChat)
+    }
+    else
+    {
+        <div class="registry-providers" data-testid="provider-cards">
+            @foreach (var vProvider in Connected)
             {
-                <Field>
-                    <FieldLabel>Endpoint</FieldLabel>
-                    <FieldContent>
-                        <Input @bind-Value="objEditEndpoint" Placeholder="https://api.openai.com/v1" data-testid="textchat-endpoint" />
-                    </FieldContent>
-                </Field>
-                <Field>
-                    <FieldLabel>Chat model</FieldLabel>
-                    <FieldContent>
-                        <Input @bind-Value="objEditChatModel" Placeholder="e.g. gpt-4o" data-testid="textchat-model" />
-                    </FieldContent>
-                </Field>
-                <div class="flex-between">
-                    <Label>Vision-capable (accepts image attachments)</Label>
-                    <Switch @bind-Checked="objEditVision" AriaLabel="Vision-capable" data-testid="textchat-vision" />
-                </div>
-                <Field>
-                    <FieldLabel>API key</FieldLabel>
-                    <FieldContent>
-                        <Input Type="InputType.Password" @bind-Value="objEditApiKey"
-                               Placeholder="Enter a new key to replace" data-testid="textchat-key" />
-                    </FieldContent>
-                </Field>
-                <Alert Variant="AlertVariant.Default">
-                    <AlertDescription>
-                        Text-chat rows power the Prompt Studio LLM picker. The key is encrypted at rest
-                        (write-only) and never runs a generation job.
-                    </AlertDescription>
-                </Alert>
+                var vKey = vProvider.Key;
+                <Card Class="registry-provider" data-testid="@($"provider-card-{vKey}")">
+                    <CardHeader>
+                        <div class="flex-between">
+                            <a class="registry-provider-name" href="@($"/admin/registry/provider/{vKey}")" data-testid="@($"open-provider-{vKey}")">@vProvider.Name</a>
+                            <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="@($"provider-state-{vKey}")">Connected</Badge>
+                        </div>
+                        <CardDescription>@vProvider.Description</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        @if (vProvider.Models.Count == 0)
+                        {
+                            <p class="muted-sm" style="margin:0" data-testid="@($"provider-no-models-{vKey}")">
+                                No models yet. <a href="@($"/admin/registry/provider/{vKey}")">Open @vProvider.Name</a> to add the ones you want.
+                            </p>
+                        }
+                        else
+                        {
+                            <ul class="registry-models" data-testid="@($"provider-models-{vKey}")">
+                                @foreach (var vModel in vProvider.Models)
+                                {
+                                    <li data-testid="@($"model-{vModel.RegistryId}")">
+                                        <span class="registry-model-name">@vModel.Name</span>
+                                        <span class="muted-sm">@vModel.Makes</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </CardContent>
+                </Card>
+            }
+        </div>
+    }
+
+    @* BRD-209: one place to choose the text model for scripts and captions. *@
+    <Card data-testid="card-text-model">
+        <CardHeader>
+            <CardTitle>Text model for scripts and captions</CardTitle>
+            <CardDescription>Avatar studio writes scripts and captions with this model.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            @if (objTextModel is null || objTextModel.Options.Count == 0)
+            {
+                <NativeSelect TValue="string" Value="@string.Empty" disabled Class="w-full"
+                              aria-label="Text model for scripts and captions" data-testid="field-text-model">
+                    <option value="">No text model yet</option>
+                </NativeSelect>
+                <p class="muted-sm" style="margin:8px 0 0" data-testid="text-model-none">
+                    Add one from a connected provider, for example a Venice text model.
+                </p>
             }
             else
             {
-            <div class="flex-row" style="align-items:flex-start" data-testid="venice-model-fields">
-                <Field Class="grow">
-                    <FieldLabel>Provider</FieldLabel>
-                    <FieldContent>
-                        <Select @bind-Value="objEditProvider" TValue="string" Class="w-full">
-                            <SelectTrigger data-testid="field-provider"><SelectValue Placeholder="Select provider" /></SelectTrigger>
-                            <SelectContent>
-                                @foreach (var vProvider in objProviderOptions)
-                                {
-                                    <SelectItem Value="@vProvider.Value" Text="@vProvider.Label" TValue="string">@vProvider.Label</SelectItem>
-                                }
-                            </SelectContent>
-                        </Select>
-                    </FieldContent>
-                </Field>
-                <Field Class="grow">
-                    <FieldLabel>Provider model id</FieldLabel>
-                    <FieldContent>
-                        <div class="flex-row">
-                            <Input @bind-Value="objEditProviderModelId" Placeholder="e.g. the Venice model id" data-testid="field-provider-model-id" />
-                            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="FillFromVeniceAsync"
-                                    Disabled="@(!objEditIsVenice || objFilling)" data-testid="btn-fill-from-venice">
-                                @(objFilling ? "Filling…" : "Fill from Venice")
-                            </Button>
-                        </div>
-                    </FieldContent>
-                </Field>
-            </div>
-            <div class="flex-row" data-testid="model-abilities">
-                <div class="flex-row">
-                    <Checkbox @bind-Checked="objEditTakesReference" Id="takes-reference-picture" data-testid="field-takes-reference-picture" />
-                    <Label For="takes-reference-picture">Takes a reference picture</Label>
-                </div>
-                <div class="flex-row">
-                    <Checkbox @bind-Checked="objEditKeepsCharacter" Id="keeps-fixed-character" data-testid="field-keeps-fixed-character" />
-                    <Label For="keeps-fixed-character">Keeps a fixed character</Label>
-                </div>
-            </div>
-            @if (objFillError is not null)
-            {
-                <div class="field-err" data-testid="venice-fill-error">@objFillError</div>
-            }
-            <div>
-                <div class="flex-between">
-                    <Label>Params schema</Label>
-                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="AddParamRow" data-testid="btn-row">
-                        <LucideIcon Name="plus" Size="14" />
-                        row
-                    </Button>
-                </div>
-                <div class="params-grid" style="margin-top:8px">
-                    <div class="hd">key</div>
-                    <div class="hd">type</div>
-                    <div class="hd">req</div>
-                    <div class="hd">default</div>
-                    <div></div>
-                    @for (var vIndex = 0; vIndex < objParams.Count; vIndex++)
+                <NativeSelect TValue="string" Value="@objTextModel.ChosenId" ValueChanged="ChooseTextModelAsync" Class="w-full"
+                              aria-label="Text model for scripts and captions" data-testid="field-text-model">
+                    @foreach (var vOption in objTextModel.Options)
                     {
-                        var vParam = objParams[vIndex];
-                        var vBad = IsBadParam(vParam);
-                        <Input @bind-Value="vParam.Key" Placeholder="key" Class="@(vBad ? "border-destructive" : null)"
-                               data-testid="@(vIndex == 0 ? "field-params-schema" : $"field-{5 + 3 * vIndex}")" />
-                        <Select @bind-Value="vParam.Type" TValue="string">
-                            <SelectTrigger data-testid="@($"field-{6 + 3 * vIndex}")"><SelectValue Placeholder="type" /></SelectTrigger>
-                            <SelectContent>
-                                @foreach (var vType in objTypeOptions)
-                                {
-                                    <SelectItem Value="@vType" Text="@vType" TValue="string">@vType</SelectItem>
-                                }
-                            </SelectContent>
-                        </Select>
-                        <Switch @bind-Checked="vParam.Required" AriaLabel="Required" data-testid="@(vIndex == 0 ? "switch" : $"switch-{vIndex + 1}")" />
-                        <Input @bind-Value="vParam.Default" Placeholder="—" Class="@(vBad ? "border-destructive" : null)"
-                               data-testid="@($"field-{7 + 3 * vIndex}")" />
-                        <button type="button" class="params-del" aria-label="Remove row" @onclick="@(() => RemoveParamRow(vParam))">✕</button>
+                        <option value="@vOption.RegistryId">@vOption.Name</option>
                     }
-                </div>
-                @foreach (var vEnum in objParams.Where(aParam => aParam.Values is { Length: > 0 }))
-                {
-                    <div class="kpi-lbl" style="font-size:13px;margin-top:4px" data-testid="param-values">
-                        @vEnum.Key: @string.Join(", ", vEnum.Values!)
-                    </div>
-                }
-                @if (objSchemaError is not null)
-                {
-                    <div class="field-err" data-testid="field-error">⚠ @objSchemaError</div>
-                }
-            </div>
+                </NativeSelect>
             }
-        </div>
+        </CardContent>
+    </Card>
+</div>
 
-        <SheetFooter>
-            <SheetClose AsChild>
-                <Button Variant="ButtonVariant.Outline" data-testid="btn-cancel">Cancel</Button>
-            </SheetClose>
-            <Button OnClick="SaveModelAsync" Disabled="@(objSchemaError is not null)" data-testid="btn-save">Save</Button>
-        </SheetFooter>
-    </SheetContent>
-</Sheet>
+<style>
+    .registry-head { align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .registry-providers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+    .registry-provider-name { font-size: 18px; font-weight: 600; color: inherit; text-decoration: none; }
+    .registry-provider-name:hover { text-decoration: underline; }
+    .registry-models { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .registry-models li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border, #e5e7eb); }
+    .registry-models li:first-child { border-top: 0; padding-top: 0; }
+    .registry-model-name { font-weight: 500; overflow-wrap: anywhere; }
+    .registry-empty { padding: 20px; }
+</style>
 
 @code {
-    private List<RegistryRow> objRows = new();
-
-    /// <summary>REQ-UI-117: the Registry list shows only models whose provider is connected (on by default).</summary>
-    private bool objOnlyUsable = true;
-
-    private string EmptyText => objRows.Count == 0
-        ? "No registry rows yet — add a model."
-        : objOnlyUsable && string.IsNullOrWhiteSpace(objSearch)
-            ? "Nothing is connected yet. Save a provider key below, or switch off “Only what I can use now” to see every model."
-            : "No rows match this search.";
-    private List<ProviderKeyRow> objProviderKeys = new();
+    private List<ProviderSummary> objProviders = new();
+    private ScriptTextModelResponse? objTextModel;
+    private string? objKeyNote;
     private bool objLoading = true;
+    private string? objLoadError;
 
-    private bool objSheetOpen;
-    private bool objIsNew;
-    private string objEditId = string.Empty;
-    private string objEditName = string.Empty;
-    private string? objEditTask;
-    private string? objEditTier;
-    private List<ParamRow> objParams = new();
+    /// <summary>The connected providers, in the order the app knows them.</summary>
+    private List<ProviderSummary> Connected => objProviders.Where(aProvider => aProvider.Connected).ToList();
 
-    /// <summary>Chat-completion endpoint URL for a text-chat row (REQ-FN-074); ignored for generation models.</summary>
-    private string objEditEndpoint = string.Empty;
-
-    /// <summary>Underlying chat model name for a text-chat row (e.g. "gpt-4o").</summary>
-    private string objEditChatModel = string.Empty;
-
-    /// <summary>Whether the text-chat row accepts image attachments (vision-capable, BRD-90).</summary>
-    private bool objEditVision;
-
-    /// <summary>A newly entered API key for the text-chat row, stored write-only under the model id; empty leaves the stored key untouched.</summary>
-    private string objEditApiKey = string.Empty;
-
-    /// <summary>True while the edit sheet is showing a text-chat row, which swaps the params grid for the LLM fields.</summary>
-    private bool objEditIsTextChat => string.Equals(objEditTask, "text-chat", StringComparison.Ordinal);
-
-    /// <summary>The Venice provider card state (address, masked key, enabled, last test result) — REQ-UI-083.</summary>
-    private readonly VeniceProviderState objVenice = new();
-
-    /// <summary>The provider kind (enum name) chosen in the edit sheet — REQ-UI-084.</summary>
-    private string? objEditProvider;
-
-    /// <summary>The provider's own model id for the row (e.g. a Venice model id); typed by the admin, never hard-coded.</summary>
-    private string objEditProviderModelId = string.Empty;
-
-    /// <summary>Whether the row takes a reference picture (studios filter on it).</summary>
-    private bool objEditTakesReference;
-
-    /// <summary>Whether the row keeps a fixed character (studios filter on it).</summary>
-    private bool objEditKeepsCharacter;
-
-    /// <summary>The most input pictures the row accepts, as filled from Venice; null when not stated.</summary>
-    private int? objEditMaxInputImages;
-
-    /// <summary>The exact generation task filled from Venice; used on save over the coarse category mapping.</summary>
-    private GenerationTaskType? objEditExactTask;
-
-    /// <summary>True while a Fill-from-Venice lookup is in flight.</summary>
-    private bool objFilling;
-
-    /// <summary>Venice's own text when Fill from Venice fails; null otherwise.</summary>
-    private string? objFillError;
-
-    /// <summary>True when the edit sheet's provider is Venice, which enables Fill from Venice.</summary>
-    private bool objEditIsVenice => string.Equals(objEditProvider, nameof(ProviderKind.Venice), StringComparison.Ordinal);
-
-    /// <summary>Provider choices for the edit sheet (text-chat rows pin their own provider).</summary>
-    private static readonly (string Value, string Label)[] objProviderOptions =
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
     {
-        (nameof(ProviderKind.OnnxLocal), "local (Mac)"),
-        (nameof(ProviderKind.ComfyUi), "ComfyUI"),
-        (nameof(ProviderKind.RunPod), "RunPod"),
-        (nameof(ProviderKind.HeyGen), "HeyGen"),
-        (nameof(ProviderKind.ClosedApi), "Cloud API"),
-        (nameof(ProviderKind.Voice), "Voice"),
-        (nameof(ProviderKind.StubEcho), "Stub (dev)"),
-        (nameof(ProviderKind.Venice), "Venice")
-    };
-
-    /// <summary>The full backing model being edited (preserves fields the sheet doesn't surface); null for a new row.</summary>
-    private RegistryModel? objEditModel;
-
-    /// <summary>Loaded registry models keyed by id so the edit sheet round-trips the real model, not a lossy view.</summary>
-    private readonly Dictionary<string, RegistryModel> objModelsById = new();
-
-    private readonly string[] objTaskOptions = { "avatar", "image", "video", "voice", "text-chat" };
-    private readonly string[] objTypeOptions = { "file", "string", "int", "float", "bool", "enum", "image", "audio", "mask" };
-
-    /// <summary>Validation message when a bool param has no default value; null when the schema is valid.</summary>
-    private string? objSchemaError
-    {
-        get
+        if (!await AuthSession.EnsureLoadedAsync())
         {
-            var vBad = objParams.FirstOrDefault(aParam =>
-                string.Equals(aParam.Type, "bool", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(aParam.Default));
-            return vBad is null ? null : $"\"{vBad.Key}\" — bool params need a default value.";
-        }
-    }
-
-    /// <summary>
-    /// Loads the registry and provider keys AFTER the first interactive render — once JS interop is
-    /// available and <see cref="IAuthSession"/> can hydrate the bearer token. Loading here (not in
-    /// <c>OnInitializedAsync</c>, which runs during prerender before the token exists) avoids a wasted
-    /// anonymous 401 and the sample-row flash it used to cause.
-    /// </summary>
-    /// <param name="aFirstRender">Whether this is the component's first render.</param>
-    protected override async Task OnAfterRenderAsync(bool aFirstRender)
-    {
-        if (!aFirstRender)
-        {
+            objLoading = false;
             return;
         }
 
-        var vHasSession = await AuthSession.EnsureLoadedAsync();
-        await TryLoadRegistryAsync(vHasSession);
-        objLoading = false;
-        StateHasChanged();
+        await LoadAsync();
     }
 
-    /// <summary>
-    /// Loads the owner/admin-scoped registry and provider keys. With no session both stay empty (the
-    /// real empty state) rather than flashing sample rows or fake keys; a representative registry
-    /// sample only stands in when the AUTHENTICATED registry call succeeds with zero rows. Provider
-    /// keys are never seeded with sample values — masked keys must reflect real stored keys only.
-    /// </summary>
-    /// <param name="aHasSession">Whether a signed-in session is present.</param>
-    private async Task TryLoadRegistryAsync(bool aHasSession)
+    /// <summary>Reads the providers, the text-model choice and the key note.</summary>
+    private async Task LoadAsync()
     {
-        if (!aHasSession)
-        {
-            return;
-        }
-
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
         try
         {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-
-            var vRegistry = await vClient.GetAsync(ApiRoutes.Registry);
-            if (vRegistry.IsSuccessStatusCode)
-            {
-                var vModels = await vRegistry.Content.ReadFromJsonAsync<List<RegistryModel>>();
-                objModelsById.Clear();
-                foreach (var vModel in vModels ?? new List<RegistryModel>())
-                {
-                    objModelsById[vModel.Id] = vModel;
-                }
-
-                objRows = (vModels ?? new List<RegistryModel>()).Select(aModel => MapRow(aModel, objClosedApiLabel)).ToList();
-            }
-
-            var vKeys = await vClient.GetAsync(ApiRoutes.Providers + "/keys");
-            if (vKeys.IsSuccessStatusCode)
-            {
-                var vInfos = await vKeys.Content.ReadFromJsonAsync<List<ProviderKeyInfo>>();
-                // A text-chat row's key is stored under the row's id; it belongs to that row, not to this list.
-                objRowKeyIds = (vInfos ?? new List<ProviderKeyInfo>())
-                    .Where(aInfo => objModelsById.ContainsKey(aInfo.ProviderName))
-                    .Select(aInfo => aInfo.ProviderName)
-                    .ToHashSet(StringComparer.Ordinal);
-                vInfos = vInfos?.Where(aInfo => !objRowKeyIds.Contains(aInfo.ProviderName)).ToList();
-                var vVeniceInfo = vInfos?.FirstOrDefault(aInfo =>
-                    string.Equals(aInfo.ProviderName, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase));
-                objVenice.Load(vVeniceInfo);
-                vInfos = vInfos?.Where(aInfo => !ReferenceEquals(aInfo, vVeniceInfo)).ToList();
-                // The raw secret never leaves the key store, so the password field starts empty
-                // (placeholder "Enter a new key to replace") — a saved value only sends a NEW key.
-                objProviderKeys = (vInfos ?? new List<ProviderKeyInfo>())
-                    .Select(aInfo => new ProviderKeyRow(aInfo.ProviderName, string.Empty, aInfo.IsEnabled && aInfo.HasKey)
-                    {
-                        Stored = aInfo.HasKey,
-                        MaskedKey = aInfo.MaskedKey,
-                        Account = aInfo.Account,
-                        StoredAccount = aInfo.Account
-                    })
-                    .ToList();
-
-                // Phase 3 (REQ-FN-096): every key a user owns is entered here, so the known providers are
-                // always listed, stored or not.
-                foreach (var vKnown in KnownProviders)
-                {
-                    if (!objProviderKeys.Any(aRow => string.Equals(aRow.ProviderName, vKnown, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        // REQ-FN-118: a provider with no stored key is off.
-                        objProviderKeys.Add(new ProviderKeyRow(vKnown, string.Empty, false));
-                    }
-                }
-
-                // The mockup's order: HeyGen, the closed-API aggregator, RunPod, then any other stored key.
-                objProviderKeys = objProviderKeys
-                    .OrderBy(aRow => KnownOrder(aRow.ProviderName))
-                    .ToList();
-
-                // The closed-API aggregator's vendor (its Account) names the table's provider column.
-                var vClosed = objProviderKeys.FirstOrDefault(aRow => aRow.ProviderName == ClosedApiProvider);
-                objClosedApiLabel = VendorLabel(vClosed?.Account);
-                objRows = objRows.Select(aRow => MapRow(objModelsById[aRow.Id], objClosedApiLabel)).ToList();
-            }
-
+            objProviders = await vClient.GetFromJsonAsync<List<ProviderSummary>>(ApiRoutes.ProviderSetup) ?? new();
+            objTextModel = await vClient.GetFromJsonAsync<ScriptTextModelResponse>(ApiRoutes.ScriptTextModel);
             var vNote = await vClient.GetAsync(ApiRoutes.Providers + "/protection");
             if (vNote.IsSuccessStatusCode)
             {
                 objKeyNote = (await vNote.Content.ReadFromJsonAsync<KeyNoteLike>())?.Note;
             }
         }
-        catch
+        catch (Exception)
         {
-            // Endpoints not reachable / unauthenticated — keep the table and keys empty rather than
-            // flashing sample rows.
-        }
-    }
-
-    /// <summary>Maps a registry model onto a table row: the task category, the provider's own name and the safety class.</summary>
-    /// <param name="aModel">The registry model.</param>
-    /// <param name="aClosedApiLabel">The closed-API aggregator's display name (its vendor).</param>
-    private static RegistryRow MapRow(RegistryModel aModel, string aClosedApiLabel)
-    {
-        var (vTier, vTierTone) = aModel.Tier switch
-        {
-            GenerationTier.Fast => ("fast", "badge-ok"),
-            GenerationTier.High => ("high", "badge-brand"),
-            _ => ("premium", "badge-primary")
-        };
-        var (vSafety, vSafetyTone) = SafetyOf(aModel);
-        var vIsVenice = aModel.ProviderKind == ProviderKind.Venice;
-        var vTaskText = TaskText(aModel.Task);
-        var vSubtitle = !string.IsNullOrWhiteSpace(aModel.ProviderModelId)
-            ? $"{aModel.ProviderModelId} · {vTaskText}"
-            : vTaskText;
-        var vProvider = aModel.ProviderKind == ProviderKind.ClosedApi
-            ? aClosedApiLabel
-            : aModel.ProviderKind == ProviderKind.TextLlm
-            ? "Text LLM"
-            : objProviderOptions.FirstOrDefault(aOption => aOption.Value == aModel.ProviderKind.ToString()).Label ?? aModel.ProviderKind.ToString();
-        return new RegistryRow(aModel.Id, aModel.DisplayName, vSubtitle, CategoryFor(aModel.Task),
-            vProvider, vTier, vTierTone, aModel.License, vSafety, vSafetyTone, vIsVenice,
-            aModel.IsConnected, aModel.NotConnectedReason);
-    }
-
-    /// <summary>
-    /// The table's safety column: "gated" for a real-person-gated row, "consent" for a voice row (a voice is
-    /// only cloned with the speaker's consent), "restricted" for a row whose license limits use
-    /// (non-commercial, community or responsible-AI terms), otherwise "general".
-    /// </summary>
-    /// <param name="aModel">The registry model.</param>
-    private static (string Label, string Tone) SafetyOf(RegistryModel aModel)
-    {
-        if (aModel.SafetyClass == SafetyClass.RealPersonGated)
-        {
-            return ("gated", "badge-warn");
-        }
-
-        if (aModel.Task == GenerationTaskType.TextToSpeech)
-        {
-            return ("consent", "badge-warn");
-        }
-
-        var vLicense = aModel.License ?? string.Empty;
-        return RestrictiveLicenseWords.Any(aWord => vLicense.Contains(aWord, StringComparison.OrdinalIgnoreCase))
-            ? ("restricted", "badge-warn")
-            : ("general", "");
-    }
-
-    /// <summary>License words that mark a restricted use.</summary>
-    private static readonly string[] RestrictiveLicenseWords = { "non-commercial", "community", "comm.", "openrail" };
-
-    /// <summary>The row's task in words, shown under its name.</summary>
-    private static string TaskText(GenerationTaskType aTask) => aTask switch
-    {
-        GenerationTaskType.LipSync => "lip-sync",
-        GenerationTaskType.TextToImage => "text to image",
-        GenerationTaskType.ImageToVideo => "image to video",
-        GenerationTaskType.TextToVideo => "text to video",
-        GenerationTaskType.TextToSpeech => "text to speech",
-        GenerationTaskType.TextChat => "text chat",
-        _ => aTask.ToString()
-    };
-
-    /// <summary>The rows the "Only what I can use now" switch leaves.</summary>
-    private List<RegistryRow> ShownRows => objOnlyUsable ? objRows.Where(aRow => aRow.Connected).ToList() : objRows;
-
-    /// <summary>The rows the search box leaves (id, name, task, provider or license containing the text).</summary>
-    private List<RegistryRow> VisibleRows => string.IsNullOrWhiteSpace(objSearch)
-        ? ShownRows
-        : ShownRows.Where(aRow => new[] { aRow.Id, aRow.Name, aRow.Task, aRow.Provider, aRow.License, aRow.Subtitle }
-            .Any(aText => (aText ?? string.Empty).Contains(objSearch.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
-
-    /// <summary>The next control name for a repeated badge: the first is the bare name, later ones -2, -3 …</summary>
-    private static string NextId(Dictionary<string, int> aCounts, string aName)
-    {
-        aCounts[aName] = aCounts.TryGetValue(aName, out var vCount) ? vCount + 1 : 1;
-        return aCounts[aName] <= 1 ? aName : $"{aName}-{aCounts[aName]}";
-    }
-
-    /// <summary>The closed-API aggregator's name for its vendor (the engine's default vendor is fal).</summary>
-    private static string VendorLabel(string? aVendor) =>
-        string.IsNullOrWhiteSpace(aVendor) || string.Equals(aVendor, "fal", StringComparison.OrdinalIgnoreCase) ? "fal.ai" : aVendor.Trim();
-
-    /// <summary>The name a provider-key row shows.</summary>
-    private string KeyLabel(ProviderKeyRow aRow) => aRow.ProviderName == ClosedApiProvider ? objClosedApiLabel : aRow.ProviderName;
-
-    /// <summary>The provider-key row's part of its control names (e.g. heygen, fal-ai, runpod).</summary>
-    private string KeySlug(ProviderKeyRow aRow) => KeyLabel(aRow).ToLowerInvariant().Replace(".", "-").Replace(" ", "-");
-
-    /// <summary>The enabled switch's control name, as the mockup numbers them (HeyGen switch-5, fal.ai switch-6).</summary>
-    private static string SwitchId(ProviderKeyRow aRow, string aSlug) => aRow.ProviderName switch
-    {
-        "HeyGen" => "switch-5",
-        ClosedApiProvider => "switch-6",
-        _ => $"switch-{aSlug}"
-    };
-
-    /// <summary>The enabled text-chat rows, in registry order.</summary>
-    private List<RegistryModel> TextChatRows => objModelsById.Values
-        .Where(aModel => aModel.Task == GenerationTaskType.TextChat && aModel.IsEnabled)
-        .OrderBy(aModel => aModel.DisplayName, StringComparer.Ordinal)
-        .ToList();
-
-    /// <summary>True when the text-chat row can write scripts and captions: an address, a model and a stored key.</summary>
-    private bool IsTextModelReady(RegistryModel aModel) =>
-        !string.IsNullOrWhiteSpace(aModel.Endpoint) && !string.IsNullOrWhiteSpace(aModel.ChatModel) && objRowKeyIds.Contains(aModel.Id);
-
-    /// <summary>The row scripts and captions use (the first ready one), else the first enabled row.</summary>
-    private string? TextModelInUse => (TextChatRows.FirstOrDefault(IsTextModelReady) ?? TextChatRows.FirstOrDefault())?.Id;
-
-    private string TextModelLabel(RegistryModel aModel) =>
-        IsTextModelReady(aModel) ? aModel.DisplayName : $"{aModel.DisplayName} (no key)";
-
-    /// <summary>True for the bool param the schema check stops on.</summary>
-    private static bool IsBadParam(ParamRow aParam) =>
-        string.Equals(aParam.Type, "bool", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(aParam.Default);
-
-    private void OpenAddSheet()
-    {
-        objIsNew = true;
-        objEditModel = null;
-        objEditId = string.Empty;
-        objEditName = string.Empty;
-        objEditTask = "avatar";
-        objEditTier = "fast";
-        objEditEndpoint = string.Empty;
-        objEditChatModel = string.Empty;
-        objEditVision = false;
-        objEditApiKey = string.Empty;
-        objEditProvider = nameof(ProviderKind.ComfyUi);
-        objEditProviderModelId = string.Empty;
-        objEditTakesReference = false;
-        objEditKeepsCharacter = false;
-        objEditMaxInputImages = null;
-        objEditExactTask = null;
-        objFillError = null;
-        objParams = new List<ParamRow> { new() { Key = string.Empty, Type = "string", Required = false, Default = null } };
-        objSheetOpen = true;
-    }
-
-    private void OpenEditSheet(RegistryRow aRow)
-    {
-        objIsNew = false;
-        objEditId = aRow.Id;
-        objEditModel = objModelsById.TryGetValue(aRow.Id, out var vModel) ? vModel : null;
-        objEditName = aRow.Name;
-        objEditTask = objEditModel is not null ? CategoryFor(objEditModel.Task) : aRow.Task;
-        objEditTier = aRow.Tier;
-        objEditEndpoint = objEditModel?.Endpoint ?? string.Empty;
-        objEditChatModel = objEditModel?.ChatModel ?? string.Empty;
-        objEditVision = objEditModel?.VisionCapable ?? false;
-        objEditApiKey = string.Empty;
-        objEditProvider = (objEditModel?.ProviderKind ?? ProviderKind.ComfyUi).ToString();
-        objEditProviderModelId = objEditModel?.ProviderModelId ?? string.Empty;
-        objEditTakesReference = objEditModel?.TakesReferencePicture ?? false;
-        objEditKeepsCharacter = objEditModel?.KeepsFixedCharacter ?? false;
-        objEditMaxInputImages = objEditModel?.MaxInputImages;
-        objEditExactTask = null;
-        objFillError = null;
-        objParams = objEditModel is { Params.Count: > 0 }
-            ? objEditModel.Params.Select(aSpec => new ParamRow
-            {
-                Key = aSpec.Key,
-                Type = aSpec.Type,
-                Required = aSpec.Required,
-                Default = aSpec.DefaultValue,
-                Values = aSpec.Values,
-                Min = aSpec.Min,
-                Max = aSpec.Max,
-                Label = aSpec.Label
-            }).ToList()
-            : new List<ParamRow>
-            {
-                new() { Key = "audio", Type = "file", Required = true, Default = null },
-                new() { Key = "bbox_shift", Type = "int", Required = false, Default = "0" },
-                new() { Key = "fps", Type = "int", Required = false, Default = "25" }
-            };
-        objSheetOpen = true;
-    }
-
-    private void AddParamRow()
-    {
-        objParams.Add(new ParamRow { Key = string.Empty, Type = "string", Required = false, Default = null });
-    }
-
-    private void RemoveParamRow(ParamRow aParam)
-    {
-        objParams.Remove(aParam);
-    }
-
-    /// <summary>
-    /// Persists the edited row via <c>PUT /api/v1/admin/registry/{id}</c>
-    /// (<see cref="RegistryModelUpsertRequest"/>). An edit round-trips the full backing model with only
-    /// the sheet's fields overridden; an add builds a new model with a slug id. On success the sheet
-    /// closes and the list refreshes; on failure an error toast shows (never a false success).
-    /// </summary>
-    private async Task SaveModelAsync()
-    {
-        if (objSchemaError is not null)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(objEditName))
-        {
-            ToastService.Error("Enter a display name before saving.", "Name required");
-            return;
-        }
-
-        var vModel = objEditModel is not null ? CloneForEdit(objEditModel) : new RegistryModel();
-        if (objIsNew || string.IsNullOrWhiteSpace(objEditId))
-        {
-            objEditId = Slug(objEditName);
-            vModel.Task = TaskFor(objEditTask);
-            // A newly added row is switched on so the studios list it (an edit keeps its current state).
-            vModel.IsEnabled = true;
-        }
-
-        if (string.IsNullOrWhiteSpace(objEditId))
-        {
-            ToastService.Error("Enter a display name before saving.", "Name required");
-            return;
-        }
-
-        vModel.Id = objEditId;
-        vModel.DisplayName = objEditName;
-        vModel.Tier = TierFor(objEditTier);
-        vModel.Params = objParams
-            .Where(aRow => !string.IsNullOrWhiteSpace(aRow.Key))
-            .Select(aRow => new ModelParamSpec
-            {
-                Key = aRow.Key,
-                Type = aRow.Type,
-                Required = aRow.Required,
-                DefaultValue = aRow.Default,
-                Values = aRow.Values,
-                Min = aRow.Min,
-                Max = aRow.Max,
-                Label = aRow.Label
-            })
-            .ToList();
-
-        if (!objEditIsTextChat)
-        {
-            // Provider, provider model id and abilities (REQ-UI-084). A task filled from Venice wins
-            // over the coarse category mapping so e.g. text-to-video is not saved as image-to-video.
-            if (Enum.TryParse<ProviderKind>(objEditProvider, out var vKind))
-            {
-                vModel.ProviderKind = vKind;
-            }
-
-            if (objEditExactTask is { } vExactTask && string.Equals(CategoryFor(vExactTask), objEditTask, StringComparison.Ordinal))
-            {
-                vModel.Task = vExactTask;
-            }
-
-            vModel.ProviderModelId = string.IsNullOrWhiteSpace(objEditProviderModelId) ? null : objEditProviderModelId.Trim();
-            vModel.TakesReferencePicture = objEditTakesReference;
-            vModel.KeepsFixedCharacter = objEditKeepsCharacter;
-            vModel.MaxInputImages = objEditMaxInputImages;
-        }
-
-        if (objEditIsTextChat)
-        {
-            // A text-chat row is a Prompt Studio LLM, not a generation model: pin its provider kind,
-            // carry the endpoint/model/vision flag, and enable it so the /models/text-chat picker lists it.
-            vModel.Task = GenerationTaskType.TextChat;
-            vModel.ProviderKind = ProviderKind.TextLlm;
-            vModel.Endpoint = string.IsNullOrWhiteSpace(objEditEndpoint) ? null : objEditEndpoint.Trim();
-            vModel.ChatModel = string.IsNullOrWhiteSpace(objEditChatModel) ? null : objEditChatModel.Trim();
-            vModel.VisionCapable = objEditVision;
-            vModel.IsEnabled = true;
-            vModel.IsReady = true;
-        }
-
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-        try
-        {
-            var vResponse = await vClient.PutAsJsonAsync(
-                $"{ApiRoutes.Registry}/{Uri.EscapeDataString(vModel.Id)}",
-                new RegistryModelUpsertRequest { Model = vModel });
-            if (vResponse.IsSuccessStatusCode)
-            {
-                // A text-chat row's API key is stored write-only in the encrypted key store under the
-                // model id (RAG-005 retrieves it by that name); only sent when a new key was entered.
-                if (objEditIsTextChat && !string.IsNullOrWhiteSpace(objEditApiKey))
-                {
-                    await vClient.PutAsJsonAsync(
-                        ApiRoutes.Providers + "/keys",
-                        new ProviderKeyUpsertRequest { ProviderName = vModel.Id, ApiKey = objEditApiKey, IsEnabled = true });
-                    objEditApiKey = string.Empty;
-                }
-
-                objSheetOpen = false;
-                ToastService.Success($"{(objIsNew ? "Added" : "Updated")} \"{objEditName}\".", "Registry saved");
-                await TryLoadRegistryAsync(await AuthSession.EnsureLoadedAsync());
-                StateHasChanged();
-                return;
-            }
-        }
-        catch
-        {
-            // Fall through to the error toast below when the endpoint is unreachable.
-        }
-
-        ToastService.Error("Couldn't save the model — check your admin session and try again.", "Save failed");
-    }
-
-    /// <summary>
-    /// Persists provider keys via <c>PUT /api/v1/admin/providers/keys</c>
-    /// (<see cref="ProviderKeyUpsertRequest"/>). A row with a newly entered secret is upserted
-    /// (write-only, encrypted); a row with no new secret reflects only its enabled toggle against the
-    /// stored key. Nothing false-succeeds — an all-failed save shows an error toast.
-    /// </summary>
-    private async Task SaveKeysAsync()
-    {
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-        var vSaved = 0;
-        var vFailed = false;
-        string? vReason = null;
-
-        foreach (var vKey in objProviderKeys)
-        {
-            try
-            {
-                var vAccountChanged = vKey.Stored && !string.Equals(vKey.Account ?? string.Empty, vKey.StoredAccount ?? string.Empty, StringComparison.Ordinal);
-                if (!string.IsNullOrWhiteSpace(vKey.Value) || vAccountChanged)
-                {
-                    var vResponse = await vClient.PutAsJsonAsync(
-                        ApiRoutes.Providers + "/keys",
-                        new ProviderKeyUpsertRequest
-                        {
-                            ProviderName = vKey.ProviderName,
-                            ApiKey = vKey.Value,
-                            // REQ-FN-118: a new key is saved OFF; it is switched on only after its connection test passes.
-                            IsEnabled = vKey.Stored && vKey.Enabled,
-                            Account = vKey.ProviderName == RunPodProvider ? vKey.Account ?? string.Empty : null
-                        });
-                    if (vResponse.IsSuccessStatusCode)
-                    {
-                        vSaved++;
-                        var vInfo = await vResponse.Content.ReadFromJsonAsync<ProviderKeyInfo>();
-                        vKey.Value = string.Empty;
-                        vKey.Stored = true;
-                        vKey.MaskedKey = vInfo?.MaskedKey ?? vKey.MaskedKey;
-                        vKey.StoredAccount = vKey.Account;
-                        vKey.Enabled = false;
-                        await ConnectProviderAsync(vClient, vKey);
-                    }
-                    else
-                    {
-                        vFailed = true;
-                        vReason ??= await ReadErrorAsync(vResponse);
-                    }
-                }
-                else if (vKey.Stored)
-                {
-                    // No new secret entered — reflect just the enabled toggle against the stored key.
-                    if (vKey.Enabled)
-                    {
-                        await ConnectProviderAsync(vClient, vKey);
-                    }
-                    else
-                    {
-                        await vClient.PostAsync($"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(vKey.ProviderName)}/disable", content: null);
-                    }
-                }
-            }
-            catch
-            {
-                vFailed = true;
-            }
-        }
-
-        if (objVenice.IsDirty)
-        {
-            // REQ-FN-118: Venice is switched on only after its connection test passes, so it is saved off first.
-            var vVeniceWantsOn = objVenice.Enabled && (!objVenice.StoredEnabled || !string.IsNullOrWhiteSpace(objVenice.NewKey));
-            if (vVeniceWantsOn)
-            {
-                objVenice.Enabled = objVenice.StoredEnabled;
-            }
-
-            var vVeniceError = await SaveVeniceAsync();
-            if (vVeniceError is null)
-            {
-                vSaved++;
-                if (vVeniceWantsOn)
-                {
-                    await TestVeniceAsync();
-                }
-            }
-            else
-            {
-                vFailed = true;
-                objVenice.Connected = false;
-                objVenice.Message = vVeniceError;
-            }
-        }
-
-        if (vFailed && vSaved == 0)
-        {
-            ToastService.Error(vReason ?? "Couldn't store provider keys — check your admin session and try again.", "Save failed");
-        }
-        else
-        {
-            ToastService.Success("Provider keys stored (encrypted, write-only).", "Saved");
-        }
-    }
-
-    /// <summary>
-    /// REQ-FN-118: runs the provider's connection test and, only when it passes, switches the provider on.
-    /// A failed test leaves it off and says why beside the switch.
-    /// </summary>
-    private async Task ConnectProviderAsync(HttpClient aClient, ProviderKeyRow aKey)
-    {
-        aKey.Message = null;
-        var vName = Uri.EscapeDataString(aKey.ProviderName);
-        var vTest = await aClient.PostAsync($"{ApiRoutes.Providers}/keys/{vName}/test", content: null);
-        var vResult = vTest.IsSuccessStatusCode ? await vTest.Content.ReadFromJsonAsync<ProviderTestConnectionResponse>() : null;
-        if (vResult?.Connected != true)
-        {
-            aKey.Enabled = false;
-            aKey.Message = vResult?.Message is { Length: > 0 } vText ? $"Not switched on: {vText}" : "Not switched on: the connection test did not pass.";
-            await aClient.PostAsync($"{ApiRoutes.Providers}/keys/{vName}/disable", content: null);
-            return;
-        }
-
-        var vEnable = await aClient.PostAsync($"{ApiRoutes.Providers}/keys/{vName}/enable", content: null);
-        aKey.Enabled = vEnable.IsSuccessStatusCode;
-        aKey.Message = vEnable.IsSuccessStatusCode ? null : (await ReadErrorAsync(vEnable)) ?? "Not switched on.";
-    }
-
-    /// <summary>The provider whose Remove key is waiting for its confirming click, or null.</summary>
-    private string? objConfirmRemove;
-
-    /// <summary>
-    /// Removes one stored key (owner, 17 Nov 2026): <c>DELETE /api/v1/admin/providers/keys/{name}</c>
-    /// deletes its encrypted row, and the provider shows as not configured. A provider this screen
-    /// always lists stays listed, empty; any other leaves the list.
-    /// </summary>
-    private async Task RemoveKeyAsync(ProviderKeyRow aKey)
-    {
-        objConfirmRemove = null;
-        var vLabel = KeyLabel(aKey);
-        try
-        {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResponse = await vClient.DeleteAsync($"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(aKey.ProviderName)}");
-            if (!vResponse.IsSuccessStatusCode)
-            {
-                ToastService.Error(await ReadErrorAsync(vResponse) ?? $"Couldn't remove the {vLabel} key.", "Not removed");
-                return;
-            }
-        }
-        catch
-        {
-            ToastService.Error($"Couldn't remove the {vLabel} key.", "Not removed");
-            return;
-        }
-
-        if (KnownOrder(aKey.ProviderName) < KnownProviders.Length)
-        {
-            aKey.Stored = false;
-            aKey.MaskedKey = string.Empty;
-            aKey.Value = string.Empty;
-            aKey.Account = null;
-            aKey.StoredAccount = null;
-            aKey.Enabled = false;
-            aKey.Message = null;
-        }
-        else
-        {
-            objProviderKeys.Remove(aKey);
-        }
-
-        ToastService.Success($"The {vLabel} key is removed from this computer.", "Key removed");
-    }
-
-    /// <summary>The engine's own reason for a refused save (its <c>error</c> field), when it gave one.</summary>
-    private static async Task<string?> ReadErrorAsync(HttpResponseMessage aResponse)
-    {
-        try
-        {
-            using var vDoc = System.Text.Json.JsonDocument.Parse(await aResponse.Content.ReadAsStringAsync());
-            return vDoc.RootElement.TryGetProperty("error", out var vError) ? vError.GetString() : null;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Best-effort UI category for the model picker derived from the model's generation task.</summary>
-    private static string CategoryFor(GenerationTaskType aTask) => aTask switch
-    {
-        GenerationTaskType.TextChat => "text-chat",
-        GenerationTaskType.LipSync => "avatar",
-        GenerationTaskType.TextToSpeech => "voice",
-        GenerationTaskType.ImageToVideo or GenerationTaskType.TextToVideo => "video",
-        _ => "image"
-    };
-
-    /// <summary>Maps a new-model UI category onto a concrete generation task for the PUT payload.</summary>
-    private static GenerationTaskType TaskFor(string? aCategory) => aCategory switch
-    {
-        "text-chat" => GenerationTaskType.TextChat,
-        "avatar" => GenerationTaskType.LipSync,
-        "voice" => GenerationTaskType.TextToSpeech,
-        "video" => GenerationTaskType.ImageToVideo,
-        _ => GenerationTaskType.TextToImage
-    };
-
-    /// <summary>Maps the tier dropdown value onto the <see cref="GenerationTier"/> enum.</summary>
-    private static GenerationTier TierFor(string? aTier) => aTier switch
-    {
-        "high" => GenerationTier.High,
-        "premium" => GenerationTier.Premium,
-        _ => GenerationTier.Fast
-    };
-
-    /// <summary>Slugs a display name into a stable lowercase registry id (e.g. "MuseTalk v2" → "musetalk-v2").</summary>
-    private static string Slug(string aName)
-    {
-        var vChars = aName.Trim().ToLowerInvariant()
-            .Select(aCh => char.IsLetterOrDigit(aCh) ? aCh : '-')
-            .ToArray();
-        var vSlug = new string(vChars).Trim('-');
-        while (vSlug.Contains("--", StringComparison.Ordinal))
-        {
-            vSlug = vSlug.Replace("--", "-", StringComparison.Ordinal);
-        }
-
-        return vSlug;
-    }
-
-    /// <summary>Shallow-copies the backing model so edits don't mutate the cached instance before the PUT lands.</summary>
-    private static RegistryModel CloneForEdit(RegistryModel aModel) => new()
-    {
-        Id = aModel.Id,
-        DisplayName = aModel.DisplayName,
-        Task = aModel.Task,
-        ProviderKind = aModel.ProviderKind,
-        Tier = aModel.Tier,
-        WorkflowRef = aModel.WorkflowRef,
-        HardwareRequirements = aModel.HardwareRequirements,
-        Params = aModel.Params,
-        Languages = aModel.Languages,
-        License = aModel.License,
-        SafetyClass = aModel.SafetyClass,
-        Cost = aModel.Cost,
-        IsReady = aModel.IsReady,
-        IsEnabled = aModel.IsEnabled,
-        Endpoint = aModel.Endpoint,
-        ChatModel = aModel.ChatModel,
-        VisionCapable = aModel.VisionCapable,
-        ProviderModelId = aModel.ProviderModelId,
-        TakesReferencePicture = aModel.TakesReferencePicture,
-        KeepsFixedCharacter = aModel.KeepsFixedCharacter,
-        MaxInputImages = aModel.MaxInputImages
-    };
-
-    /// <summary>
-    /// Fill from Venice (REQ-UI-097): looks the typed provider model id up in Venice's own model list via
-    /// <c>POST /api/v1/admin/registry/venice/fill</c> and fills task, abilities, durations and sizes into
-    /// the sheet. Nothing is saved — the admin checks the values, then presses Save.
-    /// </summary>
-    private async Task FillFromVeniceAsync()
-    {
-        objFillError = null;
-        if (string.IsNullOrWhiteSpace(objEditProviderModelId))
-        {
-            objFillError = "Enter the Venice model id first.";
-            return;
-        }
-
-        objFilling = true;
-        try
-        {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.VeniceFill,
-                new VeniceFillRequest { ProviderModelId = objEditProviderModelId.Trim() });
-            if (!vResponse.IsSuccessStatusCode)
-            {
-                objFillError = await ReadErrorTextAsync(vResponse) ?? $"Fill from Venice failed (HTTP {(int)vResponse.StatusCode}).";
-                return;
-            }
-
-            var vFill = await vResponse.Content.ReadFromJsonAsync<VeniceFillResponse>();
-            if (vFill is null)
-            {
-                objFillError = "Venice returned no details for this model.";
-                return;
-            }
-
-            ApplyFill(vFill);
-            ToastService.Show("Filled from Venice — check the values, then Save.", "Not saved yet");
-        }
-        catch (Exception vEx)
-        {
-            objFillError = $"Something went wrong: {vEx.Message}";
+            objLoadError = "The providers could not be read just now. Open this page again.";
         }
         finally
         {
-            objFilling = false;
+            objLoading = false;
         }
     }
 
-    /// <summary>Copies a Fill-from-Venice answer into the edit sheet (unsaved).</summary>
-    /// <param name="aFill">The fill answer.</param>
-    private void ApplyFill(VeniceFillResponse aFill)
+    /// <summary>Keeps the chosen text model (BRD-209).</summary>
+    /// <param name="aModelId">The registry row id.</param>
+    private async Task ChooseTextModelAsync(string aModelId)
     {
-        if (string.IsNullOrWhiteSpace(objEditName))
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.PutAsJsonAsync(ApiRoutes.ScriptTextModel, new ScriptTextModelRequest { ModelId = aModelId });
+        if (vResponse.IsSuccessStatusCode)
         {
-            objEditName = aFill.DisplayName;
+            objTextModel = await vResponse.Content.ReadFromJsonAsync<ScriptTextModelResponse>();
+            ToastService.Success("Scripts and captions now use this model.", "Text model saved");
         }
-
-        objEditProviderModelId = aFill.ProviderModelId;
-        objEditExactTask = aFill.Task;
-        objEditTask = CategoryFor(aFill.Task);
-        objEditTakesReference = aFill.TakesReferencePicture;
-        objEditKeepsCharacter = aFill.KeepsFixedCharacter;
-        objEditMaxInputImages = aFill.MaxInputImages;
-
-        // Drop the placeholder blank row, then upsert the enum specs the fill answer maps onto.
-        objParams.RemoveAll(aRow => string.IsNullOrWhiteSpace(aRow.Key));
-        SetEnumParam("duration", aFill.Durations);
-        SetEnumParam("resolution", aFill.Resolutions);
-        SetEnumParam("aspectRatio", aFill.AspectRatios);
-    }
-
-    /// <summary>Adds, replaces or removes one enum param row so it carries exactly the given values.</summary>
-    /// <param name="aKey">The params-schema key.</param>
-    /// <param name="aValues">The allowed values; empty removes the row.</param>
-    private void SetEnumParam(string aKey, string[] aValues)
-    {
-        var vExisting = objParams.FirstOrDefault(aRow => string.Equals(aRow.Key, aKey, StringComparison.Ordinal));
-        if (aValues.Length == 0)
+        else
         {
-            if (vExisting is not null)
-            {
-                objParams.Remove(vExisting);
-            }
-
-            return;
-        }
-
-        if (vExisting is null)
-        {
-            vExisting = new ParamRow { Key = aKey };
-            objParams.Add(vExisting);
-        }
-
-        vExisting.Type = "enum";
-        vExisting.Values = aValues;
-        if (string.IsNullOrWhiteSpace(vExisting.Default) || !aValues.Contains(vExisting.Default))
-        {
-            vExisting.Default = aValues[0];
+            ToastService.Error("That model could not be chosen. Open this page again and try once more.", "Not saved");
         }
     }
 
-    /// <summary>
-    /// Test connection (REQ-UI-083): saves any unsaved Venice address/key/enabled change first, then
-    /// calls <c>POST /api/v1/admin/providers/keys/Venice/test</c> and shows Connected or Venice's own text.
-    /// </summary>
-    private async Task TestVeniceAsync()
-    {
-        objVenice.Testing = true;
-        objVenice.Connected = null;
-        objVenice.Message = null;
-        try
-        {
-            if (objVenice.IsDirty)
-            {
-                var vSaveError = await SaveVeniceAsync();
-                if (vSaveError is not null)
-                {
-                    objVenice.Connected = false;
-                    objVenice.Message = vSaveError;
-                    return;
-                }
-            }
-
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResponse = await vClient.PostAsync(
-                $"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(nameof(ProviderKind.Venice))}/test", content: null);
-            if (!vResponse.IsSuccessStatusCode)
-            {
-                objVenice.Connected = false;
-                objVenice.Message = await ReadErrorTextAsync(vResponse) ?? $"Test failed (HTTP {(int)vResponse.StatusCode}).";
-                return;
-            }
-
-            var vResult = await vResponse.Content.ReadFromJsonAsync<ProviderTestConnectionResponse>();
-            objVenice.Connected = vResult?.Connected ?? false;
-            objVenice.Message = vResult?.Message;
-            if (objVenice.Connected == true && !objVenice.Enabled && !string.IsNullOrEmpty(objVenice.MaskedKey))
-            {
-                // REQ-FN-118: the test passed, so Venice is switched on now.
-                var vEnable = await vClient.PostAsync(
-                    $"{ApiRoutes.Providers}/keys/{Uri.EscapeDataString(nameof(ProviderKind.Venice))}/enable", content: null);
-                if (vEnable.IsSuccessStatusCode)
-                {
-                    objVenice.SetEnabledStored(true);
-                }
-            }
-        }
-        catch (Exception vEx)
-        {
-            objVenice.Connected = false;
-            objVenice.Message = $"Something went wrong: {vEx.Message}";
-        }
-        finally
-        {
-            objVenice.Testing = false;
-        }
-    }
-
-    /// <summary>
-    /// Saves the Venice card via <c>PUT /api/v1/admin/providers/keys</c>. A blank key keeps the stored
-    /// one and updates only the address or enabled flag.
-    /// </summary>
-    /// <returns>Null on success; otherwise the server's error text.</returns>
-    private async Task<string?> SaveVeniceAsync()
-    {
-        try
-        {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResponse = await vClient.PutAsJsonAsync(ApiRoutes.Providers + "/keys", new ProviderKeyUpsertRequest
-            {
-                ProviderName = nameof(ProviderKind.Venice),
-                ApiKey = objVenice.NewKey.Trim(),
-                IsEnabled = objVenice.Enabled,
-                BaseUrl = string.IsNullOrWhiteSpace(objVenice.BaseUrl) ? null : objVenice.BaseUrl.Trim()
-            });
-            if (!vResponse.IsSuccessStatusCode)
-            {
-                return await ReadErrorTextAsync(vResponse) ?? $"Couldn't save Venice (HTTP {(int)vResponse.StatusCode}).";
-            }
-
-            objVenice.Load(await vResponse.Content.ReadFromJsonAsync<ProviderKeyInfo>());
-            return null;
-        }
-        catch (Exception vEx)
-        {
-            return $"Something went wrong: {vEx.Message}";
-        }
-    }
-
-    /// <summary>Reads <c>error</c> (plain error body) or <c>detail</c> (problem body) from a failed response.</summary>
-    /// <param name="aResponse">The failed response.</param>
-    /// <returns>The server's text, or null when the body carries none.</returns>
-    private static async Task<string?> ReadErrorTextAsync(HttpResponseMessage aResponse)
-    {
-        try
-        {
-            using var vDoc = System.Text.Json.JsonDocument.Parse(await aResponse.Content.ReadAsStringAsync());
-            foreach (var vName in new[] { "detail", "error", "message", "title" })
-            {
-                if (vDoc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-                    && vDoc.RootElement.TryGetProperty(vName, out var vValue)
-                    && vValue.ValueKind == System.Text.Json.JsonValueKind.String)
-                {
-                    return vValue.GetString();
-                }
-            }
-        }
-        catch
-        {
-            // Not JSON — fall back to the caller's generic text.
-        }
-
-        return null;
-    }
-
-    private sealed record RegistryRow(
-        string Id, string Name, string Subtitle, string Task, string Provider,
-        string Tier, string TierTone, string License, string Safety, string SafetyTone, bool IsVenice = false,
-        bool Connected = true, string? Reason = null);
-
-    /// <summary>UI-only state of the Venice provider card; the address and masked key come from the database.</summary>
-    private sealed class VeniceProviderState
-    {
-        public string BaseUrl { get; set; } = string.Empty;
-        public string MaskedKey { get; private set; } = string.Empty;
-        public string NewKey { get; set; } = string.Empty;
-        public bool Enabled { get; set; }
-        public bool Testing { get; set; }
-        public bool? Connected { get; set; }
-        public string? Message { get; set; }
-
-        private string objStoredBaseUrl = string.Empty;
-        private bool objStoredEnabled;
-
-        /// <summary>True when the stored Venice row is switched on.</summary>
-        public bool StoredEnabled => objStoredEnabled;
-
-        /// <summary>Records that the stored row is now on (after the engine accepted the enable).</summary>
-        public void SetEnabledStored(bool aEnabled)
-        {
-            objStoredEnabled = aEnabled;
-            Enabled = aEnabled;
-        }
-
-        /// <summary>True when the card holds an address, key or enabled change not yet saved.</summary>
-        public bool IsDirty => !string.IsNullOrWhiteSpace(NewKey)
-            || !string.Equals(BaseUrl.Trim(), objStoredBaseUrl, StringComparison.Ordinal)
-            || Enabled != objStoredEnabled;
-
-        /// <summary>Loads the stored values (null when Venice is not set up yet) and clears the typed key.</summary>
-        /// <param name="aInfo">The stored provider row, masked.</param>
-        public void Load(ProviderKeyInfo? aInfo)
-        {
-            objStoredBaseUrl = aInfo?.BaseUrl ?? string.Empty;
-            objStoredEnabled = (aInfo?.IsEnabled ?? false) && (aInfo?.HasKey ?? false);
-            BaseUrl = objStoredBaseUrl;
-            Enabled = objStoredEnabled;
-            MaskedKey = aInfo?.MaskedKey ?? string.Empty;
-            NewKey = string.Empty;
-        }
-    }
-
-    private sealed class ProviderKeyRow
-    {
-        public ProviderKeyRow(string aProviderName, string aValue, bool aEnabled)
-        {
-            ProviderName = aProviderName;
-            Value = aValue;
-            Enabled = aEnabled;
-        }
-
-        public string ProviderName { get; }
-        public string Value { get; set; }
-        public bool Enabled { get; set; }
-
-        /// <summary>Phase 3: a key is stored for this provider.</summary>
-        public bool Stored { get; set; }
-
-        /// <summary>Phase 3: the stored key, masked.</summary>
-        public string MaskedKey { get; set; } = string.Empty;
-
-        /// <summary>Phase 3: the RunPod endpoint id (or closed-API vendor) beside the key.</summary>
-        public string? Account { get; set; }
-
-        /// <summary>The last connection-test or switch message for this provider (REQ-FN-118), or null.</summary>
-        public string? Message { get; set; }
-
-        /// <summary>Phase 3: the stored endpoint id, to see a change.</summary>
-        public string? StoredAccount { get; set; }
-    }
-
-    /// <summary>Phase 3: the provider rows always listed, so every key a user owns can be entered here.</summary>
-    private static readonly string[] KnownProviders = { "HeyGen", ClosedApiProvider, RunPodProvider };
-
-    private const string RunPodProvider = "RunPod";
-
-    private const string ClosedApiProvider = "ClosedApi";
-
-    /// <summary>A provider's place in <see cref="KnownProviders"/>; other providers come after.</summary>
-    private static int KnownOrder(string aProviderName)
-    {
-        var vAt = Array.FindIndex(KnownProviders, aKnown => string.Equals(aKnown, aProviderName, StringComparison.OrdinalIgnoreCase));
-        return vAt >= 0 ? vAt : KnownProviders.Length;
-    }
-
-    /// <summary>The search box's text.</summary>
-    private string objSearch = string.Empty;
-
-    /// <summary>The closed-API aggregator's display name, from its stored vendor.</summary>
-    private string objClosedApiLabel = "fal.ai";
-
-    /// <summary>Registry row ids that have a key stored under them (text-chat rows).</summary>
-    private HashSet<string> objRowKeyIds = new(StringComparer.Ordinal);
-
-    private string? objKeyNote;
-
+    /// <summary>The key note's shape.</summary>
     private sealed class KeyNoteLike
     {
+        /// <summary>The note.</summary>
         public string? Note { get; set; }
-    }
-
-    private sealed class ParamRow
-    {
-        public string Key { get; set; } = string.Empty;
-        public string Type { get; set; } = "string";
-        public bool Required { get; set; }
-        public string? Default { get; set; }
-        public string[]? Values { get; set; }
-        public double? Min { get; set; }
-        public double? Max { get; set; }
-        public string? Label { get; set; }
     }
 }

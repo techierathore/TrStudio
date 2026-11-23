@@ -58,7 +58,8 @@ public static class VeniceEndpoints
         {
             // the test runs while the switch is still off: a provider goes on only after it passes (REQ-FN-118)
             var vConnection = await aReader.ReadForTestAsync(aCancellationToken);
-            await aClient.ListModelsAsync(vConnection.BaseUrl, "image", vConnection.ApiKey, aCancellationToken);
+            // The model list is public; only this address checks the key (owner run of 22 Nov 2026).
+            await aClient.CheckKeyAsync(vConnection.BaseUrl, vConnection.ApiKey, aCancellationToken);
             vResponse.Connected = true;
             vResponse.HttpStatus = 200;
             vResponse.Message = "Connected";

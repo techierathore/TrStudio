@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
+import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 import { testSettings } from '../../.tfcore/utils/tf-testsettings.mjs';
 
 const BOOT = JSON.parse(readFileSync('tests/.artifacts/verify/boot-4723.json', 'utf8'));
@@ -30,7 +31,8 @@ function running() {
 }
 
 async function session() {
-  return openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true } });
+  await ensureTestLibrary(APP); // BRD-213: a test library only, never the owner's
+  return openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
 }
 
 async function nodes(s) { return parseSource(await s.source()); }
@@ -121,7 +123,7 @@ try {
     process.exit(0);
   }
   if (step === 'open') {
-    execFileSync('open', ['-a', APP]);
+    await ensureTestLibrary(APP); // BRD-213: reopened on the test library, never the owner's
     await sleep(8000);
   }
   s = await session();

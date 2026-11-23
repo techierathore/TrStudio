@@ -1,16 +1,16 @@
 ---
 project: TrStudio
-last_updated: 2026-11-22
-current_phase: Phase 3 of 3 (One desktop app with the engine inside (Mac fi…) · UAT — handoff done, 72 of 72 verified, 4 not applicable
+last_updated: 2026-11-23
+current_phase: Phase 3 of 3 (One desktop app with the engine inside (Mac fi…) · UAT — handoff done, 86 of 86 verified, 5 not applicable
 last_verified_build: PASS
-last_verified_date: 2026-11-22
+last_verified_date: 2026-11-23
 ---
 
 # TrStudio — Status
 
 ## Where I am
 
-Phase 3 of 3: One desktop app with the engine inside (Mac first). The owner's 21 Nov findings are fixed and verified: text grows with zoom, the 13/15 px type floor, plain header and page text, providers off without a key, studios wait for jobs, real pictures and clips. Verified: phase 1 89 of 93, phase 2 31 of 31, phase 3 72 of 72. The signed app is in /Applications; the owner's test is in the UsageGuide.
+Phase 3 of 3: One desktop app with the engine inside (Mac first). The owner's 22 Nov findings are fixed and verified: a plain Login card, the top bar, landing, the disk warning, the user menu under zoom, Registry & Providers with its own provider screen, Cancel in dialogs, models only when added, a library per user. Verified: phase 1 89 of 93, phase 2 31 of 31, phase 3 86 of 86. The signed app is in /Applications.
 
 ## Next command to run
 
@@ -37,7 +37,8 @@ OpenCode:
 
 ## Known blockers
 
-- No ComfyUI runs on this Mac: REQ-FN-045, 046, 047 wait (decision 18A); until then the Mac app runs no local model.
+- No Venice key is in the test settings, so the paid steps of the owner's test (a picture, a 2-second clip, a chat reply) were not run on 23 Nov; the owner's own key stays in the owner's library.
+- No ComfyUI runs on this Mac: REQ-FN-045, 046, 047 wait (decision 18A).
 - RunPod endpoint and key not entered: REQ-FN-028 waits (decision 18A).
 - REQ-UI-099's on-app check runs only without real AppManager settings, so it is not re-measured here.
 - Mac Catalyst workload 26.5 against Xcode 27.2: `sudo dotnet workload update` needs the owner's password.
@@ -49,21 +50,21 @@ Last five passes; older passes live in `docs/metrics/gates.jsonl`.
 | Date | Phase | Result | Status table |
 |---|---|---|---|
 | 2026-11-18 | triage-and-fix | 54/54 Verified, 3 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
-| 2026-11-18 | triage-and-fix | 54/54 Verified, 3 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-19 | build-phase | 54/54 Verified, 3 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-20 | handoff-phase | 54/54 Verified, 4 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-22 | triage-and-fix | 72/72 Verified, 4 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
+| 2026-11-23 | handoff-phase | 86/86 Verified, 5 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 
 ## Library feedback summary
 
 - AppManager: 1 open · 0 closed — docs/TrStudio-AppManager-Feedback.md
 - TechieFlow: 1 open · 7 fixed upstream, not yet re-checked (TF-001, TF-002, TF-003 …) · 4 closed — docs/TrStudio-TechieFlow-Feedback.md
 - TechieRag: 5 open · 1 closed — docs/TrStudio-TechieRag-Feedback.md
-- TrBlazeUI: 2 open · 14 closed — docs/TrStudio-TrBlazeUI-Feedback.md
+- TrBlazeUI: 4 open · 14 closed — docs/TrStudio-TrBlazeUI-Feedback.md
 
 ## Standards compliance
 
-- Last check 2026-11-22: 0 findings, see the checklist Remarks.
+- Last check 2026-11-23: 0 findings, see the checklist Remarks.
 
 ## Deferred / future
 

@@ -4,11 +4,11 @@
 |---|---|
 | App | TrStudio |
 | Upstream | TrBlazeUI |
-| Updated | 2026-11-15 |
+| Updated | 2026-11-23 |
 
 ## Summary
 
-16 entries: 0 blocking now, 2 open (TR-015, TR-016), 14 closed (TR-001 to TR-014).
+18 entries: 0 blocking now, 4 open (TR-015 to TR-018), 14 closed (TR-001 to TR-014). TR-017 and TR-018 were filed on 23 Nov 2026 (owner run of 22 Nov 2026); each has a workaround in TrStudio.
 
 Nothing is blocked. TR-016 was read on the real Mac app on 20 Nov 2026 as TrBlazeUI asked: with the `@key` workaround the badge turns from orange "Not connected" to green "Connected" without a reload; the class name itself cannot be read on Mac Catalyst (see the entry).
 
@@ -287,4 +287,26 @@ Closed 2026-11-15: fixed by TrBlazeUI 2.2.5. Proof: on the test host, opening Ad
 - **Workaround:** `@key="objComfyConnected"` on the badge (`src/TrStudioUI/Pages/Admin/AdminHardware.razor:155`), taken by the builder; remove it when the library changes
 - **Suggested fix:** build the class list on every render (or in `OnParametersSet`), not once in `OnInitialized`
 - **Read on the Mac (TrStudio, 20 Nov 2026), as asked:** real Mac app, Debug, signed, still with the `@key` workaround; user 1, Hardware & setup. Before Connect: "Not connected", orange; after Connect (a stand-in ComfyUI answer on 127.0.0.1:8188): "Connected", green, no reload (`tests/.artifacts/verify/mac/comfy-before.png`, `comfy-after.png`). The class name cannot be read on Mac Catalyst: its web view gives no DOM class list to accessibility and the app has no script console, so the colour stands in for the class. The flip without `@key` needs a code change (`*fix-issues`).
+
+### TR-017 — `AlertDialogCancel` without `AsChild` draws bare text that does not close the dialog
+
+- **Severity:** major
+- **Blocks:** no — TrStudio uses its own outline `Button` that closes the dialog, and the work carried on
+- **Repro:** TrBlazeUI 2.2.5, `<AlertDialog Open="…" OpenChanged="…"><AlertDialogContent>…<AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction AsChild><Button …/></AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>` (TrStudio Content policy, "Enable Unrestricted (NSFW) mode?")
+- **Expected:** Cancel is drawn as an outline button with room beside the action, and pressing it closes the dialog
+- **Actual:** Cancel is plain text with no button role, squeezed against the action button, and pressing it does nothing (owner's screenshot of 22 Nov 2026; reproduced headless on the test host). A `SheetClose` wrapping a `Button` without `AsChild` also nests a button inside a button
+- **Encountered in:** owner run of 22 Nov 2026, point 5 (REQ-UI-075, REQ-UI-134)
+- **Workaround:** a plain `Button Variant="Outline"` whose `OnClick` closes the controlled dialog (`src/TrStudioUI/Pages/Admin/AdminPolicy.razor`); the same for the Library and Prompt studio panels; remove when the library changes
+- **Suggested fix:** render `AlertDialogCancel` as the library's outline button by default and wire its click to close the dialog through `OpenChanged`
+
+### TR-018 — Popups land at zoom × their place when the page is zoomed with CSS `zoom` on `<html>`
+
+- **Severity:** major
+- **Blocks:** no — TrStudio supplies `window.FloatingUIDOM` with a zoom-aware wrapper, and the work carried on
+- **Repro:** TrBlazeUI 2.2.5 `Select` (also `DropdownMenu`) on a page whose `<html>` has `style="zoom:1.5"` (the Mac app's readable zoom); open the list
+- **Expected:** the list opens under its trigger and inside the window
+- **Actual:** Floating UI measures the trigger with `getBoundingClientRect` (already zoomed), and the position written as `left`/`top` inside the zoomed page is zoomed again, so the list opens at 1.5 × its place: at 1.5 in a 900 px window a Provider list started at y=805 instead of 528 and its last entry (Venice) was at 1156, outside the window (Chromium and WebKit, test host; owner's real app, 22 Nov 2026). `match-trigger-width.js` also sets a 1.5 × width
+- **Encountered in:** owner run of 22 Nov 2026, points 2.4 and 4 (REQ-UI-084, REQ-UI-113, REQ-UI-127)
+- **Workaround:** `src/TrStudioUI/wwwroot/js/zoom-aware-popups.js` sets `window.FloatingUIDOM` to the bundled Floating UI 1.5.3 with positions and sizes divided by the page's zoom, keeping popups inside the window; remove when the library changes
+- **Suggested fix:** divide Floating UI's result by `getComputedStyle(document.documentElement).zoom` (or use Floating UI's platform hooks), and ship Floating UI with the package instead of loading it from a CDN at run time
 

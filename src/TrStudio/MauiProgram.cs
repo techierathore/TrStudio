@@ -44,15 +44,24 @@ public static class MauiProgram
         var vSettings = DesktopSettings.Load();
         vBuilder.Configuration.AddInMemoryCollection(vSettings.ToConfiguration());
 
-        // The user's own data folder (Mac: the app's container; Windows: the user's local app data).
-        var vDataFolder = Path.Combine(FileSystem.AppDataDirectory, "TrStudio");
+        // The app's data folder (Mac: the app's container; Windows: the user's local app data). A Debug build
+        // started with --library test-<name> opens a test library instead, never this one (BRD-213).
+#if DEBUG
+        const bool cTestLibrariesAllowed = true;
+#else
+        const bool cTestLibrariesAllowed = false;
+#endif
+        var vLibrary = DesktopLibrary.Choose(FileSystem.AppDataDirectory, Environment.GetCommandLineArgs(), cTestLibrariesAllowed);
+        var vDataFolder = vLibrary.DataFolder;
         var vLoggerFactory = CreateFileLogging(vDataFolder);
         vBuilder.Logging.AddSerilog(dispose: false);
 
-        // The engine inside the app: create it, then prepare the local store and start the jobs.
-        var vHost = EngineHost.Create(new EngineHostOptions
+        // The engine inside the app: one library per signed-in user (BRD-212); create the first engine,
+        // then prepare its store and start the jobs. Each other user's library opens at their sign-in.
+        var vLibraries = LibraryRouter.Create(new EngineHostOptions
         {
             DataFolder = vDataFolder,
+            StartupRefusal = vLibrary.Refusal,
             SignIn = AppManagerBuildSettings.Load(),
             KeyProtector = new SecureStorageKeyProtector(),
             LoggerFactory = vLoggerFactory,
@@ -66,7 +75,9 @@ public static class MauiProgram
             }
 #endif
         });
-        Task.Run(() => vHost.StartAsync()).GetAwaiter().GetResult();
+        Task.Run(() => vLibraries.StartAsync()).GetAwaiter().GetResult();
+        var vHost = vLibraries.Root;
+        vBuilder.Services.AddSingleton(vLibraries);
         vBuilder.Services.AddSingleton(vHost);
         DesktopDevSession.Host = vHost;
 
@@ -74,7 +85,7 @@ public static class MauiProgram
         vBuilder.Services.AddTransient<MauiAuthTokenHandler>();
 
         vBuilder.Services.AddHttpClient("TrStudioApi", aClient => aClient.BaseAddress = InProcessEngineHandler.BaseAddress)
-            .ConfigurePrimaryHttpMessageHandler(aProvider => new InProcessEngineHandler(aProvider.GetRequiredService<EngineHost>()))
+            .ConfigurePrimaryHttpMessageHandler(aProvider => new InProcessEngineHandler(aProvider.GetRequiredService<LibraryRouter>()))
             .AddHttpMessageHandler<MauiAuthTokenHandler>();
 
         vBuilder.Services.AddTrStudioRoleBasedNavigation(

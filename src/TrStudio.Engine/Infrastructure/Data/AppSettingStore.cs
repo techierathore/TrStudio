@@ -28,6 +28,9 @@ public class AppSettingStore : IAppSettingStore
     /// <summary>Key of the days log rows are kept (ADR-030).</summary>
     public const string LogRetentionDaysKey = "Retention:LogDays";
 
+    /// <summary>The text model chosen for scripts and captions on Registry &amp; Providers (BRD-209): a registry row id.</summary>
+    public const string ScriptTextModelKey = "TextModel:ForScripts";
+
     private readonly IDbConnectionFactory objConnectionFactory;
 
     /// <summary>Creates the store.</summary>

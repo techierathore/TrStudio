@@ -281,7 +281,7 @@
             </Field>
         </div>
         <SheetFooter>
-            <SheetClose><Button Variant="ButtonVariant.Outline">Cancel</Button></SheetClose>
+            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objSaveSheetOpen = false)" data-testid="btn-cancel-save">Cancel</Button>
             <Button OnClick="SavePresetAsync" data-testid="save-preset-confirm">Save preset</Button>
         </SheetFooter>
     </SheetContent>
@@ -302,7 +302,7 @@
             </Field>
         </div>
         <SheetFooter>
-            <SheetClose><Button Variant="ButtonVariant.Outline">Cancel</Button></SheetClose>
+            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objRenameSheetOpen = false)" data-testid="btn-cancel-rename">Cancel</Button>
             <Button OnClick="RenameSessionAsync" data-testid="rename-confirm">Save</Button>
         </SheetFooter>
     </SheetContent>

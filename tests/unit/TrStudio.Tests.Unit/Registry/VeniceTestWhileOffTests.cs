@@ -22,7 +22,7 @@ public class VeniceTestWhileOffTests
     public async Task TestRunsWhileOff()
     {
         var vVenice = new FakeVeniceHandler();
-        vVenice.Json("models", "{\"data\":[]}");
+        vVenice.Json("models", "{\"data\":[]}").Json("rate_limits", "{\"data\":{}}");
         await using var vEngine = await DesktopEngine.StartAsync(aConfigure: aServices =>
             aServices.AddHttpClient(VeniceClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => vVenice));
         var vServices = vEngine.Host.Services;

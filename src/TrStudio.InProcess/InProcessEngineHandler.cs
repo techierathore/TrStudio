@@ -25,9 +25,22 @@ public sealed class InProcessEngineHandler : HttpMessageHandler
 
     private readonly EngineHost objHost;
 
+    private readonly LibraryRouter? objRouter;
+
     /// <summary>Creates the handler over a started engine host.</summary>
     /// <param name="aHost">The engine host.</param>
     public InProcessEngineHandler(EngineHost aHost) => objHost = aHost;
+
+    /// <summary>
+    /// Creates the handler over the app's libraries (BRD-212): each signed-in request is answered by its
+    /// user's own library; a request with nobody signed in by the first engine.
+    /// </summary>
+    /// <param name="aRouter">The app's libraries.</param>
+    public InProcessEngineHandler(LibraryRouter aRouter)
+    {
+        objRouter = aRouter;
+        objHost = aRouter.Root;
+    }
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage aRequest, CancellationToken aCancellationToken)
@@ -47,7 +60,18 @@ public sealed class InProcessEngineHandler : HttpMessageHandler
             return Results.Problem(statusCode: 503, title: "LOCAL_STORE_UNAVAILABLE", detail: vProblem).ToResponse(Json);
         }
 
-        var vRoute = objHost.Routes.Find(aRequest.Method.Method, vPath, out var vRouteValues, out var vPathExists);
+        var vToken = aRequest.Headers.Authorization is { Scheme: var vScheme, Parameter: var vParameter }
+            && string.Equals(vScheme, "Bearer", StringComparison.OrdinalIgnoreCase) ? vParameter : null;
+        var vUser = objHost.Sessions.Resolve(vToken);
+
+        // BRD-212: the signed-in user's own library answers; nobody signed in, the first engine.
+        var vHost = objRouter is null ? objHost : await objRouter.HostForAsync(vUser).ConfigureAwait(false);
+        if (vHost.StartupProblem is { } vLibraryProblem)
+        {
+            return Results.Problem(statusCode: 503, title: "LOCAL_STORE_UNAVAILABLE", detail: vLibraryProblem).ToResponse(Json);
+        }
+
+        var vRoute = vHost.Routes.Find(aRequest.Method.Method, vPath, out var vRouteValues, out var vPathExists);
         if (vRoute is null)
         {
             return new HttpResponseMessage(vPathExists ? HttpStatusCode.MethodNotAllowed : HttpStatusCode.NotFound);
@@ -59,9 +83,6 @@ public sealed class InProcessEngineHandler : HttpMessageHandler
             vHeaders[vHeader.Key] = string.Join(",", vHeader.Value);
         }
 
-        var vToken = aRequest.Headers.Authorization is { Scheme: var vScheme, Parameter: var vParameter }
-            && string.Equals(vScheme, "Bearer", StringComparison.OrdinalIgnoreCase) ? vParameter : null;
-        var vUser = objHost.Sessions.Resolve(vToken);
         var vContext = new Hosting.HttpContext(vUser, vHeaders);
 
         if (!vRoute.Anonymous && vUser.Identity?.IsAuthenticated != true)
@@ -69,7 +90,7 @@ public sealed class InProcessEngineHandler : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
-        await using var vScope = objHost.Services.CreateAsyncScope();
+        await using var vScope = vHost.Services.CreateAsyncScope();
         if (vRoute.Policies.Count > 0)
         {
             var vAuthorization = vScope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -119,7 +140,7 @@ public sealed class InProcessEngineHandler : HttpMessageHandler
         }
         catch (Exception vException)
         {
-            objHost.Logger.LogError(vException, "In-process route {Method} {Template} failed", aRequest.Method.Method, vRoute.Template);
+            vHost.Logger.LogError(vException, "In-process route {Method} {Template} failed", aRequest.Method.Method, vRoute.Template);
             return Results.Problem(statusCode: 500, title: "ENGINE_ERROR", detail: vException.Message).ToResponse(Json);
         }
     }

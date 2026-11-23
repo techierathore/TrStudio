@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Business Requirements — Phase 3: One desktop app with the engine inside</h1>
-    <div class="subtitle">Rendered 2026-11-22 &middot; source <code>TrStudio-P3-BRD.md</code></div>
+    <div class="subtitle">Rendered 2026-11-23 &middot; source <code>TrStudio-P3-BRD.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -126,6 +126,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#multi-shot-assembly">Multi-shot assembly</a></li>
         <li class="h3"><a href="#making-a-clip-longer">Making a clip longer</a></li>
         <li class="h3"><a href="#owner-test-of-21-nov-2026">Owner test of 21 Nov 2026</a></li>
+        <li class="h3"><a href="#owner-test-of-22-nov-2026">Owner test of 22 Nov 2026</a></li>
         <li><a href="#non-functional-requirements">4. Non-functional requirements</a></li>
         <li class="h3"><a href="#later-versions">Later versions</a></li>
         <li><a href="#development-status">5. Development status</a></li>
@@ -147,11 +148,11 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p>Phase 3 turns it into one desktop app that a person downloads, opens and signs in to. TrStudio is Mac first: the first released version is for Mac only; Windows, and possibly Linux, come in a later version. The engine runs inside the app: there is no API process and no web server. The data lives in a local SQLite file in the app's own data folder for the signed-in user, created and migrated by the app on first start. Character-bible search runs on that store through TechieRag. Generation and provider polling run as jobs inside the app; a job left queued or running when the app closed is picked up or failed with its reason on the next start. Sign-in uses AppManager with the application id and one API key put into the build from a file outside the repository; a "Remember me" box keeps the sign-in on that computer for 30 days. Every key a user owns is entered on the existing screens and kept in the local database, protected by the operating system for that user. Everything a creator can do today stays. A test host, never shipped, serves the same screens for the automated checks.</p>
 <p>Amended 17 Nov 2026 (owner): three video features come into this phase from the deferred rows, all on Venice: a digital twin of a real person, multi-shot assembly, and making a clip longer. Clips are joined inside the app on this Mac with Apple's AVFoundation, never in the cloud. AppManager's three roles map to TrStudio's own, and the approved logo replaces the placeholder.</p>
 <h2 id="screens-and-flow"><a id="2-screens-and-flow"></a>2. Screens and flow<a class="anchor-link" href="#screens-and-flow">#</a></h2>
-<p>This phase adds no new screen. It changes controls on phase-1 screens (on 17 Nov 2026 also Avatar studio, Video studio and Content policy), which are listed in <a href="TrStudio-BRD.html">phase 1</a>. In each changed mockup the new controls are marked <code>data-tf-phase="3"</code>.</p>
+<p>This phase adds one new screen, Admin — Provider (owner test of 22 Nov 2026). It changes controls on phase-1 screens (on 17 Nov 2026 also Avatar studio, Video studio and Content policy), which are listed in <a href="TrStudio-BRD.html">phase 1</a>. In each changed mockup the new controls are marked <code>data-tf-phase="3"</code>.</p>
 <table>
 <thead><tr><th>Screen</th><th>Route</th><th>Role</th><th>Mockup</th><th>Fields</th></tr></thead>
 <tbody>
-<tr><td>Login (phase 1)</td><td><code>/login</code></td><td>Anyone</td><td><a href="mockups/login.html">mockup</a></td><td>email, password, remember me, sign-in settings notice, sign-in service alert, sign in again notice</td></tr>
+<tr><td>Login (phase 1)</td><td><code>/login</code></td><td>Anyone</td><td><a href="mockups/login.html">mockup</a></td><td>email, password, forgot password link, remember me, sign in, one divider, create an account link, sign-in settings notice, sign-in service alert, sign in again notice</td></tr>
 <tr><td>Register (phase 1)</td><td><code>/register</code></td><td>Anyone</td><td><a href="mockups/register.html">mockup</a></td><td>name, email, password</td></tr>
 <tr><td>Setup required (phase 1)</td><td><code>/setup-required</code></td><td>Anyone signed in</td><td><a href="mockups/setup-required.html">mockup</a></td><td>data folder, start-up problem</td></tr>
 <tr><td>Image studio (phase 1)</td><td><code>/image</code></td><td>Creator</td><td><a href="mockups/image-studio.html">mockup</a></td><td>model, prompt, job state</td></tr>
@@ -159,9 +160,10 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Avatar studio (phase 1)</td><td><code>/avatar</code></td><td>Creator</td><td><a href="mockups/avatar-studio.html">mockup</a></td><td>script brief, generated script, digital twin (person, pictures, clip, voice, line), multi-shot (subject, shots, price)</td></tr>
 <tr><td>Character library (phase 1)</td><td><code>/avatar/characters</code></td><td>Creator</td><td><a href="mockups/character-library.html">mockup</a></td><td>bible search</td></tr>
 <tr><td>Admin — RunPod &amp; ops (phase 1)</td><td><code>/admin/ops</code></td><td>Operator</td><td><a href="mockups/admin-ops.html">mockup</a></td><td>queued, running</td></tr>
-<tr><td>Admin — Model &amp; Provider Registry (phase 1)</td><td><code>/admin/registry</code></td><td>Operator</td><td><a href="mockups/admin-registry.html">mockup</a></td><td>RunPod, HeyGen, closed-API and model keys, key-protection note</td></tr>
-<tr><td>Admin — Content policy (NSFW) (phase 1)</td><td><code>/admin/policy</code></td><td>Owner</td><td><a href="mockups/admin-policy.html">mockup</a></td><td>digital twins switch</td></tr>
-<tr><td>Admin — Hardware &amp; guided setup (phase 1)</td><td><code>/admin/setup/hardware</code></td><td>Operator</td><td><a href="mockups/admin-hardware.html">mockup</a></td><td>status in plain words, user menu (Account, Sign out), role beside the name</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry (phase 1)</td><td><code>/admin/registry</code></td><td>Operator</td><td><a href="mockups/admin-registry.html">mockup</a></td><td>connected providers each with its models, Add provider button, text model for scripts and captions, key-protection note</td></tr>
+<tr><td>Admin — Provider</td><td><code>/admin/registry/provider/{provider}</code>, <code>/admin/registry/provider/new</code> for the list</td><td>Operator</td><td><a href="mockups/admin-provider.html">mockup</a></td><td>provider list (Venice, HeyGen, fal.ai, RunPod, ComfyUI, Custom), key, RunPod endpoint id, ComfyUI address, Custom address, Connect, connection result, provider's models to tick, Add model (name, what it makes, provider model id), Advanced settings table, Disconnect</td></tr>
+<tr><td>Admin — Content policy (NSFW) (phase 1)</td><td><code>/admin/policy</code></td><td>Owner</td><td><a href="mockups/admin-policy.html">mockup</a></td><td>digital twins switch, confirm dialog with Cancel button</td></tr>
+<tr><td>Admin — Hardware &amp; guided setup (phase 1)</td><td><code>/admin/setup/hardware</code></td><td>Operator</td><td><a href="mockups/admin-hardware.html">mockup</a></td><td>screen name in the top bar, status in plain words, nothing-connected line with next step, disk warning under 20 GB, user menu (Account, Sign out), role beside the name</td></tr>
 <tr><td>Gallery (phase 1)</td><td><code>/gallery</code></td><td>Creator</td><td><a href="mockups/gallery.html">mockup</a></td><td>picture thumbnails, clip poster frames, clip and audio players</td></tr>
 <tr><td>Projects (phase 1)</td><td><code>/projects</code></td><td>Creator</td><td><a href="mockups/projects.html">mockup</a></td><td>picture thumbnails, clip poster frames</td></tr>
 <tr><td>Comparison view (phase 1)</td><td><code>/compare</code></td><td>Creator</td><td><a href="mockups/compare.html">mockup</a></td><td>picture thumbnails, clip poster frames</td></tr>
@@ -528,9 +530,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 </li>
-<li><strong>BRD-188</strong> — A provider is off until its key is saved and its connection test has passed. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><strong>BRD-188</strong> — A provider is off until its key is saved and its connection test has passed (amended 2026-11-23: Connect on the provider's own screen is the only way on). <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
-<li><em>Acceptance:</em> When an admin opens Registry &amp; providers with no key saved for HeyGen, then its switch is off and cannot be switched on.
+<li><em>Acceptance:</em> When an admin with no HeyGen key looks on Registry &amp; Providers, then HeyGen is not listed, and only Connect on Admin — Provider switches it on.
 </li>
 </ul>
 </li>
@@ -546,13 +548,13 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 </li>
-<li><strong>BRD-191</strong> — A model whose provider is not connected says so and cannot be picked in any studio. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><strong>BRD-191</strong> — A model whose provider is not connected is not listed on Registry &amp; Providers, and no studio offers it (amended 2026-11-23, owner run of 22 Nov 2026). <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
-<li><em>Acceptance:</em> When an admin views a model whose provider is not connected on Admin — Model &amp; Provider Registry, then it says "provider not connected" and no studio offers it.
+<li><em>Acceptance:</em> When an admin opens Registry &amp; Providers while HeyGen is not connected, then no HeyGen model is listed there and no studio offers one.
 </li>
 </ul>
 </li>
-<li><strong>BRD-192</strong> — Registry's model list has a switch "Only what I can use now", on by default. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><s>BRD-192</s> (removed 2026-11-23: Registry &amp; Providers shows only connected providers and their models, so the switch has nothing to do — owner run of 22 Nov 2026) — Registry's model list has a switch "Only what I can use now", on by default. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When an admin opens Registry &amp; providers, then "Only what I can use now" is on and only models whose provider is connected are listed.
 </li>
@@ -595,6 +597,94 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 </li>
 </ul>
+<h3 id="owner-test-of-22-nov-2026">Owner test of 22 Nov 2026<a class="anchor-link" href="#owner-test-of-22-nov-2026">#</a></h3>
+<p>Owner, 22 Nov 2026, testing the Mac app again (screenshots in <code>docs/screenshots/Nov-22-Run/</code>): Login explained how sign-in works inside, the app opened on Hardware &amp; Setup with providers connected, menus opened outside the window, models showed up on their own when a key was saved, adding a model asked for settings nobody knows, and a Cancel did nothing. Each item below is one behaviour that run asked for.</p>
+<ul>
+<li><strong>BRD-199</strong> — The Login card holds only Email, Password with Forgot password, Remember me, Sign in, one divider and "New to TrStudio? Create an account"; Register and Forgot password carry no text about how sign-in works inside and no setup link either. <em>Screen:</em> Login · <em>Mockup:</em> <a href="mockups/login.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a user opens Login, Register or Forgot password, then no text about how sign-in works inside and no setup link shows.
+</li>
+</ul>
+</li>
+<li><strong>BRD-200</strong> — Every screen's top bar shows the screen's name, or its group and the screen; never the app's name as a step. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a signed-in user opens Hardware &amp; Setup, then the top bar reads "Environment › Hardware &amp; Setup" and the app's name is not a step in it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-201</strong> — Once at least one provider is connected, sign-in opens Creator studio (an Operator: Registry &amp; Providers); Hardware &amp; Setup opens first only while nothing is connected, and then says in one plain line what to do next. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin signs in with nothing connected, then Hardware &amp; Setup opens with one plain line saying to connect a provider on Registry &amp; Providers.
+</li>
+</ul>
+</li>
+<li><strong>BRD-202</strong> — A disk warning shows only when free space is under 20 GB, says it is too little to install a large local model, and links to nothing about cloud pods; a setup step with nothing behind it is not shown. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens Hardware &amp; Setup with 113 GB free, then no disk warning and no Network volume step show.
+</li>
+</ul>
+</li>
+<li><strong>BRD-203</strong> — The user menu and every list or menu opens fully inside the window at every zoom level; no screen ever scrolls sideways. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a signed-in user opens the user menu at 200% zoom on Hardware &amp; Setup, then the whole menu is inside the window and the page cannot scroll sideways.
+</li>
+</ul>
+</li>
+<li><strong>BRD-204</strong> — Registry &amp; Providers shows the connected providers, each with its models, and one button, Add provider; no switch, and no model whose provider is not connected. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens Registry &amp; Providers with Venice connected, then Venice shows with its models, one Add provider button shows, and no switch shows.
+</li>
+</ul>
+</li>
+<li><strong>BRD-205</strong> — Add provider is a screen of its own listing Venice, HeyGen, fal.ai, RunPod, ComfyUI and, last, Custom; for a known provider the app fills in the address and the user enters only what it needs (a key; RunPod: endpoint id and key; ComfyUI: the address it answers on); only Custom asks for an address. <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin picks Venice on Admin — Provider, then only a key field shows and no address field.
+</li>
+</ul>
+</li>
+<li><strong>BRD-206</strong> — One button, Connect, saves the key, tests the connection and, when the test passes, switches the provider on; a failed test says why in plain words and nothing is switched on. <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin enters a wrong Venice key and presses Connect on Admin — Provider, then a plain line says why the test failed and Venice stays off.
+</li>
+</ul>
+</li>
+<li><strong>BRD-207</strong> — The provider screen then lists that provider's models: for Venice the app fetches its list and the user ticks the ones wanted; under it, Add model for one not listed, with the provider set and only plain fields (name, what it makes, the provider's model id); the settings table is filled by the app and editable only under a closed "Advanced". <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens Add model on a connected Venice on Admin — Provider, then it asks only name, what it makes and provider model id, with Advanced closed.
+</li>
+</ul>
+</li>
+<li><strong>BRD-208</strong> — Opening a connected provider from Registry &amp; Providers gives the same screen: change the key, test again, add or remove its models, disconnect. <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens connected Venice from Registry &amp; Providers, then Admin — Provider shows its key field, Connect, its models and Disconnect.
+</li>
+</ul>
+</li>
+<li><strong>BRD-209</strong> — The text model for scripts and captions is chosen in one place on Registry &amp; Providers, from the chat models of connected providers only. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin opens the text model chooser on Registry &amp; Providers, then it lists only chat models of connected providers.
+</li>
+</ul>
+</li>
+<li><strong>BRD-210</strong> — Every Cancel in a confirm dialog or side panel is a real button that closes it and changes nothing. <em>Screen:</em> Admin — Content policy (NSFW) · <em>Mockup:</em> <a href="mockups/admin-policy.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the owner presses Cancel in a confirm dialog on Content policy, then the dialog closes and no setting changes.
+</li>
+</ul>
+</li>
+<li><strong>BRD-211</strong> — A model the app knows of enters a user's list only when that user adds or ticks it; nothing appears on its own when a key is saved. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an admin connects Venice and ticks no model on Admin — Provider, then Registry &amp; Providers lists no Venice model.
+</li>
+</ul>
+</li>
+<li><strong>BRD-212</strong> — One user's models, provider keys and library never show for another user of this Mac: each signed-in user has a library of their own; the library that exists today stays with the owner (the first Owner sign-in). <em>Screen:</em> Setup required · <em>Mockup:</em> <a href="mockups/setup-required.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a second user signs in on this Mac after the owner, then none of the owner's models, keys, pictures or clips show.
+</li>
+</ul>
+</li>
+</ul>
 <h2 id="non-functional-requirements"><a id="4-non-functional-requirements"></a>4. Non-functional requirements<a class="anchor-link" href="#non-functional-requirements">#</a></h2>
 <table>
 <thead><tr><th>Id</th><th>Area</th><th>Requirement</th><th>Measure</th></tr></thead>
@@ -609,6 +699,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>BRD-175</td><td>Privacy</td><td>Joining clips happens on this computer with Apple's AVFoundation; nothing is uploaded</td><td>When clips are joined, then no network request is made and the Mac app's joiner is AVFoundation.</td></tr>
 <tr><td>BRD-176</td><td>Brand</td><td>The app icon and the splash use the approved logo files unchanged</td><td>When the Mac app is built, then its icon and splash files match the approved logo files byte for byte.</td></tr>
 <tr><td>BRD-184</td><td>Testing</td><td>A check on the built Mac app measures real text on every screen it can reach, at the first-open level and after two Cmd+= steps (owner, 21 Nov 2026)</td><td>When the owner runs the real-app check on Login and every screen it reaches, then it fails if text does not grow with the zoom or falls under 13 px.</td></tr>
+<tr><td>BRD-213</td><td>Testing</td><td>No check opens or changes the owner's own library: the real-app checks open the app on a named test library, and the test helpers refuse the owner's library (owner, 22 Nov 2026)</td><td>When the owner runs the real-app checks on Login, then the app opens on a named test library and a test helper refuses the owner's library.</td></tr>
 </tbody>
 </table>
 <h3 id="later-versions">Later versions<a class="anchor-link" href="#later-versions">#</a></h3>
@@ -641,26 +732,27 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 <h2 id="development-status"><a id="5-development-status"></a>5. Development status<a class="anchor-link" href="#development-status">#</a></h2>
 <p>Written by the status gate after every build, verify and handoff; not by hand.</p>
-<p><strong>Snapshot as of 2026-11-22.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P3-Checklist.md</code>.</p>
+<p><strong>Snapshot as of 2026-11-23.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P3-Checklist.md</code>.</p>
 <table>
 <thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
 <tbody>
-<tr><td>Login</td><td>15</td><td>15</td><td>0</td><td>Done</td></tr>
+<tr><td>Login</td><td>16</td><td>16</td><td>0</td><td>Done</td></tr>
 <tr><td>Register</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
-<tr><td>Setup required</td><td>5</td><td>5</td><td>0</td><td>Done</td></tr>
+<tr><td>Setup required</td><td>6</td><td>6</td><td>0</td><td>Done</td></tr>
 <tr><td>Image studio</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
 <tr><td>Video studio</td><td>5</td><td>5</td><td>0</td><td>Done</td></tr>
 <tr><td>Admin — RunPod &amp; ops</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
-<tr><td>Admin — Model &amp; Provider Registry</td><td>10</td><td>10</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry</td><td>12</td><td>12</td><td>0</td><td>Done</td></tr>
 <tr><td>Avatar studio</td><td>12</td><td>12</td><td>0</td><td>Done</td></tr>
 <tr><td>Character library</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
-<tr><td>Non-functional</td><td>10</td><td>10</td><td>0</td><td>Done</td></tr>
+<tr><td>Non-functional</td><td>11</td><td>11</td><td>0</td><td>Done</td></tr>
 <tr><td>Other</td><td>0</td><td>0</td><td>0</td><td>Not applicable</td></tr>
 <tr><td>RAG / AI requirements</td><td>0</td><td>0</td><td>0</td><td>Not applicable</td></tr>
-<tr><td>Admin — Content policy (NSFW)</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Content policy (NSFW)</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
 <tr><td>Registry &amp; providers</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
-<tr><td>Admin — Hardware &amp; guided setup</td><td>3</td><td>3</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Hardware &amp; guided setup</td><td>7</td><td>7</td><td>0</td><td>Done</td></tr>
 <tr><td>Gallery</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Provider</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
 </tbody>
 </table>
 <h2 id="where-the-rest-lives"><a id="6-where-the-rest-lives"></a>6. Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>

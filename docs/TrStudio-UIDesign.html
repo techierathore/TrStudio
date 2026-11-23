@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — UI Design</h1>
-    <div class="subtitle">Rendered 2026-11-19 &middot; source <code>TrStudio-UIDesign.md</code></div>
+    <div class="subtitle">Rendered 2026-11-23 &middot; source <code>TrStudio-UIDesign.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -132,6 +132,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#screen-admin-model-sources-admin-sources">Screen: Admin — Model Sources (/admin/sources)</a></li>
         <li class="h3"><a href="#screen-admin-model-library-admin-models">Screen: Admin — Model Library (/admin/models)</a></li>
         <li class="h3"><a href="#screen-admin-model-provider-registry-admin-registry">Screen: Admin — Model &amp;amp; Provider Registry (/admin/registry)</a></li>
+        <li class="h3"><a href="#screen-admin-provider-admin-registry-provider-provider">Screen: Admin — Provider (/admin/registry/provider/{provider})</a></li>
         <li class="h3"><a href="#screen-admin-comfyui-import-debug-admin-comfy-import">Screen: Admin — ComfyUI import &amp;amp; debug (/admin/comfy/import)</a></li>
         <li class="h3"><a href="#screen-admin-runpod-ops-admin-ops">Screen: Admin — RunPod &amp;amp; ops (/admin/ops)</a></li>
         <li class="h3"><a href="#screen-admin-content-policy-nsfw-admin-policy">Screen: Admin — Content policy (NSFW) (/admin/policy)</a></li>
@@ -176,7 +177,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <h2 id="screens">Screens<a class="anchor-link" href="#screens">#</a></h2>
 <h3 id="screen-register-register">Screen: Register (/register)<a class="anchor-link" href="#screen-register-register">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/register.html">docs/mockups/register.html</a> · <strong>Role(s):</strong> new user · <strong>BRD:</strong> BRD-83 · <strong>REQ:</strong> REQ-UI-002</p>
-<p><strong>Layout (one line):</strong> centered single <code>Card</code> (matches Login); name/email/password/confirm fields; <strong>account-type selector (Creator / Admin)</strong>; create-account button; "already have an account? Sign in" link. Creates the account via the AppManager API.</p>
+<p><strong>Layout (one line):</strong> centered single <code>Card</code> (matches Login); name/email/password/confirm fields; <strong>account-type selector (Creator / Admin)</strong>; create-account button; "already have an account? Sign in" link, with no text about how sign-in works inside (23 Nov 2026, BRD-199). Creates the account via the AppManager API.</p>
 <p><strong>Component map:</strong></p>
 <table>
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
@@ -204,7 +205,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Notes / interactions:</strong> registration is a child-app call to the AppManager API; no local password store. The chosen <strong>account type decides the role</strong> and therefore the BRD-84 landing after sign-up — the mockup demonstrates it: Create account as Creator → <code>/avatar</code>, as Admin → the setup landing. <strong>Empty/loading/error:</strong> disabled until valid; <code>Alert</code> on AppManager error (e.g. email exists).</p>
 <h3 id="screen-login-login">Screen: Login (/login)<a class="anchor-link" href="#screen-login-login">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/login.html">docs/mockups/login.html</a> · <strong>Role(s):</strong> all · <strong>BRD:</strong> BRD-57 · <strong>REQ:</strong> REQ-UI-001</p>
-<p><strong>Layout (one line):</strong> centered single <code>Card</code> on a warm canvas; brand mark; email/password fields; primary sign-in button; "via AppManager" note.</p>
+<p><strong>Layout (one line):</strong> centered single <code>Card</code> on a warm canvas; brand mark; email/password fields with Forgot password; Remember me; primary sign-in button; one divider, then "New to TrStudio? Create an account" (changed 23 Nov 2026, BRD-199: no text about how sign-in works inside and no setup link).</p>
 <p><strong>Component map:</strong></p>
 <table>
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
@@ -213,11 +214,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Email</td><td><code>Field</code> + <code>Input</code> (Email)</td><td><code>objEmail</code></td><td>invalid → <code>FieldError</code></td></tr>
 <tr><td>Password</td><td><code>Field</code> + <code>Input</code> (Password)</td><td><code>objPassword</code> (RSA-encrypted in transit)</td><td>invalid → <code>FieldError</code></td></tr>
 <tr><td>Submit</td><td><code>Button</code> (primary, Submit)</td><td>sign in</td><td>loading → <code>Spinner</code></td></tr>
-<tr><td>Auth note</td><td><code>TypographyMuted</code></td><td>"Authenticated via AppManager"</td><td>error → <code>Alert</code> (Danger)</td></tr>
-<tr><td>Register link</td><td><code>Button</code> (Link)</td><td>"Create an account" → <code>/register</code></td><td>—</td></tr>
+<tr><td>Divider and register link (phase 3)</td><td><code>Separator</code> + <code>Button</code> (Link)</td><td>one divider, then "New to TrStudio? Create an account" → <code>/register</code></td><td><code>divider-create-account</code></td></tr>
 <tr><td>Missing settings (phase 3)</td><td><code>Alert</code> (Warning)</td><td>build has no AppManager id or key; Sign in disabled</td><td><code>alert-missing-sign-in-settings</code></td></tr>
 <tr><td>Unreachable (phase 3)</td><td><code>Alert</code> (Danger)</td><td>AppManager cannot be reached</td><td><code>alert-sign-in-unreachable</code></td></tr>
-<tr><td>Local data note (phase 3)</td><td><code>TypographyMuted</code></td><td>work stays on this computer</td><td><code>note-local-data</code></td></tr>
 </tbody>
 </table>
 <p><strong>Fields:</strong></p>
@@ -226,12 +225,13 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tbody>
 <tr><td>Email</td><td>email</td><td>yes</td><td>valid email</td></tr>
 <tr><td>Password</td><td>password</td><td>yes</td><td>not empty; Sign in disabled until both fields are valid</td></tr>
+<tr><td>Remember me</td><td>checkbox</td><td>no</td><td>keeps the sign-in on this computer for 30 days</td></tr>
 </tbody>
 </table>
 <p><strong>Notes / interactions:</strong> no local password store; the generic superadmin <code>admin@appmanager.local</code> signs in here too. <strong>Login has no role selector</strong> — the role comes from the AppManager account; on success the user is routed to their <strong>role-based default landing page (BRD-84)</strong> (Owner/Creator → <code>/avatar</code>, Operator/Admin → <code>/admin/ops</code>, or into the first-run setup gate BRD-85). The mockup's Sign-in demonstrates the owner path (redirects to <code>/avatar</code>); the role-specific landings are demonstrated on the Register screen's account-type selector. "Forgot password?" links to the Forgot-password screen. <strong>Empty/loading/error:</strong> disabled button until both fields valid; <code>Alert</code> on auth failure.</p>
 <h3 id="screen-forgot-password-forgot-password">Screen: Forgot password (/forgot-password)<a class="anchor-link" href="#screen-forgot-password-forgot-password">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/forgot-password.html">docs/mockups/forgot-password.html</a> · <strong>Role(s):</strong> all · <strong>BRD:</strong> BRD-57 · <strong>REQ:</strong> REQ-UI-003</p>
-<p><strong>Layout (one line):</strong> centered single <code>Card</code> (matches Login); email field + "Send reset link"; AppManager note; back-to-login link.</p>
+<p><strong>Layout (one line):</strong> centered single <code>Card</code> (matches Login); email field + "Send reset link"; back-to-login link (23 Nov 2026, BRD-199: no text about how sign-in works inside).</p>
 <p><strong>Component map:</strong></p>
 <table>
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
@@ -239,7 +239,6 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Brand</td><td><code>LucideIcon</code> + heading</td><td>"Reset your password"</td><td>—</td></tr>
 <tr><td>Email</td><td><code>Field</code> + <code>Input</code> (Email)</td><td><code>objEmail</code></td><td>invalid → <code>FieldError</code></td></tr>
 <tr><td>Submit</td><td><code>Button</code> (primary, Submit)</td><td>"Send reset link" (→ AppManager API)</td><td>loading → <code>Spinner</code>; sent → <code>Alert</code> (Success)</td></tr>
-<tr><td>AppManager note</td><td><code>TypographyMuted</code></td><td>reset completes through AppManager; TrStudio never stores passwords</td><td>—</td></tr>
 <tr><td>Back link</td><td><code>Button</code> (Link)</td><td>"← Back to sign in" → <code>/login</code></td><td>—</td></tr>
 </tbody>
 </table>
@@ -586,16 +585,19 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Notes / interactions:</strong> license/billing read-only from AppManager; spend tracks RunPod + closed APIs against the cap. <strong>Empty/loading/error:</strong> skeleton KPIs; empty usage message.</p>
 <h3 id="screen-admin-hardware-setup-admin-setup-hardware"><a id="screen-admin--hardware--setup-adminsetuphardware"></a>Screen: Admin — Hardware &amp; setup (/admin/setup/hardware)<a class="anchor-link" href="#screen-admin-hardware-setup-admin-setup-hardware">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/admin-hardware.html">docs/mockups/admin-hardware.html</a> · <strong>Role(s):</strong> Operator/Admin · <strong>BRD:</strong> BRD-8, BRD-9, BRD-10 · <strong>REQ:</strong> REQ-UI-070</p>
-<p><strong>Layout (one line):</strong> readiness summary cards (GPU cores / unified memory / MPS-CoreML / disk); a guided-setup stepper; disk alert links to the Model Library screen for installs.</p>
+<p><strong>Layout (one line):</strong> top bar "Environment › Hardware &amp; Setup"; while nothing is connected, one plain line pointing to Registry &amp; Providers; readiness summary cards (GPU cores / unified memory / MPS-CoreML / disk); a guided-setup stepper; a disk warning only under 20 GB free.</p>
 <p><strong>Component map:</strong></p>
 <table>
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
 <tbody>
 <tr><td>Admin sidebar</td><td><code>Sidebar</code></td><td>Hardware &amp; Setup / RunPod &amp; Ops · Model Sources / Model Library / Registry &amp; Providers / ComfyUI Import · Content Policy</td><td>active highlighted</td></tr>
 <tr><td>Readiness</td><td>4× <code>Card</code> + <code>Badge</code> (ready/warn)</td><td>detected capabilities</td><td>detecting → <code>Skeleton</code></td></tr>
-<tr><td>Guided setup</td><td><code>Card</code> + steps + <code>Button</code>s</td><td>ONNX install, network volume (on Mac no Python or ComfyUI download step, decision 17B)</td><td>running → <code>Progress</code></td></tr>
+<tr><td>Guided setup</td><td><code>Card</code> + steps + <code>Button</code>s</td><td>ONNX install (on Mac no Python or ComfyUI download step, decision 17B; no Network volume step, BRD-202)</td><td>running → <code>Progress</code></td></tr>
 <tr><td>ComfyUI (<code>card-comfyui-address</code>)</td><td><code>Card</code> + <code>Input</code> + <code>Button</code> + <code>Badge</code></td><td>address of a ComfyUI that runs on its own; Connect checks it and keeps it</td><td>Connected (version) / Not connected with the reason</td></tr>
-<tr><td>Disk / install hand-off</td><td><code>Alert</code> (Warning) + link</td><td>low-disk warning; installs happen on the <strong>Model Library</strong> screen</td><td>—</td></tr>
+<tr><td>Top bar (phase 3)</td><td><code>Breadcrumb</code></td><td>the screen's group and name, never the app's name (BRD-200)</td><td><code>crumb-group</code>, <code>crumb-screen</code></td></tr>
+<tr><td>Nothing connected (phase 3)</td><td><code>Alert</code> + link</td><td>"Nothing is connected yet" with a link to Registry &amp; Providers (BRD-201)</td><td><code>alert-nothing-connected</code>, only while no provider is connected</td></tr>
+<tr><td>Disk warning</td><td><code>Alert</code> (Warning)</td><td>under 20 GB free: too little to install a large local model; no link (BRD-202)</td><td><code>alert-warn</code>, only under 20 GB free</td></tr>
+<tr><td>User menu (phase 3)</td><td><code>DropdownMenu</code></td><td>Account, Sign out; opens inward, inside the window at every zoom level (BRD-203)</td><td><code>user-menu-popup</code></td></tr>
 </tbody>
 </table>
 <p><strong>Fields:</strong></p>
@@ -605,7 +607,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>ComfyUI address</td><td>text (URL)</td><td>no</td><td>must answer <code>/system_stats</code>; a silent address keeps nothing</td></tr>
 </tbody>
 </table>
-<p><strong>Notes / interactions:</strong> isolated env never collides with system Python; big models → network volume. <strong>Empty/loading/error:</strong> skeletons while detecting; <code>Alert</code> on install failure.</p>
+<p><strong>Notes / interactions:</strong> isolated env never collides with system Python. Sign-in opens this screen first only while nothing is connected; otherwise a Creator lands on Creator studio and an Operator on Registry &amp; Providers (BRD-201). <strong>Empty/loading/error:</strong> skeletons while detecting; <code>Alert</code> on install failure.</p>
 <h3 id="screen-admin-model-sources-admin-sources"><a id="screen-admin--model-sources-adminsources"></a>Screen: Admin — Model Sources (/admin/sources)<a class="anchor-link" href="#screen-admin-model-sources-admin-sources">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/admin-sources.html">docs/mockups/admin-sources.html</a> · <strong>Role(s):</strong> Operator/Admin · <strong>BRD:</strong> BRD-82 · <strong>REQ:</strong> REQ-UI-074</p>
 <p><strong>Layout (one line):</strong> a sources-list card whose header row carries the search input and the <strong>"＋ Add source"</strong> button (the topbar holds only crumbs + theme toggle + user chip); clicking Add source slides in the add/edit panel beside the list; this is what the Model Library browses/installs from.</p>
@@ -658,42 +660,55 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <p><strong>Notes / interactions:</strong> browses/installs only from sources enabled on the <strong>Model Sources</strong> screen (BRD-82); downloads are resumable with size/VRAM/licence shown before install (BRD-11); big models default to the RunPod network volume. <strong>Empty/loading/error:</strong> no-sources empty state; per-row install progress; disk-exceeded alert.</p>
 <h3 id="screen-admin-model-provider-registry-admin-registry"><a id="screen-admin--model--provider-registry-adminregistry"></a>Screen: Admin — Model &amp; Provider Registry (/admin/registry)<a class="anchor-link" href="#screen-admin-model-provider-registry-admin-registry">#</a></h3>
-<p><strong>Mockup:</strong> <a href="./mockups/admin-registry.html">docs/mockups/admin-registry.html</a> · <strong>Role(s):</strong> Operator/Admin · <strong>BRD:</strong> BRD-6, BRD-7, BRD-77 · <strong>REQ:</strong> REQ-UI-071</p>
+<p><strong>Mockup:</strong> <a href="./mockups/admin-registry.html">docs/mockups/admin-registry.html</a> · <strong>Role(s):</strong> Operator/Admin · <strong>BRD:</strong> BRD-6, BRD-7, BRD-77, BRD-204, BRD-209, BRD-211 · <strong>REQ:</strong> REQ-UI-071</p>
+<p><strong>Layout (one line):</strong> changed 23 Nov 2026 (marked <code>data-tf-phase="3"</code>): top bar "Models › Registry &amp; Providers" with one <strong>Add provider</strong> button; the key protection note; the text-model card; one card per connected provider listing the models the user added or ticked.</p>
 <p><strong>Component map:</strong></p>
 <table>
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
 <tbody>
-<tr><td>Registry table</td><td><code>DataTable</code></td><td>id, displayName, task, providerType, tier <code>Badge</code>, license, safetyClass</td><td>filter/sort</td></tr>
-<tr><td>Add / edit</td><td><code>Sheet</code> (right)</td><td>row fields + declarative params editor</td><td>saving → <code>Spinner</code></td></tr>
-<tr><td>Params editor</td><td>repeated <code>Field</code> rows (<code>Input</code>/<code>Select</code>/<code>Switch</code>)</td><td>key/type/required/default</td><td>validation inline</td></tr>
-<tr><td>Provider keys</td><td><code>Card</code> + <code>Input</code> (Password) per provider + <code>Switch</code> (enabled)</td><td>HeyGen / aggregator keys (encrypted)</td><td>masked; never logged</td></tr>
-<tr><td>Keys (phase 3)</td><td><code>Alert</code>, <code>Input</code>, <code>Select</code></td><td>protection note; RunPod; text model</td><td>Configured</td></tr>
-<tr><td>Venice card (phase 2)</td><td><code>Card</code>, <code>Input</code>, <code>Switch</code>, <code>Button</code> (Test connection)</td><td>address, masked key (BRD-93..95)</td><td>"Connected" or Venice's error</td></tr>
-<tr><td>Venice row (phase 2)</td><td><code>Select</code>, <code>Input</code>, 2 <code>Checkbox</code></td><td>model id, task, abilities (BRD-96..97)</td><td>"Venice" <code>Badge</code></td></tr>
-<tr><td>Fill from Venice (phase 2)</td><td><code>Button</code></td><td>fills the row, unsaved (BRD-122)</td><td>error → <code>Alert</code></td></tr>
+<tr><td>Add provider</td><td><code>Button</code> (brand)</td><td>opens <code>/admin/registry/provider/new</code></td><td><code>btn-add-provider</code></td></tr>
+<tr><td>Key protection note</td><td><code>Alert</code></td><td>keys stay on this computer, protected for this user</td><td><code>key-protection-note</code></td></tr>
+<tr><td>Text model</td><td><code>Card</code> + <code>Select</code></td><td>the model for scripts and captions, from the chat models of connected providers only (BRD-209)</td><td><code>card-text-model</code></td></tr>
+<tr><td>Provider cards</td><td><code>Card</code> + <code>Table</code> per connected provider</td><td>its added models and what each makes; Open → its Provider screen</td><td><code>provider-cards</code>; none connected → <code>empty-no-provider</code></td></tr>
 </tbody>
 </table>
 <p><strong>Fields:</strong></p>
 <table>
 <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
 <tbody>
-<tr><td>Search registry</td><td>text</td><td>no</td><td>free text</td></tr>
-<tr><td>Id</td><td>text</td><td>yes</td><td>unique, lowercase, no spaces</td></tr>
-<tr><td>Display name</td><td>text</td><td>yes</td><td>1 to 120 characters</td></tr>
-<tr><td>Task</td><td>select</td><td>yes</td><td>a generation task</td></tr>
-<tr><td>Provider</td><td>select</td><td>yes</td><td>a provider kind</td></tr>
-<tr><td>Tier</td><td>select</td><td>yes</td><td>Fast / High / Premium</td></tr>
-<tr><td>Params schema</td><td>editor rows</td><td>no</td><td>key, type, required, default per row</td></tr>
-<tr><td>Provider key (HeyGen, fal.ai …)</td><td>password</td><td>no</td><td>write-only, masked</td></tr>
-<tr><td>Venice address (phase 2)</td><td>url</td><td>yes</td><td>https</td></tr>
-<tr><td>Venice API key (phase 2)</td><td>password</td><td>yes</td><td>masked</td></tr>
-<tr><td>Provider model id (phase 2)</td><td>text</td><td>Venice</td><td>model id</td></tr>
-<tr><td>Takes a reference picture (phase 2)</td><td>checkbox</td><td>no</td><td>—</td></tr>
-<tr><td>Keeps a fixed character (phase 2)</td><td>checkbox</td><td>no</td><td>—</td></tr>
+<tr><td>Text model for scripts and captions</td><td>select</td><td>no</td><td>a chat model of a connected provider</td></tr>
 </tbody>
 </table>
-<p><strong>Notes:</strong> the params schema drives the studios' controls; <code>/admin/providers</code> renders the provider panel. <strong>States:</strong> empty: <code>Empty</code> CTA · loading: skeleton rows · error: <code>Alert</code>; secrets masked.</p>
-<p><strong>Phase 2:</strong> Venice card; one row per Venice model and task; Fill from Venice.</p>
+<p><strong>Notes:</strong> no "Only what I can use now" switch, no key column and no Add model sheet. A model whose provider is not connected is not listed (BRD-191), and a model enters the list only when the user adds or ticks it (BRD-211). Phase 1's registry table, edit sheet and params editor and phase 2's Venice card, model row and Fill from Venice moved to Admin — Provider on 23 Nov 2026; the params editor is its closed Advanced. <strong>States:</strong> empty: <code>Empty</code> with Add provider · loading: skeleton cards · error: <code>Alert</code>; keys never shown.</p>
+<h3 id="screen-admin-provider-admin-registry-provider-provider"><a id="screen-admin--provider-adminregistryproviderprovider"></a>Screen: Admin — Provider (/admin/registry/provider/{provider})<a class="anchor-link" href="#screen-admin-provider-admin-registry-provider-provider">#</a></h3>
+<p><strong>Mockup:</strong> <a href="./mockups/admin-provider.html">docs/mockups/admin-provider.html</a> · <strong>Role(s):</strong> Operator/Admin · <strong>BRD:</strong> BRD-205, BRD-206, BRD-207, BRD-208 · <strong>REQ:</strong> REQ-UI-129, REQ-FN-122, REQ-UI-131, REQ-UI-132</p>
+<p><strong>Layout (one line):</strong> new 23 Nov 2026. Left, the provider list (<code>/admin/registry/provider/new</code>); right, the selected provider (<code>/admin/registry/provider/{provider}</code>): only the fields it needs, Connect and its result, its models to tick, Add model with a closed Advanced, Disconnect. The mockup draws both states on one page.</p>
+<p><strong>Component map:</strong></p>
+<table>
+<thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
+<tbody>
+<tr><td>Provider list</td><td><code>Card</code> + links</td><td>Venice, HeyGen, fal.ai, RunPod, ComfyUI, last Custom</td><td><code>provider-list</code></td></tr>
+<tr><td>What it needs</td><td><code>Field</code> + <code>Input</code></td><td>a key; RunPod endpoint id and key; ComfyUI its address; Custom address and key. The app fills in a known provider's address</td><td><code>fields-runpod</code>, <code>fields-comfyui</code>, <code>fields-custom</code></td></tr>
+<tr><td>Connect</td><td><code>Button</code> (brand) + result line</td><td>saves the key, tests, switches on when the test passes</td><td><code>text-connect-result</code>; failed → <code>text-connect-error</code></td></tr>
+<tr><td>Provider's models</td><td><code>Card</code> + <code>Checkbox</code> list</td><td>the provider's list (Venice fetched); ticked ones enter the user's list</td><td><code>list-provider-models</code></td></tr>
+<tr><td>Add model</td><td><code>Card</code> + <code>Input</code>, <code>Select</code></td><td>name, what it makes, provider model id; provider set</td><td><code>card-add-model</code></td></tr>
+<tr><td>Advanced</td><td><code>Collapsible</code> (closed) + <code>Field</code> rows</td><td>settings table filled by the app</td><td><code>details-advanced</code></td></tr>
+<tr><td>Disconnect</td><td><code>Button</code> (Outline)</td><td>removes the key</td><td>asks to confirm</td></tr>
+</tbody>
+</table>
+<p><strong>Fields:</strong></p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
+<tbody>
+<tr><td>Key</td><td>password</td><td>yes, except ComfyUI</td><td>masked</td></tr>
+<tr><td>RunPod endpoint id</td><td>text</td><td>RunPod</td><td>not empty</td></tr>
+<tr><td>ComfyUI or Custom address</td><td>url</td><td>ComfyUI, Custom</td><td>must answer the test</td></tr>
+<tr><td>Name</td><td>text</td><td>Add model</td><td>1 to 120 characters</td></tr>
+<tr><td>What it makes</td><td>select</td><td>Add model</td><td>pictures, clips, voice or text</td></tr>
+<tr><td>Provider model id</td><td>text</td><td>Add model</td><td>not empty</td></tr>
+</tbody>
+</table>
+<p><strong>Notes / interactions:</strong> opening a connected provider from Registry &amp; Providers gives this screen to change the key, test again, add or remove models and disconnect (BRD-208). <strong>Empty/loading/error:</strong> a failed test says why in plain words; a spinner while the provider's list loads.</p>
 <h3 id="screen-admin-comfyui-import-debug-admin-comfy-import"><a id="screen-admin--comfyui-import--debug-admincomfyimport"></a>Screen: Admin — ComfyUI import &amp; debug (/admin/comfy/import)<a class="anchor-link" href="#screen-admin-comfyui-import-debug-admin-comfy-import">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/admin-comfy.html">docs/mockups/admin-comfy.html</a> · <strong>Role(s):</strong> Operator/Admin · <strong>BRD:</strong> BRD-34..41 · <strong>REQ:</strong> REQ-UI-072</p>
 <p><strong>Layout (one line):</strong> left: workflow drop-zone + parsed node/param list; center: input→registry-param mapping; right: run/debug panel with per-node status + WebSocket previews.</p>
@@ -752,7 +767,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
 <tbody>
 <tr><td>Mode toggle</td><td><code>Card</code> + <code>Switch</code> ("Unrestricted / NSFW mode")</td><td><code>objNsfwEnabled</code> (off by default)</td><td>disabled + note when multi-user/SaaS (auto-off)</td></tr>
-<tr><td>Confirm gate</td><td><code>AlertDialog</code></td><td>"Synthetic adult (18+) personas only — confirm"</td><td>blocks until confirmed</td></tr>
+<tr><td>Confirm gate</td><td><code>AlertDialog</code></td><td>"Synthetic adult (18+) personas only — confirm"; an outline <strong>Cancel</strong> button beside the action, with a gap, closes it and changes nothing (BRD-210)</td><td><code>dialog-confirm-nsfw</code>, <code>btn-dialog-cancel</code></td></tr>
 <tr><td>Log retention (<code>card-log-retention</code>)</td><td><code>Card</code> + <code>Input</code> (number) + <code>Button</code></td><td>"Keep log rows for N days" (0 = for ever); Save reports rows removed; pictures and clips never removed (decision 19A)</td><td>saved / error</td></tr>
 <tr><td>Always-locked floors</td><td><code>Alert</code> (Warning) + list</td><td>CSAM · real-person/NCII · minors · public-figure · provenance · audit — "cannot be disabled"</td><td>static</td></tr>
 <tr><td>Scope note</td><td><code>TypographyMuted</code></td><td>"Applies only to characters flagged synthetic + adult; personal mode only"</td><td>—</td></tr>
@@ -802,6 +817,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   AH --&gt; AS["Admin — Model Sources"]
   AH --&gt; AM["Admin — Model Library"]
   AH --&gt; AR["Admin — Model &amp; Provider Registry"]
+  AR --&gt; APV["Admin — Provider"]
+  APV --&gt; AR
   AH --&gt; ACI["Admin — ComfyUI import &amp; debug"]
   AH --&gt; AP["Admin — Content policy (NSFW)"]
   AC --&gt; L</pre>

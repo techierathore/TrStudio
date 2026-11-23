@@ -3,6 +3,7 @@
 //   node tests/verify/mac-sweep.mjs
 import { mkdirSync, readFileSync } from 'node:fs';
 import { openSession, parseSource, appPid, resizeWindow, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
+import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 
 const BOOT = JSON.parse(readFileSync('tests/.artifacts/verify/boot-4723.json', 'utf8'));
 const OUT = 'tests/.artifacts/verify/mac/sweep';
@@ -24,7 +25,9 @@ const SCREENS = [
   ['admin-policy', ['Content Policy']],
 ];
 
-const s = await openSession(BOOT.url, { bundleId: BOOT.bundle_id, appPath: BOOT.app_path, extra: { 'appium:noReset': true, 'appium:skipAppKill': true } });
+await ensureTestLibrary(BOOT.app_path); // BRD-213: a test library only, never the owner's
+
+const s = await openSession(BOOT.url, { bundleId: BOOT.bundle_id, appPath: BOOT.app_path, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
 const pid = appPid(BOOT.app_path);
 async function click(label) {
   for (const v of [`elementType IN {9, 42, 75} AND label ==[c] '${q(label)}'`, `elementType IN {9, 42, 75} AND label CONTAINS[c] '${q(label)}'`]) {

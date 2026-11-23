@@ -72,11 +72,13 @@ test('REQ-UI-099 sign-in service unreachable', async ({ page, request }) => {
   expect(new URL(page.url()).pathname).toBe('/login');
 });
 
-test('REQ-UI-100 first run asks nothing', async ({ page }) => {
+test('REQ-UI-100 REQ-UI-124 first run asks nothing', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByTestId('card-1')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('input:not([type="checkbox"]):not([role="checkbox"])')).toHaveCount(2);
-  await expect(page.getByTestId('note-local-data')).toContainText('stays on this computer');
+  // BRD-199: the card holds the sign-in fields only; nothing about how sign-in works inside.
+  await expect(page.getByTestId('card-1')).not.toContainText('AppManager');
+  await expect(page.getByTestId('card-1')).toContainText('Create an account');
   const text = (await page.locator('body').innerText()).toLowerCase();
   for (const word of ['connection string', 'server address', 'api address', 'terminal', 'settings file']) {
     expect(text).not.toContain(word);
@@ -103,39 +105,42 @@ test('REQ-UI-104 registry key note', async ({ page, request }) => {
   const note = page.getByTestId('key-protection-note');
   await expect(note).toBeVisible({ timeout: 30000 });
   await expect(note).toContainText('Keys stay on this computer');
-  await expect(page.getByTestId('provider-runpod')).toBeVisible();
-  await expect(page.getByTestId('field-runpod-endpoint')).toBeVisible();
-  await expect(page.getByTestId('provider-heygen')).toBeVisible();
+  await expect(page.getByTestId('btn-add-provider')).toBeVisible();
+  await page.goto('/admin/registry/provider/runpod');
+  await expect(page.getByTestId('field-provider-endpoint')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('field-provider-key')).toBeVisible();
   await page.screenshot({ path: 'tests/.artifacts/verify/p3-registry.png', fullPage: true });
 });
 
-// REQ-FN-116 (owner, 17 Nov 2026): a stored key can be removed on the screen itself. The key typed
-// here is a made-up test value, not a secret.
-test('REQ-FN-116 a stored HeyGen key is removed on Registry & providers', async ({ page, request }) => {
+// REQ-FN-116 (owner, 17 Nov 2026; moved to the provider screen on 22 Nov 2026, BRD-208): a stored key can
+// be removed on the screen itself. The key typed here is a made-up test value, not a secret. HeyGen is
+// pointed at a closed port on this computer, so nothing reaches the network: the key is saved, the test
+// says it could not reach HeyGen, and HeyGen stays off.
+test('REQ-FN-116 REQ-UI-132 a stored HeyGen key is removed on the provider screen', async ({ page, request }) => {
+  await request.post('/test/provider-address?provider=heygen&address=' + encodeURIComponent('http://127.0.0.1:9'));
   await openSession(page, request, 'Owner');
-  await page.goto('/admin/registry');
-  await expect(page.getByTestId('provider-heygen')).toBeVisible({ timeout: 30000 });
+  await page.goto('/admin/registry/provider/heygen');
+  await expect(page.getByTestId('card-connect')).toBeVisible({ timeout: 30000 });
   await settle(page);
-  await typeInto(page, '[data-testid="field-heygen"]', 'made-up-heygen-key-9z9z');
-  await page.getByRole('button', { name: 'Save keys' }).click();
-  await expect(page.getByTestId('badge-heygen-configured')).toBeVisible({ timeout: 15000 });
+  await typeInto(page, '[data-testid="field-provider-key"]', 'made-up-heygen-key-9z9z');
+  await page.getByTestId('btn-connect').click();
+  await expect(page.getByTestId('connect-result')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('btn-disconnect')).toBeVisible({ timeout: 15000 });
 
-  // Remove asks once; Keep leaves the key alone.
-  await page.getByTestId('btn-remove-heygen').click();
-  await page.getByTestId('btn-remove-heygen-keep').click();
-  await expect(page.getByTestId('badge-heygen-configured')).toBeVisible();
+  // Disconnect asks once; Cancel leaves the key alone.
+  await page.getByTestId('btn-disconnect').click();
+  await page.getByTestId('btn-disconnect-cancel').click();
+  await expect(page.getByTestId('field-provider-key')).toHaveAttribute('placeholder', /Saved: /);
 
-  await page.getByTestId('btn-remove-heygen').click();
-  await page.getByTestId('btn-remove-heygen-confirm').click();
-  await expect(page.getByTestId('badge-heygen-configured')).toHaveCount(0, { timeout: 15000 });
-  await expect(page.getByTestId('field-heygen')).toHaveAttribute('placeholder', 'Enter the key');
+  await page.getByTestId('btn-disconnect').click();
+  await page.getByTestId('btn-disconnect-confirm').click();
+  await expect(page.getByTestId('field-provider-key')).toHaveAttribute('placeholder', 'Paste the key', { timeout: 15000 });
 
   // Still gone after the page is read again from the engine.
   await page.reload();
-  await expect(page.getByTestId('provider-heygen')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('card-connect')).toBeVisible({ timeout: 30000 });
   await settle(page);
-  await expect(page.getByTestId('badge-heygen-configured')).toHaveCount(0);
-  await expect(page.getByTestId('btn-remove-heygen')).toHaveCount(0);
+  await expect(page.getByTestId('btn-disconnect')).toHaveCount(0);
   const keys = await (await page.request.get('/api/v1/admin/providers/keys')).text().catch(() => '');
   expect(keys).not.toContain('9z9z');
 });

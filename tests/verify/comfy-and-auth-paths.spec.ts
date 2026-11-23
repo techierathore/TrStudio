@@ -112,12 +112,17 @@ const AUTH_PATHS: { name: string; path: string; nav: string[]; anchor: string }[
   { name: 'Register', path: '/register', nav: ['Sign in', 'Create an account'], anchor: 'btn-creator' },
   { name: 'Login', path: '/login', nav: ['Sign in'], anchor: 'remember-me-row' },
   { name: 'Forgot password', path: '/forgot-password', nav: ['Sign in', 'Forgot password'], anchor: 'btn-send-reset-link' },
-  { name: 'Setup required', path: '/setup-required', nav: ['Sign in', 'See the setup gate'], anchor: 'badge-status' },
 ];
+// Owner run of 22 Nov 2026 (BRD-199, REQ-UI-124): Login no longer links to Setup required; whatever setup a
+// user needs is shown after sign-in. The Login card holds only the sign-in fields and Create an account.
 
-test('REQ-UI-001 REQ-UI-002 REQ-UI-003 REQ-UI-004 every screen without sign-in is reached from Login by its links', async ({ page }) => {
+test('REQ-UI-001 REQ-UI-002 REQ-UI-003 REQ-UI-124 every screen without sign-in is reached from Login by its links', async ({ page }) => {
   await page.goto('/login');
   await settle(page);
+  const card = (await page.getByTestId('card-1').innerText()).toLowerCase();
+  for (const word of ['appmanager', 'userid', 'licen', 'setup gate', 'workspace not set up']) {
+    expect(card, `Login says "${word}"`).not.toContain(word);
+  }
   for (const screen of AUTH_PATHS) {
     for (const label of screen.nav) {
       // the checker's rule: a button or link labelled exactly so, else one whose label holds it

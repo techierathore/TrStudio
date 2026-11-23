@@ -56,4 +56,45 @@ public sealed class EngineHostOptions
 
     /// <summary>Extra routes the host adds (the test host's own sign-in route).</summary>
     public Action<Hosting.WebApplication>? MapExtraRoutes { get; init; }
+
+    /// <summary>
+    /// The sign-in sessions to share (BRD-212): a user's own library engine answers the same signed-in
+    /// sessions as the app's first engine. Null makes a store of its own.
+    /// </summary>
+    public Hosting.LocalSessionStore? Sessions { get; init; }
+
+    /// <summary>
+    /// Where the kept sign-in and this device's id live (BRD-212): the app's data folder itself, shared by
+    /// every user's library. Null means <see cref="DataFolder"/>.
+    /// </summary>
+    public string? SignInFolder { get; init; }
+
+    /// <summary>
+    /// Why this app must not open any library (BRD-213: a test library name that is not allowed). When set,
+    /// start-up touches nothing and every screen shows this reason.
+    /// </summary>
+    public string? StartupRefusal { get; init; }
+
+    /// <summary>A copy of these options for another data folder, sharing the sessions given.</summary>
+    /// <param name="aDataFolder">The other library's folder.</param>
+    /// <param name="aSessions">The sessions to share.</param>
+    /// <param name="aSignInFolder">The folder of the kept sign-in and the device id.</param>
+    /// <returns>The copy.</returns>
+    public EngineHostOptions ForLibrary(string aDataFolder, Hosting.LocalSessionStore aSessions, string aSignInFolder) => new()
+    {
+        DataFolder = aDataFolder,
+        SignIn = SignIn,
+        SignInSource = SignInSource,
+        KeyProtector = KeyProtector,
+        Clock = Clock,
+        WorkerCount = WorkerCount,
+        StartWorkers = StartWorkers,
+        LoggerFactory = LoggerFactory,
+        ExtraSettings = new Dictionary<string, string?>(ExtraSettings),
+        ConfigureServices = ConfigureServices,
+        MapExtraRoutes = MapExtraRoutes,
+        Sessions = aSessions,
+        SignInFolder = aSignInFolder,
+        StartupRefusal = StartupRefusal
+    };
 }

@@ -1,0 +1,544 @@
+@page "/admin/registry/provider/{ProviderKey}"
+@inject IHttpClientFactory HttpClientFactory
+@inject ToastService ToastService
+@inject IAuthSession AuthSession
+@inject NavigationManager Navigation
+@using TrBlazeUI.Components.NativeSelect
+
+@*
+    Admin — Provider (owner run of 22 Nov 2026, point 3; BRD-205 to BRD-208). A screen of its own, never a
+    side panel. "new" lists the providers the app knows (Venice, HeyGen, fal.ai, RunPod, ComfyUI) and, last,
+    Custom. A known provider's address is the app's own: the user enters only what that provider needs (a
+    key; RunPod: its endpoint id and the key; ComfyUI: the address it answers on). Only Custom asks for an
+    address. One button, Connect, saves, tests and, when the test passes, switches the provider on; a failed
+    test says why in plain words (BRD-206). Then the provider's models: Venice's own list to tick, the app's
+    known models of this provider to tick, and Add model for one that is not listed, with its settings filled
+    by the app and editable only under a closed "Advanced" (BRD-207). Opening a connected provider gives the
+    same screen: change the key, test again, add or remove models, disconnect (BRD-208).
+*@
+
+<PageTitle>TrStudio — @Title</PageTitle>
+
+<div class="stack provider-page">
+    <a class="provider-back" href="/admin/registry" data-testid="link-back-registry">← Registry &amp; Providers</a>
+
+    @if (IsList)
+    {
+        <div>
+            <h1 class="page-title">Add provider</h1>
+            <p class="page-sub" style="margin-bottom:0">Pick the provider to connect. The app already knows where each one answers.</p>
+        </div>
+        @if (objLoading)
+        {
+            <Skeleton Class="h-24 w-full" />
+        }
+        else
+        {
+            <div class="provider-list" data-testid="provider-list">
+                @foreach (var vProvider in objProviders.Where(aProvider => !aProvider.Key.StartsWith("custom-", StringComparison.Ordinal)))
+                {
+                    var vKey = vProvider.Key;
+                    <button type="button" class="provider-choice" @onclick="@(() => Navigation.NavigateTo($"/admin/registry/provider/{vKey}"))" data-testid="@($"choose-{vKey}")">
+                        <span class="provider-choice-name">@vProvider.Name</span>
+                        <span class="muted-sm">@vProvider.Description</span>
+                        @if (vProvider.Connected)
+                        {
+                            <Badge Variant="BadgeVariant.Outline" Class="badge-ok">Connected</Badge>
+                        }
+                    </button>
+                }
+                @foreach (var vCustom in objProviders.Where(aProvider => aProvider.Key.StartsWith("custom-", StringComparison.Ordinal)))
+                {
+                    var vKey = vCustom.Key;
+                    <button type="button" class="provider-choice" @onclick="@(() => Navigation.NavigateTo($"/admin/registry/provider/{vKey}"))" data-testid="@($"choose-{vKey}")">
+                        <span class="provider-choice-name">@vCustom.Name</span>
+                        <span class="muted-sm">@vCustom.Description</span>
+                        @if (vCustom.Connected)
+                        {
+                            <Badge Variant="BadgeVariant.Outline" Class="badge-ok">Connected</Badge>
+                        }
+                    </button>
+                }
+                <button type="button" class="provider-choice" @onclick="@(() => Navigation.NavigateTo("/admin/registry/provider/custom"))" data-testid="choose-custom">
+                    <span class="provider-choice-name">Custom</span>
+                    <span class="muted-sm">Any other provider of text models that you reach at an address and a key.</span>
+                </button>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="flex-between" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div>
+                <h1 class="page-title" data-testid="provider-title">@Title</h1>
+                <p class="page-sub" style="margin-bottom:0">@(objProvider?.Description ?? "Text models from an address you give.")</p>
+            </div>
+            @if (objProvider?.Connected == true)
+            {
+                <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="provider-state">Connected</Badge>
+            }
+            else if (objProvider is not null)
+            {
+                <Badge Variant="BadgeVariant.Outline" data-testid="provider-state">Not connected</Badge>
+            }
+        </div>
+
+        @if (objLoading)
+        {
+            <Skeleton Class="h-24 w-full" />
+        }
+        else if (objNotFound)
+        {
+            <Alert Variant="AlertVariant.Danger" data-testid="provider-unknown">
+                <AlertDescription>This provider is not one the app knows. Go back and pick one from the list.</AlertDescription>
+            </Alert>
+        }
+        else
+        {
+            <Card data-testid="card-connect">
+                <CardHeader>
+                    <CardTitle>@(objProvider?.Connected == true ? "Connection" : "Connect")</CardTitle>
+                    <CardDescription>@ConnectHint</CardDescription>
+                </CardHeader>
+                <CardContent Class="flex-col provider-form">
+                    @if (IsCustom && objProvider is null)
+                    {
+                        <Field>
+                            <FieldLabel>Name</FieldLabel>
+                            <FieldContent>
+                                <Input @bind-Value="objName" Placeholder="e.g. My text models" data-testid="field-provider-name" />
+                            </FieldContent>
+                        </Field>
+                    }
+                    @if (Needs is "address" or "address-and-key")
+                    {
+                        <Field>
+                            <FieldLabel>@(Needs == "address" ? "Address it answers on" : "Address")</FieldLabel>
+                            <FieldContent>
+                                <Input @bind-Value="objAddress" Placeholder="@(Needs == "address" ? "http://127.0.0.1:8188" : "https://api.example.com/v1")" data-testid="field-provider-address" />
+                            </FieldContent>
+                        </Field>
+                    }
+                    @if (Needs == "endpoint-and-key")
+                    {
+                        <Field>
+                            <FieldLabel>Endpoint id</FieldLabel>
+                            <FieldContent>
+                                <Input @bind-Value="objEndpointId" Placeholder="Your RunPod endpoint id" data-testid="field-provider-endpoint" />
+                            </FieldContent>
+                        </Field>
+                    }
+                    @if (Needs != "address")
+                    {
+                        <Field>
+                            <FieldLabel>Key</FieldLabel>
+                            <FieldContent>
+                                <Input Type="InputType.Password" @bind-Value="objApiKey"
+                                       Placeholder="@(string.IsNullOrEmpty(objProvider?.MaskedKey) ? "Paste the key" : $"Saved: {objProvider!.MaskedKey} — paste a new one to change it")"
+                                       data-testid="field-provider-key" />
+                            </FieldContent>
+                        </Field>
+                    }
+                    <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                        <Button OnClick="ConnectAsync" Disabled="@objConnecting" data-testid="btn-connect">
+                            @(objConnecting ? "Connecting…" : objProvider?.Connected == true ? "Save and test again" : "Connect")
+                        </Button>
+                        @if (objProvider is { Saved: true } || objProvider?.Connected == true)
+                        {
+                            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objConfirmDisconnect = true)" data-testid="btn-disconnect">Disconnect</Button>
+                        }
+                    </div>
+                    @if (objConfirmDisconnect)
+                    {
+                        <div class="provider-confirm" role="alertdialog" aria-label="Disconnect @Title?" data-testid="disconnect-confirm">
+                            <p style="margin:0">Disconnect @Title? Its key is removed. Its models stay in your list, but no studio offers them until you connect again.</p>
+                            <div class="flex-row" style="gap:8px">
+                                <Button Variant="ButtonVariant.Destructive" OnClick="DisconnectAsync" data-testid="btn-disconnect-confirm">Disconnect</Button>
+                                <Button Variant="ButtonVariant.Outline" OnClick="@(() => objConfirmDisconnect = false)" data-testid="btn-disconnect-cancel">Cancel</Button>
+                            </div>
+                        </div>
+                    }
+                    @if (objResult is not null)
+                    {
+                        <Alert Variant="@(objResult.Connected ? AlertVariant.Success : AlertVariant.Danger)" data-testid="connect-result">
+                            <AlertDescription>@objResult.Message</AlertDescription>
+                        </Alert>
+                    }
+                </CardContent>
+            </Card>
+
+            @if (objProvider?.Connected == true)
+            {
+                <Card data-testid="card-models">
+                    <CardHeader>
+                        <CardTitle>Models</CardTitle>
+                        <CardDescription>
+                            @(objProvider.ListsItsModels ? $"{Title}'s own list. Tick the models you want; untick to take one out." : "Tick the models you want; untick to take one out.")
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent Class="flex-col">
+                        @if (objModels?.ListProblem is { } vProblem)
+                        {
+                            <Alert Variant="AlertVariant.Warning" data-testid="models-list-problem"><AlertDescription>@vProblem</AlertDescription></Alert>
+                        }
+                        @if (objModels is null || objModels.Available.Count == 0)
+                        {
+                            <p class="muted-sm" style="margin:0" data-testid="models-none">The app knows no models of this provider yet. Add one below.</p>
+                        }
+                        else
+                        {
+                            <Input @bind-Value="objFilter" @bind-Value:event="oninput" Placeholder="Find a model…" aria-label="Find a model" data-testid="field-model-filter" />
+                            <ul class="provider-models" data-testid="provider-models">
+                                @foreach (var vGroup in ShownModels.GroupBy(aModel => aModel.Makes))
+                                {
+                                    <li class="provider-models-group">@vGroup.Key</li>
+                                    @foreach (var vModel in vGroup)
+                                    {
+                                        var vEntry = vModel;
+                                        var vId = $"tick-{Slug(vEntry.ProviderModelId)}";
+                                        <li>
+                                            <label class="provider-model" for="@vId">
+                                                <Checkbox Checked="@vEntry.Added" CheckedChanged="@(aOn => TickAsync(vEntry, aOn))" Id="@vId" AriaLabel="@vEntry.Name" data-testid="@vId" />
+                                                <span class="provider-model-name">@vEntry.Name</span>
+                                                <span class="muted-sm">@vEntry.ProviderModelId@(vEntry.ListedPriceUsd is { } vPrice ? $" · about {vPrice:0.###} USD each" : string.Empty)</span>
+                                            </label>
+                                        </li>
+                                    }
+                                }
+                            </ul>
+                        }
+
+                        <div class="provider-add" data-testid="add-model">
+                            <h3 class="provider-add-title">Add model</h3>
+                            <p class="muted-sm" style="margin:0">For a model that is not listed above. The provider is @Title.</p>
+                            <Field>
+                                <FieldLabel>Name</FieldLabel>
+                                <FieldContent>
+                                    <Input @bind-Value="objNewName" Placeholder="The name you want to see in the studios" data-testid="field-new-name" />
+                                </FieldContent>
+                            </Field>
+                            @if (!objProvider.ListsItsModels && !IsCustom)
+                            {
+                                <Field>
+                                    <FieldLabel>What it makes</FieldLabel>
+                                    <FieldContent>
+                                        <NativeSelect TValue="string" @bind-Value="objNewTask" Class="w-full" aria-label="What it makes" data-testid="field-new-task">
+                                            @foreach (var vTask in TaskChoices)
+                                            {
+                                                <option value="@vTask.Value">@vTask.Label</option>
+                                            }
+                                        </NativeSelect>
+                                    </FieldContent>
+                                </Field>
+                            }
+                            <Field>
+                                <FieldLabel>@(IsCustom ? "The provider's id for the text model" : $"{Title}'s id for the model")</FieldLabel>
+                                <FieldContent>
+                                    <Input @bind-Value="objNewModelId" Placeholder="@(objProvider.ListsItsModels ? "e.g. venice-sd35" : "the id the provider gives the model")" data-testid="field-new-model-id" />
+                                </FieldContent>
+                            </Field>
+                            <details class="provider-advanced" data-testid="advanced">
+                                <summary>Advanced</summary>
+                                <p class="muted-sm">The app fills the model's settings from the provider. Change them only if you know the provider needs other values. Leave empty to let the app fill them.</p>
+                                <Textarea @bind-Value="objNewParams" Rows="5" Placeholder='[{"key":"resolution","type":"enum","values":["480p","720p"]}]' data-testid="field-new-params" />
+                            </details>
+                            <div>
+                                <Button Variant="ButtonVariant.Outline" OnClick="AddModelAsync" Disabled="@objAdding" data-testid="btn-add-model">@(objAdding ? "Adding…" : "Add model")</Button>
+                            </div>
+                            @if (objAddProblem is not null)
+                            {
+                                <Alert Variant="AlertVariant.Danger" data-testid="add-model-problem"><AlertDescription>@objAddProblem</AlertDescription></Alert>
+                            }
+                        </div>
+                    </CardContent>
+                </Card>
+            }
+        }
+    }
+</div>
+
+<style>
+    .provider-page { max-width: 880px; }
+    .provider-back { font-size: 15px; color: var(--muted-foreground, #6b7280); text-decoration: none; }
+    .provider-back:hover { text-decoration: underline; }
+    .provider-list { display: flex; flex-direction: column; gap: 10px; }
+    .provider-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 14px 16px; border-radius: 12px;
+        border: 1px solid var(--border, #e5e7eb); background: var(--card, #fff); color: inherit; cursor: pointer; font: inherit; width: 100%; }
+    .provider-choice:hover { border-color: var(--primary, #7c3aed); }
+    .provider-choice-name { font-size: 17px; font-weight: 600; }
+    .provider-form { gap: 12px; }
+    .provider-confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
+    .provider-models { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
+    .provider-models-group { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground, #6b7280); padding: 10px 0 4px; }
+    .provider-model { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 6px 0; cursor: pointer; }
+    .provider-model .muted-sm { grid-column: 2; overflow-wrap: anywhere; }
+    .provider-model-name { font-weight: 500; overflow-wrap: anywhere; }
+    .provider-add { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border, #e5e7eb); padding-top: 14px; margin-top: 6px; }
+    .provider-add-title { font-size: 16px; font-weight: 600; margin: 0; }
+    .provider-advanced summary { cursor: pointer; font-weight: 500; }
+</style>
+
+@code {
+    /// <summary>The provider's key from the address: new (the list), custom (a new Custom provider) or a provider's key.</summary>
+    [Parameter]
+    public string ProviderKey { get; set; } = string.Empty;
+
+    private static readonly (string Value, string Label)[] TaskChoices =
+    {
+        (nameof(GenerationTaskType.TextToImage), "Pictures from a description"),
+        (nameof(GenerationTaskType.ImageToImage), "Changes a picture"),
+        (nameof(GenerationTaskType.TextToVideo), "Clips from a description"),
+        (nameof(GenerationTaskType.ImageToVideo), "Clips from a picture"),
+        (nameof(GenerationTaskType.LipSync), "Talking presenter clips"),
+        (nameof(GenerationTaskType.TextToSpeech), "Speech from text")
+    };
+
+    private List<ProviderSummary> objProviders = new();
+    private ProviderSummary? objProvider;
+    private ProviderModelsResponse? objModels;
+    private ProviderConnectResponse? objResult;
+    private bool objLoading = true;
+    private bool objNotFound;
+    private bool objConnecting;
+    private bool objConfirmDisconnect;
+    private bool objAdding;
+    private string? objAddProblem;
+    private string objApiKey = string.Empty;
+    private string objEndpointId = string.Empty;
+    private string objAddress = string.Empty;
+    private string objName = string.Empty;
+    private string objFilter = string.Empty;
+    private string objNewName = string.Empty;
+    private string objNewModelId = string.Empty;
+    private string objNewTask = nameof(GenerationTaskType.TextToImage);
+    private string objNewParams = string.Empty;
+
+    private bool IsList => string.Equals(ProviderKey, "new", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsCustom => string.Equals(ProviderKey, "custom", StringComparison.OrdinalIgnoreCase) || ProviderKey.StartsWith("custom-", StringComparison.OrdinalIgnoreCase);
+
+    private string Needs => objProvider?.Needs ?? (IsCustom ? "address-and-key" : "key");
+
+    private string Title => IsList ? "Add provider" : objProvider?.Name ?? (IsCustom ? "Custom provider" : ProviderKey);
+
+    private string ConnectHint => Needs switch
+    {
+        "address" => "Enter the address ComfyUI answers on, then press Connect. The app checks it answers before using it.",
+        "endpoint-and-key" => "Enter your RunPod endpoint id and key, then press Connect. The app tests them and switches RunPod on when the test passes.",
+        "address-and-key" => "Give the address and the key, then press Connect. The app tests them and switches the provider on when the test passes.",
+        _ => $"Paste your {Title} key, then press Connect. The app tests it and switches {Title} on when the test passes."
+    };
+
+    private IEnumerable<ProviderModelEntry> ShownModels => objModels is null
+        ? Enumerable.Empty<ProviderModelEntry>()
+        : string.IsNullOrWhiteSpace(objFilter)
+            ? objModels.Available
+            : objModels.Available.Where(aModel => aModel.Name.Contains(objFilter, StringComparison.OrdinalIgnoreCase)
+                || aModel.ProviderModelId.Contains(objFilter, StringComparison.OrdinalIgnoreCase)
+                || aModel.Makes.Contains(objFilter, StringComparison.OrdinalIgnoreCase));
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        objResult = null;
+        objConfirmDisconnect = false;
+        objAddProblem = null;
+        if (!await AuthSession.EnsureLoadedAsync())
+        {
+            objLoading = false;
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>Reads the provider list, or one provider with its models.</summary>
+    private async Task LoadAsync()
+    {
+        objLoading = true;
+        objNotFound = false;
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        try
+        {
+            if (IsList)
+            {
+                objProviders = await vClient.GetFromJsonAsync<List<ProviderSummary>>(ApiRoutes.ProviderSetup) ?? new();
+                return;
+            }
+
+            if (string.Equals(ProviderKey, "custom", StringComparison.OrdinalIgnoreCase))
+            {
+                objProvider = null;
+                objModels = null;
+                return;
+            }
+
+            var vResponse = await vClient.GetAsync($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(ProviderKey)}");
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                objNotFound = true;
+                return;
+            }
+
+            objModels = await vResponse.Content.ReadFromJsonAsync<ProviderModelsResponse>();
+            objProvider = objModels?.Provider;
+            objEndpointId = objProvider?.EndpointId ?? string.Empty;
+            if (string.IsNullOrEmpty(objAddress))
+            {
+                objAddress = objProvider?.Address ?? string.Empty;
+            }
+        }
+        catch (Exception)
+        {
+            objResult = new ProviderConnectResponse { Message = "The provider could not be read just now. Open this page again." };
+        }
+        finally
+        {
+            objLoading = false;
+        }
+    }
+
+    /// <summary>Connect (BRD-206): save, test, switch on when the test passes.</summary>
+    private async Task ConnectAsync()
+    {
+        objConnecting = true;
+        objResult = null;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vKey = objProvider?.Key ?? "custom";
+            var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(vKey)}/connect", new ProviderConnectRequest
+            {
+                ApiKey = string.IsNullOrWhiteSpace(objApiKey) ? null : objApiKey,
+                EndpointId = string.IsNullOrWhiteSpace(objEndpointId) ? null : objEndpointId,
+                Address = string.IsNullOrWhiteSpace(objAddress) ? null : objAddress,
+                Name = string.IsNullOrWhiteSpace(objName) ? null : objName
+            });
+            objResult = vResponse.IsSuccessStatusCode
+                ? await vResponse.Content.ReadFromJsonAsync<ProviderConnectResponse>()
+                : new ProviderConnectResponse { Message = "The provider could not be saved just now. Try again." };
+            objApiKey = string.Empty;
+            if (objResult is not null && !string.Equals(objResult.Key, ProviderKey, StringComparison.OrdinalIgnoreCase) && objResult.Key.StartsWith("custom-", StringComparison.Ordinal))
+            {
+                var vKept = objResult;
+                Navigation.NavigateTo($"/admin/registry/provider/{objResult.Key}");
+                objResult = vKept;
+                return;
+            }
+
+            var vShown = objResult;
+            await LoadAsync();
+            objResult = vShown;
+        }
+        finally
+        {
+            objConnecting = false;
+        }
+    }
+
+    /// <summary>Disconnect (BRD-208).</summary>
+    private async Task DisconnectAsync()
+    {
+        objConfirmDisconnect = false;
+        objResult = null;
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.PostAsync($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(objProvider!.Key)}/disconnect", null);
+        if (vResponse.IsSuccessStatusCode)
+        {
+            ToastService.Success($"{Title} is disconnected.", "Disconnected");
+            await LoadAsync();
+        }
+        else
+        {
+            ToastService.Error("It could not be disconnected just now. Try again.", "Not done");
+        }
+    }
+
+    /// <summary>Ticks or unticks one model (BRD-207, BRD-211).</summary>
+    /// <param name="aEntry">The model.</param>
+    /// <param name="aOn">Ticked.</param>
+    private async Task TickAsync(ProviderModelEntry aEntry, bool aOn)
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vBase = $"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(objProvider!.Key)}/models";
+        HttpResponseMessage vResponse;
+        if (aOn)
+        {
+            vResponse = await vClient.PostAsJsonAsync(vBase, new ProviderModelAddRequest { RegistryId = aEntry.RegistryId, ProviderModelId = aEntry.ProviderModelId });
+        }
+        else if (aEntry.RegistryId is { } vId)
+        {
+            vResponse = await vClient.DeleteAsync($"{vBase}/{Uri.EscapeDataString(vId)}");
+        }
+        else
+        {
+            return;
+        }
+
+        if (vResponse.IsSuccessStatusCode)
+        {
+            ToastService.Success(aOn ? $"\"{aEntry.Name}\" is in your list." : $"\"{aEntry.Name}\" is out of your list.", aOn ? "Added" : "Removed");
+        }
+        else
+        {
+            ToastService.Error(await ReadErrorAsync(vResponse) ?? "That did not work just now. Try again.", "Not changed");
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>Add model for one that is not listed (BRD-207).</summary>
+    private async Task AddModelAsync()
+    {
+        objAddProblem = null;
+        if (string.IsNullOrWhiteSpace(objNewModelId))
+        {
+            objAddProblem = "Enter the provider's id for the model.";
+            return;
+        }
+
+        objAdding = true;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(objProvider!.Key)}/models", new ProviderModelAddRequest
+            {
+                ProviderModelId = objNewModelId.Trim(),
+                Name = string.IsNullOrWhiteSpace(objNewName) ? null : objNewName.Trim(),
+                Task = objProvider.ListsItsModels || IsCustom ? null : Enum.Parse<GenerationTaskType>(objNewTask),
+                ParamsJson = string.IsNullOrWhiteSpace(objNewParams) ? null : objNewParams
+            });
+            if (vResponse.IsSuccessStatusCode)
+            {
+                ToastService.Success($"\"{(string.IsNullOrWhiteSpace(objNewName) ? objNewModelId.Trim() : objNewName.Trim())}\" is in your list.", "Added");
+                objNewName = string.Empty;
+                objNewModelId = string.Empty;
+                objNewParams = string.Empty;
+                await LoadAsync();
+            }
+            else
+            {
+                objAddProblem = await ReadErrorAsync(vResponse) ?? "The model could not be added just now. Try again.";
+            }
+        }
+        finally
+        {
+            objAdding = false;
+        }
+    }
+
+    private static async Task<string?> ReadErrorAsync(HttpResponseMessage aResponse)
+    {
+        try
+        {
+            using var vDocument = System.Text.Json.JsonDocument.Parse(await aResponse.Content.ReadAsStringAsync());
+            return vDocument.RootElement.TryGetProperty("error", out var vError) ? vError.GetString() : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string Slug(string aText) => System.Text.RegularExpressions.Regex.Replace(aText.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+}

@@ -24,6 +24,12 @@ public static class ApiRoutes
     /// <summary>Provider API key endpoints (admin-scoped; keys are write-only).</summary>
     public const string Providers = "/api/v1/admin/providers";
 
+    /// <summary>The provider screen (BRD-204 to BRD-208): every provider, Connect, its models, Disconnect.</summary>
+    public const string ProviderSetup = "/api/v1/admin/provider-setup";
+
+    /// <summary>The text model for scripts and captions (BRD-209).</summary>
+    public const string ScriptTextModel = "/api/v1/admin/script-text-model";
+
     /// <summary>Model source endpoints (admin-scoped).</summary>
     public const string Sources = "/api/v1/admin/sources";
 

@@ -134,26 +134,37 @@ The screenshot is from 15 Nov, before the ComfyUI card (owner decision 17B, ADR-
 
 ![Registry and providers](screenshots/TrStudio/owner-admin-registry.png) · [390 wide](screenshots/TrStudio/owner-admin-registry-mobile.png)
 
-Renders (test host, headless, 15 Nov) at 1280 and 390 wide, light and dark, as Owner. Some mockup control names are missing (decision 11). It adds the keys note (`AdminRegistry.razor:111`) and always lists RunPod, HeyGen and ClosedApi (`:591`). Remove key (`:139`, confirm `:131`) came on 17 Nov; not runtime-checked.
+Rebuilt 23 Nov 2026 (owner run of 22 Nov, point 3). Renders on the test host at 1280 and 390 wide, light and dark, as Owner, and on the real Mac app (test library, 23 Nov). Connected providers each with the models the user added, one Add provider button, the text-model card; the keys note stays (REQ-UI-104).
 
-**Call chain:** `AdminRegistry.razor:SaveKeysAsync` → `PUT /api/v1/admin/providers/keys` (`RegistryEndpoints.UpsertProviderKeyAsync`) → `AesGcmKeyStore.StoreAsync`, `DesktopProviderSettings.RefreshAsync` → `ProviderKeyRepository.UpsertAsync` → `ProviderKey`. Remove key: `RemoveKeyAsync` → `DELETE /api/v1/admin/providers/keys/{name}` (`RegistryEndpoints.DeleteProviderKeyAsync`) → `AesGcmKeyStore.DeleteAsync` → `ProviderKeyRepository.DeleteAsync`
+**Call chain:** `AdminRegistry.razor:LoadAsync` → `GET /api/v1/admin/provider-setup` (`ProviderSetupEndpoints.cs:20`) → `ProviderSetupService.ListAsync` → `ProviderKeyRepository.ListAsync`, `RegistryRepository.ListAsync` → `ProviderKey`, `RegistryModel`. Text model: `ChooseTextModelAsync` → `PUT /api/v1/admin/script-text-model` → `ProviderSetupService.ChooseScriptTextModelAsync` → `AppSettingStore.SetAsync` (`TextModel:ForScripts`)
 
 | File and line | Function | Watch | Expected value |
 |---|---|---|---|
-| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:564` | `TryLoadRegistryAsync` | `vKeys.StatusCode` | 200 for Owner or Operator |
-| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:613` | `TryLoadRegistryAsync` | `objKeyNote` | "Keys stay on this computer … (the macOS Keychain)." |
-| `src/TrStudio.InProcess/Routes/DesktopProviderEndpoints.cs:24` | `MapDesktopProviderEndpoints` | `aProtector.Description` | `the macOS Keychain` on Mac; the test host's in-memory key on the test host |
-| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:954` | `SaveKeysAsync` | `vKey.ProviderName` | the row being saved; check `vKey.Value` is non-empty, never print it |
-| `src/TrStudio.InProcess/Routes/RegistryEndpoints.cs:187` | `UpsertProviderKeyAsync` | `aRequest.ProviderName` | the same name; a Keychain refusal answers 503 in plain words (`:193`) |
-| `src/TrStudio.Engine/Infrastructure/Security/AesGcmKeyStore.cs:146` | `DeriveKey` | `objKeyProtector` | not null, so no configuration key is read |
-| `src/TrStudio.Engine/Infrastructure/Data/ProviderKeyRepository.cs:39` | `UpsertAsync` | `aIsEnabled` | the row's switch |
-| `src/TrStudio.Engine/Infrastructure/Security/DesktopProviderSettings.cs:84` | `RefreshAsync` | `objRunPod.ApiKey.Length` | above zero after a RunPod key is saved |
-| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:1027` | `RemoveKeyAsync` | `aKey.ProviderName` | the confirmed row |
-| `src/TrStudio.InProcess/Routes/RegistryEndpoints.cs:242` | `DeleteProviderKeyAsync` | `aProviderName` | the same; `RefreshAsync` (`:244`) drops it at once; answers 204 |
-| `src/TrStudio.Engine/Infrastructure/Data/ProviderKeyRepository.cs:100` | `DeleteAsync` | `aProviderName` | its `ProviderKey` row is gone |
-| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:1040` | `RemoveKeyAsync` | `KnownOrder(aKey.ProviderName)` | a known provider stays listed, empty; any other leaves the list |
+| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:161` | `LoadAsync` | `objProviders` | every known provider; only `Connected` ones are drawn |
+| `src/TrStudio.Engine/Domain/Registry/ModelCatalogService.cs:45` | `ListVisibleAsync` | `aModel.AddedByUser` | true for every model a studio lists (BRD-211) |
+| `src/TrStudioUI/Pages/Admin/AdminRegistry.razor:186` | `ChooseTextModelAsync` | `aModelId` | a chat model of a connected provider |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:481` | `ChooseScriptTextModelAsync` | `vChoice.Options` | holds `aModelId`, else false (400) |
 
-**Calculations on this screen:** `AesGcmKeyStore.Mask` (`AesGcmKeyStore.cs:97`) shows the last four characters only.
+### Admin — Provider (`/admin/registry/provider/{provider}`)
+
+![Provider screen](screenshots/TrStudio/owner-admin-provider.png) · [390 wide](screenshots/TrStudio/owner-admin-provider-mobile.png) · [real Mac app, a made-up key refused](screenshots/TrStudio/mac-venice-refused.png)
+
+New 23 Nov 2026 (BRD-205 to BRD-208). `new` lists the known providers and Custom; a provider's key opens its screen. Renders on the test host (1280 and 390, light and dark) and on the real Mac app.
+
+**Call chain:** `AdminProvider.razor:ConnectAsync` → `POST /api/v1/admin/provider-setup/{key}/connect` → `ProviderSetupService.ConnectAsync` → `AesGcmKeyStore.StoreAsync`, `ProviderKeyRepository.SetEnabledAsync(false)`, `SetBaseUrlAsync` → `TestAsync` (Venice: `VeniceClient.CheckKeyAsync`, `GET /api_keys/rate_limits`; HeyGen, RunPod: `ProviderConnectionTester.TestAsync`; Custom: `GET {address}/models`) → `SetEnabledAsync(true)` only on a pass. Ticking: `TickAsync` → `POST …/models` (`AddModelAsync`) or `DELETE …/models/{id}` (`RemoveModelAsync`) → `RegistryRepository.UpsertAsync` / `DeleteAsync`
+
+| File and line | Function | Watch | Expected value |
+|---|---|---|---|
+| `src/TrStudioUI/Pages/Admin/AdminProvider.razor:402` | `ConnectAsync` | `objResult.Connected` | true only when the provider's test passed |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:149` | `ConnectAsync` | `vAddress` | the app's own address for a known provider; never typed |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:612` | `TestAsync` | `vConnected` | false for a made-up Venice key (401 from `rate_limits`) |
+| `src/TrStudio.Engine/Domain/Venice/VeniceClient.cs:58` | `CheckKeyAsync` | the response | 200 for a real key; a refusal throws `VeniceApiException` |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:265` | `ModelsAsync` | `vResponse.Available` | Venice's own list (five types) plus the app's catalogue rows of this provider |
+| `src/TrStudioUI/Pages/Admin/AdminProvider.razor:460` | `TickAsync` | `aOn` | true adds, false takes out |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:338` | `AddModelAsync` | `vModel.AddedByUser` | true; a Venice text model also gets the Venice key under its own id |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:434` | `RemoveModelAsync` | `IsCatalogueId(vRow.Id)` | true: back to the catalogue (`AddedByUser = 0`), else the row is deleted |
+| `src/TrStudioUI/Pages/Admin/AdminProvider.razor:491` | `AddModelAsync` | `objAddProblem` | null on success; Venice's own reason otherwise |
+| `src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs:236` | `DisconnectAsync` | `vStoreName` | the provider's key row (fal.ai also its older ClosedApi row) is gone |
 
 ### Admin — RunPod & ops (`/admin/ops`)
 
@@ -245,28 +256,25 @@ Only the flows phase 3 changed are here. For the rest (the role-gated shell, the
 
 ### Start-up and the local store
 
-**Call chain:** `MauiProgram.CreateMauiApp` → `EngineHost.Create` → `EngineHost.StartAsync` → `SqliteDatabaseMigrator.MigrateDatabase` → `TrStudio.db`
+**Call chain:** `MauiProgram.CreateMauiApp` → `DesktopLibrary.Choose` (a `--library test-<name>` in a Debug build) → `LibraryRouter.Create` → `EngineHost.Create` → `LibraryRouter.StartAsync` → `EngineHost.StartAsync` → `SqliteDatabaseMigrator.MigrateDatabase` → `TrStudio.db`
 
 | File and line | Function | Watch | Expected value |
 |---|---|---|---|
-| `src/TrStudio/MauiProgram.cs:48` | `CreateMauiApp` | `vDataFolder` | app data folder plus `TrStudio` |
-| `src/TrStudio.InProcess/EngineHost.cs:77` | `Create` | `vDatabasePath` | the data folder plus `TrStudio.db` |
-| `src/TrStudio.InProcess/EngineHost.cs:164` | `Create` | `vRoutes` | every route mapped by `RouteMap.MapAll` |
-| `src/TrStudio.InProcess/EngineHost.cs:182` | `StartAsync` | `AppliedScripts` | new scripts only |
-| `src/TrStudio.InProcess/EngineHost.cs:191` | `StartAsync` | provider settings | loaded from `ProviderKey` |
-| `src/TrStudio.InProcess/EngineHost.cs:200` | `StartAsync` | `vHosted` | includes `LocalMaintenanceService` (kept ComfyUI address, log purge) |
+| `src/TrStudio/MauiProgram.cs:54` | `CreateMauiApp` | `vLibrary.DataFolder` | app data folder plus `TrStudio`; a test library under `TrStudio-test-libraries/<name>` |
+| `src/TrStudio.InProcess/DesktopLibrary.cs:41` | `Choose` | `Refusal` | null, or why no library opens (a name that is not `test-…`) |
+| `src/TrStudio.InProcess/EngineHost.cs:180` | `StartAsync` | `StartupProblem` | the refusal; nothing is created |
+| `src/TrStudio/MauiProgram.cs:61` | `CreateMauiApp` | `vLibraries.Root` | the engine over the data folder itself |
+| `src/TrStudio.InProcess/LibraryRouter.cs:147` | `IsOwner` | `library-owner.json` | written once, for the first Owner who signs in |
+| `src/TrStudio.InProcess/LibraryRouter.cs:176` | `OpenLibraryAsync` | `vFolder` | `users/<AppManager id>` for every other user |
 
 ### In-process route handler
 
-**Call chain:** named `TrStudioApi` client (`MauiProgram.cs:71`) → `MauiAuthTokenHandler.SendAsync` → `InProcessEngineHandler.AnswerAsync` → `RouteTable.Find` → `RouteInvoker.InvokeAsync`
+**Call chain:** named `TrStudioApi` client → `MauiAuthTokenHandler.SendAsync` → `InProcessEngineHandler.AnswerAsync` → `LibraryRouter.HostForAsync` (the signed-in user's own library) → `RouteTable.Find` → `RouteInvoker.InvokeAsync`
 
 | File and line | Function | Watch | Expected value |
 |---|---|---|---|
-| `src/TrStudio/Auth/MauiAuthTokenHandler.cs:36` | `SendAsync` | `aRequest.Headers.Authorization.Scheme` | `Bearer` when signed in |
-| `src/TrStudio.InProcess/InProcessEngineHandler.cs:50` | `AnswerAsync` | `vRoute.Template` | the route asked for; null answers 404 or 405 |
-| `src/TrStudio.InProcess/InProcessEngineHandler.cs:64` | `AnswerAsync` | `vUser` | the signed-in user's claims |
-| `src/TrStudio.InProcess/InProcessEngineHandler.cs:103` | `AnswerAsync` | `vResult` | the route's result; an exception answers 500 `ENGINE_ERROR` (`:123`) |
-| `src/TrStudio.InProcess/Hosting/RouteTable.cs:260` | `Find` | `aPathExists` | true for a known path |
+| `src/TrStudio.InProcess/InProcessEngineHandler.cs:68` | `AnswerAsync` | `vHost.DatabasePath` | the signed-in user's own `TrStudio.db`; the root one when nobody is signed in |
+| `src/TrStudio.InProcess/LibraryRouter.cs:93` | `HostForAsync` | `vUserId` | the claim `NameIdentifier` of the session |
 
 ### Sign-in with the built-in application id and key
 

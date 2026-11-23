@@ -26,6 +26,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
+import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 import { testSettings } from '../../.tfcore/utils/tf-testsettings.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
@@ -175,7 +176,8 @@ let exit = 0;
 try {
   if (!existsSync(APP)) { console.log(`NOT-RUN no app at ${APP}`); process.exit(2); }
   try { execFileSync('curl', ['-sf', '-m', '5', `${URL}/status`]); } catch { console.log(`NOT-RUN Appium does not answer at ${URL}`); process.exit(2); }
-  s = await openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true } });
+  await ensureTestLibrary(APP); // BRD-213: a test library only, never the owner's
+  s = await openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
   await sleep(6000);
   const L0 = firstLevel();
   console.log(`app ${APP}; first-open level on this screen ${L0}; after two Cmd+= ${Math.round((L0 + 0.2) * 10) / 10}`);

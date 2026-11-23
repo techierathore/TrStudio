@@ -6,6 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
+import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 
 const APP = '/Applications/TrStudio.app';
 const BUNDLE = 'com.techierathore.trstudio';
@@ -14,7 +15,9 @@ mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const q = (t) => t.replace(/'/g, "\\'");
 
-const s = await openSession('http://localhost:4723', { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true } });
+await ensureTestLibrary(APP); // BRD-213: a test library only, never the owner's
+
+const s = await openSession('http://localhost:4723', { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
 const nodes = async () => parseSource(await s.source());
 const inShell = async () => (await nodes()).some((x) => x.type === 'Button' && /Toggle Sidebar/i.test(x.label || ''));
 async function click(label) {

@@ -32,6 +32,7 @@ vBuilder.Services.AddTrStudioAuthSession();
 // The default sits under tests/.artifacts, never the system temp folder (owner rule, 21 Nov 2026: no
 // file is created outside the TrStudio folder), and never the owner's own library.
 var vVerifyFolder = TestHostSettings.FindVerifyFolder(vBuilder.Environment.ContentRootPath);
+var vDiskFree = new TestDiskFree();
 var vDataFolder = vBuilder.Configuration["TestHost:DataFolder"];
 if (string.IsNullOrWhiteSpace(vDataFolder))
 {
@@ -60,6 +61,10 @@ var vHost = EngineHost.Create(new EngineHostOptions
         // A one-off paid check starts the host with --TestHost:RealVenice=true on the command line to reach
         // the real Venice instead (owner run of 21 Nov 2026); every verify run keeps the stand-in.
         aServices.AddSingleton(vVeniceDelay);
+        // TEST ONLY (REQ-UI-126): Hardware & Setup's free disk space can be set by a check.
+        aServices.AddSingleton(vDiskFree);
+        aServices.AddSingleton<TrStudio.Models.Services.ICapabilityDetector>(aProvider => new TestDiskFreeDetector(
+            Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<TrStudio.Engine.Infrastructure.Capability.CapabilityDetector>(aProvider), vDiskFree));
         if (!string.Equals(vBuilder.Configuration["TestHost:RealVenice"], "true", StringComparison.OrdinalIgnoreCase))
         {
             aServices
@@ -104,11 +109,12 @@ vApp.UseAntiforgery();
 
 // TEST ONLY: open a signed-in session of a role without AppManager, for the headless checks. The
 // token goes back to the caller, which pastes it into the /dev/session page.
-vApp.MapPost("/test/session", (string? role, EngineHost aHost) =>
+vApp.MapPost("/test/session", (string? role, string? userId, EngineHost aHost) =>
 {
     var vRole = Enum.TryParse<UserRole>(role, true, out var vParsed) ? vParsed : UserRole.Owner;
     var vToken = "test-" + Guid.NewGuid().ToString("N");
-    aHost.Sessions.SignIn(vToken, $"test-{vRole}".ToLowerInvariant(), null, vRole);
+    // userId: sign in as the seeds' user (4242) to see what a seed made; default a per-role test user.
+    aHost.Sessions.SignIn(vToken, string.IsNullOrWhiteSpace(userId) ? $"test-{vRole}".ToLowerInvariant() : userId, null, vRole);
     return Results.Ok(new { token = vToken, dataFolder = aHost.DataFolder });
 });
 
@@ -140,7 +146,7 @@ vApp.MapGet("/test/registry-model", async (string id, EngineHost aHost) =>
 {
     var vRepo = aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>();
     var vModel = await vRepo.GetAsync(id);
-    return Results.Ok(new { exists = vModel is not null, modelId = vModel?.Id, displayName = vModel?.DisplayName });
+    return Results.Ok(new { exists = vModel is not null, modelId = vModel?.Id, displayName = vModel?.DisplayName, model = vModel });
 });
 
 // TEST ONLY: what the stand-in AppManager saw, and a server-side revoke of every token it issued.
@@ -318,6 +324,45 @@ vApp.MapPost("/test/seed/venice-stand-in", async (EngineHost aHost, TestVeniceDe
     return Results.Ok(new { seeded = "venice-stand-in", seconds = aDelay.Delay.TotalSeconds });
 });
 
+// TEST ONLY (REQ-FN-120): disconnects every provider of this test host's library, so a check can see the
+// landing used while nothing is connected. The Registry seed connects them again.
+vApp.MapPost("/test/disconnect-all", async (EngineHost aHost) =>
+{
+    var vService = aHost.Services.GetRequiredService<TrStudio.Engine.Domain.Registry.ProviderSetupService>();
+    var vDone = new List<string>();
+    foreach (var vProvider in await vService.ListAsync())
+    {
+        if (vProvider.Connected || vProvider.Saved)
+        {
+            await vService.DisconnectAsync(vProvider.Key);
+            vDone.Add(vProvider.Key);
+        }
+    }
+
+    return Results.Ok(new { disconnected = vDone });
+});
+
+// TEST ONLY (REQ-UI-126): the free disk space Hardware & Setup is told; no gb gives back the real one.
+vApp.MapPost("/test/disk-free", (double? gb) =>
+{
+    vDiskFree.Gb = gb;
+    return Results.Ok(new { gb });
+});
+
+// TEST ONLY (owner run of 22 Nov 2026, point 3): the app knows each provider's address (BRD-205), so a
+// check cannot type a stand-in's address any more. This points one known provider at a stand-in on this
+// computer (a spec's own small server on 127.0.0.1); nothing else changes. Never in the shipped app.
+vApp.MapPost("/test/provider-address", (string provider, string address, EngineHost aHost) =>
+{
+    if (!Uri.TryCreate(address, UriKind.Absolute, out var vUri) || !vUri.IsLoopback)
+    {
+        return Results.BadRequest(new { error = "Only an address on this computer (127.0.0.1 or localhost) is accepted." });
+    }
+
+    aHost.Services.GetRequiredService<TrStudio.Engine.Domain.Registry.ProviderAddresses>().Use(provider, address);
+    return Results.Ok(new { provider, address });
+});
+
 // TEST ONLY: the Voice studio mockup's sample data (docs/mockups/voice-studio.html) for the stand-in
 // AppManager user 4242: the installed voices its Voice picker draws — Aanya (Hindi, IndicF5, female,
 // warm), Ravi (Hindi, IndicF5, male, narrator) and Emma (English, XTTS v2, female, bright) — added
@@ -475,6 +520,17 @@ vApp.MapPost("/test/seed/prompt-studio", async (EngineHost aHost) =>
     // TEST ONLY (REQ-UI-116, owner run of 21 Nov 2026): a text model with no key is "provider not connected" and
     // cannot be picked, so the sample rows get a test-only key (answered by the test host's stand-in reply).
     var vKeyStore = vServices.GetRequiredService<TrStudio.Models.Services.IKeyStore>();
+    // BRD-211 (23 Nov 2026): the app's own GPT-4o and Llama rows are a catalogue a user ticks; the mockup's
+    // user has added both, so the seed adds them as that user would.
+    foreach (var vCatalogueId in new[] { "gpt-4o-chat", "llama-3-70b-chat" })
+    {
+        if (await vRegistry.GetAsync(vCatalogueId) is { AddedByUser: false } vRow)
+        {
+            vRow.AddedByUser = true;
+            await vRegistry.UpsertAsync(vRow);
+        }
+    }
+
     foreach (var vChatId in new[] { "gpt-4o-chat", "claude-sonnet-chat" })
     {
         if (await vRegistry.GetAsync(vChatId) is not null && string.IsNullOrEmpty(await vKeyStore.RetrieveAsync(vChatId)))

@@ -138,162 +138,66 @@ tr.sel td{background:var(--sel)}
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
-  <span class="crumb">Admin</span><span class="crumb">/</span><span class="crumb here">Registry &amp; Providers</span>
+  <span class="crumb" data-tf-phase="3" data-testid="crumb-group">Models</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Registry &amp; Providers</span>
   <span class="spacer"></span>
-  <input class="input" style="max-width:220px" placeholder="Search registry…" data-testid="field-search-registry">
-  <button class="btn brand" onclick="alert('+ Add model: done in the built app')" data-testid="btn-add-model">+ Add model</button>
+  <a class="btn brand" href="admin-provider.html" data-tf-phase="3" data-testid="btn-add-provider">+ Add provider</a>
   <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
   <span class="badge" data-testid="badge-admin">admin</span>
   <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
 </header>
-<div class="content" data-testid="content">
+<div class="content grid" style="max-width:1100px" data-testid="content">
+  <!-- Changed 23 Nov 2026 (BRD-204, BRD-209, BRD-211; owner run of 22 Nov 2026): only connected providers, each with the models
+       the user added or ticked; one Add provider button; the text model chosen here. No switch, no key column, no Add model sheet:
+       keys, models and settings are on each provider's own screen (admin-provider.html). -->
   <div>
     <h1 class="h">Registry &amp; Providers</h1>
-    <p class="sub">Choose which models and providers creators can use, and turn each one on or off.</p>
+    <p class="sub" style="margin-bottom:0">The providers you have connected, and the models you chose from each. Creators can use only these.</p>
   </div>
 
-  <div class="layout">
-    <!-- Registry table -->
-    <div class="col" style="gap:12px">
-    <div class="row registry-filter" data-tf-phase="3" data-testid="registry-filter">
-      <div class="toggle on" data-testid="switch-only-usable"></div>
-      <label class="label" style="margin:0">Only what I can use now</label>
-      <span class="muted" style="font-size:13px">models whose provider is connected</span>
+  <div class="alert" style="font-size:13px" data-tf-phase="3" data-testid="key-protection-note">Keys stay on this computer, in your own TrStudio library, protected by this Mac for your user.</div>
+
+  <div class="card" data-tf-phase="3" data-testid="card-text-model">
+    <div class="row" style="flex-wrap:wrap;gap:10px">
+      <div class="col" style="gap:2px;flex:1;min-width:220px"><h3 style="margin:0">Text model for scripts and captions</h3><span class="muted" style="font-size:13px">Chosen from the chat models of your connected providers.</span></div>
+      <select class="select" style="max-width:320px" aria-label="Text model for scripts and captions" data-testid="field-text-model"><option data-tf-sample>Venice · Llama 3.3 70B</option><option data-tf-sample>Venice · Qwen 3 235B</option></select>
     </div>
-    <div class="card" style="padding:0;overflow:hidden" data-testid="card-1">
-      <table data-testid="table-1">
-        <thead><tr><th>id</th><th>name</th><th>task</th><th>provider</th><th>tier</th><th>license</th><th>safety</th></tr></thead>
+  </div>
+
+  <div class="card" data-tf-phase="3" data-tf-state="empty" data-testid="empty-no-provider">
+    <h3 style="margin:0 0 4px">No provider connected yet</h3>
+    <p class="muted" style="font-size:13px;margin:0 0 10px">Add a provider and connect it to choose its models.</p>
+    <a class="btn brand" href="admin-provider.html" data-testid="btn-add-provider-empty">+ Add provider</a>
+  </div>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))" data-tf-phase="3" data-testid="provider-cards">
+    <div class="card" data-tf-sample data-testid="card-provider-venice">
+      <div class="row"><h3 style="margin:0">Venice</h3><span class="badge ok" style="margin-left:6px" data-testid="badge-venice-connected">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-open-venice">Open</a></div>
+      <table style="margin-top:8px" data-testid="table-venice-models">
+        <thead><tr><th>model</th><th>makes</th></tr></thead>
         <tbody>
-          <tr class="sel" data-tf-sample>
-            <td class="muted">musetalk-v1</td><td><b>MuseTalk</b><div class="muted" style="font-size:13px">lip-sync</div></td>
-            <td>avatar</td><td>local (Mac)</td><td><span class="badge ok" data-testid="badge-fast">fast</span></td><td>MIT</td><td><span class="badge" data-testid="badge-general">general</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td class="muted">sdxl-1.0</td><td><b>SDXL</b><div class="muted" style="font-size:13px">image base+refiner</div></td>
-            <td>image</td><td>RunPod</td><td><span class="badge brand" data-testid="badge-high">high</span></td><td>OpenRAIL++</td><td><span class="badge warn" data-testid="badge-restricted">restricted</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td class="muted">hunyuan-avatar</td><td><b>Hunyuan-Avatar</b><div class="muted" style="font-size:13px">talking head</div></td>
-            <td>video</td><td>RunPod</td><td><span class="badge brand" data-testid="badge-high-2">high</span></td><td>Tencent Comm.</td><td><span class="badge warn" data-testid="badge-restricted-2">restricted</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td class="muted">heygen-avatar-iv</td><td><b>HeyGen Avatar IV</b><div class="muted" style="font-size:13px">premium avatar</div></td>
-            <td>video</td><td>HeyGen</td><td><span class="badge primary" data-testid="badge-premium">premium</span></td><td>Paid online service</td><td><span class="badge warn" data-testid="badge-gated">gated</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td class="muted">flux-pro-fal</td><td><b>FLUX.1 [pro]</b><div class="muted" style="font-size:13px">image premium</div></td>
-            <td>image</td><td>fal.ai<div data-tf-phase="3" data-tf-state="not-connected"><span class="badge warn" data-testid="badge-not-connected">provider not connected</span><div class="muted" style="font-size:13px">provider not connected (no fal.ai key saved)</div></div></td><td><span class="badge primary" data-testid="badge-premium-2">premium</span></td><td>Paid online service</td><td><span class="badge" data-testid="badge-general-2">general</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td class="muted">xtts-v2</td><td><b>XTTS v2</b><div class="muted" style="font-size:13px">voice clone</div></td>
-            <td>voice</td><td>local (Mac)</td><td><span class="badge ok" data-testid="badge-fast-2">fast</span></td><td>Coqui CPML</td><td><span class="badge warn" data-testid="badge-consent">consent</span></td>
-          </tr>
-          <tr data-tf-sample data-tf-phase="2">
-            <td class="muted">venice-z-image-turbo</td><td><b>Z-Image Turbo</b><div class="muted" style="font-size:13px">z-image-turbo · text to image</div></td>
-            <td>image</td><td><span class="badge brand" data-testid="badge-venice">Venice</span></td><td><span class="badge primary" data-testid="badge-premium-venice">premium</span></td><td>Venice terms</td><td><span class="badge" data-testid="badge-general-venice">general</span></td>
-          </tr>
-          <tr data-tf-sample data-tf-phase="2">
-            <td class="muted">venice-kling-v4-r2v</td><td><b>Kling 4.0 reference</b><div class="muted" style="font-size:13px">kling-v4-reference-to-video · fixed character</div></td>
-            <td>video</td><td><span class="badge brand" data-testid="badge-venice-2">Venice</span></td><td><span class="badge primary" data-testid="badge-premium-venice-2">premium</span></td><td>Venice terms</td><td><span class="badge" data-testid="badge-general-venice-2">general</span></td>
-          </tr>
+          <tr><td><b>Z-Image Turbo</b></td><td>pictures</td></tr>
+          <tr><td><b>Kling 4.0 reference</b></td><td>clips</td></tr>
+          <tr><td><b>Llama 3.3 70B</b></td><td>text</td></tr>
         </tbody>
       </table>
     </div>
+    <div class="card" data-tf-sample data-testid="card-provider-heygen">
+      <div class="row"><h3 style="margin:0">HeyGen</h3><span class="badge ok" style="margin-left:6px" data-testid="badge-heygen-connected">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-open-heygen">Open</a></div>
+      <table style="margin-top:8px" data-testid="table-heygen-models">
+        <thead><tr><th>model</th><th>makes</th></tr></thead>
+        <tbody>
+          <tr><td><b>HeyGen Avatar IV</b></td><td>talking avatars</td></tr>
+        </tbody>
+      </table>
     </div>
-
-    <!-- Edit panel + provider keys -->
-    <div class="grid">
-      <div class="card" data-testid="card-edit-model" data-tf-state="edit-open">
-        <div class="row"><h3 style="margin:0">Edit model</h3><span class="spacer"></span><span class="badge brand" data-testid="badge-musetalk-v1">musetalk-v1</span></div>
-        <div class="col" style="margin-top:10px">
-          <div><label class="label">Display name</label><input class="input" value="MuseTalk" data-testid="field-display-name"></div>
-          <div class="row">
-            <div style="flex:1"><label class="label">Task</label>
-              <select class="select" data-testid="field-task"><option>avatar</option><option>image</option><option>video</option><option>voice</option></select></div>
-            <div style="flex:1"><label class="label">Tier</label>
-              <select class="select" data-testid="field-tier"><option>fast</option><option>high</option><option>premium</option></select></div>
-          </div>
-          <div class="row" data-tf-phase="2" data-testid="venice-model-fields">
-            <div style="flex:1"><label class="label">Provider</label>
-              <select class="select" data-testid="field-provider"><option>local (Mac)</option><option>ComfyUI</option><option>RunPod</option><option>HeyGen</option><option>fal.ai</option><option>Venice</option></select></div>
-            <div style="flex:1"><label class="label">Provider model id</label><div class="row" style="gap:6px"><input class="input" placeholder="e.g. z-image-turbo" data-testid="field-provider-model-id"><button class="btn outline" style="padding:4px 10px;white-space:nowrap" onclick="alert('Fill from Venice: reads Venice\'s model list and fills task, abilities, durations and sizes; check them, then Save')" data-testid="btn-fill-from-venice">Fill from Venice</button></div></div>
-          </div>
-          <div class="row" data-tf-phase="2" data-testid="model-abilities">
-            <label class="row" style="gap:6px;font-size:15px"><input type="checkbox" data-testid="field-takes-reference-picture"> Takes a reference picture</label>
-            <label class="row" style="gap:6px;font-size:15px"><input type="checkbox" data-testid="field-keeps-fixed-character"> Keeps a fixed character</label>
-          </div>
-        </div>
-
-        <div style="margin-top:14px">
-          <div class="row"><label class="label" style="margin:0">Params schema</label><span class="spacer"></span><button class="btn ghost" style="padding:4px 8px" onclick="alert('+ row: done in the built app')" data-testid="btn-row">+ row</button></div>
-          <div class="pgrid" style="margin-top:8px">
-            <div class="hd">key</div><div class="hd">type</div><div class="hd">req</div><div class="hd">default</div><div></div>
-            <input class="input" value="audio" style="padding:5px 8px" data-testid="field-params-schema">
-            <select class="select" style="padding:5px 8px" data-testid="field-6"><option>file</option><option>string</option><option>int</option><option>bool</option></select>
-            <div class="toggle on" data-testid="switch"></div>
-            <input class="input" placeholder="—" style="padding:5px 8px" data-testid="field-7">
-            <span class="del">✕</span>
-
-            <input class="input" value="bbox_shift" style="padding:5px 8px" data-testid="field-8">
-            <select class="select" style="padding:5px 8px" data-testid="field-9"><option>int</option><option>float</option><option>string</option></select>
-            <div class="toggle" data-testid="switch-2"></div>
-            <input class="input" value="0" style="padding:5px 8px" data-testid="field-10">
-            <span class="del">✕</span>
-
-            <input class="input" value="fps" style="padding:5px 8px" data-testid="field-11">
-            <select class="select" style="padding:5px 8px" data-testid="field-12"><option>int</option><option>float</option></select>
-            <div class="toggle" data-testid="switch-3"></div>
-            <input class="input" value="25" style="padding:5px 8px" data-testid="field-13">
-            <span class="del">✕</span>
-
-            <input class="input" value="hd_mode" style="padding:5px 8px;border-color:var(--danger);outline:1px solid var(--danger)" data-testid="field-14">
-            <select class="select" style="padding:5px 8px" data-testid="field-15"><option>bool</option></select>
-            <div class="toggle" data-testid="switch-4"></div>
-            <input class="input" placeholder="—" style="padding:5px 8px;border-color:var(--danger)" data-testid="field-16">
-            <span class="del">✕</span>
-          </div>
-          <div class="err" data-testid="field-error" data-tf-state="error">⚠ "hd_mode" — bool params need a default value.</div>
-        </div>
-        <div class="row" style="margin-top:14px"><button class="btn brand" onclick="alert('Save: done in the built app')" data-testid="btn-save">Save</button><button class="btn outline" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel">Cancel</button></div>
-      </div>
-
-      <div class="card" data-testid="card-provider-keys">
-        <h3>Provider keys</h3>
-        <p class="muted" style="font-size:13px;margin:0 0 10px">Encrypted at rest · never logged.</p>
-        <div class="alert" style="margin:0 0 10px;font-size:13px" data-tf-phase="3" data-testid="key-protection-note">Keys stay on this computer, in your TrStudio library, protected by this computer's own protection for your user (Keychain on Mac, Windows data protection).</div>
-        <div class="col">
-          <div>
-            <div class="row"><label class="label" style="margin:0">HeyGen</label><span class="spacer"></span><span class="muted" style="font-size:13px">enabled</span><div class="toggle on" data-testid="switch-5"></div></div>
-            <input class="input" type="password" value="hg_live_8f2c9a1b4d" style="margin-top:6px" data-testid="field-heygen">
-          </div>
-          <div>
-            <div class="row"><label class="label" style="margin:0">fal.ai</label><span class="spacer"></span><span class="muted" style="font-size:13px">off</span><div class="toggle" style="opacity:.5;cursor:not-allowed" aria-disabled="true" data-testid="switch-6"></div></div>
-            <div class="muted" style="font-size:13px" data-tf-phase="3" data-tf-state="no-key" data-testid="hint-fal-ai-off">Off until you save a key and its connection test passes.</div>
-            <input class="input" type="password" placeholder="Enter the key" style="margin-top:6px" data-testid="field-fal-ai">
-          </div>
-          <div data-tf-phase="3" data-testid="provider-runpod">
-            <div class="row"><label class="label" style="margin:0">RunPod</label><span class="badge ok" style="margin-left:6px" data-testid="badge-runpod-configured">Configured</span><span class="spacer"></span><span class="muted" style="font-size:13px">enabled</span><div class="toggle on" data-testid="switch-runpod"></div></div>
-            <label class="label" style="margin-top:6px">Endpoint id</label>
-            <input class="input" value="abc123xyz" data-testid="field-runpod-endpoint">
-            <label class="label" style="margin-top:6px">API key</label>
-            <input class="input" type="password" value="••••••••••••7c21" data-testid="field-runpod-key">
-          </div>
-          <div data-tf-phase="3" data-testid="provider-text-model">
-            <div class="row"><label class="label" style="margin:0">Text model (scripts and captions)</label><span class="spacer"></span><span class="muted" style="font-size:13px">from the enabled text-chat row</span></div>
-            <select class="select" style="margin-top:6px" data-testid="field-text-model"><option>GPT-4o (prompt crafting)</option></select>
-          </div>
-          <div data-tf-phase="2" data-testid="provider-venice">
-            <div class="row"><label class="label" style="margin:0">Venice</label><span class="badge brand" style="margin-left:6px" data-testid="badge-cloud-venice">Cloud</span><span class="spacer"></span><span class="muted" style="font-size:13px">enabled</span><div class="toggle on" data-testid="switch-venice"></div></div>
-            <label class="label" style="margin-top:6px">Address</label>
-            <input class="input" value="https://api.venice.ai/api/v1" data-testid="field-venice-address">
-            <label class="label" style="margin-top:6px">API key</label>
-            <input class="input" type="password" value="••••••••••••3f9a" data-testid="field-venice-key">
-            <div class="row" style="margin-top:8px"><button class="btn outline" style="padding:4px 10px" onclick="alert('Test connection: asks Venice for its model list with this key and shows Connected or Venice\'s own error text')" data-testid="btn-test-connection">Test connection</button><span class="badge ok" data-testid="badge-connected" data-tf-state="connected">Connected</span></div>
-            <div class="err" style="margin-top:6px" data-testid="venice-error" data-tf-state="error">Venice said: Authentication failed (AUTHENTICATION_FAILED)</div>
-          </div>
-          <div class="alert" style="margin-top:4px;font-size:13px" data-testid="alert-info">Keys are write-only — saved values are masked and cannot be read back.</div>
-        </div>
-      </div>
+    <div class="card" data-tf-sample data-testid="card-provider-runpod">
+      <div class="row"><h3 style="margin:0">RunPod</h3><span class="badge ok" style="margin-left:6px" data-testid="badge-runpod-connected">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-open-runpod">Open</a></div>
+      <table style="margin-top:8px" data-testid="table-runpod-models">
+        <thead><tr><th>model</th><th>makes</th></tr></thead>
+        <tbody>
+          <tr><td><b>SDXL</b></td><td>pictures</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>

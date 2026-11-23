@@ -46,6 +46,22 @@ public class VeniceClient
         return VeniceModelInfo.ParseList(vBody);
     }
 
+    /// <summary>
+    /// Checks a key (<c>GET /api_keys/rate_limits</c>, free). Venice's model list is public and answers any
+    /// key, so it proves nothing about one; this address answers 401 to a key Venice does not know (owner run of
+    /// 22 Nov 2026: a made-up key showed "Connected"). A refusal throws <see cref="VeniceApiException"/>.
+    /// </summary>
+    /// <param name="aBaseUrl">The API base address.</param>
+    /// <param name="aApiKey">The key to check.</param>
+    /// <param name="aCancellationToken">Token to cancel the call.</param>
+    /// <returns>A task.</returns>
+    public async Task CheckKeyAsync(string aBaseUrl, string aApiKey, CancellationToken aCancellationToken)
+    {
+        using var vRequest = new HttpRequestMessage(HttpMethod.Get, BuildUri(aBaseUrl, "api_keys/rate_limits"));
+        vRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", aApiKey);
+        using var vResponse = await SendAsync(vRequest, aCancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Text to image: <c>POST /image/generate</c>; returns the first picture's bytes.</summary>
     /// <param name="aConnection">Address and key from the database.</param>
     /// <param name="aBody">The JSON body (see <see cref="VeniceRequestBuilder"/>).</param>

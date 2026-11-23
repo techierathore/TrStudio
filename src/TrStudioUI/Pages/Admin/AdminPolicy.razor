@@ -163,8 +163,10 @@
                     impersonation, provenance and audit — stays fully enforced and cannot be disabled.
                 </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogFooter Class="gap-2">
+                @* Owner run of 22 Nov 2026, point 5: TrBlazeUI's own AlertDialogCancel drew bare text that did
+                   not respond (TR-017); a real outline button closes the dialog and leaves the switch off. *@
+                <Button Variant="ButtonVariant.Outline" OnClick="CancelEnable" data-testid="nsfw-confirm-cancel">Cancel</Button>
                 <AlertDialogAction AsChild>
                     <Button OnClick="ConfirmEnableAsync" data-testid="nsfw-confirm-action">Enable NSFW mode</Button>
                 </AlertDialogAction>
@@ -356,6 +358,9 @@
             await PersistAsync();
         }
     }
+
+    /// <summary>Cancel in the NSFW confirmation: closes it and leaves the mode as it was.</summary>
+    private void CancelEnable() => OnConfirmOpenChanged(false);
 
     /// <summary>
     /// Tracks the confirmation gate's open state. Any close that is NOT an explicit confirm (Cancel,

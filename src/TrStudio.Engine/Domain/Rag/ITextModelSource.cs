@@ -28,17 +28,26 @@ public sealed class RegistryTextModelSource : ITextModelSource
     /// <summary>Creates the source.</summary>
     /// <param name="aRegistry">The registry.</param>
     /// <param name="aKeyStore">The key store (keys by registry row id).</param>
-    public RegistryTextModelSource(IRegistryRepository aRegistry, IKeyStore aKeyStore)
+    public RegistryTextModelSource(IRegistryRepository aRegistry, IKeyStore aKeyStore, TrStudio.Engine.Infrastructure.Data.IAppSettingStore? aSettings = null)
     {
         objRegistry = aRegistry;
         objKeyStore = aKeyStore;
+        objSettings = aSettings;
     }
+
+    private readonly TrStudio.Engine.Infrastructure.Data.IAppSettingStore? objSettings;
 
     /// <inheritdoc />
     public async Task<(ILlmProvider Provider, string ModelId)?> GetAsync(CancellationToken aCancellationToken = default)
     {
         var vRows = await objRegistry.ListAsync(true, aCancellationToken).ConfigureAwait(false);
-        foreach (var vRow in vRows.Where(aRow => aRow.Task == GenerationTaskType.TextChat))
+        // BRD-209: the model chosen on Registry & Providers first, then the user's other text models.
+        var vChosen = objSettings is null ? null
+            : await objSettings.GetAsync(TrStudio.Engine.Infrastructure.Data.AppSettingStore.ScriptTextModelKey, aCancellationToken).ConfigureAwait(false);
+        var vOrdered = vRows
+            .Where(aRow => aRow.Task == GenerationTaskType.TextChat && aRow.AddedByUser)
+            .OrderBy(aRow => string.Equals(aRow.Id, vChosen, StringComparison.Ordinal) ? 0 : 1);
+        foreach (var vRow in vOrdered)
         {
             if (string.IsNullOrWhiteSpace(vRow.Endpoint) || string.IsNullOrWhiteSpace(vRow.ChatModel))
             {

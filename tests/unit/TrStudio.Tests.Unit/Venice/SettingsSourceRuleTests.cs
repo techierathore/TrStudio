@@ -64,8 +64,13 @@ public class SettingsSourceRuleTests
             .ToList();
         Assert.True(vSettingsHits.Count == 0, "Venice in appsettings: " + string.Join("; ", vSettingsHits));
 
+        // ADR-032 (owner run of 22 Nov 2026, BRD-205): the app knows each provider's PUBLIC address, so the
+        // user never types it. It may appear in exactly one place, the known-providers list; a key never does.
+        var vKnownList = Path.Combine("src", "TrStudio.Engine", "Domain", "Registry", "ProviderSetupService.cs");
         var vCodeHits = Scan(vSrc, new[] { ".cs", ".razor", ".sql", ".json" }, new[] { "api." + "venice", "venice" + ".ai" });
-        Assert.True(vCodeHits.Count == 0, "Venice address in code: " + string.Join("; ", vCodeHits));
+        Assert.True(vCodeHits.All(aHit => aHit.StartsWith(vKnownList + ":", StringComparison.Ordinal)),
+            "Venice address in code outside the known-providers list: " + string.Join("; ", vCodeHits));
+        Assert.Single(vCodeHits);
     }
 
     private static List<string> Scan(string aRoot, string[] aExtensions, string[] aNeedles)
