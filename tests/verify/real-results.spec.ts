@@ -108,6 +108,29 @@ test('REQ-UI-050 REQ-UI-120 REQ-UI-121 Gallery draws real pictures and a clip po
   expect((await player.getAttribute('src'))!.length).toBeGreaterThan(20000);
 });
 
+// Owner run of 23 Nov 2026, part 6 on the real Mac app: the first press on a clip's play button only
+// loaded the clip; nothing played until the player's own Play was pressed again. One press must start it.
+// Playwright's Chromium cannot decode H.264, so the test records the play() call the press makes.
+test('REQ-UI-122 one press on a clip\'s play button loads the clip and starts it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __clipPlays: number };
+    w.__clipPlays = 0;
+    const original = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (this.getAttribute('src')?.startsWith('data:video/')) w.__clipPlays++;
+      return original.call(this).catch(() => undefined) as Promise<void>;
+    };
+  });
+  await page.goto('/gallery');
+  await videoWithPoster(page);
+  await page.locator('.asset-thumb:has(video)').first().click();
+  const sheet = page.getByTestId('asset-detail-media');
+  await expect(sheet).toBeVisible();
+  await sheet.getByTestId('btn-play-clip').click();
+  await expect(sheet.locator('video')).toHaveAttribute('src', /^data:video\/mp4;base64,/, { timeout: 30000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __clipPlays: number }).__clipPlays), { timeout: 10000 }).toBeGreaterThan(0);
+});
+
 test('REQ-UI-051 REQ-UI-120 Projects draws real thumbnails, a poster, and the Venice run shows its details', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.getByTestId('table-1')).toBeVisible({ timeout: 30000 });

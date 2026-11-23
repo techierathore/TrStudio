@@ -25,6 +25,16 @@ public partial class MainPage : ContentPage
 #if MACCATALYST
 		BlazorZoom.FirstLevel = ScreenBaseline();
 #endif
+#if MACCATALYST
+		// REQ-UI-122 (owner run of 23 Nov 2026, part 6): one press on a clip's play button loads the clip and
+		// starts it. The play() comes after the clip is fetched, outside the click itself, and WKWebView's
+		// default refuses that; clips play only when the person presses a play button, so allow it.
+		blazorWebView.BlazorWebViewInitializing += (aSender, aArgs) =>
+		{
+			aArgs.Configuration.AllowsInlineMediaPlayback = true;
+			aArgs.Configuration.MediaTypesRequiringUserActionForPlayback = WebKit.WKAudiovisualMediaTypes.None;
+		};
+#endif
 		blazorWebView.BlazorWebViewInitialized += (aSender, aArgs) => BlazorZoom.Attach(aArgs.WebView);
 	}
 

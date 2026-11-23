@@ -128,6 +128,23 @@ test('REQ-UI-132 REQ-FN-123 a connected provider opens the same screen; ticking 
   await expect(page.getByTestId('model-heygen-premium')).toBeVisible();
 });
 
+// Owner run of 23 Nov 2026, part 4: "Find a model…" ignored typing on the real Mac app (a component bound with
+// @bind-Value:event, so the page never heard the keystrokes). Typed key by key, as a person does.
+test('REQ-UI-132 typing in Find a model narrows the list to the models that match', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openSession(page, request);
+  await page.goto('/admin/registry/provider/heygen');
+  await expect(page.getByTestId('tick-heygen-premium')).toBeVisible({ timeout: 30000 });
+  await settle(page);
+  const filter = page.getByTestId('field-model-filter');
+  await filter.click();
+  await filter.pressSequentially('zzz-no-such-model', { delay: 30 });
+  await expect(page.getByTestId('tick-heygen-premium')).toHaveCount(0, { timeout: 10000 });
+  await filter.fill('');
+  await filter.pressSequentially('premium', { delay: 30 });
+  await expect(page.getByTestId('tick-heygen-premium')).toBeVisible({ timeout: 10000 });
+});
+
 test('REQ-UI-133 the text model for scripts and captions is chosen in one place', async ({ page, request }) => {
   await openSession(page, request);
   await page.goto('/admin/registry');

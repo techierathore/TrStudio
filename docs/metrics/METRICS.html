@@ -111,7 +111,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
     <ol>
         <li><a href="#first-pass-rate">1. First-pass rate</a></li>
         <li><a href="#gate-catch-distribution">2. Gate catch distribution</a></li>
-        <li class="h3"><a href="#live-app-204-failures">Live · app — 204 failures</a></li>
+        <li class="h3"><a href="#live-app-207-failures">Live · app — 207 failures</a></li>
         <li><a href="#escape-rate">3. Escape rate</a></li>
         <li><a href="#throughput-and-rework-safe-to-pool">4. Throughput and rework — safe to pool</a></li>
         <li><a href="#misses-what-was-missed-who-missed-it-what-the-fix-cost">5. Misses — what was missed, who missed it, what the fix cost</a></li>
@@ -134,7 +134,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
       <ol>
         <li><a href="#first-pass-rate">1. First-pass rate</a></li>
         <li><a href="#gate-catch-distribution">2. Gate catch distribution</a></li>
-        <li class="h3"><a href="#live-app-204-failures">Live · app — 204 failures</a></li>
+        <li class="h3"><a href="#live-app-207-failures">Live · app — 207 failures</a></li>
         <li><a href="#escape-rate">3. Escape rate</a></li>
         <li><a href="#throughput-and-rework-safe-to-pool">4. Throughput and rework — safe to pool</a></li>
         <li><a href="#misses-what-was-missed-who-missed-it-what-the-fix-cost">5. Misses — what was missed, who missed it, what the fix cost</a></li>
@@ -148,16 +148,16 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li><a href="#what-is-missing">7. What is missing</a></li>
       </ol>
     </div>
-<p><strong>Snapshot as of 2026-11-23</strong> (covers the run started 2026-11-22T19:29:58Z) · project_type <code>app</code> · schema v1</p>
-<p>This snapshot includes tonight's run: a <code>triage-and-fix</code> fix run that started at 2026-11-22T19:29:58Z (the owner run of 22 Nov 2026), the <code>verify-phase</code> run that followed it at 2026-11-22T21:58:20Z (phases 3, 2 and 1), a short closing <code>triage-and-fix</code> run, and the <code>handoff-phase</code> run that started at 2026-11-22T23:22:01Z. The hand-off record was written at 2026-11-22T23:24:33Z while this report was being made, so it is counted below. Their records are folded into every figure on this page; the page does not split tonight out on its own, because the framework's script does not print a per-night figure.</p>
+<p><strong>Snapshot as of 2026-11-23, 04:37 UTC</strong> (covers the run started 2026-11-23T03:48:57Z) · project_type <code>app</code> · schema v1</p>
+<p>This snapshot adds the owner run of 23 Nov 2026 (morning): a <code>triage-and-fix</code> run that started at 2026-11-23T03:48:57Z and went through owner's test parts 3 to 7 on the real Mac app with a real Venice key, the scoped <code>verify-phase</code> it chained at 2026-11-23T04:32:00Z, and the three defects it found and fixed: REQ-UI-132 (the model filter ignored typing), REQ-UI-122 (the first press on a clip's play button did not play) and REQ-FN-116 (Disconnect left the Venice key on the text model's row). All three were found by the owner's test (gate <code>escaped</code>); their fixes passed every check, but each stays open (Needs re-verify) until the owner sees it fixed, because a passing check cannot clear a defect a person found. Their records are folded into every figure on this page.</p>
 <table>
 <thead><tr><th>Stream</th><th>Records</th></tr></thead>
 <tbody>
-<tr><td><code>runs.jsonl</code></td><td>82</td></tr>
-<tr><td><code>gates.jsonl</code></td><td>1475 (0 backfilled, 0 malformed) — 216 REQs scored</td></tr>
-<tr><td><code>sessions.jsonl</code></td><td>12 (1 duplicate session_id collapsed — normal cumulative snapshot)</td></tr>
-<tr><td><code>commits.jsonl</code></td><td>18 (commit hook installed on this clone)</td></tr>
-<tr><td><code>misses.jsonl</code></td><td>181 miss + 267 miss-fix (6 miss-amend folded in)</td></tr>
+<tr><td><code>runs.jsonl</code></td><td>85</td></tr>
+<tr><td><code>gates.jsonl</code></td><td>1478 (0 backfilled, 0 malformed) — 216 REQs scored</td></tr>
+<tr><td><code>sessions.jsonl</code></td><td>13 (1 duplicate session_id collapsed — normal cumulative snapshot)</td></tr>
+<tr><td><code>commits.jsonl</code></td><td>19 (commit hook installed on this clone)</td></tr>
+<tr><td><code>misses.jsonl</code></td><td>184 miss + 270 miss-fix (6 miss-amend folded in)</td></tr>
 </tbody>
 </table>
 <p>All gate records are <strong>live</strong> (written at the moment the check ran) and of one project type (<code>app</code>). There is no backfilled data and no unclassified (<code>project_type_inferred</code>) row, so no table below needs a reconstruction footnote, and no REQ is excluded for backfilled history (0).</p>
@@ -174,12 +174,12 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <hr>
 <h2 id="gate-catch-distribution"><a id="2-gate-catch-distribution"></a>2. Gate catch distribution<a class="anchor-link" href="#gate-catch-distribution">#</a></h2>
 <p><em>Of all failures, which check caught them.</em></p>
-<h3 id="live-app-204-failures"><a id="live--app--204-failures"></a>Live · <code>app</code> — 204 failures<a class="anchor-link" href="#live-app-204-failures">#</a></h3>
+<h3 id="live-app-207-failures"><a id="live--app--207-failures"></a>Live · <code>app</code> — 207 failures<a class="anchor-link" href="#live-app-207-failures">#</a></h3>
 <table>
 <thead><tr><th>Gate</th><th>Caught</th><th>Share</th></tr></thead>
 <tbody>
-<tr><td>mockup-parity</td><td>94</td><td>46%</td></tr>
-<tr><td><strong>escaped</strong> — no gate caught it</td><td>51</td><td>25%</td></tr>
+<tr><td>mockup-parity</td><td>94</td><td>45%</td></tr>
+<tr><td><strong>escaped</strong> — no gate caught it</td><td>54</td><td>26%</td></tr>
 <tr><td>visual</td><td>31</td><td>15%</td></tr>
 <tr><td>acceptance</td><td>20</td><td>10%</td></tr>
 <tr><td>render</td><td>7</td><td>3%</td></tr>
@@ -202,7 +202,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Provenance</th><th>project_type</th><th>Escape rate</th></tr></thead>
 <tbody>
-<tr><td><strong>Live</strong></td><td>app</td><td>46%</td></tr>
+<tr><td><strong>Live</strong></td><td>app</td><td>49%</td></tr>
 </tbody>
 </table>
 <p>Escapes are the <code>gate:"escaped"</code> records written by <code>*triage-issues</code> — a person found the defect after every check had passed it.</p>
@@ -212,13 +212,13 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Metric</th><th>Value</th></tr></thead>
 <tbody>
-<tr><td>Runs total</td><td>82 (amend-docs 6, build-phase 5, estimate-phase 1, handoff-phase 3, metrics-report 5, triage-and-fix 23, triage-issues 1, verify-phase 38)</td></tr>
-<tr><td>Rework ratio (fix-mode runs ÷ build-phase runs)</td><td>480%</td></tr>
+<tr><td>Runs total</td><td>85 (amend-docs 6, build-phase 5, estimate-phase 1, handoff-phase 3, metrics-report 5, triage-and-fix 25, triage-issues 1, verify-phase 39)</td></tr>
+<tr><td>Rework ratio (fix-mode runs ÷ build-phase runs)</td><td>520%</td></tr>
 <tr><td>Batch size — median REQs per <code>build-phase</code> run</td><td>10</td></tr>
-<tr><td>REQ throughput — median REQs/hour</td><td>150.79</td></tr>
-<tr><td>Sessions / total tokens</td><td>12 / 5,660,880</td></tr>
-<tr><td>Tokens per <code>Verified</code> REQ</td><td>4453.9</td></tr>
-<tr><td>Commit cadence</td><td>1.12 commits/active day (18 commits over 16 days)</td></tr>
+<tr><td>REQ throughput — median REQs/hour</td><td>150.0</td></tr>
+<tr><td>Sessions / total tokens</td><td>13 / 5,954,013</td></tr>
+<tr><td>Tokens per <code>Verified</code> REQ</td><td>4684.5</td></tr>
+<tr><td>Commit cadence</td><td>1.19 commits/active day (19 commits over 16 days)</td></tr>
 </tbody>
 </table>
 <p><strong>Cost in dollars is not reported.</strong> Every record here is from Claude Code, which stores <code>cost_usd: null</code> — there is no source for a dollar figure, and pricing tokens from a published price list would be a guess presented as a measurement. Tokens are the honest figure. Every run was paid for by subscription.</p>
@@ -228,7 +228,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Metric</th><th>Value</th></tr></thead>
 <tbody>
-<tr><td>Misses logged</td><td>181 (10 open, 171 resolved, 0 wont-fix)</td></tr>
+<tr><td>Misses logged</td><td>184 (13 open, 171 resolved, 0 wont-fix)</td></tr>
 <tr><td>Design-miss share (<code>unspecified-gap</code> — the spec, not the build)</td><td>4%</td></tr>
 <tr><td>Found by a person (<code>owner</code> / <code>production</code>)</td><td>30%</td></tr>
 </tbody>

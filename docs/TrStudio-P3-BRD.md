@@ -302,7 +302,7 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Register | 1 | 1 | 0 | Done |
 | Setup required | 6 | 6 | 0 | Done |
 | Image studio | 4 | 4 | 0 | Done |
-| Video studio | 5 | 5 | 0 | Done |
+| Video studio | 5 | 4 | 1 | Partial |
 | Admin — RunPod & ops | 1 | 1 | 0 | Done |
 | Admin — Model & Provider Registry | 12 | 12 | 0 | Done |
 | Avatar studio | 12 | 12 | 0 | Done |
@@ -311,10 +311,10 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Other | 0 | 0 | 0 | Not applicable |
 | RAG / AI requirements | 0 | 0 | 0 | Not applicable |
 | Admin — Content policy (NSFW) | 2 | 2 | 0 | Done |
-| Registry & providers | 1 | 1 | 0 | Done |
+| Registry & providers | 1 | 0 | 1 | In progress |
 | Admin — Hardware & guided setup | 7 | 7 | 0 | Done |
 | Gallery | 2 | 2 | 0 | Done |
-| Admin — Provider | 4 | 4 | 0 | Done |
+| Admin — Provider | 4 | 3 | 1 | Partial |
 
 ## 6. Where the rest lives
 

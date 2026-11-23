@@ -1,10 +1,11 @@
 @inject IHttpClientFactory HttpClientFactory
+@inject IJSRuntime Js
 
 @*
     AssetMedia (REQ-UI-120, REQ-UI-121): draws the real saved file of an asset instead of a gradient.
     A picture is its small preview (GET /api/v1/assets/{id}/thumbnail); a clip is a <video> whose poster
     is a frame taken from the stored clip, and with Playable it loads the clip itself on the first press
-    and plays it with controls; audio is an <audio controls> player. The bearer token travels in the
+    and starts it, with controls (REQ-UI-122); audio is an <audio controls> player. The bearer token travels in the
     API call (an <img src> cannot carry it), so the bytes come back as a data URL. A gradient tile with
     one plain line is drawn ONLY when the file cannot be read.
 *@
@@ -31,7 +32,7 @@ else if (Kind == "audio")
 else if (Kind == "video")
 {
     <div class="asset-media @Class">
-        <video class="asset-img" data-testid="asset-video" poster="@objThumb" preload="none" playsinline
+        <video @ref="objVideo" class="asset-img" data-testid="asset-video" poster="@objThumb" preload="none" playsinline
                controls="@(objPlaySrc is not null)" src="@objPlaySrc" aria-label="@Alt"></video>
         @if (Playable && objPlaySrc is null)
         {
@@ -79,6 +80,8 @@ else
     private string? objThumb;
     private string? objPlaySrc;
     private Guid objLoadedFor;
+    private ElementReference objVideo;
+    private bool objPlayPending;
 
     private string MissingText => Kind switch
     {
@@ -89,6 +92,20 @@ else
 
     protected override async Task OnAfterRenderAsync(bool aFirstRender)
     {
+        if (objPlayPending && objPlaySrc is not null)
+        {
+            // REQ-UI-122: the press that loaded the clip also starts it.
+            objPlayPending = false;
+            try
+            {
+                await Js.InvokeVoidAsync("trStudioMedia.play", objVideo);
+            }
+            catch (JSException)
+            {
+                // The player's own controls are on view; a second press plays it.
+            }
+        }
+
         if (objLoadedFor == AssetId)
         {
             return;
@@ -128,7 +145,10 @@ else
         if (objPlaySrc is null)
         {
             objState = State.Missing;
+            return;
         }
+
+        objPlayPending = true;
     }
 
     private async Task<string?> FetchAsync(string aUrl, string aTypePrefix)

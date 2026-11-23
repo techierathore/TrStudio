@@ -247,6 +247,14 @@ public sealed partial class ProviderSetupService
             return false;
         }
 
+        // Connect copied the key to each of this provider's text models (REQ-RAG-005); take those copies out
+        // too, or the key stays in the library after Disconnect (owner run of 23 Nov 2026, REQ-FN-116).
+        var vAddress = objAddresses.For(aKey) ?? (await objKeys.GetInfoAsync(vStoreName, aCancellationToken).ConfigureAwait(false))?.BaseUrl;
+        if (!string.IsNullOrWhiteSpace(vAddress))
+        {
+            await RemoveKeyFromChatModelsAsync(vAddress, aCancellationToken).ConfigureAwait(false);
+        }
+
         await objKeyStore.DeleteAsync(vStoreName, aCancellationToken).ConfigureAwait(false);
         if (string.Equals(aKey, "fal", StringComparison.OrdinalIgnoreCase))
         {
@@ -759,6 +767,19 @@ public sealed partial class ProviderSetupService
                 && vRow.Endpoint.TrimEnd('/').StartsWith(aAddress.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
             {
                 await objKeyStore.StoreAsync(vRow.Id, vApiKey, aCancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Disconnect: removes the copies <see cref="CopyKeyToChatModelsAsync"/> made for this provider's text models.</summary>
+    private async Task RemoveKeyFromChatModelsAsync(string aAddress, CancellationToken aCancellationToken)
+    {
+        foreach (var vRow in await objRegistry.ListAsync(false, aCancellationToken).ConfigureAwait(false))
+        {
+            if (vRow.Task == GenerationTaskType.TextChat && vRow.Endpoint is not null
+                && vRow.Endpoint.TrimEnd('/').StartsWith(aAddress.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            {
+                await objKeyStore.DeleteAsync(vRow.Id, aCancellationToken).ConfigureAwait(false);
             }
         }
     }

@@ -3,16 +3,19 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 181 logged: 10 open, 171 fixed, 0 will not fix |
+| Count | 184 logged: 13 open, 171 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-11-22 |
+| Updated | 2026-11-23 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (10)
+## Open (13)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TrStudio-20261123-03 (REQ-FN-116) | 2026-11-23 by owner | the check was too weak | End of owner run on the real Mac app: after Disconnect on Venice, the Venice key was still stored in the library under the text model's own row (venice-chat-google-gemma-4-26b-a4b-it). Cause: Connect copies the key to each Venice text model; Disconnect deleted only the provider's own row. |
+| MISS-TrStudio-20261123-02 (REQ-UI-122) | 2026-11-23 by owner | the check was too weak | Owner test part 6 on the real Mac app: the first press on the clip's play button only loaded the clip; it played only after a second press on the player's own Play. Cause: AssetMedia set the clip's source and never started it, and the Mac web view refused media started outside a press. |
+| MISS-TrStudio-20261123-01 (REQ-UI-132) | 2026-11-23 by owner | the check was too weak | Owner test part 4 on the real Mac app: typing sd35 in Find a model left all of Venice's models on view, so the three models could not be found as the guide says. Cause: @bind-Value:event="oninput" on the TrBlazeUI Input component wires a callback named oninput instead of ValueChanged. |
 | MISS-TrStudio-20261122-27 (REQ-UI-117) | 2026-11-22 by owner | the check was too weak | After saving the Venice key two models the user never added appeared: 'Wan 3.0 image to video (Venice)' and 'Wan 3.0 reference to video (Venice)'. Cause: they are rows the app adds for every user (script 1700_VeniceWan3Rows.sql, switched on), shown as soon as Venice is connected |
 | MISS-TrStudio-20261117-38 (REQ-FN-053) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261117-33 (REQ-FN-038) | 2026-11-17 by gate | not sorted | no sentence recorded (partial-implementation, src) |

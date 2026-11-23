@@ -74,25 +74,25 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 
 ### Owner's test, 23 Nov 2026 — 4. Venice key and three models
 - **Sign in as:** user 1
-- **Steps:** 1) on Venice, paste your Venice key, click Connect 2) under Models, type `sd35` in "Find a model…" and tick Venice SD35 3) type `wan-3-0-text` and tick Wan 3.0 text to video 4) type `gemma-4` and tick the Gemma 4 text model 5) click "← Registry & Providers" 6) in "Text model for scripts and captions" pick the Gemma 4 model
-- **Expected:** step 1 says "Connected. Venice accepted the key." (a wrong key says "Venice refused this key…" and Venice stays off). Registry & Providers then shows Venice with exactly the three ticked models. Free
+- **Steps:** 1) on Venice, paste your key, click Connect 2) type `sd35` in "Find a model…", tick Venice SD35 3) type `wan-3-0-text`, tick Wan 3.0 4) type `gemma-4`, tick Google Gemma 4 26B A4B Instruct 5) click "← Registry & Providers" 6) "Text model for scripts and captions" shows that Gemma model (picked for you when it is the only one)
+- **Expected:** the list shrinks as you type. "Connected. Venice accepted the key." A wrong key: "Venice refused this key…", Venice stays Not connected, the key shows as Saved. Venice then lists exactly the three models. Free
 - **Covers:** REQ-FN-122, REQ-UI-131, REQ-UI-132, REQ-FN-123, REQ-UI-083, REQ-UI-084
 
 ### Owner's test, 23 Nov 2026 — 5. A picture
 - **Sign in as:** user 1
-- **Steps:** 1) Switch to Creator studio › Image Studio, Model "Venice SD35 — Cloud · Venice" 2) Prompt `a red apple on a wooden table, soft morning light`, click Generate 3) wait 4) Gallery, click the new IMAGE 1:1 card
-- **Expected:** the studio shows it is working, then the apple picture is in the result tile; the Gallery card shows the picture and its details show the Venice price. About 0.01 USD
+- **Steps:** 1) Switch to Creator studio › Image Studio, Model "Venice SD35 — Cloud · Venice" (already chosen when it is your only picture model) 2) Prompt `a red apple on a wooden table, soft morning light`, scroll until Generate is fully on view, click Generate 3) wait about 10 seconds 4) Gallery, click the new IMAGE 1:1 card
+- **Expected:** the studio shows "Generating…", then the apple picture is in the result tile (the "batch · 4" badge is only a label; one picture is made). The Gallery card shows the picture and Asset details show "Venice price $0.01". About 0.01 USD
 - **Covers:** REQ-UI-086, REQ-UI-119, REQ-UI-020, REQ-UI-050, REQ-UI-120
 
 ### Owner's test, 23 Nov 2026 — 6. A 2-second clip
 - **Sign in as:** user 1
-- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 text to video — Cloud · Venice" 2) Duration 2s, Resolution 480p, Aspect ratio 16:9 3) type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt 4) when done, click play on the preview
-- **Expected:** "Venice: processing · n%" and the price, then the preview plays the clip. About 0.13 USD
+- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 — Cloud · Venice" 2) lists: Duration 2s, Resolution 480p, Aspect ratio 16:9 3) clear the sample in Prompt, type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt 4) when done, click play on the preview once
+- **Expected:** "Venice: processing · n%", then one press plays the 2-second clip; its Gallery details show "Venice price $0.13". The Quality tier card still names RunPod; the Model list decides. About 0.13 USD
 - **Covers:** REQ-UI-040, REQ-UI-089, REQ-FN-081, REQ-UI-121, REQ-UI-122
 
 ### Owner's test, 23 Nov 2026 — 7. A chat reply
 - **Sign in as:** user 1
-- **Steps:** 1) Prompt Studio, Model: the Gemma 4 text model, click New chat 2) type `Write one short image prompt for a Diwali poster with a rangoli.` and send
+- **Steps:** 1) Prompt Studio, Model: Google Gemma 4 26B A4B Instruct, click New chat 2) type `Write one short image prompt for a Diwali poster with a rangoli.` and send
 - **Expected:** a real reply within about 10 seconds; the Model list offers only the text models you ticked. Under 0.01 USD
 - **Covers:** REQ-UI-081, REQ-UI-082
 

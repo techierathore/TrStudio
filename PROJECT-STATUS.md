@@ -1,7 +1,7 @@
 ---
 project: TrStudio
 last_updated: 2026-11-23
-current_phase: Phase 3 of 3 (One desktop app with the engine inside (Mac fi…) · UAT — handoff done, 86 of 86 verified, 5 not applicable
+current_phase: Phase 3 of 3 (One desktop app with the engine inside (Mac firs…) · Build — 3 to fix, 83 of 86 verified, 5 not applicable
 last_verified_build: PASS
 last_verified_date: 2026-11-23
 ---
@@ -10,17 +10,17 @@ last_verified_date: 2026-11-23
 
 ## Where I am
 
-Phase 3 of 3: One desktop app with the engine inside (Mac first). The owner's 22 Nov findings are fixed and verified: a plain Login card, the top bar, landing, the disk warning, the user menu under zoom, Registry & Providers with its own provider screen, Cancel in dialogs, models only when added, a library per user. Verified: phase 1 89 of 93, phase 2 31 of 31, phase 3 86 of 86. The signed app is in /Applications.
+Phase 3 of 3: One desktop app with the engine inside (Mac first). Owner's test parts 3 to 7 ran on the real app with a real Venice key, paid steps included (0.14 USD). Three defects found, fixed and checked: the model filter, one-press clip play, and Disconnect leaving the key on a text model. Their rows stay Needs re-verify until the owner sees them fixed. Phase 3: 83 of 86 verified. The signed app is in /Applications.
 
 ## Next command to run
 
 Claude Code:
 ```
-(owner) set current_phase to Released after UAT — no agent command
+/TechieFlow:agents:flow-master *build-phase TrStudio
 ```
 OpenCode:
 ```
-(owner) set current_phase to Released after UAT — no agent command
+/flow-master *build-phase TrStudio
 ```
 
 ## Open requirements
@@ -30,14 +30,15 @@ OpenCode:
 | Not Started | 0 |
 | In Progress | 0 |
 | Implemented | 0 |
-| Needs re-verify | 0 |
+| Needs re-verify | 3 |
 | Blocked | 0 |
 
-- None
+- [ ] REQ-FN-116 — A stored provider key can be removed on Registry & providers (Needs re-verify)
+- [ ] REQ-UI-122 — Image studio and Video studio show the finished result in their preview (Needs re-verify)
+- [ ] REQ-UI-132 — Opening a connected provider from Registry & Providers gives the same screen: change the key, test again, add or remove its models, disconnect (Needs re-verify)
 
 ## Known blockers
 
-- No Venice key is in the test settings, so the paid steps of the owner's test (a picture, a 2-second clip, a chat reply) were not run on 23 Nov; the owner's own key stays in the owner's library.
 - No ComfyUI runs on this Mac: REQ-FN-045, 046, 047 wait (decision 18A).
 - RunPod endpoint and key not entered: REQ-FN-028 waits (decision 18A).
 - REQ-UI-099's on-app check runs only without real AppManager settings, so it is not re-measured here.
@@ -49,11 +50,11 @@ Last five passes; older passes live in `docs/metrics/gates.jsonl`.
 
 | Date | Phase | Result | Status table |
 |---|---|---|---|
-| 2026-11-18 | triage-and-fix | 54/54 Verified, 3 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-19 | build-phase | 54/54 Verified, 3 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-20 | handoff-phase | 54/54 Verified, 4 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-22 | triage-and-fix | 72/72 Verified, 4 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 | 2026-11-23 | handoff-phase | 86/86 Verified, 5 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
+| 2026-11-23 | triage-and-fix | 83/86 Verified, 5 N/A | docs/TrStudio-P3-Checklist.md#requirements-status |
 
 ## Library feedback summary
 

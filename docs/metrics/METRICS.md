@@ -7,17 +7,17 @@
      worked out by hand. No combined figure crosses live/backfilled, project_type,
      attribution confidence, cost attribution, or estimate/measurement. -->
 
-**Snapshot as of 2026-11-23** (covers the run started 2026-11-22T19:29:58Z) · project_type `app` · schema v1
+**Snapshot as of 2026-11-23, 04:37 UTC** (covers the run started 2026-11-23T03:48:57Z) · project_type `app` · schema v1
 
-This snapshot includes tonight's run: a `triage-and-fix` fix run that started at 2026-11-22T19:29:58Z (the owner run of 22 Nov 2026), the `verify-phase` run that followed it at 2026-11-22T21:58:20Z (phases 3, 2 and 1), a short closing `triage-and-fix` run, and the `handoff-phase` run that started at 2026-11-22T23:22:01Z. The hand-off record was written at 2026-11-22T23:24:33Z while this report was being made, so it is counted below. Their records are folded into every figure on this page; the page does not split tonight out on its own, because the framework's script does not print a per-night figure.
+This snapshot adds the owner run of 23 Nov 2026 (morning): a `triage-and-fix` run that started at 2026-11-23T03:48:57Z and went through owner's test parts 3 to 7 on the real Mac app with a real Venice key, the scoped `verify-phase` it chained at 2026-11-23T04:32:00Z, and the three defects it found and fixed: REQ-UI-132 (the model filter ignored typing), REQ-UI-122 (the first press on a clip's play button did not play) and REQ-FN-116 (Disconnect left the Venice key on the text model's row). All three were found by the owner's test (gate `escaped`); their fixes passed every check, but each stays open (Needs re-verify) until the owner sees it fixed, because a passing check cannot clear a defect a person found. Their records are folded into every figure on this page.
 
 | Stream | Records |
 |---|---|
-| `runs.jsonl` | 82 |
-| `gates.jsonl` | 1475 (0 backfilled, 0 malformed) — 216 REQs scored |
-| `sessions.jsonl` | 12 (1 duplicate session_id collapsed — normal cumulative snapshot) |
-| `commits.jsonl` | 18 (commit hook installed on this clone) |
-| `misses.jsonl` | 181 miss + 267 miss-fix (6 miss-amend folded in) |
+| `runs.jsonl` | 85 |
+| `gates.jsonl` | 1478 (0 backfilled, 0 malformed) — 216 REQs scored |
+| `sessions.jsonl` | 13 (1 duplicate session_id collapsed — normal cumulative snapshot) |
+| `commits.jsonl` | 19 (commit hook installed on this clone) |
+| `misses.jsonl` | 184 miss + 270 miss-fix (6 miss-amend folded in) |
 
 All gate records are **live** (written at the moment the check ran) and of one project type (`app`). There is no backfilled data and no unclassified (`project_type_inferred`) row, so no table below needs a reconstruction footnote, and no REQ is excluded for backfilled history (0).
 
@@ -39,12 +39,12 @@ Excluded from the live rate for backfilled history: none (0 REQs).
 
 *Of all failures, which check caught them.*
 
-### Live · `app` — 204 failures
+### Live · `app` — 207 failures
 
 | Gate | Caught | Share |
 |---|---|---|
-| mockup-parity | 94 | 46% |
-| **escaped** — no gate caught it | 51 | 25% |
+| mockup-parity | 94 | 45% |
+| **escaped** — no gate caught it | 54 | 26% |
 | visual | 31 | 15% |
 | acceptance | 20 | 10% |
 | render | 7 | 3% |
@@ -67,7 +67,7 @@ Excluded from the live rate for backfilled history: none (0 REQs).
 
 | Provenance | project_type | Escape rate |
 |---|---|---|
-| **Live** | app | 46% |
+| **Live** | app | 49% |
 
 Escapes are the `gate:"escaped"` records written by `*triage-issues` — a person found the defect after every check had passed it.
 
@@ -79,13 +79,13 @@ Escapes are the `gate:"escaped"` records written by `*triage-issues` — a perso
 
 | Metric | Value |
 |---|---|
-| Runs total | 82 (amend-docs 6, build-phase 5, estimate-phase 1, handoff-phase 3, metrics-report 5, triage-and-fix 23, triage-issues 1, verify-phase 38) |
-| Rework ratio (fix-mode runs ÷ build-phase runs) | 480% |
+| Runs total | 85 (amend-docs 6, build-phase 5, estimate-phase 1, handoff-phase 3, metrics-report 5, triage-and-fix 25, triage-issues 1, verify-phase 39) |
+| Rework ratio (fix-mode runs ÷ build-phase runs) | 520% |
 | Batch size — median REQs per `build-phase` run | 10 |
-| REQ throughput — median REQs/hour | 150.79 |
-| Sessions / total tokens | 12 / 5,660,880 |
-| Tokens per `Verified` REQ | 4453.9 |
-| Commit cadence | 1.12 commits/active day (18 commits over 16 days) |
+| REQ throughput — median REQs/hour | 150.0 |
+| Sessions / total tokens | 13 / 5,954,013 |
+| Tokens per `Verified` REQ | 4684.5 |
+| Commit cadence | 1.19 commits/active day (19 commits over 16 days) |
 
 **Cost in dollars is not reported.** Every record here is from Claude Code, which stores `cost_usd: null` — there is no source for a dollar figure, and pricing tokens from a published price list would be a guess presented as a measurement. Tokens are the honest figure. Every run was paid for by subscription.
 
@@ -97,7 +97,7 @@ Escapes are the `gate:"escaped"` records written by `*triage-issues` — a perso
 
 | Metric | Value |
 |---|---|
-| Misses logged | 181 (10 open, 171 resolved, 0 wont-fix) |
+| Misses logged | 184 (13 open, 171 resolved, 0 wont-fix) |
 | Design-miss share (`unspecified-gap` — the spec, not the build) | 4% |
 | Found by a person (`owner` / `production`) | 30% |
 
