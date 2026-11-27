@@ -10,8 +10,8 @@ public static class TrStudioNavSets
     /// <summary>Default landing route for the creator surface (matches the login role landing).</summary>
     public const string CreatorLandingPath = "/avatar";
 
-    /// <summary>Default landing route for the management surface (matches the Operator role landing).</summary>
-    public const string ManagementLandingPath = "/admin/ops";
+    /// <summary>Default landing route for the management surface (Hardware and Setup, REQ-UI-139).</summary>
+    public const string ManagementLandingPath = "/admin/setup/hardware";
 
     /// <summary>
     /// Builds the creator-studios navigation (Studios + Workspace groups).
@@ -35,6 +35,8 @@ public static class TrStudioNavSets
                 new("Gallery", "/gallery", "layout-grid"),
                 new("Projects", "/projects", "folder"),
                 new("Library", "/library", "book-open"),
+                new("Compare pictures", "/compare/pictures", "image"),
+                new("Compare video", "/compare/video", "video"),
                 new("Account", "/account", "circle-user"),
             }),
         };

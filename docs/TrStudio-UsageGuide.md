@@ -44,9 +44,11 @@ dotnet build src/TrStudio/TrStudio.csproj -f net10.0-maccatalyst
 open src/TrStudio/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/TrStudio.app
 ```
 
-On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vectors.db`) in the user's app data folder; jobs run inside the app. The owner's copy is installed at `/Applications/TrStudio.app` (Debug, signed, 23 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.
+On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vectors.db`) in the user's app data folder; jobs run inside the app. The owner's copy is installed at `/Applications/TrStudio.app` (Debug, signed, 27 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.
 
 **Phase 2 (Venice):** sign in as user 1 or 3, open Registry & providers, add provider `Venice` with address `https://api.venice.ai/api/v1` and the Venice API key (kept in the local database, protected by the Mac Keychain for that user), press Test connection, then add one registry row per Venice model and task.
+
+**Where keys are kept (REQ-UI-104):** keys stay on this computer, in your TrStudio library, protected by this computer's own protection for your user (the macOS Keychain). Registry & Providers no longer says this on the screen; it is said here.
 
 **Removing a key:** on Registry & providers, a configured provider shows **Remove key**; press it, then **Remove** (or **Keep**). The key's encrypted row is deleted and the provider shows as not configured at once, with no restart (REQ-FN-116, 18 Nov 2026). The one Keychain item that unlocks the stored keys stays (decision 16).
 
@@ -101,6 +103,64 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Steps:** 1) Switch to Management › Content Policy, click the Unrestricted (NSFW) switch, click Cancel 2) Hardware & Setup, RunPod & Ops, Model Sources, Model Library, ComfyUI Import 3) Switch to Creator studio: Avatar Studio, Characters, Voice Studio, Gallery, Projects, Library, Account 4) click your first name › Sign out, then TrStudio › Quit
 - **Expected:** Cancel is a real button beside "Enable NSFW mode"; it closes the dialog and the switch stays off. Each screen opens without an error and reads at the same size. Free
 - **Covers:** REQ-UI-075, REQ-UI-134, REQ-UI-010, REQ-UI-011, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
+
+### My test of 28 Nov
+
+About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of Arjun, 0.39 for the three shots, 0.02 for the comparison, under 0.01 for one chat). Every click from Finder on; every model to pick and every line to paste is given.
+
+**1. Open, sign in, the menu under your name (free)**
+1. Finder › Applications › TrStudio, double-click.
+2. Type your email and password, click **Sign in**.
+3. Click your name at the top right. The menu shows **Switch to Management** (or **Switch to Creator studio**), then **Account**, then **Sign out**. The side menu has no Switch and no Sign out any more.
+4. Click **Switch to Management**. Hardware & Setup opens (not RunPod & Ops).
+5. Click **RunPod & Ops** in the side menu. With RunPod, HeyGen and fal.ai not connected, each card says so and has a **Connect** button; no made-up figure, no "Healthy" worker, no generation log rows.
+
+**2. Venice: two more models, chosen in the drop-down (free)**
+1. Side menu › **Registry & Providers**. There is no sentence about keys and the Keychain any more. ComfyUI says **Not connected** here, as on Hardware & Setup, unless your ComfyUI is running.
+2. The card **Text model for scripts and captions** says in one line what it is for and where its list comes from.
+3. Click **Venice**. Under Models, click the drop-down, type `wan-3-0-image`, tick the **Wan 3.0** whose grey line reads `wan-3-0-image-to-video`.
+4. In the same drop-down type `z-image`, tick **Z-Image Turbo** (`z-image-turbo`, about 0.01 USD a picture).
+5. Close the drop-down. Below it only your chosen models are listed, each with **Remove**. Click Wan 3.0 again in the drop-down: nothing happens and no error shows.
+
+**3. A character with its picture (about 0.01 USD)**
+1. Click your name › **Switch to Creator studio**. Side menu › **Characters**, click **New Character**.
+2. Paste into **Image-gen prompt**: `Arjun, a friendly Indian man in his thirties, short black hair, blue shirt, plain studio background, looking at the camera`
+3. **Name** suggests "Arjun"; type `Arjun Sharma` over it.
+4. Read the line above the buttons: "The picture is made on Venice SD35. Price: about $0.01 for one picture." Click **Create character**; wait about 10 seconds ("Making the picture…").
+5. The card shows Arjun's picture, not initials, and the name you typed.
+6. Click the card. In **Character Bible**, under **Add a note**, paste `Speaks simple Hindi and English, short sentences, friendly teacher tone.` and click **Add note**. Click **Edit** on it, add ` Says namaste at the start.`, click **Save**. Leave it; close with ✕.
+
+**4. A script preset and a style preset, in use (free)**
+1. Side menu › **Library**, click **New preset**. **Type** Script, **Name** `Agent vs Chatbot, opening`, **Content** `A chatbot answers. An agent acts. Ask a chatbot for a flight and it tells you the options. Ask an agent and it books the ticket.`, **Tags** `hindi, explainer` (the box says tags are words to find the preset by). Click **Save preset**.
+2. **New preset** again: **Type** Style preset, **Name** `Blog hero look`, **Content** `cinematic night light, modern desk, left third an empty dark wall, no text`. Click **Save preset**.
+3. Type `explainer` in the search box: the script preset is found by its tag. Clear the box. Click **List**: one row per preset, each with Use and Edit. Click **Tiles** again: no text overlaps.
+4. On the script preset click **Use in Avatar Studio**. Avatar studio opens with the script in its Script box.
+5. Side menu › **Library**, on the style preset click **Use in Image Studio**. Image studio shows the chip **Style on: Blog hero look** with an x near the prompt.
+
+**5. One picture with the style, then without (about 0.02 USD)**
+1. In Image studio the prompt and **Generate** are at the top; Upscale and Restore are on the right under Export. Model: **Venice SD35 — Cloud · Venice**.
+2. Prompt: `a laptop on a desk at night` and click **Generate**. The result shows "Seed …" beside the picture (nothing written on it), and no Venice watermark.
+3. Click **Show in Finder** on the result: Finder opens the folder with the picture.
+4. Click the x on the style chip, click **Generate** again: this picture is made without the style words.
+
+**6. Three shots of Arjun, joined into one video (about 0.39 USD)**
+1. Side menu › **Avatar Studio**. Script, Multi-shot and Digital twin are three tabs; nothing needs scrolling. Click the **Multi-shot** tab.
+2. **Who is in the video**: Arjun Sharma (character). Shot 1: `Arjun looks at the camera and holds up a phone that shows a chat bubble`. Shot 2: `Arjun turns to a laptop on the desk where a small robot arm is typing`. Click **+ Add a shot**, Shot 3: `Arjun smiles at the camera and gives a thumbs up`.
+3. **Length of each shot** 2s, **Quality** 480p. Click **Show Venice's price**: "Venice's price for 3 shots: $0.39". Click **Start**.
+4. Wait about 4 minutes. The status goes Shot 1, 2, 3, then Joining, then done; the joined 6-second clip is in Gallery. Shot 1 starts from Arjun's picture.
+5. On the right, Render tier: **High** lists your Venice video models in **Model**; only the chosen tier's one line shows. Write two words in the Script tab and click **Show price**: the cost card appears only now. Pick **16:9** under Aspect ratio: the preview turns landscape.
+
+**7. One picture comparison (about 0.02 USD)**
+1. Side menu › **Compare pictures**. Prompt: `a red apple on a wooden table, soft morning light`.
+2. Tick **Venice SD35** and **Z-Image Turbo**. The button reads "Make 2 pictures, about $0.02"; click it.
+3. The results show as A and B, names hidden. Give each a rating from 1 to 5. Then each shows its model, price and time.
+4. The comparison is listed under **Saved comparisons**; click **Open** to see it again.
+
+**8. Prompt studio, then quit (under 0.01 USD)**
+1. Side menu › **Prompt Studio**. Model: **Google Gemma 4 26B A4B Instruct**. The label beside it reads "Takes a picture" (this model takes one).
+2. Click **New chat**, send `Write one short image prompt for a Diwali poster with a rangoli.` The chat shows "this chat: N tokens"; the top shows "N tokens this month".
+3. Click **Send to Image Studio**: Image studio opens with that prompt and no earlier picture on view.
+4. Click your name › **Sign out**, then TrStudio › Quit.
 
 ### Register (`/register`)
 - **Sign in as:** nobody; then user 1 for the email-in-use path

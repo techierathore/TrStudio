@@ -76,6 +76,7 @@ body{margin:0;font-family:var(--sans);background:var(--wash),var(--bg);color:var
 .input,.select,textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:15px;background:var(--card);color:var(--ink);font-family:inherit}
 .input::placeholder,textarea::placeholder{color:var(--muted)}
 .input:focus,.select:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:-1px}
+.selw{position:relative;width:100%}.selw select.select{appearance:none;-webkit-appearance:none;height:40px;border-radius:6px;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239d9db0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding:8px 34px 8px 12px;cursor:pointer}
 .label{font-size:13px;font-weight:600;margin-bottom:4px;display:block}.muted{color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{border-bottom:1px solid var(--border);padding:9px 10px;text-align:left}
@@ -131,10 +132,6 @@ tr.sel td{background:var(--sel)}
   <nav class="nav">
     <a href="admin-policy.html" data-testid="nav-admin-policy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Content Policy</a>
   </nav>
-  <div class="sidefoot">
-    <a href="avatar-studio.html" data-testid="link-switch-to-trstudio"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>Switch to TrStudio</a>
-    <a href="login.html" data-testid="nav-sign-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</a>
-  </div>
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
@@ -146,6 +143,7 @@ tr.sel td{background:var(--sel)}
   <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
 </header>
 <div class="content grid" style="max-width:1100px" data-testid="content">
+  <!-- Changed 27 Nov 2026 (REQ-FN-129): ComfyUI shows Connected only when its last connection check answered, here and on Hardware &amp; Setup alike. -->
   <!-- Changed 23 Nov 2026 (BRD-204, BRD-209, BRD-211; owner run of 22 Nov 2026): only connected providers, each with the models
        the user added or ticked; one Add provider button; the text model chosen here. No switch, no key column, no Add model sheet:
        keys, models and settings are on each provider's own screen (admin-provider.html). -->
@@ -154,12 +152,12 @@ tr.sel td{background:var(--sel)}
     <p class="sub" style="margin-bottom:0">The providers you have connected, and the models you chose from each. Creators can use only these.</p>
   </div>
 
-  <div class="alert" style="font-size:13px" data-tf-phase="3" data-testid="key-protection-note">Keys stay on this computer, in your own TrStudio library, protected by this Mac for your user.</div>
-
+  <!-- REQ-UI-104 (changed 27 Nov 2026): no sentence about where keys are kept; the usage guide says it. -->
   <div class="card" data-tf-phase="3" data-testid="card-text-model">
     <div class="row" style="flex-wrap:wrap;gap:10px">
-      <div class="col" style="gap:2px;flex:1;min-width:220px"><h3 style="margin:0">Text model for scripts and captions</h3><span class="muted" style="font-size:13px">Chosen from the chat models of your connected providers.</span></div>
-      <select class="select" style="max-width:320px" aria-label="Text model for scripts and captions" data-testid="field-text-model"><option data-tf-sample>Venice · Llama 3.3 70B</option><option data-tf-sample>Venice · Qwen 3 235B</option></select>
+      <div class="col" style="gap:2px;flex:1;min-width:220px"><h3 style="margin:0">Text model for scripts and captions</h3><span class="muted" style="font-size:15px;line-height:1.43" data-testid="text-model-help">Avatar studio's Script-assist and captions use this model. The list shows the text models you added from a connected provider.</span>
+        <!-- REQ-UI-148 with no text model yet: "Connect Venice and tick a text model, such as Llama 3.3 70B." and an Open Venice link. --></div>
+      <div class="selw" style="max-width:320px" data-testid="field-text-model"><select class="select" aria-label="Text model for scripts and captions"><option data-tf-sample>Venice · Llama 3.3 70B</option><option data-tf-sample>Venice · Qwen 3 235B</option></select></div>
     </div>
   </div>
 

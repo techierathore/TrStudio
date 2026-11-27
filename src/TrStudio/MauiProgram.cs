@@ -82,6 +82,12 @@ public static class MauiProgram
         DesktopDevSession.Host = vHost;
 
         vBuilder.Services.AddSingleton<IAuthSession, MauiAuthSession>();
+#if MACCATALYST
+        // REQ-UI-146: "Show in Finder" opens the folder of a saved picture or clip.
+        vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudio.Platforms.MacCatalyst.FinderFileReveal>();
+#else
+        vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
+#endif
         vBuilder.Services.AddTransient<MauiAuthTokenHandler>();
 
         vBuilder.Services.AddHttpClient("TrStudioApi", aClient => aClient.BaseAddress = InProcessEngineHandler.BaseAddress)

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Enums;
+using TrStudio.Models.Repositories;
 using TrStudio.Models.Services;
 
 namespace TrStudio.Engine.Domain.Rag;
@@ -17,6 +18,7 @@ public class LlmTokenTracker : ILlmTokenTracker
 {
     private readonly ISpendLedger objSpendLedger;
     private readonly ILogger<LlmTokenTracker> objLogger;
+    private readonly ILlmUsageRepository? objUsageRepository;
     private readonly ConcurrentDictionary<string, UserUsage> objUsageByUser = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -24,8 +26,10 @@ public class LlmTokenTracker : ILlmTokenTracker
     /// </summary>
     /// <param name="aSpendLedger">The shared spend ledger the LlmText channel feeds.</param>
     /// <param name="aLogger">Structured logger.</param>
-    public LlmTokenTracker(ISpendLedger aSpendLedger, ILogger<LlmTokenTracker> aLogger)
+    /// <param name="aUsageRepository">Where each call's usage is stored so the month's total survives a restart (optional).</param>
+    public LlmTokenTracker(ISpendLedger aSpendLedger, ILogger<LlmTokenTracker> aLogger, ILlmUsageRepository? aUsageRepository = null)
     {
+        objUsageRepository = aUsageRepository;
         objSpendLedger = aSpendLedger;
         objLogger = aLogger;
     }
@@ -44,6 +48,12 @@ public class LlmTokenTracker : ILlmTokenTracker
             vUsage.OperationCount += 1;
         }
 
+        // REQ-UI-140: keep the call in the database so the month's total survives a restart.
+        if (objUsageRepository is not null)
+        {
+            await objUsageRepository.AddAsync(vUserId, aModelId, Math.Max(0, aInputTokens), Math.Max(0, aOutputTokens), aCostUsd > 0m ? aCostUsd : 0m, DateTime.UtcNow, aCancellationToken).ConfigureAwait(false);
+        }
+
         // Feed the spend rollup — the ledger ignores zero/negative amounts, so free usage accrues
         // tokens without touching the cap.
         if (aCostUsd > 0m)
@@ -56,6 +66,22 @@ public class LlmTokenTracker : ILlmTokenTracker
         objLogger.LogInformation(
             "Accrued LLM usage for {UserId} on {Model}: in={In} out={Out} cost={Cost:0.####} USD (channel LlmText)",
             vUserId, aModelId, aInputTokens, aOutputTokens, aCostUsd);
+    }
+
+    /// <inheritdoc />
+    public async Task<LlmUsageResponse> GetMonthUsageAsync(string aUserId, CancellationToken aCancellationToken = default)
+    {
+        if (objUsageRepository is null)
+        {
+            return GetUsage(aUserId);
+        }
+
+        var vUserId = string.IsNullOrWhiteSpace(aUserId) ? "unknown" : aUserId;
+        var vNow = DateTime.UtcNow;
+        var vMonthStart = new DateTime(vNow.Year, vNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var vSum = await objUsageRepository.SumSinceAsync(vUserId, vMonthStart, aCancellationToken).ConfigureAwait(false);
+        vSum.EstimatedCostUsd = GetUsage(aUserId).EstimatedCostUsd;
+        return vSum;
     }
 
     /// <inheritdoc />

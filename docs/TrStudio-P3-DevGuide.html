@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Developer Guide, phase 3</h1>
-    <div class="subtitle">Rendered 2026-11-23 &middot; source <code>TrStudio-P3-DevGuide.md</code></div>
+    <div class="subtitle">Rendered 2026-11-27 &middot; source <code>TrStudio-P3-DevGuide.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -122,7 +122,13 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#admin-provider-admin-registry-provider-provider">Admin — Provider (/admin/registry/provider/{provider})</a></li>
         <li class="h3"><a href="#admin-runpod-ops-admin-ops">Admin — RunPod &amp;amp; ops (/admin/ops)</a></li>
         <li class="h3"><a href="#admin-content-policy-log-retention-and-digital-twins-admin-policy">Admin — Content policy, log retention and digital twins (/admin/policy)</a></li>
-        <li class="h3"><a href="#avatar-studio-digital-twin-and-multi-shot-avatar">Avatar studio — digital twin and multi-shot (/avatar)</a></li>
+        <li class="h3"><a href="#avatar-studio-three-tabs-script-multi-shot-digital-twin-avatar">Avatar studio — three tabs: Script, Multi-shot, Digital twin (/avatar)</a></li>
+        <li class="h3"><a href="#character-library-avatar-characters">Character library (/avatar/characters)</a></li>
+        <li class="h3"><a href="#library-library">Library (/library)</a></li>
+        <li class="h3"><a href="#image-studio-image">Image studio (/image)</a></li>
+        <li class="h3"><a href="#video-studio-video">Video studio (/video)</a></li>
+        <li class="h3"><a href="#prompt-studio-prompt-studio">Prompt studio (/prompt-studio)</a></li>
+        <li class="h3"><a href="#compare-pictures-and-compare-video-compare-pictures-compare-video">Compare pictures and Compare video (/compare/pictures, /compare/video)</a></li>
         <li class="h3"><a href="#app-frame-and-sign-out-mainlayout-appsidebar">App frame and sign out (MainLayout, AppSidebar)</a></li>
         <li><a href="#cross-cutting-flows">Cross-cutting flows</a></li>
         <li class="h3"><a href="#start-up-and-the-local-store">Start-up and the local store</a></li>
@@ -148,8 +154,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Kind</td><td>app</td></tr>
 <tr><td>Size</td><td>Medium</td></tr>
 <tr><td>Phase</td><td>3 of 3</td></tr>
-<tr><td>Verified on</td><td>2026-11-20</td></tr>
-<tr><td>Date</td><td>2026-11-20</td></tr>
+<tr><td>Verified on</td><td>2026-11-27</td></tr>
+<tr><td>Date</td><td>2026-11-27</td></tr>
 </tbody>
 </table>
 <h2 id="architecture-cheat-sheet">Architecture cheat-sheet<a class="anchor-link" href="#architecture-cheat-sheet">#</a></h2>
@@ -272,7 +278,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Calculations on this screen:</strong> none. The Python and managed-ComfyUI steps are offered on Windows only (<code>AdminHardware.razor:411</code>).</p>
 <h3 id="admin-model-provider-registry-admin-registry"><a id="admin--model--provider-registry-adminregistry"></a>Admin — Model &amp; Provider Registry (<code>/admin/registry</code>)<a class="anchor-link" href="#admin-model-provider-registry-admin-registry">#</a></h3>
 <p><img src="screenshots/TrStudio/owner-admin-registry.png" alt="Registry and providers" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-registry-mobile.png">390 wide</a></p>
-<p>Rebuilt 23 Nov 2026 (owner run of 22 Nov, point 3). Renders on the test host at 1280 and 390 wide, light and dark, as Owner, and on the real Mac app (test library, 23 Nov). Connected providers each with the models the user added, one Add provider button, the text-model card; the keys note stays (REQ-UI-104).</p>
+<p>Rebuilt 23 Nov 2026 (owner run of 22 Nov, point 3). Renders on the test host at 1280 and 390 wide, light and dark, as Owner, and on the real Mac app (test library, 23 Nov). Connected providers each with the models the user added, one Add provider button, the text-model card; the keys note stays (REQ-UI-104). Re-read 27 Nov 2026 on the test host: a ComfyUI row shows its live state, checked against the saved address (<code>ProviderSetupService.cs:556</code>, <code>ComfyUiConnector.CheckSavedAsync</code>), and the text-model card lists only text models the user added (<code>AdminRegistry.razor:93</code>).</p>
 <p><strong>Call chain:</strong> <code>AdminRegistry.razor:LoadAsync</code> → <code>GET /api/v1/admin/provider-setup</code> (<code>ProviderSetupEndpoints.cs:20</code>) → <code>ProviderSetupService.ListAsync</code> → <code>ProviderKeyRepository.ListAsync</code>, <code>RegistryRepository.ListAsync</code> → <code>ProviderKey</code>, <code>RegistryModel</code>. Text model: <code>ChooseTextModelAsync</code> → <code>PUT /api/v1/admin/script-text-model</code> → <code>ProviderSetupService.ChooseScriptTextModelAsync</code> → <code>AppSettingStore.SetAsync</code> (<code>TextModel:ForScripts</code>)</p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
@@ -285,7 +291,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <h3 id="admin-provider-admin-registry-provider-provider"><a id="admin--provider-adminregistryproviderprovider"></a>Admin — Provider (<code>/admin/registry/provider/{provider}</code>)<a class="anchor-link" href="#admin-provider-admin-registry-provider-provider">#</a></h3>
 <p><img src="screenshots/TrStudio/owner-admin-provider.png" alt="Provider screen" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-provider-mobile.png">390 wide</a> · <a href="screenshots/TrStudio/mac-venice-refused.png">real Mac app, a made-up key refused</a></p>
-<p>New 23 Nov 2026 (BRD-205 to BRD-208). <code>new</code> lists the known providers and Custom; a provider's key opens its screen. Renders on the test host (1280 and 390, light and dark) and on the real Mac app.</p>
+<p>New 23 Nov 2026 (BRD-205 to BRD-208). <code>new</code> lists the known providers and Custom; a provider's key opens its screen. Renders on the test host (1280 and 390, light and dark) and on the real Mac app. Since 27 Nov the Venice models are chosen in one searchable <code>MultiSelect</code> with tick boxes (<code>AdminProvider.razor:193</code>, <code>ChosenChangedAsync</code> at <code>:378</code>); only the chosen ones are listed below it.</p>
 <p><strong>Call chain:</strong> <code>AdminProvider.razor:ConnectAsync</code> → <code>POST /api/v1/admin/provider-setup/{key}/connect</code> → <code>ProviderSetupService.ConnectAsync</code> → <code>AesGcmKeyStore.StoreAsync</code>, <code>ProviderKeyRepository.SetEnabledAsync(false)</code>, <code>SetBaseUrlAsync</code> → <code>TestAsync</code> (Venice: <code>VeniceClient.CheckKeyAsync</code>, <code>GET /api_keys/rate_limits</code>; HeyGen, RunPod: <code>ProviderConnectionTester.TestAsync</code>; Custom: <code>GET {address}/models</code>) → <code>SetEnabledAsync(true)</code> only on a pass. Ticking: <code>TickAsync</code> → <code>POST …/models</code> (<code>AddModelAsync</code>) or <code>DELETE …/models/{id}</code> (<code>RemoveModelAsync</code>) → <code>RegistryRepository.UpsertAsync</code> / <code>DeleteAsync</code></p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
@@ -304,7 +310,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <h3 id="admin-runpod-ops-admin-ops"><a id="admin--runpod--ops-adminops"></a>Admin — RunPod &amp; ops (<code>/admin/ops</code>)<a class="anchor-link" href="#admin-runpod-ops-admin-ops">#</a></h3>
 <p><img src="screenshots/TrStudio/owner-admin-ops.png" alt="RunPod and ops" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-ops-mobile.png">390 wide</a></p>
-<p>Renders (test host, headless, 15 Nov) at 1280 and 390 wide, light and dark, signed in as Owner. Some mockup control names are missing (decision 11). Phase 3 reads queue depth from the local database instead of Hangfire.</p>
+<p>Renders (test host, headless, 15 Nov) at 1280 and 390 wide, light and dark, signed in as Owner. Some mockup control names are missing (decision 11). Phase 3 reads queue depth from the local database instead of Hangfire. Re-read 27 Nov 2026 (test host, no RunPod connected): no made-up figures; RunPod spend shows only when RunPod is connected (<code>RunPodConnected</code>, <code>AdminOps.razor:363</code>) and otherwise says "RunPod is not connected" (<code>:90</code>), and the total says nothing paid is connected (<code>:136</code>).</p>
 <p><strong>Call chain:</strong> <code>AdminOps.razor:LoadAsync</code> → <code>GET /api/v1/admin/ops</code> (<code>Phase9Endpoints.GetOpsDashboardAsync</code>) → <code>OpsDashboardService.GetDashboardAsync</code> → <code>LocalJobQueueMonitor.GetSnapshot</code> → <code>JobQueueStore.CountQueuedAndRunning</code> → <code>GenerationJob</code></p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
@@ -338,29 +344,125 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p><strong>Calculations on this screen:</strong> none.</p>
-<h3 id="avatar-studio-digital-twin-and-multi-shot-avatar"><a id="avatar-studio--digital-twin-and-multi-shot-avatar"></a>Avatar studio — digital twin and multi-shot (<code>/avatar</code>)<a class="anchor-link" href="#avatar-studio-digital-twin-and-multi-shot-avatar">#</a></h3>
-<p><img src="screenshots/TrStudio/owner-avatar-studio.png" alt="Avatar studio" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-avatar-studio-mobile.png">390 wide</a></p>
-<p>The screenshots (14 Nov) predate both panels; not runtime-checked. <code>AvatarStudio.razor:330</code> places <code>DigitalTwinPanel</code> and <code>:331</code> <code>MultiShotPanel</code>. A twin is made from 1 to 10 pictures, one clip and one voice sample, needs the owner's switch on Content policy and recorded face and voice consent, both checked again on every clip. Multi-shot runs 2 to 6 shots for a character or a twin, each starting on the last frame of the one before, then joins them on this computer (see Joining and extending clips).</p>
-<p><strong>Call chain:</strong> <code>DigitalTwinPanel.razor:CreateTwinAsync</code> → <code>POST /api/v1/avatar/digital-twin</code> (<code>TwinEndpoints.CreateAsync</code>) → <code>DigitalTwinService.CreateAsync</code> → <code>DigitalTwinRepository.InsertAsync</code> → <code>DigitalTwin</code>; clip: <code>MakeClipAsync</code> → <code>DigitalTwinService.QueueClipAsync</code> → Venice speech, then a <code>venice-wan3-r2v</code> job; multi-shot: <code>MultiShotPanel.razor:StartAsync</code> → <code>POST /api/v1/avatar/sequences</code> → <code>ClipSequenceService.StartAsync</code> → <code>ClipSequenceRepository.InsertAsync</code> → <code>ClipSequenceRunner.RunAsync</code></p>
+<h3 id="avatar-studio-three-tabs-script-multi-shot-digital-twin-avatar"><a id="avatar-studio--three-tabs-script-multi-shot-digital-twin-avatar"></a>Avatar studio — three tabs: Script, Multi-shot, Digital twin (<code>/avatar</code>)<a class="anchor-link" href="#avatar-studio-three-tabs-script-multi-shot-digital-twin-avatar">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-avatar-studio.png" alt="Avatar studio" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-avatar-multi-shot.png">Multi-shot tab</a> · <a href="screenshots/TrStudio/owner-avatar-digital-twin.png">Digital twin tab</a> · <a href="screenshots/TrStudio/owner-avatar-studio-mobile.png">390 wide</a></p>
+<p>Renders on the test host (27 Nov 2026, 1280 and 390 wide, Owner), all three tabs opened. Tabs are <code>AvatarStudio.razor:170</code> (<code>objTab</code>, <code>:372</code>). The tier switch lists only the avatar models of that tier (<code>AvatarModelFilter.ModelsFor</code>, <code>:414</code>); Show price asks for the exact price first; the preview follows the aspect ratio (16:9 is the YouTube size, <code>PreviewClass</code>, <code>:206</code>); Save to Library (<code>:184</code>) opens <code>PresetSaveSheet</code> for the script. A twin is made from 1 to 10 pictures, one clip and one voice sample, needs the owner's switch on Content policy and recorded face and voice consent, both checked again on every clip. Multi-shot runs 2 to 6 shots, each starting on the last frame of the one before, then joins them on this computer (see Joining and extending clips).</p>
+<p><strong>Call chain:</strong> <code>AvatarStudio.razor:ShowPriceAsync</code> → <code>POST /api/v1/avatar/quote</code> → <code>AvatarPriceService.QuoteAsync</code> → <code>ModelCatalogService.GetVisibleAsync</code>, provider <code>EstimateCostAsync</code>; render: <code>TrySubmitRenderAsync</code> → <code>POST /api/v1/jobs</code>. Twin: <code>DigitalTwinPanel.razor:CreateTwinAsync</code> → <code>POST /api/v1/avatar/digital-twin</code> (<code>TwinEndpoints.CreateAsync</code>) → <code>DigitalTwinService.CreateAsync</code> → <code>DigitalTwinRepository.InsertAsync</code>. Multi-shot: <code>MultiShotPanel.razor:StartAsync</code> → <code>POST /api/v1/avatar/sequences</code> → <code>ClipSequenceService.StartAsync</code> → <code>ClipSequenceRunner.RunAsync</code></p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
 <tbody>
+<tr><td><code>src/TrStudioUI/Pages/Avatar/AvatarStudio.razor:414</code></td><td><code>ModelsOfTier</code></td><td>the list</td><td>connected avatar models of the chosen tier only</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Avatar/AvatarModelFilter.cs:19</code></td><td><code>IsAvatarModel</code></td><td><code>aModel.Task</code></td><td>lip-sync, or a Venice video model</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Avatar/AvatarStudio.razor:620</code></td><td><code>ShowPriceAsync</code></td><td>the quote response</td><td>the provider's price, shown before Render</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Avatar/AvatarPriceService.cs:41</code></td><td><code>QuoteAsync</code></td><td><code>vModel</code></td><td>a connected model, else "not connected" (404)</td></tr>
 <tr><td><code>src/TrStudioUI/Pages/Avatar/DigitalTwinPanel.razor:280</code></td><td><code>CreateTwinAsync</code></td><td><code>vRequest.PictureAssetIds.Count</code></td><td>1 to 10, each uploaded first</td></tr>
-<tr><td><code>src/TrStudio.Engine/Domain/Twin/DigitalTwinService.cs:284</code></td><td><code>EnsureAllowedAsync</code></td><td><code>GetTwinsEnabledAsync</code> result</td><td>true, else refused "turned off"</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Twin/DigitalTwinService.cs:284</code></td><td><code>EnsureAllowedAsync</code></td><td>twins-enabled result</td><td>true, else refused "turned off"</td></tr>
 <tr><td><code>src/TrStudio.Engine/Domain/Twin/DigitalTwinService.cs:289</code></td><td><code>EnsureAllowedAsync</code></td><td><code>vFace</code>, <code>vVoice</code></td><td>both true, else <code>ConsentMissing</code></td></tr>
-<tr><td><code>src/TrStudio.Engine/Domain/Twin/DigitalTwinService.cs:173</code></td><td><code>CreateAsync</code></td><td><code>vTwin.VeniceVoiceId</code></td><td>the voice Venice made from the sample (<code>:157</code>)</td></tr>
-<tr><td><code>src/TrStudio.Engine/Domain/Twin/DigitalTwinService.cs:271</code></td><td><code>QueueClipAsync</code></td><td><code>vParams</code></td><td>pictures, the twin's clip and the spoken line as references</td></tr>
-<tr><td><code>src/TrStudio.InProcess/Routes/TwinEndpoints.cs:132</code></td><td><code>RunAsync</code></td><td><code>vRefusal.Reason</code></td><td>the plain refusal shown on the panel</td></tr>
 <tr><td><code>src/TrStudio.Engine/Domain/Sequence/ClipSequenceService.cs:133</code></td><td><code>StartAsync</code></td><td><code>vSequence.Shots.Count</code></td><td>2 to 6, then queued to the runner</td></tr>
-<tr><td><code>src/TrStudio.Engine/Domain/Sequence/ClipSequenceRunner.cs:173</code></td><td><code>RunAsync</code></td><td><code>vShot.JobId</code></td><td>one job per shot, in order</td></tr>
 <tr><td><code>src/TrStudio.Engine/Domain/Sequence/ClipSequenceRunner.cs:192</code></td><td><code>RunAsync</code></td><td><code>vFrameAssetId</code></td><td>the last frame, the next shot's start picture</td></tr>
 <tr><td><code>src/TrStudio.Engine/Domain/Sequence/ClipSequenceRunner.cs:211</code></td><td><code>RunAsync</code></td><td><code>vJoined</code></td><td>the joined video's asset id</td></tr>
 </tbody>
 </table>
-<p><strong>Calculations on this screen:</strong> Venice's price per shot before Start (<code>MultiShotPanel.razor:265</code>, <code>ClipSequenceService.QuoteAsync</code>).</p>
+<p><strong>Calculations on this screen:</strong> Venice's price per shot before Start (<code>MultiShotPanel.razor:265</code>, <code>ClipSequenceService.QuoteAsync</code>); the single-clip price (<code>AvatarPriceService</code>).</p>
+<h3 id="character-library-avatar-characters"><a id="character-library-avatarcharacters"></a>Character library (<code>/avatar/characters</code>)<a class="anchor-link" href="#character-library-avatar-characters">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-avatar-characters.png" alt="Character library" style="max-width:100%"></p>
+<p>Renders on the test host (27 Nov 2026, 1280 wide, Owner). New 27 Nov: a name field, the picture made when the character is created, and Bible notes that can be added, edited and deleted. A character that has no description gets no picture; the form says so before it asks.</p>
+<p><strong>Call chain:</strong> <code>CharacterLibrary.razor:SaveCharacterAsync</code> → <code>POST /api/v1/characters</code> (<code>CharacterEndpoints.CreateCharacterAsync</code>) → <code>CharacterRepository.InsertAsync</code> → <code>Character</code>; then <code>MakePictureAsync</code> → <code>POST …/{id}/picture</code> (<code>StartPictureAsync</code>) → <code>CharacterPictureService.StartAsync</code> → job orchestrator → <code>POST …/picture/keep</code> → <code>CharacterPictureService.AttachAsync</code>. Notes: <code>AddNoteAsync</code> → <code>CharacterBibleService.AddEntryAsync</code> → <code>CharacterBibleRepository</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Avatar/CharacterLibrary.razor:522</code></td><td><code>SaveCharacterAsync</code></td><td><code>vCreated</code></td><td>the new <code>CharacterResponse</code>; null shows "wasn't created"</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Avatar/CharacterLibrary.razor:448</code></td><td><code>LoadQuoteAsync</code></td><td><code>objQuote</code></td><td>the price and model before the picture is made</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Characters/CharacterPictureService.cs:54</code></td><td><code>QuoteAsync</code></td><td><code>Available</code></td><td>false with a plain message when no picture model is connected</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Characters/CharacterPictureService.cs:97</code></td><td><code>StartAsync</code></td><td><code>vCharacter.Description</code></td><td>non-empty, else <code>ArgumentException</code></td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Characters/CharacterPictureService.cs:129</code></td><td><code>AttachAsync</code></td><td>the job's asset</td><td>the finished picture, else "has not made a picture"</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Avatar/CharacterLibrary.razor:640</code></td><td><code>AddNoteAsync</code></td><td><code>objNewNote</code></td><td>trimmed, non-empty</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Characters/CharacterBibleService.cs:94</code></td><td><code>UpdateEntryAsync</code></td><td><code>aEntryId</code></td><td>an entry of this user, else null (404)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Characters/CharacterBibleService.cs:119</code></td><td><code>DeleteEntryAsync</code></td><td>return value</td><td>true; false is 404</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> none.</p>
+<h3 id="library-library">Library (<code>/library</code>)<a class="anchor-link" href="#library-library">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-library.png" alt="Library" style="max-width:100%"></p>
+<p>Renders on the test host (27 Nov 2026). Tiles or list, a tags help line (<code>Library.razor:377</code>) and a search that also matches tags. "Use" opens the studio with the preset applied (<code>PresetLoader</code>, <code>StudioPresets</code>); a style preset shows as a <code>StyleChip</code> in Image and Video studio.</p>
+<p><strong>Call chain:</strong> <code>Library.razor:TryLoadPresetsAsync</code> → <code>GET /api/v1/presets</code> (<code>PresetsRoute</code>) → preset service → <code>PresetRepository</code> → <code>Preset</code>. Save: <code>SavePresetAsync</code> → <code>POST</code> the same route. Use: studio page <code>OnAfterRenderAsync</code> → <code>PresetLoader.LoadAsync</code> → <code>GET /api/v1/presets/{id}</code> → <code>StudioPresets.ApplyStyle</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Library/Library.razor:454</code></td><td><code>TryLoadPresetsAsync</code></td><td><code>objPresets</code></td><td>every preset of this user, none made up</td></tr>
+<tr><td><code>src/TrStudioUI/Navigation/StudioPresets.cs:107</code></td><td><code>SearchMatches</code></td><td><code>aTags</code></td><td>a search word matches the name, text or any tag</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Library/Library.razor:512</code></td><td><code>SavePresetAsync</code></td><td><code>objFormTags</code></td><td>split on commas, trimmed</td></tr>
+<tr><td><code>src/TrStudioUI/Navigation/PresetLoader.cs:13</code></td><td><code>LoadAsync</code></td><td><code>aUri</code></td><td>carries <code>preset=&lt;guid&gt;</code>; null otherwise</td></tr>
+<tr><td><code>src/TrStudioUI/Navigation/StudioPresets.cs:54</code></td><td><code>ApplyStyle</code></td><td>the returned prompt</td><td>the style text joined to the prompt</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> none.</p>
+<h3 id="image-studio-image">Image studio (<code>/image</code>)<a class="anchor-link" href="#image-studio-image">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-image-studio.png" alt="Image studio" style="max-width:100%"></p>
+<p>Renders on the test host (27 Nov 2026). The prompt sits at the top; each result tile has its seed beside it as text and Show in Finder (REQ-UI-146). Venice requests carry <code>hide_watermark</code>.</p>
+<p><strong>Call chain:</strong> <code>ImageStudio.razor:GenerateAsync</code> → <code>POST /api/v1/jobs</code> (<code>SpineEndpoints</code>) → job orchestrator → <code>VeniceProvider</code> → <code>VeniceRequestBuilder</code> (<code>hide_watermark</code>) → asset saved → <code>GET /api/v1/assets</code> → <code>ResultTile</code>. Show in Finder: <code>ShowInFinderAsync</code> → <code>IFileReveal.RevealAsync</code> → <code>FinderFileReveal.RevealAsync</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Image/ImageStudio.razor:702</code></td><td><code>GenerateAsync</code></td><td><code>vBaseSeed</code></td><td>the typed seed, else random</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Venice/VeniceRequestBuilder.cs:35</code></td><td>request builder</td><td><code>["hide_watermark"]</code></td><td>true</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Image/ImageStudio.razor:790</code></td><td>result loop</td><td><code>vSeedValue</code></td><td><code>SeedUsed</code> of the asset, shown at <code>:254</code></td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Image/ImageStudio.razor:400</code></td><td><code>ShowInFinderAsync</code></td><td><code>aPath</code></td><td>the asset's <code>StoragePath</code></td></tr>
+<tr><td><code>src/TrStudio/Platforms/MacCatalyst/FinderFileReveal.cs:14</code></td><td><code>RevealAsync</code></td><td>return value</td><td>true on the Mac; false on the test host, which shows the toast</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Image/ImageStudio.razor:440</code></td><td><code>OnAfterRenderAsync</code></td><td><code>vPreset</code></td><td>the preset named in the address, else the last run is reopened (<code>:507</code>)</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> none.</p>
+<h3 id="video-studio-video">Video studio (<code>/video</code>)<a class="anchor-link" href="#video-studio-video">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-video-studio.png" alt="Video studio" style="max-width:100%"></p>
+<p>Renders on the test host (27 Nov 2026). Prompt at the top; the Fast, High and Premium switch lists only the models of that tier (<code>TierModels</code>). Premium is HeyGen, which now makes a real call (<code>HeyGenProvider</code>, below).</p>
+<p><strong>Call chain:</strong> <code>VideoStudio.razor:SyncPicker</code> → <code>TierModels.ForTier</code> → <code>VideoModelFilter.PickModel</code>; submit → <code>POST /api/v1/jobs</code> → <code>HeyGenProvider.SubmitAsync</code> → <code>RunAsync</code> → <code>CreateVideoAsync</code> → <code>WaitForVideoAsync</code> → <code>PersistAssetAsync</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Video/VideoStudio.razor:438</code></td><td><code>ListedModels</code></td><td>the list</td><td>only models of the chosen tier</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Video/VideoStudio.razor:662</code></td><td><code>SyncPicker</code></td><td><code>vTier</code></td><td>a tier that has a model, else the default</td></tr>
+<tr><td><code>src/TrStudio.Engine/Providers/HeyGenProvider.cs:74</code></td><td><code>SubmitAsync</code></td><td><code>HeyGenConfigured</code></td><td>true; false fails the job with the connect hint</td></tr>
+<tr><td><code>src/TrStudio.Engine/Providers/HeyGenProvider.cs:216</code></td><td><code>CreateVideoAsync</code></td><td>the video id</td><td>HeyGen's id for the new video</td></tr>
+<tr><td><code>src/TrStudio.Engine/Providers/HeyGenProvider.cs:248</code></td><td><code>WaitForVideoAsync</code></td><td><code>Url</code>, <code>Error</code></td><td>a download address, else HeyGen's reason</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> the price per tier is the figure in <code>objTiers</code> (<code>:365</code>); Premium is not checked against HeyGen's bill.</p>
+<h3 id="prompt-studio-prompt-studio">Prompt studio (<code>/prompt-studio</code>)<a class="anchor-link" href="#prompt-studio-prompt-studio">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-prompt-studio.png" alt="Prompt studio" style="max-width:100%"></p>
+<p>Renders on the test host (27 Nov 2026). The bar shows "this chat: n tokens" and "n tokens this month" separately; the month total reads the <code>LlmUsage</code> table (script 1760). The picture label comes from the model's <code>VisionCapable</code> flag.</p>
+<p><strong>Call chain:</strong> <code>PromptStudio.razor:LoadUsageAsync</code> → <code>GET /api/v1/rag/usage</code> (<code>RagEndpoints.GetUsageAsync</code>) → <code>LlmTokenTracker</code> → <code>LlmUsageRepository.SumSinceAsync</code> → <code>LlmUsage</code>. Write: <code>SendMessageAsync</code> → <code>TextGenerationService</code> → <code>LlmTokenTracker.RecordUsageAsync</code> → <code>LlmUsageRepository.AddAsync</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/PromptStudio/PromptStudio.razor:626</code></td><td><code>VisionOn</code></td><td><code>SelectedModel.VisionCapable</code></td><td>true shows "Takes a picture" (<code>:89</code>), false "Text only" (<code>:93</code>)</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/PromptStudio/PromptStudio.razor:98</code></td><td>chat label</td><td><code>ActiveSession.Tokens</code></td><td>this chat's tokens only</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/PromptStudio/PromptStudio.razor:693</code></td><td><code>LoadUsageAsync</code></td><td><code>objUsage</code></td><td>the month's sums for this user</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Data/LlmUsageRepository.cs:32</code></td><td><code>SumSinceAsync</code></td><td><code>aSinceUtc</code></td><td>the first of the month, UTC</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Rag/LlmTokenTracker.cs:38</code></td><td><code>RecordUsageAsync</code></td><td><code>aInputTokens</code>, <code>aOutputTokens</code></td><td>the call's counts, written once per call</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> both token labels (<code>StudioPresets.cs:124</code>, <code>:129</code>).</p>
+<h3 id="compare-pictures-and-compare-video-compare-pictures-compare-video"><a id="compare-pictures-and-compare-video-comparepictures-comparevideo"></a>Compare pictures and Compare video (<code>/compare/pictures</code>, <code>/compare/video</code>)<a class="anchor-link" href="#compare-pictures-and-compare-video-compare-pictures-compare-video">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-compare-pictures.png" alt="Compare pictures" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-compare-video.png">Compare video</a></p>
+<p>New 27 Nov 2026 (REQ-FN-132). Both routes are one component, <code>CompareModels.razor</code> with <code>Kind</code> of <code>pictures</code> or <code>video</code> (<code>ComparePictures.razor</code>, <code>CompareVideo.razor</code> are six lines each). The older <code>/compare</code> page (<code>Compare.razor</code>) remains. Two to four models run one prompt; results show as A to D without names until each one is rated 1 to 5. Table <code>ModelComparison</code> from script 1770. Renders on the test host as Owner; no run was started there (a run would spend on a real provider).</p>
+<p><strong>Call chain:</strong> <code>CompareModels.razor:StartAsync</code> → <code>POST /api/v1/comparisons</code> (<code>ComparisonEndpoints.StartAsync</code>) → <code>ModelComparisonService.StartAsync</code> → job orchestrator per model, then <code>ComparisonStore.InsertAsync</code>. Price first: <code>RequoteAsync</code> → <code>POST …/quote</code> → <code>QuoteAsync</code>. Rating: <code>RateAsync</code> → <code>POST …/slots/{slot}/rating</code> → <code>ModelComparisonService.RateAsync</code> → <code>ComparisonStore.UpdateSlotAsync</code>, <code>SetRevealedAsync</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Compare/CompareModels.razor:299</code></td><td><code>RequoteAsync</code></td><td>the quote</td><td>total price for the chosen models</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:172</code></td><td><code>StartAsync</code></td><td><code>ComparisonPriceNotConfirmedException</code></td><td>thrown when the price was not confirmed (409)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:176</code></td><td><code>StartAsync</code></td><td><code>vOrder</code></td><td>the models shuffled; letters A to D follow the order</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ComparisonStore.cs:87</code></td><td><code>InsertAsync</code></td><td>the slots</td><td>one row per model with its job id</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:245</code></td><td><code>RateAsync</code></td><td><code>aRating</code></td><td>1 to 5, else 400</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:263</code></td><td><code>RateAsync</code></td><td><code>vRow.Revealed</code></td><td>true only once every slot has a rating</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Compare/CompareModels.razor:118</code></td><td>render</td><td><code>objView.Revealed</code></td><td>false shows "Model hidden until you rate every result"</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> the total price (<code>ModelComparisonService.QuoteAsync</code>, <code>:134</code>), per-model price through <code>ComparisonPriceSource.PriceAsync</code> (<code>:45</code>).</p>
 <h3 id="app-frame-and-sign-out-mainlayout-appsidebar">App frame and sign out (<code>MainLayout</code>, <code>AppSidebar</code>)<a class="anchor-link" href="#app-frame-and-sign-out-mainlayout-appsidebar">#</a></h3>
 <p><img src="screenshots/TrStudio/owner-admin-ops.png" alt="App frame" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-ops-mobile.png">390 wide</a></p>
-<p>Renders (test host, headless, 15 Nov) around every signed-in screen, at 1280 and 390 wide, light and dark. Sign out is in the sidebar footer (<code>AppSidebar.razor:63</code>) and on the user chip (<code>MainLayout.razor:47</code>).</p>
+<p>Renders (test host, headless, 15 Nov) around every signed-in screen, at 1280 and 390 wide, light and dark. Sign out is in the sidebar footer (<code>AppSidebar.razor:63</code>) and on the user chip (<code>MainLayout.razor:47</code>). Since 27 Nov the Owner's Switch between the creator and management surfaces is in the user menu above Account and Sign out (<code>MainLayout.razor:64</code>, <code>SwitchSurface</code> at <code>:208</code>).</p>
 <p><strong>Call chain:</strong> <code>AppSidebar.razor:SignOutAsync</code> → <code>POST /api/v1/auth/logout</code> (<code>DesktopSessionEndpoints</code>) → <code>RememberedSignInStore.Forget</code>, <code>LocalSessionStore.SignOut</code> → <code>remembered-sign-in.bin</code> removed</p>
 <table>
 <thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>

@@ -124,6 +124,16 @@ public class CharacterRepository : ICharacterRepository
     }
 
     /// <inheritdoc />
+    public async Task SetReferenceAssetsAsync(Guid aCharacterId, string aReferenceAssetsJson, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(
+            "UPDATE \"Character\" SET \"ReferenceAssetsJson\" = @aReferenceAssetsJson, \"UpdatedUtc\" = @aUpdated WHERE \"CharacterId\" = @aCharacterId AND \"UserId\" = @aUserId",
+            new { aCharacterId, aReferenceAssetsJson, aUpdated = DateTime.UtcNow, aUserId },
+            cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid aCharacterId, string aUserId, CancellationToken aCancellationToken = default)
     {
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);

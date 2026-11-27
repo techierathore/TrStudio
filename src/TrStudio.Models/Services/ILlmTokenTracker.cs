@@ -29,4 +29,12 @@ public interface ILlmTokenTracker
     /// <param name="aUserId">The AppManager user id.</param>
     /// <returns>The accrued token usage for the user (zeroed when none).</returns>
     LlmUsageResponse GetUsage(string aUserId);
+
+    /// <summary>
+    /// REQ-UI-140: the user's total for the current calendar month (UTC), read from the database so it
+    /// survives a restart of the app. Falls back to <see cref="GetUsage"/> when no database is wired.
+    /// </summary>
+    /// <param name="aUserId">The AppManager user id.</param>
+    /// <param name="aCancellationToken">Token to cancel the operation.</param>
+    Task<LlmUsageResponse> GetMonthUsageAsync(string aUserId, CancellationToken aCancellationToken = default);
 }

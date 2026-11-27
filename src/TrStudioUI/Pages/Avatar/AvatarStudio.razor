@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @implements IDisposable
 @using Microsoft.AspNetCore.Components.Sections
-@using TrBlazeUI.Components.NativeSelect
+@using TrStudioUI.Navigation
 
 @*
     Avatar Studio (REQ-UI-010) — the flagship creator surface. A three-column studio: (left) the
@@ -33,12 +33,11 @@
     </SectionContent>
 }
 
-<h1 class="page-title">Avatar Studio</h1>
-<p class="page-sub">Pick a character and voice, write your script, and render a talking-head clip.</p>
+<h1 class="page-title avatar-title">Avatar Studio</h1>
 
 @if (objApiDown)
 {
-    <div data-testid="api-down-alert" style="margin-bottom:14px">
+    <div data-testid="api-down-alert" style="margin-bottom:10px">
         <Alert Variant="AlertVariant.Warning" AccentBorder="true">
             <LucideIcon Name="circle-alert" Size="16" />
             <AlertTitle>Couldn't load your data</AlertTitle>
@@ -47,9 +46,9 @@
     </div>
 }
 
-<div class="studio avatar-studio">
+<div class="studio avatar-studio avatar-compact">
 
-    @* ---- LEFT: character + voice ---- *@
+    @* ---- LEFT: character, voice, captions and export ---- *@
     <div class="studio-col">
         <Card Class="avatar-card" data-testid="card-character">
             <h3 class="card-h3">Character</h3>
@@ -82,7 +81,7 @@
                         </div>
                     </div>
                 </div>
-                <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="GoToCharacters" data-testid="link-change-character">
+                <Button Variant="ButtonVariant.Outline" Class="w-full mt-2" OnClick="GoToCharacters" data-testid="link-change-character">
                     <span>Change character</span>
                 </Button>
             }
@@ -94,7 +93,7 @@
                         @(objCharacters.Count == 0 ? "No characters yet — create your first character." : "No character selected yet.")
                     </div>
                 </div>
-                <Button Class="w-full mt-3" OnClick="GoToCharacters" data-testid="new-character-cta">
+                <Button Class="w-full mt-2" OnClick="GoToCharacters" data-testid="new-character-cta">
                     <LucideIcon Name="plus" Size="14" />
                     <span>New Character</span>
                 </Button>
@@ -113,13 +112,16 @@
             else
             {
                 <label class="param-label">Preset voice</label>
-                <NativeSelect @bind-Value="objVoiceId" Class="w-full" data-testid="field-preset-voice">
-                    @foreach (var vVoice in objVoices)
-                    {
-                        <option value="@vVoice.Key">@vVoice.Value</option>
-                    }
-                </NativeSelect>
-                <div class="flex-row" style="margin-top:10px;align-items:center">
+                <Select @bind-Value="objVoiceId" TValue="string" data-testid="field-preset-voice">
+                    <SelectTrigger><SelectValue Placeholder="Pick a voice" /></SelectTrigger>
+                    <SelectContent>
+                        @foreach (var vVoice in objVoices)
+                        {
+                            <SelectItem Value="@vVoice.Key" Text="@vVoice.Value" TValue="string">@vVoice.Value</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
+                <div class="flex-row" style="margin-top:8px;align-items:center">
                     <label class="param-label" style="margin:0">Language</label>
                     <span class="flex-1"></span>
                     <div class="avatar-seg" role="radiogroup" aria-label="Language">
@@ -132,57 +134,83 @@
                         }
                     </div>
                 </div>
-                <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="GenerateVoiceAsync" data-testid="link-generate-voice">
+                <Button Variant="ButtonVariant.Outline" Class="w-full mt-2" OnClick="GenerateVoiceAsync" data-testid="link-generate-voice">
                     <LucideIcon Name="mic" Size="14" />
                     <span>Generate voice</span>
                 </Button>
             }
         </Card>
 
-        @* A one-character library leaves the second slot empty: say so and point at the library. *@
-        @if (!objLoadingCharacters && objCharacters.Count == 1)
-        {
-            <Card Class="avatar-card" data-testid="card-empty-character-slot">
-                <h3 class="card-h3">Empty character slot</h3>
-                <div class="avatar-empty">
-                    <LucideIcon Name="user" Size="22" />
-                    <span class="muted-sm">No second character</span>
-                </div>
-                <Button Variant="ButtonVariant.Ghost" Class="w-full mt-3" OnClick="GoToCharacters" data-testid="link-create-a-character">
-                    <span>Create a character</span>
-                </Button>
-            </Card>
-        }
+        <Card Class="avatar-card" data-testid="card-captions-export">
+            <h3 class="card-h3">Captions &amp; export</h3>
+            <div class="flex-between" style="margin-bottom:8px">
+                <div style="font-weight:600;font-size:15px">Burn-in captions <span class="muted-sm">EN + HI</span></div>
+                <Switch @key="objCaptions" @bind-Checked="objCaptions" AriaLabel="Burn-in captions" data-testid="switch" />
+            </div>
+            <label class="param-label">Aspect ratio</label>
+            <Select @bind-Value="objAspect" TValue="string" data-testid="field-aspect-ratio">
+                <SelectTrigger><SelectValue Placeholder="9:16" /></SelectTrigger>
+                <SelectContent>
+                    @foreach (var vAspect in objAspects)
+                    {
+                        <SelectItem Value="@vAspect.Key" Text="@vAspect.Value" TValue="string">@vAspect.Value</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
+            <Button Variant="ButtonVariant.Outline" Class="w-full mt-2" OnClick="ExportAsync" Disabled="@(!objHasClip)" data-testid="btn-export-mp4">
+                <LucideIcon Name="download" Size="14" />
+                <span>Export MP4</span>
+            </Button>
+        </Card>
     </div>
 
-    @* ---- CENTER: script + preview ---- *@
-    <div class="studio-col">
+    @* ---- CENTER: Script, Multi-shot and Digital twin as three tabs, then the preview ---- *@
+    <div class="studio-col avatar-main">
         <Card Class="avatar-card" data-testid="card-script">
-            <h3 class="card-h3">Script</h3>
-            <Textarea @bind-Value="objScript" Rows="6" Placeholder="Write the narration for your talking-head clip…" MaxLength="2000" data-testid="field-2" />
-            <div class="flex-between" style="margin-top:8px">
-                <span class="muted-sm avatar-count">~@EstimatedSeconds sec · @WordCount words</span>
-                <span class="grow"></span>
-                @* The mockup's soft brand chip (.assist) around a real button. *@
-                <span class="assist">
-                    <button type="button" class="assist-btn" @onclick="ScriptAssistAsync" data-testid="script-assist">
-                        <LucideIcon Name="sparkles" Size="13" />
-                        Script-assist (TechieRag): tighten hook
-                    </button>
-                </span>
+            <Tabs Value="@objTab" ValueChanged="OnTabChanged">
+                <TabsList>
+                    <TabsTrigger Value="script" data-testid="tab-script">Script</TabsTrigger>
+                    <TabsTrigger Value="multishot" data-testid="tab-multi-shot">Multi-shot</TabsTrigger>
+                    <TabsTrigger Value="twin" data-testid="tab-digital-twin">Digital twin</TabsTrigger>
+                </TabsList>
+            </Tabs>
+
+            @* All three stay in the page and the inactive ones are hidden, so a multi-shot that is running keeps running when the creator looks at another tab. *@
+            <div class="avatar-tab-body" hidden="@(objTab != "script")" data-testid="tabpanel-script">
+                <Textarea @bind-Value="objScript" @bind-Value:after="OnScriptChanged" Rows="8" Placeholder="Write the narration for your talking-head clip…" MaxLength="2000" data-testid="field-2" />
+                <div class="flex-between" style="margin-top:8px">
+                    <span class="muted-sm avatar-count">~@EstimatedSeconds sec · @WordCount words</span>
+                    <span class="grow"></span>
+                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => objSaveScriptOpen = true)" data-testid="btn-save-to-library">
+                        <LucideIcon Name="book-open" Size="13" />
+                        <span>Save to Library</span>
+                    </Button>
+                    @* The mockup's soft brand chip (.assist) around a real button. *@
+                    <span class="assist">
+                        <button type="button" class="assist-btn" @onclick="ScriptAssistAsync" data-testid="script-assist">
+                            <LucideIcon Name="sparkles" Size="13" />
+                            Script-assist (TechieRag): tighten hook
+                        </button>
+                    </span>
+                </div>
+            </div>
+            <div class="avatar-tab-body" hidden="@(objTab != "multishot")" data-testid="tabpanel-multi-shot">
+                <MultiShotPanel />
+            </div>
+            <div class="avatar-tab-body" hidden="@(objTab != "twin")" data-testid="tabpanel-digital-twin">
+                <DigitalTwinPanel />
             </div>
         </Card>
 
         <Card Class="avatar-card" data-testid="card-preview">
-            <h3 class="card-h3">Preview</h3>
-            <div class="avatar-preview">
+            <div class="avatar-preview @AvatarModelFilter.PreviewClass(objAspect)" data-testid="preview-box">
                 <div class="avatar-playbtn">
                     <LucideIcon Name="@(objHasClip ? "play" : "clapperboard")" Size="20" />
                 </div>
             </div>
             @if (objRendering)
             {
-                <div style="margin-top:12px">
+                <div style="margin-top:8px">
                     <div class="flex-between">
                         <span class="muted-sm">Rendering — lip-sync pass</span>
                         <span class="muted-sm">@objProgress% · eta @RenderEta</span>
@@ -190,13 +218,13 @@
                     <Progress Value="@objProgress" Class="mt-2 avatar-prog" data-testid="progress" />
                 </div>
             }
-            <div class="muted-sm" style="margin-top:8px">
-                Model: @SelectedTier.Model · driver: @(SelectedCharacter?.Name ?? "no character") reference set
+            <div class="muted-sm" style="margin-top:6px;text-align:center">
+                @objAspect · Model: @(SelectedModel?.DisplayName ?? "none connected") · driver: @(SelectedCharacter?.Name ?? "no character")
             </div>
         </Card>
     </div>
 
-    @* ---- RIGHT: tier + cost + export ---- *@
+    @* ---- RIGHT: render tier, model, price, render ---- *@
     <div class="studio-col">
         <Card Class="avatar-card" data-testid="card-render-tier">
             <h3 class="card-h3">Render tier</h3>
@@ -205,81 +233,34 @@
                 {
                     <button type="button" role="radio" aria-checked="@(vTier.Key == objTier ? "true" : "false")"
                             class="@(vTier.Key == objTier ? "is-on" : null)"
-                            @onclick="@(() => objTier = vTier.Key)"
+                            title="@TierModels.Tooltip(vTier.Tier)"
+                            @onclick="@(() => OnTierChanged(vTier.Key))"
                             data-testid="@($"btn-{vTier.Key.ToLowerInvariant()}")">@vTier.Name</button>
                 }
             </div>
-            @foreach (var vTier in objTiers)
-            {
-                <div class="avatar-tier @(vTier.Key == objTier ? "is-sel" : null)" @onclick="@(() => objTier = vTier.Key)">
-                    <span class="avatar-dot @(vTier.Key == objTier ? "is-on" : null)"></span>
-                    <div style="flex:1;min-width:0">
-                        <div class="flex-between">
-                            <strong>@vTier.Name</strong>
-                            @if (vTier.HeyGen)
-                            {
-                                <Badge Class="badge-ink" data-testid="badge-heygen">HeyGen</Badge>
-                            }
-                            else
-                            {
-                                <span class="muted-sm">@FormatCost(vTier.Cost) · @vTier.Eta</span>
-                            }
-                        </div>
-                        <div class="muted-sm">@vTier.Detail@(vTier.HeyGen ? $" · {FormatCost(vTier.Cost)} · {vTier.Eta}" : "")</div>
-                    </div>
-                </div>
-            }
-        </Card>
 
-        @if (SelectedTier.CloudRouted)
-        {
-            <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="alert-info">
-                <AlertTitle>Routed to @SelectedTier.Provider@(SelectedTier.HeyGen ? " (paid online service)." : " (serverless GPU).")</AlertTitle>
-                <AlertDescription>Output billed to your monthly cap; provenance stamped on export.</AlertDescription>
-            </Alert>
-        }
-
-        <Card Class="avatar-card" data-testid="card-cost-estimate">
-            <h3 class="card-h3">Cost estimate</h3>
-            <div class="cost-row"><span class="muted-sm">Render (@SelectedTier.Name)</span><span>@FormatCost(SelectedTier.Cost)</span></div>
-            <div class="cost-row"><span class="muted-sm">Voice synthesis</span><span>@FormatCost(VoiceCost)</span></div>
-            <div class="cost-row"><span class="muted-sm">Captions</span><span>@FormatCost(0)</span></div>
-            <div class="cost-row cost-total"><strong>Estimated total</strong><strong>@FormatCost(EstimatedTotal)</strong></div>
-            @if (objCapLimit > 0)
+            <label class="param-label" style="margin-top:10px">Model</label>
+            @if (ModelsOfTier.Count == 0)
             {
-                <div style="margin-top:10px">
-                    <div class="flex-between">
-                        <span class="muted-sm">Monthly cap</span>
-                        <span class="muted-sm">@FormatCost(objCapUsed) / @FormatCost(objCapLimit)</span>
-                    </div>
-                    <Progress Value="@CapPercent" Class="mt-2 avatar-prog" data-testid="progress-2" />
-                </div>
+                <div class="muted-sm" data-testid="text-no-model">@AvatarTierMessages.NothingConnected(SelectedTier.Tier)</div>
             }
             else
             {
-                <div style="margin-top:10px">
-                    <div class="flex-between">
-                        <span class="muted-sm">Spent this month</span>
-                        <span class="muted-sm">@FormatCost(objCapUsed)</span>
-                    </div>
-                </div>
+                <Select @bind-Value="objModelId" @bind-Value:after="OnModelChanged" TValue="string" data-testid="field-model">
+                    <SelectTrigger><SelectValue Placeholder="Pick a model" /></SelectTrigger>
+                    <SelectContent>
+                        @foreach (var vModel in ModelsOfTier)
+                        {
+                            <SelectItem Value="@vModel.Id" Text="@vModel.DisplayName" TValue="string">@vModel.DisplayName</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
+                <div class="muted-sm" style="margin-top:6px" data-testid="text-tier-detail">@TierModels.Detail(SelectedTier.Tier)</div>
             }
-            @if (OverCap)
-            {
-                <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-3" data-testid="alert-danger">
-                    <AlertTitle>Over monthly cap</AlertTitle>
-                    <AlertDescription>This job needs @FormatCost(EstimatedTotal) but only @FormatCost(Headroom) of headroom remains.</AlertDescription>
-                </Alert>
-            }
-            else if (NearCap)
-            {
-                <Alert Variant="AlertVariant.Warning" AccentBorder="true" Class="mt-3" data-testid="alert-warn">
-                    <AlertDescription>Approaching cap — this job leaves @FormatCost(Headroom - EstimatedTotal) of headroom.</AlertDescription>
-                </Alert>
-            }
+
             @if (objSafetyBlocked)
             {
-                <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-3" data-testid="safety-alert">
+                <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="safety-alert">
                     <LucideIcon Name="shield-alert" Size="16" />
                     <AlertTitle>Blocked by safety policy</AlertTitle>
                     <AlertDescription>
@@ -288,49 +269,79 @@
                     </AlertDescription>
                 </Alert>
             }
-            <Button Class="w-full mt-3" OnClick="RenderAsync" Disabled="@(objRendering || OverCap)" data-testid="btn-render">
-                @if (objRendering)
+            @if (objRenderMessage is not null)
+            {
+                <p class="muted-sm" style="margin:8px 0 0;color:var(--alert-warning)" role="alert" data-testid="render-message">@objRenderMessage</p>
+            }
+            <div class="flex-row" style="gap:8px;margin-top:10px">
+                <Button Variant="ButtonVariant.Outline" Class="flex-1" OnClick="ShowPriceAsync" Disabled="@(!CanShowPrice)" data-testid="btn-show-price">
+                    <span>@(objPricing ? "Asking…" : "Show price")</span>
+                </Button>
+                <Button Class="flex-1" OnClick="RenderAsync" Disabled="@(objRendering || OverCap)" data-testid="btn-render">
+                    @if (objRendering)
+                    {
+                        <Spinner Size="SpinnerSize.Small" Class="mr-2" />
+                        <span>Rendering…</span>
+                    }
+                    else
+                    {
+                        <LucideIcon Name="play" Size="14" />
+                        <span>Render</span>
+                    }
+                </Button>
+            </div>
+        </Card>
+
+        @* The price card appears only after the script is written and the creator presses "Show price" (REQ-UI-143). *@
+        @if (objPrice is not null || objPriceMessage is not null)
+        {
+            <Card Class="avatar-card" data-testid="card-cost-estimate">
+                <h3 class="card-h3">Cost estimate</h3>
+                @if (objPrice is { } vPrice)
                 {
-                    <Spinner Size="SpinnerSize.Small" Class="mr-2" />
-                    <span>Rendering…</span>
+                    <div class="cost-row"><span class="muted-sm">@(SelectedModel?.DisplayName ?? "Render")</span><span data-testid="text-price">@FormatCost(vPrice)</span></div>
+                    <div class="cost-row cost-total"><strong>Estimated total</strong><strong>@FormatCost(EstimatedTotal)</strong></div>
+                    @if (objCapLimit > 0)
+                    {
+                        <div style="margin-top:8px">
+                            <div class="flex-between">
+                                <span class="muted-sm">Monthly cap</span>
+                                <span class="muted-sm">@FormatCost(objCapUsed) / @FormatCost(objCapLimit)</span>
+                            </div>
+                            <Progress Value="@CapPercent" Class="mt-2 avatar-prog" data-testid="progress-2" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="flex-between" style="margin-top:8px">
+                            <span class="muted-sm">Spent this month</span>
+                            <span class="muted-sm">@FormatCost(objCapUsed)</span>
+                        </div>
+                    }
+                    @if (OverCap)
+                    {
+                        <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="alert-danger">
+                            <AlertTitle>Over monthly cap</AlertTitle>
+                            <AlertDescription>This job needs @FormatCost(EstimatedTotal) but only @FormatCost(Headroom) of headroom remains.</AlertDescription>
+                        </Alert>
+                    }
+                    else if (NearCap)
+                    {
+                        <Alert Variant="AlertVariant.Warning" AccentBorder="true" Class="mt-2" data-testid="alert-warn">
+                            <AlertDescription>Approaching cap — this job leaves @FormatCost(Headroom - EstimatedTotal) of headroom.</AlertDescription>
+                        </Alert>
+                    }
                 }
                 else
                 {
-                    <LucideIcon Name="play" Size="14" />
-                    <span>Render</span>
+                    <p class="muted-sm" style="margin:0" data-testid="text-price-message">@objPriceMessage</p>
                 }
-            </Button>
-        </Card>
-
-        <Card Class="avatar-card" data-testid="card-captions-export">
-            <h3 class="card-h3">Captions &amp; export</h3>
-            <div class="flex-between" style="margin-bottom:10px">
-                <div>
-                    <div style="font-weight:600;font-size:15px">Burn-in captions</div>
-                    <div class="muted-sm">EN + HI</div>
-                </div>
-                <Switch @key="objCaptions" @bind-Checked="objCaptions" AriaLabel="Burn-in captions" data-testid="switch" />
-            </div>
-            <label class="param-label">Aspect ratio</label>
-            <NativeSelect @bind-Value="objAspect" Class="w-full" data-testid="field-aspect-ratio">
-                @foreach (var vAspect in objAspects)
-                {
-                    <option value="@vAspect.Key">@vAspect.Value</option>
-                }
-            </NativeSelect>
-            <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="ExportAsync" Disabled="@(!objHasClip)" data-testid="btn-export-mp4">
-                <LucideIcon Name="download" Size="14" />
-                <span>Export MP4</span>
-            </Button>
-        </Card>
+            </Card>
+        }
     </div>
 </div>
 
-@* Phase 3 (17 Nov 2026): the digital twin and multi-shot assembly, both on Venice (REQ-FN-041, REQ-FN-042). *@
-<div class="avatar-studio avatar-grid-p3">
-    <DigitalTwinPanel />
-    <MultiShotPanel />
-</div>
+<PresetSaveSheet @bind-Open="objSaveScriptOpen" PresetType="script" InitialContent="@objScript" />
 
 @code {
     private Dictionary<string, string> objVoices = new();
@@ -342,20 +353,28 @@
     private readonly Dictionary<string, string> objAspects = new()
     {
         ["9:16"] = "9:16 — Reels / Shorts",
-        ["1:1"] = "1:1 — Square",
         ["16:9"] = "16:9 — YouTube",
+        ["1:1"] = "1:1 — Square",
     };
     private string objAspect = "9:16";
 
     private readonly List<TierInfo> objTiers = new()
     {
-        new TierInfo("Fast", "Fast", "Local Mac (MPS)", "MuseTalk", 0.00m, "~1 min", "Local Mac (MPS) · MuseTalk", GenerationTier.Fast, false, false),
-        new TierInfo("High", "High", "RunPod A100", "SadTalker HD", 0.34m, "~2 min", "RunPod A100 · SadTalker HD", GenerationTier.High, true, false),
-        new TierInfo("Premium", "Premium", "HeyGen", "HeyGen Avatar", 0.90m, "~90 s", "Paid online service · studio quality", GenerationTier.Premium, true, true),
+        new TierInfo("Fast", "Fast", GenerationTier.Fast),
+        new TierInfo("High", "High", GenerationTier.High),
+        new TierInfo("Premium", "Premium", GenerationTier.Premium),
     };
-    private string objTier = "Premium";
+    private string objTier = "Fast";
 
-    private const decimal VoiceCost = 0.04m;
+    /// <summary>The connected models the studio read from the registry (REQ-UI-143).</summary>
+    private List<CatalogModelResponse> objModels = new();
+    private string? objModelId;
+    private string objTab = "script";
+
+    /// <summary>The price asked with "Show price"; null until the creator asks (REQ-UI-143).</summary>
+    private decimal? objPrice;
+    private string? objPriceMessage;
+    private bool objPricing;
 
     /// <summary>Month-to-date spend for the signed-in user (live from /api/v1/account; 0 until loaded).</summary>
     private decimal objCapUsed;
@@ -372,6 +391,7 @@
     private bool objApiDown;
 
     private string objScript = string.Empty;
+    private bool objSaveScriptOpen;
     private bool objCaptions = true;
 
     private bool objRendering;
@@ -390,6 +410,15 @@
     private TierInfo SelectedTier =>
         objTiers.FirstOrDefault(aTier => aTier.Key == objTier) ?? objTiers[0];
 
+    /// <summary>The connected models of the chosen tier.</summary>
+    private IReadOnlyList<CatalogModelResponse> ModelsOfTier => AvatarModelFilter.ModelsFor(objModels, SelectedTier.Tier);
+
+    /// <summary>The model chosen in the list, or null when the tier has none connected.</summary>
+    private CatalogModelResponse? SelectedModel => ModelsOfTier.FirstOrDefault(aModel => aModel.Id == objModelId);
+
+    /// <summary>The price button works once there is a script and a model.</summary>
+    private bool CanShowPrice => !objPricing && SelectedModel is not null && !string.IsNullOrWhiteSpace(objScript);
+
     /// <summary>Rough word count of the current script.</summary>
     private int WordCount =>
         objScript.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
@@ -397,8 +426,8 @@
     /// <summary>Rough narration length in seconds (≈ 2.7 words/second).</summary>
     private int EstimatedSeconds => (int)Math.Ceiling(WordCount / 2.7);
 
-    /// <summary>The pre-run cost estimate: render tier + voice synthesis (captions are free).</summary>
-    private decimal EstimatedTotal => SelectedTier.Cost + VoiceCost;
+    /// <summary>The pre-run cost estimate: the price the creator asked for on the chosen model (captions are free).</summary>
+    private decimal EstimatedTotal => objPrice ?? 0m;
 
     /// <summary>Remaining monthly-cap headroom before this job (0 when no cap is known).</summary>
     private decimal Headroom => objCapLimit > 0 ? objCapLimit - objCapUsed : 0m;
@@ -436,6 +465,14 @@
         }
 
         var vHasSession = await AuthSession.EnsureLoadedAsync();
+
+        // Library "Use" (REQ-FN-127): a Script preset fills the script box.
+        var vPreset = vHasSession ? await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), Navigation.Uri) : null;
+        if (vPreset is not null && vPreset.Type is "script" or "prompt")
+        {
+            objScript = vPreset.Content;
+        }
+
         await TryLoadAsync(vHasSession);
         objLoadingCharacters = false;
         StateHasChanged();
@@ -473,6 +510,19 @@
         {
             // API unreachable — never fake data; the warning Alert renders instead.
             objApiDown = true;
+        }
+
+        // The connected models (REQ-UI-143): only what the registry lists as connected, never a made-up row.
+        try
+        {
+            objModels = await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new List<CatalogModelResponse>();
+            var vFirstTier = TierModels.Tiers.Cast<GenerationTier?>().FirstOrDefault(aTier => AvatarModelFilter.ModelsFor(objModels, aTier!.Value).Count > 0) ?? GenerationTier.Fast;
+            objTier = objTiers.First(aTier => aTier.Tier == vFirstTier).Key;
+            objModelId = ModelsOfTier.FirstOrDefault()?.Id;
+        }
+        catch
+        {
+            // Models unavailable — the list says nothing is connected.
         }
 
         // The project renders are filed into is a secondary read: none leaves the topbar badge off.
@@ -527,6 +577,7 @@
             RefCount = aChar.ReferenceAssets.Count,
             Photoreal = aChar.Realism == CharacterRealism.Photoreal,
             FaceClass = vFaces[aIndex % vFaces.Length],
+            PictureAssetId = aChar.ReferenceAssets.Select(aRef => Guid.TryParse(aRef, out var vId) ? (Guid?)vId : null).FirstOrDefault(aId => aId is not null),
         };
     }
 
@@ -537,6 +588,80 @@
         var vParts = aName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var vInitials = new string(vParts.Take(2).Select(aPart => char.ToUpperInvariant(aPart[0])).ToArray());
         return string.IsNullOrEmpty(vInitials) ? "?" : vInitials;
+    }
+
+    /// <summary>Switches tab (Script, Multi-shot, Digital twin).</summary>
+    /// <param name="aTab">The tab value.</param>
+    private void OnTabChanged(string? aTab) => objTab = aTab ?? "script";
+
+    /// <summary>A new tier: the model list shows that tier's models, and an old price no longer applies.</summary>
+    /// <param name="aKey">The tier key.</param>
+    private void OnTierChanged(string aKey)
+    {
+        objTier = aKey;
+        objModelId = ModelsOfTier.FirstOrDefault()?.Id;
+        ClearPrice();
+    }
+
+    private void OnModelChanged() => ClearPrice();
+
+    private void OnScriptChanged() => ClearPrice();
+
+    private void ClearPrice()
+    {
+        objPrice = null;
+        objPriceMessage = null;
+    }
+
+    /// <summary>
+    /// Asks the price of one render on the chosen model. Nothing is asked until this button is pressed
+    /// (REQ-UI-143): the answer is Venice's own quote for a Venice model, the registry's cost for others.
+    /// </summary>
+    private async Task ShowPriceAsync()
+    {
+        if (SelectedModel is not { } vModel)
+        {
+            return;
+        }
+
+        objPricing = true;
+        ClearPrice();
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{ApiRoutes.Avatar}/quote", new
+            {
+                modelId = vModel.Id,
+                duration = vModel.Durations.FirstOrDefault(),
+                resolution = vModel.Resolutions.FirstOrDefault()
+            });
+            if (vResponse.IsSuccessStatusCode)
+            {
+                var vQuote = await vResponse.Content.ReadFromJsonAsync<RenderQuoteView>();
+                objPrice = vQuote?.PriceUsd;
+            }
+            else
+            {
+                var vError = await vResponse.Content.ReadFromJsonAsync<RenderQuoteView>();
+                objPriceMessage = string.IsNullOrWhiteSpace(vError?.Error) ? "The price could not be read." : vError.Error;
+            }
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            objPriceMessage = "The price could not be read: " + vException.Message;
+        }
+        finally
+        {
+            objPricing = false;
+        }
+    }
+
+    private sealed class RenderQuoteView
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("priceUsd")]
+        public decimal? PriceUsd { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("error")]
+        public string? Error { get; set; }
     }
 
     /// <summary>Navigates to the character library.</summary>
@@ -586,6 +711,7 @@
                 Brief = objScript,
                 Language = objLanguage.ToLowerInvariant(),
                 Tone = "tighten-hook",
+                CharacterId = Guid.TryParse(objCharacterId, out var vScriptCharacter) ? vScriptCharacter : null,
             });
 
             if (vResponse.IsSuccessStatusCode)
@@ -629,27 +755,24 @@
         objSafetyBlocked = false;
         objHasClip = false;
         objProgress = 0;
+        objRenderMessage = null;
         StateHasChanged();
-
-        for (var vStep = 1; vStep <= 5; vStep++)
-        {
-            objProgress = vStep * 20;
-            StateHasChanged();
-            await Task.Delay(150);
-        }
 
         var vOutcome = await TrySubmitRenderAsync();
 
         objRendering = false;
-        objProgress = 100;
 
-        if (vOutcome is null)
+        if (vOutcome is null || vOutcome.Message is not null)
         {
-            ToastService.Error("Something went wrong — the render wasn't submitted.", "Render failed");
+            // REQ-FN-131: no clip is shown unless the provider really made one; the message says what to connect.
+            objProgress = 0;
+            objRenderMessage = vOutcome?.Message ?? "The render could not be sent. Close and reopen TrStudio, then try again.";
+            ToastService.Error(objRenderMessage, "Render failed");
             return;
         }
 
-        if (vOutcome == true)
+        objProgress = 100;
+        if (vOutcome.Blocked)
         {
             objSafetyBlocked = true;
             ToastService.Error("Render blocked by a safety floor.", "Blocked");
@@ -657,25 +780,61 @@
         }
 
         objHasClip = true;
-        ToastService.Success($"Talking-head clip rendered on {SelectedTier.Name} tier.", "Rendered");
+        ToastService.Success($"Talking-head clip rendered on {SelectedModel?.DisplayName ?? SelectedTier.Name}.", "Rendered");
     }
+
+    /// <summary>The plain message shown under Render when a render did not make a clip (REQ-FN-131).</summary>
+    private string? objRenderMessage;
+
+    /// <summary>How a render ended: blocked by a safety floor, or failed with a plain message.</summary>
+    /// <param name="Blocked">True when a safety floor blocked it.</param>
+    /// <param name="Message">The plain message when no clip was made; null when the clip was made.</param>
+    private sealed record RenderOutcome(bool Blocked, string? Message);
 
     /// <summary>
     /// Submits the render through the shared job spine. Returns true when the job came back Blocked,
     /// false when it was submitted (and not blocked), or null when the API was unreachable / refused
     /// the submit — the caller reports that honestly instead of faking a rendered clip.
     /// </summary>
-    private async Task<bool?> TrySubmitRenderAsync()
+    private async Task<RenderOutcome?> TrySubmitRenderAsync()
     {
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vRequest = new JobSubmitRequest
+            var vModel = SelectedModel;
+            var vVenice = vModel?.ProviderKind == ProviderKind.Venice;
+            string vParams;
+            if (vVenice)
             {
-                ModelId = SelectedTier.HeyGen ? "heygen-avatar" : "musetalk-local",
-                Task = GenerationTaskType.LipSync,
-                Tier = SelectedTier.Tier,
-                ParamsJson = System.Text.Json.JsonSerializer.Serialize(new
+                // A Venice video model animates the character's picture (image to video) or follows it as a reference.
+                var vPictureId = SelectedCharacter?.PictureAssetId;
+                if (vModel!.Task == GenerationTaskType.ImageToVideo && vPictureId is null)
+                {
+                    return new RenderOutcome(false, $"{SelectedCharacter?.Name ?? "This character"} has no picture yet. Open Characters and make one first.");
+                }
+
+                var vBag = new Dictionary<string, object?>
+                {
+                    ["prompt"] = objScript,
+                    ["characterId"] = SelectedCharacter?.Id,
+                    ["duration"] = vModel.Durations.FirstOrDefault(),
+                    ["resolution"] = vModel.Resolutions.FirstOrDefault(),
+                };
+                if (vModel.AspectRatios.Contains(objAspect))
+                {
+                    vBag["aspectRatio"] = objAspect;
+                }
+
+                if (vModel.Task == GenerationTaskType.ImageToVideo)
+                {
+                    vBag["sourceAssetId"] = vPictureId;
+                }
+
+                vParams = System.Text.Json.JsonSerializer.Serialize(vBag);
+            }
+            else
+            {
+                vParams = System.Text.Json.JsonSerializer.Serialize(new
                 {
                     characterId = SelectedCharacter?.Id,
                     voiceId = objVoiceId,
@@ -683,7 +842,20 @@
                     script = objScript,
                     captions = objCaptions,
                     aspect = objAspect
-                }),
+                });
+            }
+
+            var vRequest = new JobSubmitRequest
+            {
+                ModelId = vModel?.Id ?? SelectedTier.Tier switch
+                {
+                    GenerationTier.Premium => "heygen-premium",
+                    GenerationTier.High => "avatar-runpod-high",
+                    _ => "musetalk-fast",
+                },
+                Task = vModel?.Task ?? GenerationTaskType.LipSync,
+                Tier = vModel?.Tier ?? SelectedTier.Tier,
+                ParamsJson = vParams,
                 Seed = SelectedCharacter?.Seed,
                 ProjectId = SelectedProject?.ProjectId
             };
@@ -691,7 +863,10 @@
             var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, vRequest);
             if (!vResponse.IsSuccessStatusCode)
             {
-                return null;
+                // The model's provider is not connected: say what to connect.
+                return vResponse.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest
+                    ? new RenderOutcome(false, AvatarTierMessages.NothingConnected(SelectedTier.Tier))
+                    : null;
             }
 
             var vSubmit = await vResponse.Content.ReadFromJsonAsync<JobSubmitResponse>();
@@ -710,13 +885,20 @@
                     await InvokeAsync(StateHasChanged);
                 },
                 objCts.Token);
-            if (vWait.TimedOut || vWait.Status?.State is JobState.Failed or JobState.Cancelled)
+            if (vWait.Status?.State == JobState.Blocked)
             {
-                // Not finished or failed: the caller says so honestly instead of showing a clip.
-                return null;
+                return new RenderOutcome(true, null);
             }
 
-            return vWait.Status?.State == JobState.Blocked;
+            if (vWait.TimedOut || vWait.Status?.State != JobState.Succeeded)
+            {
+                // Not finished or failed: the message from the provider is plain; no clip is shown.
+                return new RenderOutcome(false, string.IsNullOrWhiteSpace(vWait.Status?.FailureMessage)
+                    ? AvatarTierMessages.NothingConnected(SelectedTier.Tier)
+                    : vWait.Status!.FailureMessage);
+            }
+
+            return new RenderOutcome(false, null);
         }
         catch (OperationCanceledException)
         {
@@ -755,28 +937,11 @@
     private static string Slug(string aName) =>
         System.Text.RegularExpressions.Regex.Replace(aName.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
 
-    /// <summary>A render-tier row: cost, eta, provider, closed-API/HeyGen flags and the spine enum.</summary>
-    /// <param name="Key">Stable tier key (matches the RadioGroup value).</param>
+    /// <summary>A render-tier button: key, name and the spine enum.</summary>
+    /// <param name="Key">Stable tier key.</param>
     /// <param name="Name">Display name.</param>
-    /// <param name="Provider">Provider shown in the routing Alert.</param>
-    /// <param name="Model">Underlying model shown in the preview caption.</param>
-    /// <param name="Cost">Estimated per-render cost.</param>
-    /// <param name="Eta">Human eta string.</param>
-    /// <param name="Detail">One-line tier detail.</param>
     /// <param name="Tier">The spine execution tier enum.</param>
-    /// <param name="CloudRouted">Whether the tier routes to the cloud (shows the routing Alert).</param>
-    /// <param name="HeyGen">Whether the tier is the HeyGen closed API (shows the badge).</param>
-    private sealed record TierInfo(
-        string Key,
-        string Name,
-        string Provider,
-        string Model,
-        decimal Cost,
-        string Eta,
-        string Detail,
-        GenerationTier Tier,
-        bool CloudRouted,
-        bool HeyGen);
+    private sealed record TierInfo(string Key, string Name, GenerationTier Tier);
 
     /// <summary>A picker-facing character summary (mirrors the character-library shape).</summary>
     private sealed class CharacterSummary
@@ -788,5 +953,6 @@
         public int RefCount { get; set; }
         public bool Photoreal { get; set; }
         public string FaceClass { get; set; } = "char-face-a";
+        public Guid? PictureAssetId { get; set; }
     }
 }

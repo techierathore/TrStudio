@@ -2,7 +2,6 @@
 @using System.Globalization
 @using System.Text.RegularExpressions
 @using Microsoft.AspNetCore.Components.Sections
-@using TrBlazeUI.Components.NativeSelect
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject NavigationManager Navigation
@@ -83,26 +82,20 @@
         <div class="ps-chathead">
             <span class="muted-sm">Model</span>
             <div class="ps-llm">
-                <NativeSelect TValue="string" Value="@objModelId" ValueChanged="OnModelChangedAsync" Class="w-full" aria-label="Model"
-                              Placeholder="@(objModels.Count == 0 ? "Select a model" : null)" data-testid="field-llmsel">
-                    @foreach (var vModel in objModels)
-                    {
-                        <option value="@vModel.Id">@vModel.DisplayName</option>
-                    }
-                </NativeSelect>
+                <StudioSelect Value="@objModelId" ValueChanged="OnModelChangedAsync" Items="@objModels.Select(aModel => (aModel.Id, aModel.DisplayName))" AriaLabel="Model" Placeholder="@(objModels.Count == 0 ? "Select a model" : "Choose a model")" TestId="field-llmsel" />
             </div>
             @if (VisionOn)
             {
-                <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="badge-status"><span class="dot ok ps-dot"></span>vision — image attach on</Badge>
+                <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="badge-status"><span class="dot ok ps-dot"></span>@StudioPresets.VisionLabel(true)</Badge>
             }
             else
             {
-                <Badge Variant="BadgeVariant.Outline" Class="badge-warn" data-testid="badge-status">text-only — image attach off</Badge>
+                <Badge Variant="BadgeVariant.Outline" Class="badge-warn" data-testid="badge-status">@StudioPresets.VisionLabel(false)</Badge>
             }
             <span class="ps-spacer"></span>
             @if (ActiveSession is not null)
             {
-                var vTokensLabel = $"session: {ActiveSession.Tokens.ToString("N0", CultureInfo.InvariantCulture)} tokens";
+                var vTokensLabel = StudioPresets.ChatTokensLabel(ActiveSession.Tokens);
                 <Badge Variant="BadgeVariant.Outline" data-testid="@($"badge-{Slug(vTokensLabel)}")">@vTokensLabel</Badge>
             }
         </div>
@@ -220,12 +213,6 @@
                     <LucideIcon Name="paperclip" Size="16" />
                     <InputFile @key="objAttachKey" accept="image/*" class="ps-file" OnChange="OnImageSelectedAsync" />
                 </label>
-            }
-            else
-            {
-                <button class="ps-iconbtn" type="button" disabled title="This model can't see images" data-testid="icon-btn-attach-image">
-                    <LucideIcon Name="paperclip" Size="16" />
-                </button>
             }
             <Textarea @bind-Value="objComposerText" Class="ps-composer-text" data-testid="field-describe-what-you-want-t"
                       Placeholder="Describe what you want to generate or change — the model will craft the ideal prompt…" />
@@ -627,7 +614,7 @@
     private LlmUsageResponse? objUsage;
 
     /// <summary>The topbar label, e.g. "1,840 tokens this month".</summary>
-    private string UsageLabel => $"{(objUsage?.TotalTokens ?? 0).ToString("N0", CultureInfo.InvariantCulture)} tokens this month";
+    private string UsageLabel => StudioPresets.MonthTokensLabel(objUsage?.TotalTokens ?? 0);
 
     /// <summary>The open chat's rail entry (carries its running token count), or null for a new chat.</summary>
     private PromptChatSessionResponse? ActiveSession => objSessions.FirstOrDefault(aSession => aSession.SessionId == objActiveSessionId);

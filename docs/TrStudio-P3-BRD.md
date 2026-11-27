@@ -5,7 +5,7 @@
 | App | TrStudio |
 | Kind | app |
 | Size | Medium |
-| Phase | 3 of 3 |
+| Phase | 3 of 4 |
 | Status | Draft |
 | Date | 2026-11-17 |
 
@@ -36,6 +36,8 @@ This phase adds one new screen, Admin — Provider (owner test of 22 Nov 2026). 
 | Gallery (phase 1) | `/gallery` | Creator | [mockup](mockups/gallery.html) | picture thumbnails, clip poster frames, clip and audio players |
 | Projects (phase 1) | `/projects` | Creator | [mockup](mockups/projects.html) | picture thumbnails, clip poster frames |
 | Comparison view (phase 1) | `/compare` | Creator | [mockup](mockups/compare.html) | picture thumbnails, clip poster frames |
+| Library (phase 1) | `/library` | Creator | [mockup](mockups/library.html) | tiles or list, Use and Edit, tags help, search by tag |
+| Prompt studio (phase 1) | `/prompt-studio` | Creator | [mockup](mockups/prompt-studio.html) | chat tokens, month tokens, picture label |
 
 **Primary journey:**
 1. A person downloads TrStudio for Mac, installs it and opens it. (Windows comes in a later version.)
@@ -124,7 +126,7 @@ Every key is entered on Registry & providers and kept in the local database, pro
   - *Acceptance:* When an admin presses Remove key beside a configured provider on Registry & providers and confirms, then its stored key is deleted and the provider shows as not configured.
 - **BRD-143** — Script and caption writing use a text-model row from the registry. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
   - *Acceptance:* When a creator generates a script on Avatar studio, then the model, address and key come from the enabled text-chat registry row.
-- **BRD-144** — Registry & providers says where keys are kept. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+- **BRD-144** — Registry & providers carries no sentence about where keys are kept; the usage guide says it (changed 2026-11-27, owner). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin opens Registry & providers, then a note says keys stay on this computer, protected for this user.
 
 ### Character bible
@@ -294,7 +296,7 @@ Deferred on 14 Nov 2026, each with its reason. No row of the first version waits
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-23.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
+**Snapshot as of 2026-11-27.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
@@ -303,10 +305,10 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Setup required | 6 | 6 | 0 | Done |
 | Image studio | 4 | 4 | 0 | Done |
 | Video studio | 5 | 4 | 1 | Partial |
-| Admin — RunPod & ops | 1 | 1 | 0 | Done |
-| Admin — Model & Provider Registry | 12 | 12 | 0 | Done |
-| Avatar studio | 12 | 12 | 0 | Done |
-| Character library | 2 | 2 | 0 | Done |
+| Admin — RunPod & ops | 1 | 0 | 1 | In progress |
+| Admin — Model & Provider Registry | 12 | 11 | 1 | Partial |
+| Avatar studio | 12 | 11 | 1 | Partial |
+| Character library | 2 | 1 | 1 | Partial |
 | Non-functional | 11 | 11 | 0 | Done |
 | Other | 0 | 0 | 0 | Not applicable |
 | RAG / AI requirements | 0 | 0 | 0 | Not applicable |

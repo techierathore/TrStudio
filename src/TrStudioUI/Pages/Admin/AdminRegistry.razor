@@ -3,7 +3,6 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
-@using TrBlazeUI.Components.NativeSelect
 
 @*
     Registry & Providers (REQ-UI-071), rebuilt for the owner run of 22 Nov 2026, point 3 (BRD-204, BRD-209,
@@ -11,7 +10,7 @@
     button, Add provider, which opens the provider screen (/admin/registry/provider/new). Opening a
     provider gives the same screen for it (BRD-208). No switch, no key column, no model whose provider is
     not connected, no settings table. The text model for scripts and captions is chosen here, from the
-    chat models of connected providers (BRD-209). Where keys are kept is said once (REQ-UI-104).
+    chat models of connected providers (BRD-209). Where keys are kept is not said here; the usage guide says it (REQ-UI-104, changed 27 Nov 2026).
 *@
 
 <PageTitle>TrStudio — Registry &amp; Providers</PageTitle>
@@ -26,14 +25,6 @@
         </div>
         <Button OnClick="@(() => Navigation.NavigateTo("/admin/registry/provider/new"))" data-testid="btn-add-provider">Add provider</Button>
     </div>
-
-    @if (objKeyNote is not null)
-    {
-        @* Phase 3 (REQ-UI-104): where the keys are kept and what protects them. *@
-        <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="key-protection-note">
-            <AlertDescription>@objKeyNote</AlertDescription>
-        </Alert>
-    }
 
     @if (objLoading)
     {
@@ -96,28 +87,27 @@
     <Card data-testid="card-text-model">
         <CardHeader>
             <CardTitle>Text model for scripts and captions</CardTitle>
-            <CardDescription>Avatar studio writes scripts and captions with this model.</CardDescription>
+            <CardDescription data-testid="text-model-help">Avatar studio's Script-assist and captions use this model. The list shows the text models you added from a connected provider.</CardDescription>
         </CardHeader>
         <CardContent>
             @if (objTextModel is null || objTextModel.Options.Count == 0)
             {
-                <NativeSelect TValue="string" Value="@string.Empty" disabled Class="w-full"
-                              aria-label="Text model for scripts and captions" data-testid="field-text-model">
-                    <option value="">No text model yet</option>
-                </NativeSelect>
-                <p class="muted-sm" style="margin:8px 0 0" data-testid="text-model-none">
-                    Add one from a connected provider, for example a Venice text model.
+                <p class="muted-sm" style="margin:0" data-testid="text-model-none">
+                    Connect Venice and tick a text model, such as Llama 3.3 70B.
+                    <a href="/admin/registry/provider/venice" data-testid="link-connect-venice">Open Venice</a>
                 </p>
             }
             else
             {
-                <NativeSelect TValue="string" Value="@objTextModel.ChosenId" ValueChanged="ChooseTextModelAsync" Class="w-full"
-                              aria-label="Text model for scripts and captions" data-testid="field-text-model">
-                    @foreach (var vOption in objTextModel.Options)
-                    {
-                        <option value="@vOption.RegistryId">@vOption.Name</option>
-                    }
-                </NativeSelect>
+                <Select Value="@objTextModel.ChosenId" ValueChanged="ChooseTextModelAsync" TValue="string" Class="w-full" data-testid="field-text-model">
+                    <SelectTrigger AriaLabel="Text model for scripts and captions"><SelectValue Placeholder="Choose a text model" /></SelectTrigger>
+                    <SelectContent>
+                        @foreach (var vOption in objTextModel.Options)
+                        {
+                            <SelectItem Value="@vOption.RegistryId" Text="@vOption.Name" TValue="string">@vOption.Name</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
             }
         </CardContent>
     </Card>
@@ -138,7 +128,6 @@
 @code {
     private List<ProviderSummary> objProviders = new();
     private ScriptTextModelResponse? objTextModel;
-    private string? objKeyNote;
     private bool objLoading = true;
     private string? objLoadError;
 
@@ -165,11 +154,6 @@
         {
             objProviders = await vClient.GetFromJsonAsync<List<ProviderSummary>>(ApiRoutes.ProviderSetup) ?? new();
             objTextModel = await vClient.GetFromJsonAsync<ScriptTextModelResponse>(ApiRoutes.ScriptTextModel);
-            var vNote = await vClient.GetAsync(ApiRoutes.Providers + "/protection");
-            if (vNote.IsSuccessStatusCode)
-            {
-                objKeyNote = (await vNote.Content.ReadFromJsonAsync<KeyNoteLike>())?.Note;
-            }
         }
         catch (Exception)
         {
@@ -196,12 +180,5 @@
         {
             ToastService.Error("That model could not be chosen. Open this page again and try once more.", "Not saved");
         }
-    }
-
-    /// <summary>The key note's shape.</summary>
-    private sealed class KeyNoteLike
-    {
-        /// <summary>The note.</summary>
-        public string? Note { get; set; }
     }
 }

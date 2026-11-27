@@ -3,16 +3,21 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 184 logged: 13 open, 171 fixed, 0 will not fix |
+| Count | 216 logged: 18 open, 198 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-11-23 |
+| Updated | 2026-11-27 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (13)
+## Open (18)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TrStudio-20261127-28 (REQ-UI-104) | 2026-11-27 by owner | the check was too weak | Owner asks to remove the sentence about keys and the macOS Keychain from Registry & Providers; it belongs in the usage guide |
+| MISS-TrStudio-20261127-12 (REQ-UI-103) | 2026-11-27 by owner | the check was too weak | RunPod & Ops showed figures, a Healthy worker with 2 workers and a generation log with stub-echo although nothing was connected |
+| MISS-TrStudio-20261127-07 (REQ-FN-066) | 2026-11-27 by owner | the check was too weak | A Script preset and a Style preset say 'applied' and nothing changes: no script in Avatar studio, no style in Image studio |
+| MISS-TrStudio-20261127-02 (REQ-UI-123) | 2026-11-27 by owner | the check was too weak | The new character's card shows initials AA, not a picture: Create character never made one |
+| MISS-TrStudio-20261127-01 (REQ-FN-042) | 2026-11-27 by owner | the check was too weak | Multi-shot failed on shot 1: Venice said 'At least one visual input is required'; the character had no picture to send |
 | MISS-TrStudio-20261123-03 (REQ-FN-116) | 2026-11-23 by owner | the check was too weak | End of owner run on the real Mac app: after Disconnect on Venice, the Venice key was still stored in the library under the text model's own row (venice-chat-google-gemma-4-26b-a4b-it). Cause: Connect copies the key to each Venice text model; Disconnect deleted only the provider's own row. |
 | MISS-TrStudio-20261123-02 (REQ-UI-122) | 2026-11-23 by owner | the check was too weak | Owner test part 6 on the real Mac app: the first press on the clip's play button only loaded the clip; it played only after a second press on the player's own Play. Cause: AssetMedia set the clip's source and never started it, and the Mac web view refused media started outside a press. |
 | MISS-TrStudio-20261123-01 (REQ-UI-132) | 2026-11-23 by owner | the check was too weak | Owner test part 4 on the real Mac app: typing sd35 in Find a model left all of Venice's models on view, so the three models could not be found as the guide says. Cause: @bind-Value:event="oninput" on the TrBlazeUI Input component wires a callback named oninput instead of ValueChanged. |
@@ -27,10 +32,37 @@
 | MISS-TrStudio-20261115-09 (REQ-FN-047) | 2026-11-15 by owner | the check was too weak | ComfyUI import: every model file a graph names is reported missing, because the dependency scan never asks ComfyUI what it holds; so a freshly imported real graph (one naming a checkpoint) never reads known-good and Save as model stays disabled. Needs a real ComfyUI to fix and prove. |
 | MISS-TrStudio-20261115-08 (REQ-FN-046) | 2026-11-15 by owner | the check was too weak | ComfyUI import: Run drew a made-up per-node progression ('Completed 5 of 5 nodes · live WebSocket preview') when the debug service could not be reached; it now says the service was not reached and shows no results |
 
-## Fixed (171)
+## Fixed (198)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TrStudio-20261127-32 (REQ-FN-133) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Compare video across models, with the total price confirmed before sending |
+| MISS-TrStudio-20261127-31 (REQ-FN-132) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Compare pictures across two to four models, blind, rated 1 to 5, then revealed and kept |
+| MISS-TrStudio-20261127-30 (REQ-UI-151) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Switch and Sign out live in the user menu, not the side menu |
+| MISS-TrStudio-20261127-29 (REQ-UI-150) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Every drop-down is the library's own, its text the size of the rest of the screen |
+| MISS-TrStudio-20261127-27 (REQ-UI-149) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Prompt studio's text-only or image-attach label follows the chosen model |
+| MISS-TrStudio-20261127-26 (REQ-UI-148) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | The text model card says what it is for, where its list comes from, and which provider to connect |
+| MISS-TrStudio-20261127-25 (REQ-UI-147) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Venice models are chosen in a searchable tick-box drop-down; only chosen models are listed below |
+| MISS-TrStudio-20261127-24 (REQ-UI-146) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Image results explain or drop batch, show the seed beside the picture, and offer Show in Finder |
+| MISS-TrStudio-20261127-23 (REQ-UI-145) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Prompt and Generate are at the top of Image and Video studio; Upscale and Restore under Export |
+| MISS-TrStudio-20261127-22 (REQ-UI-144) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Avatar studio's preview follows 9:16 or 16:9 |
+| MISS-TrStudio-20261127-21 (REQ-UI-143) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Tier choice filters the model list; only the chosen tier's detail shows; cost shows after a button press |
+| MISS-TrStudio-20261127-20 (REQ-UI-142) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Avatar studio has Script, Multi-shot and Digital twin as three tabs; each fits a 1920x1080 window |
+| MISS-TrStudio-20261127-19 (REQ-FN-131) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Premium render calls HeyGen with the key from Registry & Providers; no tier returns a stand-in clip |
+| MISS-TrStudio-20261127-18 (REQ-UI-141) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Arriving in Image or Video studio with a new prompt clears the old result |
+| MISS-TrStudio-20261127-17 (REQ-UI-140) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Prompt Studio's chat shows the tokens of that chat; the top shows the month |
+| MISS-TrStudio-20261127-16 (REQ-FN-130) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Venice pictures come without a watermark |
+| MISS-TrStudio-20261127-15 (REQ-FN-129) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | ComfyUI has one true connected state everywhere, and Add provider pre-selects nothing |
+| MISS-TrStudio-20261127-14 (REQ-UI-139) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Switch to Management lands on Hardware & Setup |
+| MISS-TrStudio-20261127-13 (REQ-UI-138) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | RunPod & Ops shows no made-up figure; with nothing connected it says so and offers Connect |
+| MISS-TrStudio-20261127-11 (REQ-UI-137) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Library tiles are tidy and a list view has Use and Edit on each row |
+| MISS-TrStudio-20261127-10 (REQ-UI-136) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Tags are explained and the Library search finds by tag |
+| MISS-TrStudio-20261127-09 (REQ-FN-128) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Avatar studio saves its script to the Library; Image and Video studio save a style |
+| MISS-TrStudio-20261127-08 (REQ-FN-127) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | A script preset fills Avatar studio's script; a style preset is added to Image and Video studio prompts with a removable chip |
+| MISS-TrStudio-20261127-06 (REQ-FN-126) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Character Bible notes can be added, changed and deleted, and Script-assist uses them |
+| MISS-TrStudio-20261127-05 (REQ-FN-125) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Multi-shot sends the character's picture as shot 1's reference and refuses without one |
+| MISS-TrStudio-20261127-04 (REQ-UI-135) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | A character's name is the one the creator types |
+| MISS-TrStudio-20261127-03 (REQ-FN-124) | 2026-11-27 by owner | 2026-11-27 by triage-and-fix | the app's spec | Create character makes the character's picture from its prompt |
 | MISS-TrStudio-20261122-29 (REQ-UI-083) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | On the real app a made-up Venice key showed 'Connected. Venice accepted the key.' Cause: the connection test listed Venice's models, which Venice answers for any key; only /api_keys/rate_limits checks the key (found 23 Nov 2026 during the owner's-test run) |
 | MISS-TrStudio-20261122-28 (REQ-UI-071) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | Registry & Providers: a switch, a list of models that cannot be used, a key column where an address the app knows must be typed, an Add model panel with a Params schema table; the owner could not work out how to use a provider |
 | MISS-TrStudio-20261122-26 (REQ-UI-075) | 2026-11-22 by owner | 2026-11-22 by triage-and-fix | the check was too weak | In the 'Enable Unrestricted (NSFW) mode?' dialog, Cancel is plain text squeezed against the purple button and does not respond. Cause: TrBlazeUI's AlertDialogCancel renders bare text; the same panel fault (nested or text-only Cancel) was in Library, Prompt studio and Model Sources |

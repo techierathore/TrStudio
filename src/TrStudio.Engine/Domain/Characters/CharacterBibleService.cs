@@ -91,6 +91,31 @@ public class CharacterBibleService : ICharacterBibleService
     }
 
     /// <inheritdoc />
+    public async Task<CharacterBibleEntryResponse?> UpdateEntryAsync(Guid aEntryId, CharacterBibleEntryRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        var vEntry = await objBibleRepository.GetAsync(aEntryId, aUserId, aCancellationToken).ConfigureAwait(false);
+        if (vEntry is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(aRequest.Content))
+        {
+            throw new ArgumentException("Bible entry content is required.");
+        }
+
+        vEntry.Title = string.IsNullOrWhiteSpace(aRequest.Title) ? "Note" : aRequest.Title.Trim();
+        vEntry.Content = aRequest.Content.Trim();
+        vEntry.UpdatedUtc = DateTime.UtcNow;
+        await objBibleRepository.UpdateAsync(vEntry, aCancellationToken).ConfigureAwait(false);
+
+        // Re-index best effort: drop the old text, add the new.
+        await TryDeleteIndexAsync(vEntry, aCancellationToken).ConfigureAwait(false);
+        await TryIndexAsync(vEntry, aCancellationToken).ConfigureAwait(false);
+        return ToResponse(vEntry);
+    }
+
+    /// <inheritdoc />
     public async Task<bool> DeleteEntryAsync(Guid aEntryId, string aUserId, CancellationToken aCancellationToken = default)
     {
         var vEntry = await objBibleRepository.GetAsync(aEntryId, aUserId, aCancellationToken).ConfigureAwait(false);

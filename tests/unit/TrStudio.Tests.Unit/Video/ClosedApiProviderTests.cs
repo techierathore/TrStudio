@@ -40,23 +40,19 @@ public class ClosedApiProviderTests
         var vStatus = await vProvider.GetStatusAsync(vJob.JobId, CancellationToken.None);
 
         Assert.Equal(JobState.Failed, vStatus.State);
-        Assert.Contains("aggregator not configured", vStatus.FailureMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Connect Venice", vStatus.FailureMessage, StringComparison.OrdinalIgnoreCase);
         Assert.False(string.IsNullOrWhiteSpace(vStatus.RemediationHint));
         await vAssets.DidNotReceiveWithAnyArgs().InsertAsync(default!, default);
     }
 
-    /// <summary>A configured aggregator key emits a placeholder video asset (the plumbing proof).</summary>
-    [Fact]
-    public async Task ConfiguredKeyProducesVideoAsset()
+    /// <summary>REQ-FN-131: even with a key, no stand-in clip is made; the job fails with a plain message.</summary>
+    [Fact(DisplayName = "REQ-FN-131 A configured closed-API key still returns no stand-in clip")]
+    public async Task ConfiguredKeyStillReturnsNoClip()
     {
         var vAssets = Substitute.For<IAssetRepository>();
-        var vStorage = Substitute.For<IAssetStorage>();
-        vStorage.SaveAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
-            .Returns(aCall => Task.FromResult("/assets/" + aCall.ArgAt<string>(0)));
-
         var vProvider = new ClosedApiProvider(
             new ClosedApiOptions { ApiKey = "test-key", Vendor = "fal" },
-            vStorage,
+            Substitute.For<IAssetStorage>(),
             vAssets,
             NullLogger<ClosedApiProvider>.Instance);
 
@@ -69,18 +65,11 @@ public class ClosedApiProviderTests
         };
 
         await vProvider.SubmitAsync(vJob, CancellationToken.None);
+        var vStatus = await vProvider.GetStatusAsync(vJob.JobId, CancellationToken.None);
 
-        // Poll to completion (the configured path runs a short simulated progress loop).
-        JobStatus vStatus;
-        var vDeadline = DateTime.UtcNow.AddSeconds(10);
-        do
-        {
-            await Task.Delay(50);
-            vStatus = await vProvider.GetStatusAsync(vJob.JobId, CancellationToken.None);
-        }
-        while (vStatus.State is JobState.Running or JobState.Pending && DateTime.UtcNow < vDeadline);
-
-        Assert.Equal(JobState.Succeeded, vStatus.State);
-        await vAssets.Received(1).InsertAsync(Arg.Is<GeneratedAsset>(aAsset => aAsset.Kind == "video"), Arg.Any<CancellationToken>());
+        Assert.Equal(JobState.Failed, vStatus.State);
+        Assert.False(string.IsNullOrWhiteSpace(vStatus.FailureMessage));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => vProvider.GetResultAsync(vJob.JobId, CancellationToken.None));
+        await vAssets.DidNotReceiveWithAnyArgs().InsertAsync(default!, default);
     }
 }

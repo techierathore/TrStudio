@@ -1,0 +1,47 @@
+@*
+    The one drop-down the studios use (REQ-UI-150): TrBlazeUI's Select, its list text the size of the
+    rest of the screen. Items are (value, text) pairs.
+*@
+<Select TValue="string" Value="@Value" ValueChanged="OnPicked" Class="@Class" DisplayTextSelector="DisplayText">
+    <SelectTrigger TValue="string" AriaLabel="@AriaLabel" Class="studio-select-trigger" data-testid="@TestId">
+        <SelectValue Placeholder="@Placeholder" />
+    </SelectTrigger>
+    <SelectContent TValue="string" Class="studio-select-content">
+        @foreach (var vItem in Items)
+        {
+            <SelectItem Value="@vItem.Value" Text="@vItem.Text" TValue="string">@vItem.Text</SelectItem>
+        }
+    </SelectContent>
+</Select>
+
+<style>
+    .studio-select-trigger, .studio-select-content, .studio-select-content * { font-size: 15px; }
+</style>
+
+@code {
+    /// <summary>The chosen value.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Raised when the creator picks another value.</summary>
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The (value, text) pairs to offer.</summary>
+    [Parameter] public IEnumerable<(string Value, string Text)> Items { get; set; } = Array.Empty<(string, string)>();
+
+    /// <summary>The accessible name.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    /// <summary>The text shown when nothing is picked.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>The control name for automation.</summary>
+    [Parameter] public string? TestId { get; set; }
+
+    /// <summary>Extra classes for the select box (for example <c>w-full</c>).</summary>
+    [Parameter] public string? Class { get; set; } = "w-full";
+
+    private string? DisplayText(string? aValue) =>
+        aValue is null ? null : Items.Where(aItem => aItem.Value == aValue).Select(aItem => aItem.Text).FirstOrDefault();
+
+    private Task OnPicked(string? aValue) => ValueChanged.InvokeAsync(aValue);
+}

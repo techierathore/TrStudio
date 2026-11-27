@@ -268,7 +268,7 @@ public class AvatarPipeline : IAvatarPipeline
 
     private bool TierWillDegrade(GenerationTier aTier) => aTier switch
     {
-        GenerationTier.Fast => !objAvatarOptions.LocalLipSyncInstalled && !objAvatarOptions.SyntheticFallback,
+        GenerationTier.Fast => true, // REQ-FN-131: no local lip-sync runs on a Mac, and no stand-in clip is made
         GenerationTier.High => !objRunPodOptions.IsConfigured,
         GenerationTier.Premium => !objAvatarOptions.HeyGenConfigured,
         _ => true

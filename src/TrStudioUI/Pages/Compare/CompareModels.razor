@@ -1,0 +1,516 @@
+@implements IDisposable
+@using System.Text.Json
+@using TrBlazeUI.Components.Table
+@inject IHttpClientFactory HttpClientFactory
+@inject ToastService ToastService
+@inject IAuthSession AuthSession
+@inject NavigationManager Navigation
+
+@*
+    Compare pictures (REQ-FN-132) and Compare video (REQ-FN-133). One prompt on two to four of the creator's
+    connected models of the kind. A line states the total price and the start button carries it; nothing is sent
+    before that button is pressed. The results show as A, B, C, D without the model name; each is rated 1 to 5; only
+    when every result is rated do the model name, its price and its time show. The comparison is kept and listed
+    under Saved comparisons, where Open shows it again, already revealed. Mockups: docs/mockups/compare-pictures.html,
+    docs/mockups/compare-video.html. Per-user: every call is the signed-in user's own.
+*@
+
+<div class="stack cmpm-page" style="max-width:1100px">
+    <div>
+        <h1 class="page-title">@(IsVideo ? "Compare video" : "Compare pictures")</h1>
+        <p class="page-sub" style="margin-bottom:0">
+            @(IsVideo
+                ? "One prompt on two to four of your video models. You see the clips as A, B, C and D without their names, rate each, then see which model made which, its price and its time."
+                : "One prompt on two to four of your picture models. You see the pictures as A, B, C and D without their names, rate each, then see which model made which, its price and its time.")
+        </p>
+    </div>
+
+    @if (objLoading)
+    {
+        <Skeleton Class="h-24 w-full" />
+    }
+    else if (objApiDown)
+    {
+        <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="api-down-alert">
+            <AlertDescription>The comparison could not be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
+        </Alert>
+    }
+    else if (objModels.Count < 2)
+    {
+        <Card data-testid="card-empty">
+            <CardContent Class="pt-6">
+                <h3 class="card-h3" style="margin:0 0 4px">Connect two @(IsVideo ? "video" : "picture") models first</h3>
+                <p class="muted-sm" style="margin:0 0 12px">A comparison needs at least two models you have connected.</p>
+                <Button OnClick="@(() => Navigation.NavigateTo("/admin/registry"))" data-testid="link-registry">Open Registry &amp; Providers</Button>
+            </CardContent>
+        </Card>
+    }
+    else
+    {
+        <Card data-testid="card-setup">
+            <CardContent Class="pt-6 cmpm-setup">
+                <label class="param-label" for="cmpm-prompt">Prompt</label>
+                <Textarea Id="cmpm-prompt" Value="@objPrompt" ValueChanged="PromptChangedAsync" Rows="3" Placeholder="Describe what you want to see…" data-testid="field-prompt" />
+                <div style="margin-top:4px"><b>Models</b> <span class="muted-sm">(two to four of your connected @(IsVideo ? "video" : "picture") models)</span></div>
+                <div class="cmpm-chips" data-testid="model-chips">
+                    @for (var vIndex = 0; vIndex < objModels.Count; vIndex++)
+                    {
+                        var vModel = objModels[vIndex];
+                        var vOn = objChosen.Contains(vModel.ModelId);
+                        <button type="button" class="cmpm-chip @(vOn ? "on" : "")" aria-pressed="@(vOn ? "true" : "false")"
+                                @onclick="@(() => ToggleModel(vModel.ModelId))" data-testid="@($"chip-model-{vIndex + 1}")">
+                            @(vOn ? "✓ " : "")@vModel.Name
+                        </button>
+                    }
+                </div>
+                @if (objQuoteMessage is not null)
+                {
+                    <p class="muted-sm" style="margin:0" data-testid="quote-message">@objQuoteMessage</p>
+                }
+                else if (objQuote is { Available: true })
+                {
+                    <p class="muted-sm" style="margin:0" data-testid="quote-total">
+                        Total price: <b>@Money(objQuote.TotalUsd)</b> — @string.Join(" · ", objQuote.Lines.Select(aLine => $"{aLine.Name} {Money(aLine.PriceUsd)}")).
+                        Nothing is sent until you press the button.
+                    </p>
+                }
+                <div>
+                    <Button OnClick="StartAsync" Disabled="@(!CanStart)" data-testid="btn-start">@StartLabel</Button>
+                </div>
+            </CardContent>
+        </Card>
+    }
+
+    @if (objView is not null)
+    {
+        <div class="cmpm-grid" data-testid="results">
+            @foreach (var vSlot in objView.Slots)
+            {
+                var vKey = vSlot.Slot.ToLowerInvariant();
+                <Card Class="cmpm-slot" data-testid="@($"card-slot-{vKey}")">
+                    <CardContent Class="pt-6">
+                        <div class="cmpm-letter">@vSlot.Slot</div>
+                        <div class="cmpm-media">
+                            @if (vSlot.State == "Making")
+                            {
+                                <span class="muted-sm" data-testid="@($"making-{vKey}")">Making…</span>
+                            }
+                            else if (vSlot.State == "Failed")
+                            {
+                                <span class="muted-sm" data-testid="@($"failed-{vKey}")">@vSlot.FailureMessage</span>
+                            }
+                            else if (vSlot.AssetId is { } vAsset && objMedia.TryGetValue(vAsset, out var vUrl) && vUrl is not null)
+                            {
+                                @if (IsVideo)
+                                {
+                                    <video src="@vUrl" controls class="cmpm-img" data-testid="@($"media-{vKey}")"></video>
+                                }
+                                else
+                                {
+                                    <img src="@vUrl" alt="@($"Result {vSlot.Slot}")" class="cmpm-img" data-testid="@($"media-{vKey}")" />
+                                }
+                            }
+                            else
+                            {
+                                <span class="muted-sm">Loading…</span>
+                            }
+                        </div>
+                        @if (!objView.Revealed)
+                        {
+                            <div class="muted-sm" style="margin:8px 0">Model hidden until you rate every result</div>
+                        }
+                        <div class="cmpm-stars" role="group" aria-label="@($"Rating for {vSlot.Slot}")">
+                            @for (var vRate = 1; vRate <= 5; vRate++)
+                            {
+                                var vValue = vRate;
+                                <Button Size="ButtonSize.Small" Variant="@(vSlot.Rating == vValue ? ButtonVariant.Default : ButtonVariant.Outline)"
+                                        Disabled="@(vSlot.State == "Making")" OnClick="@(() => RateAsync(vSlot.Slot, vValue))"
+                                        data-testid="@($"btn-rate-{vKey}-{vValue}")">@vValue</Button>
+                            }
+                        </div>
+                        @if (objView.Revealed)
+                        {
+                            <div class="cmpm-reveal" data-testid="@($"reveal-{vKey}")"><b>@vSlot.ModelName</b> · @(vSlot.PriceUsd is { } vPrice ? Money(vPrice) : "—") · @FormatTime(vSlot.DurationMs)</div>
+                        }
+                    </CardContent>
+                </Card>
+            }
+        </div>
+        @if (!objView.Revealed)
+        {
+            <Alert Variant="AlertVariant.Info" data-testid="alert-info">
+                <AlertDescription>Rate every result to see the model names, prices and times. The comparison and your ratings are kept.</AlertDescription>
+            </Alert>
+        }
+    }
+
+    <Card data-testid="card-saved">
+        <CardContent Class="pt-6">
+            <h3 class="card-h3" style="margin:0 0 8px">Saved comparisons</h3>
+            @if (objSaved.Count == 0)
+            {
+                <p class="muted-sm" style="margin:0" data-testid="saved-empty">No comparisons yet.</p>
+            }
+            else
+            {
+                <Table data-testid="table-saved">
+                    <TableHeader>
+                        <TableRow><TableHead>Date</TableHead><TableHead>Prompt</TableHead><TableHead>Models</TableHead><TableHead>Best</TableHead><TableHead></TableHead></TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        @for (var vIndex = 0; vIndex < objSaved.Count; vIndex++)
+                        {
+                            var vItem = objSaved[vIndex];
+                            <TableRow>
+                                <TableCell>@vItem.CreatedUtc.ToLocalTime().ToString("d MMM")</TableCell>
+                                <TableCell>@Shorten(vItem.Prompt)</TableCell>
+                                <TableCell>@vItem.ModelCount</TableCell>
+                                <TableCell>@(vItem.Best ?? "Not rated yet")</TableCell>
+                                <TableCell><Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => OpenAsync(vItem.ComparisonId))" data-testid="@(vIndex == 0 ? "btn-open-saved" : $"btn-open-saved-{vIndex + 1}")">Open</Button></TableCell>
+                            </TableRow>
+                        }
+                    </TableBody>
+                </Table>
+            }
+        </CardContent>
+    </Card>
+</div>
+
+<style>
+    .cmpm-page > * { min-width: 0; }
+    .cmpm-setup { display: flex; flex-direction: column; gap: 10px; }
+    .cmpm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cmpm-chip { border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; background: var(--card); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+    .cmpm-chip.on { background: var(--brand-soft); color: var(--brand-ink); border-color: var(--brand); font-weight: 600; }
+    .cmpm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+    .cmpm-letter { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .cmpm-media { min-height: 160px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border); border-radius: 10px; overflow: hidden; padding: 8px; text-align: center; overflow-wrap: anywhere; }
+    .cmpm-img { max-width: 100%; max-height: 320px; display: block; }
+    .cmpm-stars { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cmpm-reveal { margin-top: 10px; overflow-wrap: anywhere; }
+</style>
+
+@code {
+    /// <summary>pictures or video.</summary>
+    [Parameter]
+    public string Kind { get; set; } = ComparisonKinds.Pictures;
+
+    private readonly CancellationTokenSource objCts = new();
+    private List<ComparisonModelOption> objModels = new();
+    private readonly HashSet<string> objChosen = new(StringComparer.Ordinal);
+    private List<ComparisonListItem> objSaved = new();
+    private readonly Dictionary<Guid, string?> objMedia = new();
+    private ComparisonView? objView;
+    private ComparisonQuote? objQuote;
+    private string? objQuoteMessage;
+    private string objPrompt = string.Empty;
+    private bool objLoading = true;
+    private bool objApiDown;
+    private bool objSending;
+    private bool objPolling;
+
+    private bool IsVideo => Kind == ComparisonKinds.Video;
+
+    private bool CanStart => !objSending && objChosen.Count is >= 2 and <= 4 && !string.IsNullOrWhiteSpace(objPrompt) && objQuote is { Available: true };
+
+    /// <summary>Video: "Start, $0.90"; pictures: "Make 3 pictures, about $0.47". The total is on the button (REQ-FN-133).</summary>
+    private string StartLabel => objQuote is { Available: true } vQuote
+        ? (IsVideo ? $"Start, {Money(vQuote.TotalUsd)}" : $"Make {objChosen.Count} pictures, about {Money(vQuote.TotalUsd)}")
+        : (IsVideo ? "Start" : "Make pictures");
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        if (await AuthSession.EnsureLoadedAsync())
+        {
+            await LoadAsync();
+        }
+
+        objLoading = false;
+        StateHasChanged();
+    }
+
+    private HttpClient Client() => HttpClientFactory.CreateClient("TrStudioApi");
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            objModels = await Client().GetFromJsonAsync<List<ComparisonModelOption>>($"{ApiRoutes.Comparisons}/models?kind={Kind}") ?? new();
+            await LoadSavedAsync();
+
+            // Pick up where the creator left off: the newest comparison that is not rated yet opens at once.
+            if (objSaved.FirstOrDefault() is { Best: null } vResume)
+            {
+                objView = await Client().GetFromJsonAsync<ComparisonView>($"{ApiRoutes.Comparisons}/{vResume.ComparisonId}");
+                await LoadMediaAsync();
+                _ = FollowAsync();
+            }
+        }
+        catch
+        {
+            objApiDown = true;
+        }
+    }
+
+    private async Task LoadSavedAsync()
+    {
+        try
+        {
+            objSaved = await Client().GetFromJsonAsync<List<ComparisonListItem>>($"{ApiRoutes.Comparisons}?kind={Kind}") ?? new();
+        }
+        catch
+        {
+            // The saved list is not essential; the screen still works.
+        }
+    }
+
+    /// <summary>Keeps the prompt and asks the price again.</summary>
+    /// <param name="aPrompt">The prompt as typed.</param>
+    private async Task PromptChangedAsync(string? aPrompt)
+    {
+        objPrompt = aPrompt ?? string.Empty;
+        await RequoteAsync();
+    }
+
+    /// <summary>Ticks or unticks a model (two to four) and asks the price again.</summary>
+    private async Task ToggleModel(string aModelId)
+    {
+        if (!objChosen.Remove(aModelId))
+        {
+            if (objChosen.Count >= 4)
+            {
+                ToastService.Error("You can compare up to four models.", "Four is the most");
+                return;
+            }
+
+            objChosen.Add(aModelId);
+        }
+
+        await RequoteAsync();
+    }
+
+    /// <summary>Asks the total price for the chosen models; the button shows it before anything is sent.</summary>
+    private async Task RequoteAsync()
+    {
+        objQuote = null;
+        objQuoteMessage = null;
+        if (objChosen.Count < 2 || string.IsNullOrWhiteSpace(objPrompt))
+        {
+            objQuoteMessage = objChosen.Count < 2 ? "Choose two to four models to see the price." : "Write a prompt to see the price.";
+            return;
+        }
+
+        try
+        {
+            var vResponse = await Client().PostAsJsonAsync($"{ApiRoutes.Comparisons}/quote", Body(null));
+            var vQuote = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<ComparisonQuote>() : null;
+            if (vQuote is { Available: true })
+            {
+                objQuote = vQuote;
+            }
+            else
+            {
+                objQuoteMessage = vQuote?.Message ?? "The price could not be read just now. Try again.";
+            }
+        }
+        catch
+        {
+            objQuoteMessage = "The price could not be read just now. Try again.";
+        }
+    }
+
+    private ComparisonRequest Body(decimal? aConfirmed) => new()
+    {
+        Kind = Kind,
+        Prompt = objPrompt,
+        ModelIds = objChosen.ToList(),
+        ConfirmedTotalUsd = aConfirmed
+    };
+
+    /// <summary>Sends the comparison with the total the creator saw (the button carries it).</summary>
+    private async Task StartAsync()
+    {
+        if (objQuote is not { Available: true } vQuote)
+        {
+            await RequoteAsync();
+            return;
+        }
+
+        objSending = true;
+        try
+        {
+            var vResponse = await Client().PostAsJsonAsync(ApiRoutes.Comparisons, Body(vQuote.TotalUsd));
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                ToastService.Error(await ReadErrorAsync(vResponse) ?? "The comparison could not be started. Try again.", "Not started");
+                await RequoteAsync();
+                return;
+            }
+
+            objView = await vResponse.Content.ReadFromJsonAsync<ComparisonView>();
+            await LoadMediaAsync();
+            _ = FollowAsync();
+        }
+        catch
+        {
+            ToastService.Error("The comparison could not be started. Try again.", "Not started");
+        }
+        finally
+        {
+            objSending = false;
+        }
+    }
+
+    /// <summary>Follows a running comparison until every result is made.</summary>
+    private async Task FollowAsync()
+    {
+        if (objPolling || objView is null)
+        {
+            return;
+        }
+
+        objPolling = true;
+        try
+        {
+            while (objView is { Making: true } && !objCts.IsCancellationRequested)
+            {
+                await Task.Delay(2500, objCts.Token);
+                var vFresh = await Client().GetFromJsonAsync<ComparisonView>($"{ApiRoutes.Comparisons}/{objView.ComparisonId}", objCts.Token);
+                if (vFresh is null)
+                {
+                    break;
+                }
+
+                objView = vFresh;
+                await LoadMediaAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page closed.
+        }
+        catch
+        {
+            // A look failed; the next Open shows the latest state.
+        }
+        finally
+        {
+            objPolling = false;
+        }
+
+        await LoadSavedAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OpenAsync(Guid aComparisonId)
+    {
+        try
+        {
+            objView = await Client().GetFromJsonAsync<ComparisonView>($"{ApiRoutes.Comparisons}/{aComparisonId}");
+            await LoadMediaAsync();
+            _ = FollowAsync();
+        }
+        catch
+        {
+            ToastService.Error("That comparison could not be opened just now.", "Not opened");
+        }
+    }
+
+    /// <summary>Rates one result; when every result is rated the names, prices and times show.</summary>
+    private async Task RateAsync(string aSlot, int aRating)
+    {
+        if (objView is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var vResponse = await Client().PostAsJsonAsync($"{ApiRoutes.Comparisons}/{objView.ComparisonId}/slots/{aSlot}/rating", new ComparisonRatingRequest { Rating = aRating });
+            if (vResponse.IsSuccessStatusCode)
+            {
+                objView = await vResponse.Content.ReadFromJsonAsync<ComparisonView>();
+                if (objView is { Revealed: true })
+                {
+                    await LoadSavedAsync();
+                }
+            }
+            else
+            {
+                ToastService.Error(await ReadErrorAsync(vResponse) ?? "The rating was not saved. Try again.", "Not saved");
+            }
+        }
+        catch
+        {
+            ToastService.Error("The rating was not saved. Try again.", "Not saved");
+        }
+    }
+
+    /// <summary>Reads each finished result into a data URL (owner-filtered asset content).</summary>
+    private async Task LoadMediaAsync()
+    {
+        if (objView is null)
+        {
+            return;
+        }
+
+        foreach (var vSlot in objView.Slots.Where(aSlot => aSlot.AssetId is not null))
+        {
+            var vId = vSlot.AssetId!.Value;
+            if (objMedia.ContainsKey(vId))
+            {
+                continue;
+            }
+
+            try
+            {
+                using var vResponse = await Client().GetAsync($"{ApiRoutes.Assets}/{vId}/content");
+                if (!vResponse.IsSuccessStatusCode)
+                {
+                    continue;
+                }
+
+                var vType = vResponse.Content.Headers.ContentType?.MediaType ?? (IsVideo ? "video/mp4" : "image/png");
+                var vBytes = await vResponse.Content.ReadAsByteArrayAsync();
+                objMedia[vId] = $"data:{vType};base64,{Convert.ToBase64String(vBytes)}";
+            }
+            catch (HttpRequestException)
+            {
+                // The picture could not be read; the card says Loading.
+            }
+        }
+    }
+
+    private static async Task<string?> ReadErrorAsync(HttpResponseMessage aResponse)
+    {
+        try
+        {
+            using var vDocument = JsonDocument.Parse(await aResponse.Content.ReadAsStringAsync());
+            return vDocument.RootElement.TryGetProperty("error", out var vError) ? vError.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string Money(decimal aAmount) => $"${aAmount:0.00}";
+
+    private static string FormatTime(long? aMs) => aMs is null ? "—" : aMs.Value < 60_000 ? $"{aMs.Value / 1000.0:0} s" : $"{aMs.Value / 60_000} min {aMs.Value % 60_000 / 1000} s";
+
+    private static string Shorten(string aText) => aText.Length > 40 ? aText[..40] + "…" : aText;
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+}

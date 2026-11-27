@@ -3,7 +3,7 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
-@using TrBlazeUI.Components.NativeSelect
+@using TrBlazeUI.Components.MultiSelect
 
 @*
     Admin — Provider (owner run of 22 Nov 2026, point 3; BRD-205 to BRD-208). A screen of its own, never a
@@ -173,7 +173,7 @@
                     <CardHeader>
                         <CardTitle>Models</CardTitle>
                         <CardDescription>
-                            @(objProvider.ListsItsModels ? $"{Title}'s own list. Tick the models you want; untick to take one out." : "Tick the models you want; untick to take one out.")
+                            @(objProvider.ListsItsModels ? $"Search {Title}'s own list and tick the models you want. Only the ones you chose are listed below." : "Tick the models you want; untick to take one out.")
                         </CardDescription>
                     </CardHeader>
                     <CardContent Class="flex-col">
@@ -187,6 +187,43 @@
                         }
                         else
                         {
+                            @if (objProvider.ListsItsModels)
+                            {
+                                @* REQ-UI-147: one searchable drop-down with tick boxes; only the models the user chose are listed below it. *@
+                                <MultiSelect TItem="ProviderModelEntry"
+                                             Items="@objModels.Available"
+                                             Values="@ChosenIds"
+                                             ValuesChanged="@ChosenChangedAsync"
+                                             ValueSelector="@(aModel => aModel.ProviderModelId)"
+                                             DisplaySelector="@(aModel => aModel.Name)"
+                                             Placeholder="Choose models…"
+                                             SearchPlaceholder="Search Venice models…"
+                                             EmptyMessage="No model matches."
+                                             ShowSelectAll="false"
+                                             MaxDisplayTags="0"
+                                             Class="w-full"
+                                             data-testid="field-model-picker" />
+                                @if (ChosenModels.Count == 0)
+                                {
+                                    <p class="muted-sm" style="margin:0" data-testid="models-chosen-none">You have not chosen any model yet. Open the list above and tick the ones you want.</p>
+                                }
+                                else
+                                {
+                                    <ul class="provider-models" data-testid="provider-models-chosen">
+                                        @foreach (var vChosen in ChosenModels)
+                                        {
+                                            var vEntry = vChosen;
+                                            <li class="provider-chosen" data-testid="@($"chosen-{Slug(vEntry.ProviderModelId)}")">
+                                                <span class="provider-model-name">@vEntry.Name</span>
+                                                <span class="muted-sm">@vEntry.Makes@(vEntry.ListedPriceUsd is { } vChosenPrice ? $" · about {vChosenPrice:0.###} USD each" : string.Empty)</span>
+                                                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => TickAsync(vEntry, false))" data-testid="@($"remove-{Slug(vEntry.ProviderModelId)}")">Remove</Button>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            }
+                            else
+                            {
                             <Input @bind-Value="objFilter" Placeholder="Find a model…" aria-label="Find a model" data-testid="field-model-filter" />
                             <ul class="provider-models" data-testid="provider-models">
                                 @foreach (var vGroup in ShownModels.GroupBy(aModel => aModel.Makes))
@@ -206,6 +243,7 @@
                                     }
                                 }
                             </ul>
+                            }
                         }
 
                         <div class="provider-add" data-testid="add-model">
@@ -222,12 +260,15 @@
                                 <Field>
                                     <FieldLabel>What it makes</FieldLabel>
                                     <FieldContent>
-                                        <NativeSelect TValue="string" @bind-Value="objNewTask" Class="w-full" aria-label="What it makes" data-testid="field-new-task">
-                                            @foreach (var vTask in TaskChoices)
-                                            {
-                                                <option value="@vTask.Value">@vTask.Label</option>
-                                            }
-                                        </NativeSelect>
+                                        <Select @bind-Value="objNewTask" TValue="string" data-testid="field-new-task">
+                                            <SelectTrigger Class="w-full"><SelectValue Placeholder="What it makes" /></SelectTrigger>
+                                            <SelectContent>
+                                                @foreach (var vTask in TaskChoices)
+                                                {
+                                                    <SelectItem Value="@vTask.Value" Text="@vTask.Label" TValue="string">@vTask.Label</SelectItem>
+                                                }
+                                            </SelectContent>
+                                        </Select>
                                     </FieldContent>
                                 </Field>
                             }
@@ -237,10 +278,14 @@
                                     <Input @bind-Value="objNewModelId" Placeholder="@(objProvider.ListsItsModels ? "e.g. venice-sd35" : "the id the provider gives the model")" data-testid="field-new-model-id" />
                                 </FieldContent>
                             </Field>
-                            <details class="provider-advanced" data-testid="advanced">
+                            <details class="provider-advanced" data-testid="advanced" @ontoggle="@(() => objAdvancedOpen = !objAdvancedOpen)">
                                 <summary>Advanced</summary>
                                 <p class="muted-sm">The app fills the model's settings from the provider. Change them only if you know the provider needs other values. Leave empty to let the app fill them.</p>
-                                <Textarea @bind-Value="objNewParams" Rows="5" Placeholder='[{"key":"resolution","type":"enum","values":["480p","720p"]}]' data-testid="field-new-params" />
+                                @* Drawn only while Advanced is open: a closed details block must not leave a box over the Add model button. *@
+                                @if (objAdvancedOpen)
+                                {
+                                    <Textarea @bind-Value="objNewParams" Rows="5" Placeholder='[{"key":"resolution","type":"enum","values":["480p","720p"]}]' data-testid="field-new-params" />
+                                }
                             </details>
                             <div>
                                 <Button Variant="ButtonVariant.Outline" OnClick="AddModelAsync" Disabled="@objAdding" data-testid="btn-add-model">@(objAdding ? "Adding…" : "Add model")</Button>
@@ -273,6 +318,9 @@
     .provider-model { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 6px 0; cursor: pointer; }
     .provider-model .muted-sm { grid-column: 2; overflow-wrap: anywhere; }
     .provider-model-name { font-weight: 500; overflow-wrap: anywhere; }
+    .provider-chosen { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border, #e5e7eb); }
+    .provider-chosen .muted-sm { grid-column: 1; overflow-wrap: anywhere; }
+    .provider-chosen button { grid-column: 2; grid-row: 1 / span 2; }
     .provider-add { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border, #e5e7eb); padding-top: 14px; margin-top: 6px; }
     .provider-add-title { font-size: 16px; font-weight: 600; margin: 0; }
     .provider-advanced summary { cursor: pointer; font-weight: 500; }
@@ -312,6 +360,49 @@
     private string objNewModelId = string.Empty;
     private string objNewTask = nameof(GenerationTaskType.TextToImage);
     private string objNewParams = string.Empty;
+
+    private bool objTickBusy;
+    private bool objAdvancedOpen;
+
+    /// <summary>The provider ids of the models the user has chosen (REQ-UI-147).</summary>
+    private List<string> ChosenIds => objModels?.Available.Where(aModel => aModel.Added).Select(aModel => aModel.ProviderModelId).ToList() ?? new();
+
+    /// <summary>The models the user has chosen, in the order the provider lists them.</summary>
+    private List<ProviderModelEntry> ChosenModels => objModels?.Available.Where(aModel => aModel.Added).ToList() ?? new();
+
+    /// <summary>
+    /// The drop-down's choice changed: add what was newly ticked and remove what was unticked. A tick on a model that is
+    /// already chosen does nothing and says nothing (REQ-UI-147).
+    /// </summary>
+    /// <param name="aValues">The provider ids now ticked.</param>
+    private async Task ChosenChangedAsync(IEnumerable<string> aValues)
+    {
+        if (objTickBusy || objModels is null)
+        {
+            return;
+        }
+
+        objTickBusy = true;
+        try
+        {
+            var vNow = aValues.ToHashSet(StringComparer.Ordinal);
+            foreach (var vEntry in objModels.Available.ToList())
+            {
+                if (vNow.Contains(vEntry.ProviderModelId) && !vEntry.Added)
+                {
+                    await TickAsync(vEntry, true);
+                }
+                else if (!vNow.Contains(vEntry.ProviderModelId) && vEntry.Added)
+                {
+                    await TickAsync(vEntry, false);
+                }
+            }
+        }
+        finally
+        {
+            objTickBusy = false;
+        }
+    }
 
     private bool IsList => string.Equals(ProviderKey, "new", StringComparison.OrdinalIgnoreCase);
 
@@ -459,6 +550,12 @@
     /// <param name="aOn">Ticked.</param>
     private async Task TickAsync(ProviderModelEntry aEntry, bool aOn)
     {
+        if (aOn == aEntry.Added)
+        {
+            // Already in that state (a second click before the list caught up): nothing to do, nothing to say.
+            return;
+        }
+
         var vClient = HttpClientFactory.CreateClient("TrStudioApi");
         var vBase = $"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(objProvider!.Key)}/models";
         HttpResponseMessage vResponse;

@@ -1,5 +1,6 @@
 // Ported from src/TrStudioApi/Endpoints/CharacterEndpoints.cs (phase 3, ADR-015): the same routes, answered in process.
 using System.Security.Claims;
+using TrStudio.Engine.Domain.Characters;
 using TrStudio.Models;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Services;
@@ -31,9 +32,15 @@ public static class CharacterEndpoints
         vCharacters.MapPut("{aCharacterId:guid}", UpdateCharacterAsync).WithName("UpdateCharacter");
         vCharacters.MapDelete("{aCharacterId:guid}", DeleteCharacterAsync).WithName("DeleteCharacter");
 
+        // REQ-FN-124: the picture of a character is made from its prompt, price first.
+        vCharacters.MapPost("picture/quote", QuotePictureAsync).WithName("QuoteCharacterPicture");
+        vCharacters.MapPost("{aCharacterId:guid}/picture", StartPictureAsync).WithName("StartCharacterPicture");
+        vCharacters.MapPost("{aCharacterId:guid}/picture/keep", KeepPictureAsync).WithName("KeepCharacterPicture");
+
         vCharacters.MapPost("{aCharacterId:guid}/bible", AddBibleEntryAsync).WithName("AddCharacterBibleEntry");
         vCharacters.MapGet("{aCharacterId:guid}/bible", ListBibleEntriesAsync).WithName("ListCharacterBibleEntries");
         vCharacters.MapGet("{aCharacterId:guid}/bible/retrieve", RetrieveBibleAsync).WithName("RetrieveCharacterBible");
+        vCharacters.MapPut("bible/{aEntryId:guid}", UpdateBibleEntryAsync).WithName("UpdateCharacterBibleEntry");
         vCharacters.MapDelete("bible/{aEntryId:guid}", DeleteBibleEntryAsync).WithName("DeleteCharacterBibleEntry");
         return aApp;
     }
@@ -55,6 +62,88 @@ public static class CharacterEndpoints
         {
             var vResponse = await aService.CreateAsync(aRequest, vUserId, aCancellationToken);
             return Results.Created($"{ApiRoutes.Characters}/{vResponse.CharacterId}", vResponse);
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
+    /// <summary>REQ-FN-124: the picture model and its price, before anything is sent.</summary>
+    private static async Task<IResult> QuotePictureAsync(
+        CharacterPictureRequest? aRequest,
+        ClaimsPrincipal aUser,
+        CharacterPictureService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aService.QuoteAsync(aRequest?.ModelId, vUserId, aCancellationToken));
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            return Results.BadRequest(new { error = "The picture price could not be read: " + vException.Message });
+        }
+    }
+
+    /// <summary>REQ-FN-124: queues the character's picture on the connected picture model.</summary>
+    private static async Task<IResult> StartPictureAsync(
+        Guid aCharacterId,
+        CharacterPictureRequest? aRequest,
+        ClaimsPrincipal aUser,
+        CharacterPictureService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aService.StartAsync(aCharacterId, aRequest?.ModelId, vUserId, aCancellationToken));
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
+    /// <summary>REQ-FN-124: keeps a finished picture job's picture as the character's reference.</summary>
+    private static async Task<IResult> KeepPictureAsync(
+        Guid aCharacterId,
+        CharacterPictureKeepRequest aRequest,
+        ClaimsPrincipal aUser,
+        CharacterPictureService aService,
+        ICharacterService aCharacters,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await aService.AttachAsync(aCharacterId, aRequest.JobId, vUserId, aCancellationToken);
+            var vCharacter = await aCharacters.GetAsync(aCharacterId, vUserId, aCancellationToken);
+            return vCharacter is null ? Results.NotFound() : Results.Ok(vCharacter);
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
         }
         catch (ArgumentException vException)
         {
@@ -197,6 +286,31 @@ public static class CharacterEndpoints
         return vResponse is null ? Results.NotFound() : Results.Ok(vResponse);
     }
 
+    /// <summary>REQ-FN-126: changes a bible note (owner-filtered).</summary>
+    private static async Task<IResult> UpdateBibleEntryAsync(
+        Guid aEntryId,
+        CharacterBibleEntryRequest aRequest,
+        ClaimsPrincipal aUser,
+        ICharacterBibleService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var vResponse = await aService.UpdateEntryAsync(aEntryId, aRequest, vUserId, aCancellationToken);
+            return vResponse is null ? Results.NotFound() : Results.Ok(vResponse);
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
     /// <summary>RAG-004: deletes a bible entry (owner-filtered).</summary>
     private static async Task<IResult> DeleteBibleEntryAsync(
         Guid aEntryId,
@@ -217,4 +331,18 @@ public static class CharacterEndpoints
     private static string? ResolveUserId(ClaimsPrincipal aUser)
         => aUser.FindFirst(ClaimTypes.NameIdentifier)?.Value
            ?? aUser.FindFirst("sub")?.Value;
+}
+
+/// <summary>Which picture model to use; empty for the first connected one.</summary>
+public sealed class CharacterPictureRequest
+{
+    /// <summary>The registry id of the model.</summary>
+    public string? ModelId { get; set; }
+}
+
+/// <summary>The finished picture job whose picture is kept.</summary>
+public sealed class CharacterPictureKeepRequest
+{
+    /// <summary>The job.</summary>
+    public Guid JobId { get; set; }
 }

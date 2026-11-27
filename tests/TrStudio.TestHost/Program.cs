@@ -21,6 +21,7 @@ vBuilder.Services.AddRazorComponents()
 
 vBuilder.Services.AddTrBlazeUIPrimitives();
 vBuilder.Services.AddScoped<ToastService>();
+vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
 
 vBuilder.Services.AddTrStudioRoleBasedNavigation(
     TrStudioNavSets.CreateCreatorNavigation(),
@@ -593,7 +594,7 @@ vApp.MapPost("/test/seed/prompt-studio", async (EngineHost aHost) =>
     }
 
     var vTracker = vServices.GetRequiredService<TrStudio.Models.Services.ILlmTokenTracker>();
-    var vUsed = vTracker.GetUsage(cUserId).TotalTokens;
+    var vUsed = (await vTracker.GetMonthUsageAsync(cUserId)).TotalTokens;
     if (vUsed < cMonthTokens)
     {
         await vTracker.RecordUsageAsync(cUserId, "gpt-4o-chat", cMonthTokens - vUsed, 0, 0m, null);
@@ -679,6 +680,24 @@ vApp.MapPost("/test/seed/projects", async (EngineHost aHost) =>
 // provenance manifest from the app's own stamper. The MuseTalk take is put in as the oldest run and
 // in no project, so every studio still reopens its own newest run and the Gallery and Projects lists
 // open as before. Idempotent. Called by tests/verify/seed/compare.sh.
+// TEST ONLY (REQ-FN-132 / REQ-FN-133): the Compare pictures and Compare video sample data. Four connected models
+// of the kind (ComfyUI-kind rows marked ready, so they count as connected) and one comparison of AppManager user
+// 4242 whose results are made but not yet rated, which the screen opens on load. Each is added once.
+vApp.MapPost("/test/seed/compare-pictures", async (EngineHost aHost) =>
+{
+    await SeedImageStudioAsync(aHost.Services);
+    await SeedMedia.FillAsync(aHost.Services, "4242");
+    await SeedComparisonAsync(aHost.Services, "pictures", GenerationTaskType.TextToImage, "image", "a red apple on a wooden table, soft morning light",
+        new[] { "Venice SD35", "Flux 2 Max", "GPT Image 2", "Qwen Image" });
+    return Results.Ok(new { seeded = "compare-pictures" });
+});
+vApp.MapPost("/test/seed/compare-video", async (EngineHost aHost) =>
+{
+    await SeedComparisonAsync(aHost.Services, "video", GenerationTaskType.TextToVideo, "video", "a paper boat drifting on a calm pond, gentle ripples",
+        new[] { "Wan 3.0", "Seedance 2.0", "Kling 2.5", "Veo 3.1 Fast" });
+    return Results.Ok(new { seeded = "compare-video" });
+});
+
 vApp.MapPost("/test/seed/compare", async (EngineHost aHost) =>
 {
     const string cUserId = "4242";
@@ -1106,6 +1125,25 @@ vApp.MapPost("/test/seed/admin-registry", async (EngineHost aHost) =>
         });
     }
 
+    // REQ-UI-148: one text model of connected Venice, so the "Text model for scripts and captions" card draws its list.
+    if (await vRegistry.GetAsync("venice-chat-llama-3-3-70b") is null)
+    {
+        await vRegistry.UpsertAsync(new TrStudio.Models.Entities.RegistryModel
+        {
+            Id = "venice-chat-llama-3-3-70b",
+            DisplayName = "Llama 3.3 70B",
+            Task = GenerationTaskType.TextChat,
+            ProviderKind = ProviderKind.TextLlm,
+            Tier = GenerationTier.Fast,
+            License = "Venice terms",
+            SafetyClass = SafetyClass.SyntheticDefault,
+            IsEnabled = true,
+            IsReady = true,
+            Endpoint = "https://api.venice.ai/api/v1",
+            ChatModel = "llama-3.3-70b"
+        });
+    }
+
     var vKeyStore = vServices.GetRequiredService<TrStudio.Models.Services.IKeyStore>();
     var vKeys = vServices.GetRequiredService<TrStudio.Models.Repositories.IProviderKeyRepository>();
     var vSettings = vServices.GetRequiredService<TrStudio.Engine.Infrastructure.Security.DesktopProviderSettings>();
@@ -1381,6 +1419,71 @@ static async Task SeedVoicesAndNarrationAsync(IServiceProvider aServices, string
             },
             aUserId);
     }
+}
+
+// TEST ONLY: models and one unrated comparison for the compare screens (see /test/seed/compare-pictures).
+static async Task SeedComparisonAsync(IServiceProvider aServices, string aKind, GenerationTaskType aTask, string aAssetKind, string aPrompt, string[] aNames)
+{
+    const string cUserId = "4242";
+    var vRegistry = aServices.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>();
+    var vIds = new List<string>();
+    for (var vIndex = 0; vIndex < aNames.Length; vIndex++)
+    {
+        var vId = $"compare-{aKind}-{vIndex + 1}";
+        vIds.Add(vId);
+        if (await vRegistry.GetAsync(vId) is not null)
+        {
+            continue;
+        }
+
+        await vRegistry.UpsertAsync(new TrStudio.Models.Entities.RegistryModel
+        {
+            Id = vId,
+            DisplayName = aNames[vIndex],
+            Task = aTask,
+            ProviderKind = ProviderKind.ComfyUi,
+            Tier = GenerationTier.Fast,
+            License = "Test",
+            SafetyClass = SafetyClass.SyntheticDefault,
+            IsEnabled = true,
+            IsReady = true,
+            Cost = new TrStudio.Models.Entities.ModelCost { Kind = "api-call" },
+            Params = new List<TrStudio.Models.Entities.ModelParamSpec> { new() { Key = "prompt", Type = "text", Label = "Prompt" } }
+        });
+    }
+
+    var vStore = aServices.GetRequiredService<TrStudio.Engine.Domain.Compare.ComparisonStore>();
+    if ((await vStore.ListAsync(aKind, cUserId)).Count > 0)
+    {
+        return;
+    }
+
+    var vAssets = (await aServices.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>()
+        .ListAsync(new TrStudio.Models.Contracts.AssetFilterRequest { Kind = aAssetKind, PageSize = 3 }, cUserId)).Items;
+    var vComparisonId = Guid.NewGuid();
+    var vNow = DateTime.UtcNow;
+    var vSlots = new List<TrStudio.Engine.Domain.Compare.ComparisonSlotRow>();
+    for (var vIndex = 0; vIndex < 3; vIndex++)
+    {
+        vSlots.Add(new TrStudio.Engine.Domain.Compare.ComparisonSlotRow
+        {
+            ComparisonId = vComparisonId,
+            Slot = "ABC"[vIndex].ToString(),
+            ModelId = vIds[vIndex],
+            ModelName = aNames[vIndex],
+            AssetId = vIndex < vAssets.Count ? vAssets[vIndex].AssetId : null,
+            State = "Done",
+            PriceUsd = 0.12m,
+            DurationMs = 6000 + (vIndex * 4000),
+            StartedUtc = vNow.AddMinutes(-2),
+            FinishedUtc = vNow.AddMinutes(-1)
+        });
+    }
+
+    await vStore.InsertAsync(new TrStudio.Engine.Domain.Compare.ComparisonRow
+    {
+        ComparisonId = vComparisonId, UserId = cUserId, Kind = aKind, Prompt = aPrompt, TotalUsd = 0.36m, CreatedUtc = vNow.AddMinutes(-2)
+    }, vSlots);
 }
 
 // TEST ONLY: the Image studio sample data (see /test/seed/image-studio): the four picture models and

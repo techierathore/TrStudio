@@ -61,6 +61,14 @@
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent Align="PopoverAlign.End">
+                    @if (Shell.CanSwitchSurface)
+                    {
+                        @* REQ-UI-151: Switch to Management / Creator studio sits above Account and Sign out. *@
+                        <DropdownMenuItem OnClick="SwitchSurface" data-testid="@(Shell.Current.AppBadge == "admin" ? "link-switch-to-trstudio" : "link-switch-to-trstudioadmin")">
+                            <LucideIcon Name="arrow-left-right" Size="16" />
+                            <span class="ml-2">@Shell.SwitchLabel</span>
+                        </DropdownMenuItem>
+                    }
                     <DropdownMenuItem OnClick="GoToAccount" data-testid="menu-account">
                         <LucideIcon Name="user" Size="16" />
                         <span class="ml-2">Account</span>
@@ -194,6 +202,13 @@
 
         vPath = vPath.Trim('/');
         return AnonymousRoutes.Contains(vPath, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Switches the active surface (Owner only) and lands on that surface's default route (REQ-UI-139, REQ-UI-151).</summary>
+    private void SwitchSurface()
+    {
+        Shell.SwitchSurface();
+        Navigation.NavigateTo(Shell.CurrentLandingPath);
     }
 
     /// <summary>Opens the Account page from the chip menu.</summary>

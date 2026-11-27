@@ -1,5 +1,4 @@
 @page "/image"
-@using TrBlazeUI.Components.NativeSelect
 @using TrBlazeUI.Components.FileUpload
 @using System.Text.Json
 @using Microsoft.AspNetCore.Components.Sections
@@ -7,6 +6,7 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
+@inject IFileReveal FileReveal
 @implements IDisposable
 
 @*
@@ -48,16 +48,8 @@
             @* A closed native select shows one line and cuts a long name such as "Wan 3.0 text to video — Cloud ·
                Venice" (verify of 23 Nov 2026, 1280 px). As on Video studio, the chosen name is drawn in a label that
                wraps; the real select lies on top of it, invisible, so a click or the keyboard still opens the list. *@
-            <div class="select-wrap" data-testid="image-model-box">
-                <div class="select-wrap-label rounded-md border border-input bg-background text-sm" aria-hidden="true" data-testid="image-model-chosen">
-                    @(SelectedModel is not null ? ImageModelFilter.OptionLabel(SelectedModel) : "Select a model")
-                </div>
-                <NativeSelect TValue="string" Value="@objSelectedModelId" ValueChanged="OnModelChangedAsync" Placeholder="Select a model" Class="w-full select-wrap-native" aria-label="Model" data-testid="field-1">
-                    @foreach (var vModel in VisibleModels)
-                    {
-                        <option value="@vModel.Id">@ImageModelFilter.OptionLabel(vModel)</option>
-                    }
-                </NativeSelect>
+            <div data-testid="image-model-box">
+                <StudioSelect Value="@objSelectedModelId" ValueChanged="OnModelChangedAsync" Items="@VisibleModels.Select(aModel => (aModel.Id, ImageModelFilter.OptionLabel(aModel)))" AriaLabel="Model" Placeholder="Select a model" TestId="field-1" />
             </div>
             @if (SelectedModel is not null && ImageModelFilter.IsVenice(SelectedModel))
             {
@@ -105,12 +97,7 @@
                                     break;
                                 case "enum":
                                     <label class="param-label">@LabelOf(vSpec)</label>
-                                    <NativeSelect TValue="string" @bind-Value="objText[vSpec.Key]" Class="w-full" aria-label="@LabelOf(vSpec)" data-testid="@($"field-{Slug(vSpec.Key)}")">
-                                        @foreach (var vOption in vSpec.Values ?? Array.Empty<string>())
-                                        {
-                                            <option value="@vOption">@vOption</option>
-                                        }
-                                    </NativeSelect>
+                                    <StudioSelect @bind-Value="objText[vSpec.Key]" Items="@((vSpec.Values ?? Array.Empty<string>()).Select(aOpt => (aOpt, aOpt)))" AriaLabel="@LabelOf(vSpec)" TestId="@($"field-{Slug(vSpec.Key)}")" />
                                     break;
                                 default:
                                     <label class="param-label">@LabelOf(vSpec)</label>
@@ -144,8 +131,57 @@
         </Card>
     </div>
 
-    @* ---- CENTER: canvas ---- *@
+    @* ---- CENTER: prompt and Generate at the top (REQ-UI-145), then the canvas ---- *@
     <div class="studio-col">
+        <Card Class="image-card" data-testid="card-prompt">
+            <label class="param-label">Prompt</label>
+                <Textarea @bind-Value="PromptText" Placeholder="Describe the image to generate…" data-testid="field-prompt" />
+                <StyleChip Name="@objStyleName" Text="@objStyleText" OnRemove="RemoveStyle" />
+                <div class="flex-between" style="margin-top:8px">
+                    <span class="muted-sm">
+                        @(objGenerating ? $"Making your picture — {objProgress}%" : "Ready")
+                    </span>
+                    <Button Variant="ButtonVariant.Outline" OnClick="OpenSaveStyle" data-testid="btn-save-style">
+                        <LucideIcon Name="book-open" Size="14" />
+                        <span>Save style</span>
+                    </Button>
+                    <Button OnClick="GenerateAsync" Disabled="@objGenerating" data-testid="btn-generate">
+                        @if (objGenerating)
+                        {
+                            <Spinner Size="SpinnerSize.Small" Class="mr-2" />
+                            <span>Working…</span>
+                        }
+                        else
+                        {
+                            <LucideIcon Name="sparkles" Size="14" />
+                            <span>Generate</span>
+                        }
+                    </Button>
+                </div>
+                @if (objGenerating)
+                {
+                    <Progress Value="@objProgress" Class="mt-2" data-testid="progress" />
+                }
+                @if (objOverCapMessage is not null)
+                {
+                    @* REQ-FN-085: over the monthly cap (402 SPEND_CAP_EXCEEDED) — nothing was sent. *@
+                    <Alert Variant="AlertVariant.Warning" Class="mt-2" data-testid="alert-over-cap">
+                        <LucideIcon Name="wallet" Size="16" />
+                        <AlertTitle>Monthly spend cap reached</AlertTitle>
+                        <AlertDescription>@objOverCapMessage</AlertDescription>
+                    </Alert>
+                }
+                @if (objProviderFailure is not null)
+                {
+                    @* BRD-113: the provider's own failure text, word for word, under a title naming Venice only for Venice. *@
+                    <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="alert-venice-failed">
+                        <LucideIcon Name="circle-alert" Size="16" />
+                        <AlertTitle>@ImageModelFilter.FailureTitle(SelectedModel)</AlertTitle>
+                        <AlertDescription>@objProviderFailure</AlertDescription>
+                    </Alert>
+                }
+        </Card>
+
         <Card Class="image-card" data-testid="card-canvas">
             <div class="flex-between" style="margin-bottom:10px">
                 <h3 class="card-h3" style="margin:0">Canvas</h3>
@@ -182,50 +218,78 @@
                     </div>
                 }
             </div>
+        </Card>
+    </div>
 
-            <div style="margin-top:12px">
-                <label class="param-label">Prompt</label>
-                <Textarea @bind-Value="PromptText" Placeholder="Describe the image to generate…" data-testid="field-prompt" />
-                <div class="flex-between" style="margin-top:8px">
-                    <span class="muted-sm">
-                        @(objGenerating ? $"Generating batch of {objBatchSize} — {objProgress}%" : "Ready")
-                    </span>
-                    <Button OnClick="GenerateAsync" Disabled="@objGenerating" data-testid="btn-generate">
-                        @if (objGenerating)
-                        {
-                            <Spinner Size="SpinnerSize.Small" Class="mr-2" />
-                            <span>Working…</span>
-                        }
-                        else
-                        {
-                            <LucideIcon Name="sparkles" Size="14" />
-                            <span>Generate</span>
-                        }
-                    </Button>
-                </div>
-                @if (objGenerating)
+    @* ---- RIGHT: results + export ---- *@
+    <div class="studio-col">
+        <Card Class="image-card" data-testid="card-results">
+            <div class="flex-between">
+                <h3 class="card-h3" style="margin:0">Results</h3>
+                @if (objResults.Count > 0)
                 {
-                    <Progress Value="@objProgress" Class="mt-2" data-testid="progress" />
-                }
-                @if (objOverCapMessage is not null)
-                {
-                    @* REQ-FN-085: over the monthly cap (402 SPEND_CAP_EXCEEDED) — nothing was sent. *@
-                    <Alert Variant="AlertVariant.Warning" Class="mt-2" data-testid="alert-over-cap">
-                        <LucideIcon Name="wallet" Size="16" />
-                        <AlertTitle>Monthly spend cap reached</AlertTitle>
-                        <AlertDescription>@objOverCapMessage</AlertDescription>
-                    </Alert>
-                }
-                @if (objProviderFailure is not null)
-                {
-                    @* BRD-113: the provider's own failure text, word for word, under a title naming Venice only for Venice. *@
-                    <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="alert-venice-failed">
-                        <LucideIcon Name="circle-alert" Size="16" />
-                        <AlertTitle>@ImageModelFilter.FailureTitle(SelectedModel)</AlertTitle>
-                        <AlertDescription>@objProviderFailure</AlertDescription>
-                    </Alert>
+                    <Badge Variant="BadgeVariant.Outline" data-testid="@($"badge-results-{objResults.Count}")">@(objResults.Count == 1 ? "1 picture" : $"{objResults.Count} pictures")</Badge>
                 }
             </div>
+            <div class="resgrid resgrid-rows" data-testid="results-strip">
+                @if (objResults.Count == 0 && !objGenerating)
+                {
+                    <div class="restile restile-empty" style="grid-column:1 / -1;justify-content:center;color:var(--muted-foreground);font-size:13px">
+                        No results yet — press Generate
+                    </div>
+                }
+                else
+                {
+                    @foreach (var vResult in objResults)
+                    {
+                        <div class="res-item" @key="vResult.Seed" data-testid="result-tile">
+                            <div class="restile @vResult.Art">
+                                @if (!string.IsNullOrEmpty(vResult.PictureDataUrl))
+                                {
+                                    <img src="@vResult.PictureDataUrl" alt="Result picture" data-testid="result-picture" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" />
+                                }
+                            </div>
+                            @* The seed is text beside the picture, never drawn on it (REQ-UI-146). *@
+                            <div class="res-info">
+                                <div class="res-seed" data-testid="@($"badge-{vResult.Seed}")">Seed @vResult.Seed</div>
+                                @if (vResult.FromVenice)
+                                {
+                                    <div class="muted-sm" data-testid="badge-result-venice">Made with Venice</div>
+                                }
+                                @if (vResult.StoragePath is not null)
+                                {
+                                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => ShowInFinderAsync(vResult.StoragePath))" data-testid="btn-show-in-finder">
+                                        <LucideIcon Name="folder-open" Size="13" />
+                                        <span>Show in Finder</span>
+                                    </Button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    @if (objGenerating)
+                    {
+                        <Skeleton Class="restile" />
+                    }
+                }
+            </div>
+            <div class="seg-hint">The seed lets you make the same picture again: type it in the Seed box.</div>
+        </Card>
+
+        <Card Class="image-card" data-testid="card-export">
+            <h3 class="card-h3">Export</h3>
+            <label class="param-label">Aspect / preset</label>
+            <StudioSelect @bind-Value="objExportPreset" Items="@objExportPresets.Select(aPre => (aPre.Key, aPre.Value))" AriaLabel="Aspect / preset" TestId="field-aspect-preset" />
+            <div class="flex-between" style="margin-top:12px">
+                <div>
+                    <div class="param-label">Remove background</div>
+                    <div class="muted-sm">transparent PNG</div>
+                </div>
+                <Switch @bind-Checked="objRemoveBackground" AriaLabel="Remove background" data-testid="switch-2" />
+            </div>
+            <Button Class="w-full mt-3" OnClick="ExportAsync" data-testid="btn-export">
+                <LucideIcon Name="download" Size="14" />
+                Export
+            </Button>
         </Card>
 
         <Card Class="image-card" data-testid="card-upscale-restore">
@@ -246,78 +310,21 @@
                     <LucideIcon Name="maximize-2" Size="14" />
                     Upscale to @objUpscale
                 </Button>
-                <NativeSelect TValue="string" @bind-Value="objUpscaleModelId" style="flex:1 1 180px;min-width:0" aria-label="Upscale model" data-testid="field-upscale-model">
-                    @foreach (var vChoice in ImageModelFilter.UpscaleChoices(objModels))
-                    {
-                        <option value="@vChoice.Key">@vChoice.Value</option>
-                    }
-                </NativeSelect>
+                <div style="flex:1 1 180px;min-width:0"><StudioSelect @bind-Value="objUpscaleModelId" Items="@ImageModelFilter.UpscaleChoices(objModels).Select(aChoice => (aChoice.Key, aChoice.Value))" AriaLabel="Upscale model" TestId="field-upscale-model" /></div>
             </div>
-        </Card>
-    </div>
-
-    @* ---- RIGHT: results + export ---- *@
-    <div class="studio-col">
-        <Card Class="image-card" data-testid="card-results">
-            <div class="flex-between">
-                <h3 class="card-h3" style="margin:0">Results</h3>
-                <Badge Variant="BadgeVariant.Outline" data-testid="@($"badge-batch-{objBatchSize}")">batch · @objBatchSize</Badge>
-            </div>
-            <div class="resgrid" data-testid="results-strip">
-                @if (objResults.Count == 0 && !objGenerating)
-                {
-                    <div class="restile restile-empty" style="grid-column:1 / -1;justify-content:center;color:var(--muted-foreground);font-size:13px">
-                        No results yet — press Generate
-                    </div>
-                }
-                else
-                {
-                    @foreach (var vResult in objResults)
-                    {
-                        <div class="restile @vResult.Art" @key="vResult.Seed" data-testid="result-tile">
-                            @if (!string.IsNullOrEmpty(vResult.PictureDataUrl))
-                            {
-                                <img src="@vResult.PictureDataUrl" alt="Result, seed @vResult.Seed" data-testid="result-picture" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" />
-                            }
-                            <Badge Class="seed-badge" data-testid="@($"badge-{vResult.Seed}")">#@vResult.Seed</Badge>
-                            @if (vResult.FromVenice)
-                            {
-                                <Badge Variant="BadgeVariant.Outline" data-testid="badge-result-venice">Venice</Badge>
-                            }
-                        </div>
-                    }
-                    @if (objGenerating)
-                    {
-                        <Skeleton Class="restile" />
-                    }
-                }
-            </div>
-            <div class="seg-hint">Seed shown per tile for one-click reproduction</div>
-        </Card>
-
-        <Card Class="image-card" data-testid="card-export">
-            <h3 class="card-h3">Export</h3>
-            <label class="param-label">Aspect / preset</label>
-            <NativeSelect TValue="string" @bind-Value="objExportPreset" Class="w-full" aria-label="Aspect / preset" data-testid="field-aspect-preset">
-                @foreach (var vPreset in objExportPresets)
-                {
-                    <option value="@vPreset.Key">@vPreset.Value</option>
-                }
-            </NativeSelect>
-            <div class="flex-between" style="margin-top:12px">
-                <div>
-                    <div class="param-label">Remove background</div>
-                    <div class="muted-sm">transparent PNG</div>
-                </div>
-                <Switch @bind-Checked="objRemoveBackground" AriaLabel="Remove background" data-testid="switch-2" />
-            </div>
-            <Button Class="w-full mt-3" OnClick="ExportAsync" data-testid="btn-export">
-                <LucideIcon Name="download" Size="14" />
-                Export
-            </Button>
         </Card>
     </div>
 </div>
+
+<style>
+    .resgrid-rows { display: flex; flex-direction: column; gap: 12px; }
+    .resgrid-rows .res-item { display: flex; gap: 12px; align-items: center; }
+    .resgrid-rows .res-item .restile { width: 96px; height: 96px; flex: none; }
+    .res-info { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+    .res-seed { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+</style>
+
+<PresetSaveSheet @bind-Open="objSaveStyleOpen" PresetType="style-preset" InitialContent="@(objStyleText ?? string.Empty)" InitialName="@(objStyleName ?? string.Empty)" />
 
 @code {
     private List<CatalogModelResponse> objModels = new();
@@ -366,7 +373,6 @@
     private readonly List<ResultTile> objResults = new();
     private bool objGenerating;
     private int objProgress;
-    private int objBatchSize = 4;
 
     /// <summary>The currently selected model (only from the visible rows), or null before models load.</summary>
     private CatalogModelResponse? SelectedModel =>
@@ -374,6 +380,30 @@
 
     /// <summary>The selected model's tier as a lower-case label for the schema hint.</summary>
     private string objTierLabel => SelectedModel?.Tier.ToString().ToLowerInvariant() ?? "—";
+
+    private string? objStyleName;
+    private string? objStyleText;
+    private bool objSaveStyleOpen;
+
+    /// <summary>REQ-FN-127: takes the active style off.</summary>
+    private void RemoveStyle()
+    {
+        objStyleName = null;
+        objStyleText = null;
+    }
+
+    /// <summary>REQ-FN-128: opens the Save style sheet, starting from the style that is on.</summary>
+    private void OpenSaveStyle() => objSaveStyleOpen = true;
+
+    /// <summary>REQ-UI-146: opens Finder at the folder of a saved result.</summary>
+    /// <param name="aPath">The saved file's full path.</param>
+    private async Task ShowInFinderAsync(string aPath)
+    {
+        if (!await FileReveal.RevealAsync(aPath))
+        {
+            ToastService.Show("Show in Finder works in the Mac app.", "Show in Finder");
+        }
+    }
 
     /// <summary>The prompt value, mirrored into the model's <c>prompt</c> param when present.</summary>
     private string PromptText
@@ -400,7 +430,26 @@
         await TryLoadModelsAsync(vHasSession);
         objSelectedModelId = VisibleModels.FirstOrDefault()?.Id;
         RebuildParamValues();
-        await TryReopenLastRunAsync(vHasSession);
+        // REQ-UI-141: arriving from Prompt Studio with a new prompt shows no earlier picture.
+        if (StudioPresets.ShouldReopenLastRun(Navigation.Uri))
+        {
+            await TryReopenLastRunAsync(vHasSession);
+        }
+
+        // Library "Use": a Prompt preset fills the prompt, a Style preset switches the style on.
+        var vPreset = vHasSession ? await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), Navigation.Uri) : null;
+        if (vPreset is not null)
+        {
+            if (vPreset.Type == StudioPresets.StyleType)
+            {
+                objStyleName = vPreset.Name;
+                objStyleText = vPreset.Content;
+            }
+            else
+            {
+                PromptText = vPreset.Content;
+            }
+        }
 
         // Send-to-studio (REQ-UI-082): pre-fill the prompt when Prompt Studio routes here with ?prompt=…
         // (seeded after RebuildParamValues, which resets the param stores including the prompt slot).
@@ -486,7 +535,7 @@
                 var vAsset = vRun[vIndex];
                 var vFromVenice = string.Equals(vAsset.ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
                 var vPicture = await LoadPictureDataUrlAsync(vClient, vAsset.AssetId);
-                objResults.Add(new ResultTile(vAsset.SeedUsed ?? 0, vArts[vIndex % vArts.Length], vAsset.AssetId, vFromVenice, vPicture));
+                objResults.Add(new ResultTile(vAsset.SeedUsed ?? 0, vArts[vIndex % vArts.Length], vAsset.AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAsset.StoragePath) ? null : vAsset.StoragePath));
             }
 
             objSeedText = vRun.FirstOrDefault()?.SeedUsed?.ToString() ?? string.Empty;
@@ -741,7 +790,7 @@
                     var vSeedValue = vAssets[vIndex].SeedUsed ?? vSubmit.JobId.GetHashCode() & 0xFFFFF;
                     var vFromVenice = string.Equals(vAssets[vIndex].ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
                     var vPicture = await LoadPictureDataUrlAsync(vClient, vAssets[vIndex].AssetId);
-                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture));
+                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath));
                 }
             }
 
@@ -820,26 +869,7 @@
     private readonly CancellationTokenSource objCts = new();
 
     /// <summary>Serialises the current dynamic control values into the job's ParamsJson document.</summary>
-    private string BuildParamsJson()
-    {
-        var vBag = new Dictionary<string, object?>();
-        foreach (var vPair in objText)
-        {
-            vBag[vPair.Key] = vPair.Value;
-        }
-
-        foreach (var vPair in objNumeric)
-        {
-            vBag[vPair.Key] = vPair.Value;
-        }
-
-        foreach (var vPair in objBool)
-        {
-            vBag[vPair.Key] = vPair.Value;
-        }
-
-        return JsonSerializer.Serialize(vBag);
-    }
+    private string BuildParamsJson() => StudioPresets.BuildParamsJson(objText, objNumeric, objBool, objStyleText);
 
     /// <summary>
     /// Upscales the first result. The local choice keeps the face-restore path; a Venice upscale row
@@ -939,7 +969,7 @@
         double.TryParse(aValue, out var vValue) ? vValue : aFallback;
 
     /// <summary>Representative catalog mirroring the two dev-seeded registry rows (used offline).</summary>
-    private static List<CatalogModelResponse> BuildFallbackModels() => new()
+    private static List<CatalogModelResponse> BuildFallbackModels() => new() // REQ-UI-115: no test model (stub-echo) is offered in the shipped app
     {
         new CatalogModelResponse
         {
@@ -964,25 +994,11 @@
                 new() { Key = "controlType", Type = "enum", Values = new[] { "pose", "depth", "edges" }, Label = "Control type" },
                 new() { Key = "faceLock", Type = "bool", DefaultValue = "false", Label = "Face/identity lock" },
             }
-        },
-        new CatalogModelResponse
-        {
-            Id = "stub-echo",
-            ProviderKind = ProviderKind.StubEcho,
-            DisplayName = "Stub Echo (spine verification)",
-            Task = GenerationTaskType.TextToImage,
-            Tier = GenerationTier.Fast,
-            License = "Internal",
-            Params = new List<ModelParamSpec>
-            {
-                new() { Key = "prompt", Type = "text", Required = true, Label = "Prompt" },
-                new() { Key = "durationSeconds", Type = "float", DefaultValue = "3", Min = 0.05, Max = 30, Label = "Simulated duration (seconds)" },
-            }
         }
     };
 
     /// <summary>A single result-strip tile carrying its reproduction seed and preview gradient.</summary>
-    private sealed record ResultTile(long Seed, string Art, Guid? AssetId = null, bool FromVenice = false, string? PictureDataUrl = null);
+    private sealed record ResultTile(long Seed, string Art, Guid? AssetId = null, bool FromVenice = false, string? PictureDataUrl = null, string? StoragePath = null);
 
     /// <summary>
     /// Reads the picture a job produced (<c>GET /api/v1/assets/{id}/content</c>, owner-filtered) and returns it as

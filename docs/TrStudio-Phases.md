@@ -35,6 +35,7 @@ rule: phases-table
 | 1 | Studio and platform (built July 2026) | Register, Login, Forgot password, Setup required (first-run gate), Avatar studio, Character library, Image studio, Voice studio, Video studio, Prompt studio, Gallery, Projects, Comparison, Library, Account & spend, Admin — Hardware & setup, Admin — Model Sources, Admin — Model Library, Admin — Model & Provider Registry, Admin — ComfyUI import & debug, Admin — RunPod & ops, Admin — Content policy (NSFW) | BRD-1 to BRD-92 | kept-whole |
 | 2 | Venice cloud provider | — | BRD-93 to BRD-123 | planned |
 | 3 | One desktop app with the engine inside (Mac first) | Admin — Provider | BRD-124 to BRD-178, BRD-179 to BRD-180, BRD-181 to BRD-198, BRD-199 to BRD-213 | building |
+| 4 | The owner's tests of 24 and 26 November | Compare pictures, Compare video | BRD-214 to BRD-240 | building |
 
 Phase 1 is larger than one phase may be (22 screens, 114 checklist rows). It was written and built before the size rule, so it is kept as one document; its size is reported, not refused.
 
@@ -45,3 +46,5 @@ Phase 3 adds no new screen. It makes TrStudio one desktop app, Mac first (Window
 On 17 Nov 2026 the owner brought three deferred phase-1 rows into phase 3, built on Venice: the digital twin (was BRD-32), multi-shot assembly (BRD-33) and making a clip longer (BRD-46), now BRD-161 to BRD-176, with the role mapping and the approved logo (BRD-177, BRD-178). Their checklist rows (REQ-FN-041, REQ-FN-042, REQ-FN-055) moved with them. They change Avatar studio, Video studio and Content policy, marked as phase 3 in those mockups.
 
 On 23 Nov 2026, after the owner's test of 22 Nov 2026, phase 3 gained one new screen, Admin — Provider (BRD-199 to BRD-213): adding a provider, connecting it and choosing its models happen there. Each signed-in user gets a library of their own. Login, Register, Forgot password, Hardware & Setup, Registry & Providers and Content policy change, marked as phase 3 in their mockups.
+
+On 27 Nov 2026 the owner's findings of 24 and 26 Nov 2026 became phase 4 (BRD-214 to BRD-240), because phase 3 was at its size limit. Phase 4 adds two screens, Compare pictures and Compare video, and changes controls on Character library, Avatar studio, Library, Image studio, Video studio, Prompt studio, RunPod & ops, Hardware & Setup, Registry & Providers and Admin — Provider. Six phase 1 and phase 3 rows the owner found broken stay in their own checklists, marked Needs re-verify.

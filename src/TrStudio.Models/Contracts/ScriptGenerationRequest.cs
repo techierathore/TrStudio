@@ -20,4 +20,7 @@ public class ScriptGenerationRequest
 
     /// <summary>Optional owning project id (audit/association only).</summary>
     public Guid? ProjectId { get; set; }
+
+    /// <summary>The character the script is for; when set, that character's Bible notes are sent to the text model with the brief (REQ-FN-126).</summary>
+    public Guid? CharacterId { get; set; }
 }

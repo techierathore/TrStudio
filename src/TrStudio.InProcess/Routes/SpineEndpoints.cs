@@ -199,6 +199,7 @@ public static class SpineEndpoints
     private static async Task<IResult> ListGenerationLogAsync(
         ClaimsPrincipal aUser,
         TrStudio.Models.Repositories.IGenerationLogRepository aLogRepository,
+        TrStudio.Engine.Domain.Registry.IProviderConnectionService aConnections,
         CancellationToken aCancellationToken,
         int aPage = 1,
         int aPageSize = 50)
@@ -210,6 +211,15 @@ public static class SpineEndpoints
         }
 
         var vPage = await aLogRepository.ListAsync(vUserId, aPage, aPageSize, aCancellationToken);
+
+        // REQ-UI-138 / REQ-UI-115: a test model's row never shows in the shipped app.
+        if (!(await aConnections.SnapshotAsync(aCancellationToken)).ShowTestRows)
+        {
+            var vKept = vPage.Items.Where(aEntry => !TrStudio.Engine.Domain.Registry.ProviderConnectionSnapshot.IsTestModelId(aEntry.ModelId)).ToList();
+            vPage.TotalCount -= vPage.Items.Count - vKept.Count;
+            vPage.Items = vKept;
+        }
+
         return Results.Ok(vPage);
     }
 

@@ -1,6 +1,5 @@
 @page "/voice"
 @using TrBlazeUI.Components.FileUpload
-@using TrBlazeUI.Components.NativeSelect
 @using System.Text.Json
 @implements IDisposable
 @inject IHttpClientFactory HttpClientFactory
@@ -46,12 +45,15 @@
             <div class="voice-row" style="margin-bottom:10px">
                 <div>
                     <label class="param-label">Language</label>
-                    <NativeSelect TValue="string" @bind-Value="objLanguage" Class="w-full" aria-label="Language" data-testid="field-1">
-                        @foreach (var vLang in objLanguages)
-                        {
-                            <option value="@vLang.Key">@vLang.Value</option>
-                        }
-                    </NativeSelect>
+                    <Select @bind-Value="objLanguage" TValue="string" Class="w-full" data-testid="field-1">
+                        <SelectTrigger AriaLabel="Language"><SelectValue Placeholder="Language" /></SelectTrigger>
+                        <SelectContent>
+                            @foreach (var vLang in objLanguages)
+                            {
+                                <SelectItem Value="@vLang.Key" Text="@vLang.Value" TValue="string">@vLang.Value</SelectItem>
+                            }
+                        </SelectContent>
+                    </Select>
                 </div>
                 <div>
                     <label class="param-label">
@@ -61,12 +63,15 @@
                             <span class="muted-sm" style="font-weight:400"> (unsupported)</span>
                         }
                     </label>
-                    <NativeSelect TValue="string" @bind-Value="objEmotion" Disabled="@(!EmotionSupported)" Class="w-full" aria-label="Emotion / style" data-testid="field-2">
-                        @foreach (var vEmotion in EmotionOptions)
-                        {
-                            <option value="@vEmotion">@vEmotion</option>
-                        }
-                    </NativeSelect>
+                    <Select @bind-Value="objEmotion" TValue="string" Disabled="@(!EmotionSupported)" Class="w-full" data-testid="field-2">
+                        <SelectTrigger AriaLabel="Emotion / style"><SelectValue Placeholder="Emotion / style" /></SelectTrigger>
+                        <SelectContent>
+                            @foreach (var vEmotion in EmotionOptions)
+                            {
+                                <SelectItem Value="@vEmotion" Text="@vEmotion" TValue="string">@vEmotion</SelectItem>
+                            }
+                        </SelectContent>
+                    </Select>
                 </div>
             </div>
 

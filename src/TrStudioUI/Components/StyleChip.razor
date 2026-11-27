@@ -1,0 +1,30 @@
+@*
+    The style that is on in Image studio or Video studio (REQ-FN-127): a chip near the prompt with an
+    x that takes it off. The style words are added to the prompt that is sent.
+*@
+@if (!string.IsNullOrWhiteSpace(Name))
+{
+    <div class="style-chip" data-testid="style-chip" title="@Text">
+        <LucideIcon Name="palette" Size="13" />
+        <span class="style-chip-name">Style on: @Name</span>
+        <button type="button" class="style-chip-x" aria-label="Take the style off" @onclick="OnRemove" data-testid="btn-style-off">
+            <LucideIcon Name="x" Size="13" />
+        </button>
+    </div>
+    <style>
+        .style-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 8px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: 13px; }
+        .style-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .style-chip-x { display: inline-flex; border: none; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 999px; }
+    </style>
+}
+
+@code {
+    /// <summary>The style's name.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>The style words (shown as a tooltip).</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Raised when the creator takes the style off.</summary>
+    [Parameter] public EventCallback OnRemove { get; set; }
+}

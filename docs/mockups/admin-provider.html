@@ -139,10 +139,6 @@ details>summary{cursor:pointer;font-weight:600;font-size:15px;padding:6px 0}
   <nav class="nav">
     <a href="admin-policy.html" data-testid="nav-admin-policy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Content Policy</a>
   </nav>
-  <div class="sidefoot">
-    <a href="avatar-studio.html" data-testid="link-switch-to-trstudio"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>Switch to TrStudio</a>
-    <a href="login.html" data-testid="nav-sign-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</a>
-  </div>
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
@@ -179,15 +175,21 @@ details>summary{cursor:pointer;font-weight:600;font-size:15px;padding:6px 0}
 
     <div class="card" style="margin-top:14px" data-testid="card-models">
       <h3>Models</h3>
-      <p class="muted" style="font-size:13px;margin:4px 0 10px">Venice's own list. Tick the models you want; untick to take one out.</p>
-      <input class="input" placeholder="Find a model…" aria-label="Find a model" data-testid="field-model-filter">
-      <div class="mlist" style="margin-top:8px" data-testid="provider-models">
-        <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase">Pictures from a description</div>
-        <label data-tf-sample><input type="checkbox" checked> <b>Z-Image Turbo</b><span class="spacer"></span><span class="muted" style="font-size:13px">z-image-turbo · about 0.01 USD each</span></label>
-        <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase">Clips from a description</div>
-        <label data-tf-sample><input type="checkbox"> <b>Wan 3.0 text to video</b><span class="spacer"></span><span class="muted" style="font-size:13px">wan-3-0-text-to-video</span></label>
-        <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase">Text (chat, scripts, captions)</div>
-        <label data-tf-sample><input type="checkbox"> <b>Gemma 4</b><span class="spacer"></span><span class="muted" style="font-size:13px">google-gemma-4-26b-a4b-it</span></label>
+      <p class="muted" style="font-size:13px;margin:4px 0 10px">Search Venice's own list and tick the models you want. Only the ones you chose are listed below.</p>
+      <!-- REQ-UI-147: one searchable drop-down with tick boxes. Closed it is a single box (below); open (drawn as another state) it
+           shows the search box and the tick list. Only the chosen models are listed under it, each with Remove. -->
+      <div class="input" style="max-width:520px;display:flex;align-items:center" data-testid="field-model-picker"><span class="muted">2 models chosen</span><span class="spacer"></span><span>▾</span></div>
+      <div class="card" data-tf-state="dropdown-open" style="padding:8px;max-width:520px;margin-top:6px">
+        <input class="input" placeholder="Search Venice models…" aria-label="Search Venice models" data-testid="field-model-search">
+        <div class="mlist" style="margin-top:8px;max-height:200px;overflow:auto">
+          <label data-tf-sample><input type="checkbox" checked> <b>Z-Image Turbo</b><span class="spacer"></span><span class="muted" style="font-size:13px">pictures</span></label>
+          <label data-tf-sample><input type="checkbox"> <b>Wan 3.0 text to video</b><span class="spacer"></span><span class="muted" style="font-size:13px">clips</span></label>
+          <label data-tf-sample><input type="checkbox" checked> <b>Gemma 4</b><span class="spacer"></span><span class="muted" style="font-size:13px">text</span></label>
+        </div>
+      </div>
+      <div class="mlist" style="margin-top:10px" data-testid="provider-models-chosen">
+        <div class="row" data-tf-sample><b>Z-Image Turbo</b><span class="muted" style="font-size:13px;margin-left:8px">pictures · about 0.01 USD each</span><span class="spacer"></span><button class="btn outline" type="button" data-testid="remove-z-image-turbo">Remove</button></div>
+        <div class="row" data-tf-sample><b>Gemma 4</b><span class="muted" style="font-size:13px;margin-left:8px">text</span><span class="spacer"></span><button class="btn outline" type="button" data-testid="remove-google-gemma-4-26b-a4b-it">Remove</button></div>
       </div>
 
       <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px" data-testid="add-model">
@@ -198,7 +200,7 @@ details>summary{cursor:pointer;font-weight:600;font-size:15px;padding:6px 0}
         <details style="margin-top:10px" data-testid="advanced">
           <summary>Advanced</summary>
           <p class="muted" style="font-size:13px;margin:4px 0 8px">The app fills the model's settings from the provider. Change them only if you know the provider needs other values.</p>
-          <textarea class="input" rows="5" data-testid="field-new-params"></textarea>
+          <textarea class="input" rows="5" data-tf-state="advanced-open" data-testid="field-new-params"></textarea>
         </details>
         <div style="margin-top:12px"><button class="btn outline" type="button" onclick="alert('Add model: done in the built app')" data-testid="btn-add-model">Add model</button></div>
       </div>
@@ -207,6 +209,7 @@ details>summary{cursor:pointer;font-weight:600;font-size:15px;padding:6px 0}
     <!-- Other states, drawn without anchors: the list at /admin/registry/provider/new, and what other providers ask. -->
     <div class="card" style="margin-top:14px">
       <h3>Add provider (the list, /admin/registry/provider/new)</h3>
+      <!-- REQ-FN-129: Add provider opens with no provider chosen; Connected shows only for a provider whose last check answered. -->
       <div class="plist"><a>Venice</a><a>HeyGen</a><a>fal.ai</a><a>RunPod</a><a>ComfyUI</a><a>Custom</a></div>
       <p class="muted" style="font-size:13px;margin:10px 0 0">RunPod asks for its endpoint id and the key; ComfyUI for the address it answers on; Custom for a name, an address and a key. Every other provider asks only for its key.</p>
     </div>

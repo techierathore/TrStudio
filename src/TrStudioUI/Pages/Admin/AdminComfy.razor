@@ -3,7 +3,6 @@
 @using System.Text
 @using System.Text.Json
 @using Microsoft.AspNetCore.Components.Forms
-@using TrBlazeUI.Components.NativeSelect
 @using Microsoft.AspNetCore.Components.Sections
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
@@ -115,12 +114,15 @@
                                     </td>
                                     <td><Input @bind-Value="vRow.ParamKey" Placeholder="key" data-testid="@($"field-{vBase}")" /></td>
                                     <td>
-                                        <NativeSelect TValue="string" @bind-Value="vRow.Type" aria-label="Type" data-testid="@($"field-{vBase + 1}")">
-                                            @foreach (var vType in TypeOptionsFor(vRow.Type))
-                                            {
-                                                <option value="@vType">@vType</option>
-                                            }
-                                        </NativeSelect>
+                                        <Select @bind-Value="vRow.Type" TValue="string" data-testid="@($"field-{vBase + 1}")">
+                                            <SelectTrigger AriaLabel="Type"><SelectValue Placeholder="Type" /></SelectTrigger>
+                                            <SelectContent>
+                                                @foreach (var vType in TypeOptionsFor(vRow.Type))
+                                                {
+                                                    <SelectItem Value="@vType" Text="@vType" TValue="string">@vType</SelectItem>
+                                                }
+                                            </SelectContent>
+                                        </Select>
                                     </td>
                                     <td><Switch @bind-Checked="vRow.Required" AriaLabel="Required" data-testid="@(vIndex == 0 ? "switch" : $"switch-{vIndex + 1}")" /></td>
                                     <td><Input @bind-Value="vRow.Default" Placeholder="—" data-testid="@($"field-{vBase + 2}")" /></td>
@@ -239,12 +241,15 @@
                 <div class="flex-col" style="margin-top:8px">
                     <Input @bind-Value="objModelName" Placeholder="Model name e.g. sdxl-portrait" data-testid="field-model-name-e-g-sdxl-port" />
                     <div class="flex-row">
-                        <NativeSelect TValue="string" @bind-Value="objVersion" Class="grow" aria-label="Version" data-testid="field-15">
-                            @foreach (var vVer in objVersionOptions)
-                            {
-                                <option value="@vVer">@vVer</option>
-                            }
-                        </NativeSelect>
+                        <Select @bind-Value="objVersion" TValue="string" Class="grow" data-testid="field-15">
+                            <SelectTrigger AriaLabel="Version"><SelectValue Placeholder="Version" /></SelectTrigger>
+                            <SelectContent>
+                                @foreach (var vVer in objVersionOptions)
+                                {
+                                    <SelectItem Value="@vVer" Text="@vVer" TValue="string">@vVer</SelectItem>
+                                }
+                            </SelectContent>
+                        </Select>
                         <Button OnClick="SaveAsModelAsync"
                                 Disabled="@(!CanSave)"
                                 data-testid="btn-save-as-model">

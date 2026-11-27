@@ -28,7 +28,7 @@ async function openSession(page: Page, request: APIRequestContext, role: string)
   await page.waitForURL((url) => !url.pathname.startsWith('/dev/session'), { timeout: 30000 });
 }
 
-test('REQ-FN-104 at the Mac zoom the sidebar footer (Sign out) stays inside the window', async ({ page, request }) => {
+test('REQ-FN-104 REQ-UI-151 at the Mac zoom the user menu (Switch, Account, Sign out) stays inside the window', async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openSession(page, request, 'Owner');
   await page.goto('/admin/setup/hardware');
@@ -40,7 +40,11 @@ test('REQ-FN-104 at the Mac zoom the sidebar footer (Sign out) stays inside the 
     d.style.setProperty('--tr-zoom', '1.6');
   });
   await page.waitForTimeout(500);
-  const signOut = page.getByTestId('nav-sign-out');
+  // REQ-UI-151: Sign out and Switch live in the menu under the user's name, not in the side menu.
+  await expect(page.getByTestId('nav-sign-out')).toHaveCount(0);
+  await page.getByTestId('user-chip').click();
+  await expect(page.getByTestId('link-switch-to-trstudio')).toBeVisible();
+  const signOut = page.getByTestId('menu-sign-out');
   await expect(signOut).toBeVisible();
   // the box Playwright reports is in window pixels, as drawn
   const box = await signOut.boundingBox();
@@ -82,12 +86,12 @@ test('REQ-FN-104 the desktop sidebar comes back after a phone-width window', asy
   await openSession(page, request, 'Owner');
   await page.goto('/gallery');
   await settle(page);
-  await expect(page.getByTestId('nav-sign-out')).toBeVisible();
+  await expect(page.getByTestId('nav-gallery')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(1200);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(1200);
-  await expect(page.getByTestId('nav-sign-out'), 'the desktop sidebar is back at 1280').toBeVisible();
+  await expect(page.getByTestId('nav-gallery'), 'the desktop sidebar is back at 1280').toBeVisible();
   await expect(page.locator('[role="dialog"]'), 'no menu sheet over the page at 1280').toHaveCount(0);
 });
 

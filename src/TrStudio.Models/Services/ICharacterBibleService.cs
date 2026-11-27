@@ -42,4 +42,12 @@ public interface ICharacterBibleService
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
     /// <returns>The retrieval result, or null when the character is not found or not owned.</returns>
     Task<CharacterBibleRetrievalResponse?> RetrieveAsync(Guid aCharacterId, string aQuery, string aUserId, int aTopK = 5, CancellationToken aCancellationToken = default);
+
+    /// <summary>Changes a note's title and text (REQ-FN-126), owner-filtered.</summary>
+    /// <param name="aEntryId">The note.</param>
+    /// <param name="aRequest">The new title and text.</param>
+    /// <param name="aUserId">The owner.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The changed note, or null when it is not the user's.</returns>
+    Task<CharacterBibleEntryResponse?> UpdateEntryAsync(Guid aEntryId, CharacterBibleEntryRequest aRequest, string aUserId, CancellationToken aCancellationToken = default);
 }

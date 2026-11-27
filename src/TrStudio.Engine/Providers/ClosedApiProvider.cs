@@ -19,12 +19,11 @@ namespace TrStudio.Engine.Providers;
 /// closed-API key on Registry & providers (the EMPTY default) a submitted job resolves to a Failed status carrying
 /// the actionable "aggregator not configured" message plus a remediation hint (REQ-FN-005 style)
 /// instead of crashing; the live aggregator call is deferred until a real key is supplied, at which
-/// point the configured path emits a deterministic placeholder MP4 asset in this phase.
+/// point the configured path ... (REQ-FN-131) never emits a stand-in clip: until the real call is written the job fails with a
+/// plain message, with or without a key.
 /// </summary>
 public class ClosedApiProvider : IGenerationProvider
 {
-    private const int ProgressSteps = 6;
-
     private readonly ClosedApiOptions objOptions;
     private readonly IAssetStorage objAssetStorage;
     private readonly IAssetRepository objAssetRepository;
@@ -71,7 +70,12 @@ public class ClosedApiProvider : IGenerationProvider
             return Task.FromResult(aJob.JobId);
         }
 
-        _ = Task.Run(() => RunAsync(aJob, vExecution), CancellationToken.None);
+        // REQ-FN-131: the live aggregator call is not written, and no stand-in clip may reach a user.
+        vExecution.Status = new JobStatus(
+            JobState.Failed, 0, null,
+            "TrStudio cannot make clips through fal.ai yet. Connect Venice for clips instead.",
+            "Open Registry and Providers, press Add provider and connect Venice.");
+        objLogger.LogWarning("ClosedApi job {JobId} not run: the live aggregator call is not written", aJob.JobId);
         return Task.FromResult(aJob.JobId);
     }
 
@@ -100,77 +104,6 @@ public class ClosedApiProvider : IGenerationProvider
     /// <inheritdoc />
     public Task<decimal> EstimateCostAsync(GenerationJob aJob, CancellationToken aCancellationToken)
         => Task.FromResult(0m); // The orchestrator prices closed-API jobs through the registry cost block.
-
-    private async Task RunAsync(GenerationJob aJob, ClosedApiExecution aExecution)
-    {
-        try
-        {
-            // A real aggregator call (submit → poll status → download the produced clip) would run
-            // here once a key is supplied. In this phase the configured path emits a deterministic
-            // placeholder MP4 so the pipeline and asset plumbing are exercisable.
-            var vStepDelay = TimeSpan.FromSeconds(1.5d / ProgressSteps);
-            for (var vStep = 1; vStep < ProgressSteps; vStep++)
-            {
-                await Task.Delay(vStepDelay).ConfigureAwait(false);
-                aExecution.Status = new JobStatus(JobState.Running, vStep * (100 / ProgressSteps), null, null, null);
-            }
-
-            var vResult = await PersistAssetAsync(aJob).ConfigureAwait(false);
-            aExecution.Result = vResult;
-            aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
-        }
-        catch (Exception vException)
-        {
-            objLogger.LogError(vException, "ClosedApiProvider execution failed for job {JobId}", aJob.JobId);
-            aExecution.Status = new JobStatus(
-                JobState.Failed, aExecution.Status.Progress, null,
-                $"Closed-API execution error: {vException.Message}",
-                "Retry the job; if it persists, check the closed-API key on Registry & providers.");
-        }
-    }
-
-    private async Task<AssetReference> PersistAssetAsync(GenerationJob aJob)
-    {
-        var vBytes = SyntheticVideo.BuildPlaceholderMp4();
-        var vUserFolder = SanitizeForPath(aJob.UserId);
-        var vStoragePath = await objAssetStorage
-            .SaveAsync(Path.Combine(vUserFolder, "video", $"{aJob.JobId}.mp4"), vBytes)
-            .ConfigureAwait(false);
-
-        var vAsset = new GeneratedAsset
-        {
-            AssetId = Guid.NewGuid(),
-            JobId = aJob.JobId,
-            UserId = aJob.UserId,
-            ProjectId = aJob.ProjectId,
-            Kind = "video",
-            StoragePath = vStoragePath,
-            ThumbnailPath = null,
-            Width = null,
-            Height = null,
-            SeedUsed = aJob.SeedUsed,
-            ParamsJson = aJob.ParamsJson,
-            ModelId = aJob.ModelId,
-            ProvenanceJson = JsonSerializer.Serialize(new
-            {
-                Generator = $"TrStudio ClosedApiProvider ({objOptions.Vendor}, placeholder)",
-                ModelId = aJob.ModelId,
-                JobId = aJob.JobId,
-                CreatedUtc = DateTime.UtcNow
-            }),
-            CreatedUtc = DateTime.UtcNow
-        };
-
-        await objAssetRepository.InsertAsync(vAsset).ConfigureAwait(false);
-        return new AssetReference(vAsset.AssetId, vAsset.StoragePath, vAsset.Kind);
-    }
-
-    private static string SanitizeForPath(string aUserId)
-    {
-        var vInvalid = Path.GetInvalidFileNameChars();
-        var vClean = new string(aUserId.Select(aChar => vInvalid.Contains(aChar) ? '_' : aChar).ToArray());
-        return string.IsNullOrWhiteSpace(vClean) ? "unknown" : vClean;
-    }
 
     /// <summary>Mutable in-memory execution record for one submitted closed-API job.</summary>
     private sealed class ClosedApiExecution

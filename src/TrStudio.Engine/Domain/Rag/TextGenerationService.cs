@@ -22,6 +22,7 @@ public class TextGenerationService : ITextGenerationService
 {
     private readonly ITechieRag objRag;
     private readonly ITextModelSource? objTextModels;
+    private readonly ICharacterBibleService? objBible;
     private readonly ILlmTokenTracker objTokenTracker;
     private readonly RagOptions objOptions;
     private readonly ILogger<TextGenerationService> objLogger;
@@ -38,8 +39,10 @@ public class TextGenerationService : ITextGenerationService
         ILlmTokenTracker aTokenTracker,
         RagOptions aOptions,
         ILogger<TextGenerationService> aLogger,
-        ITextModelSource? aTextModels = null)
+        ITextModelSource? aTextModels = null,
+        ICharacterBibleService? aBible = null)
     {
+        objBible = aBible;
         objRag = aRag;
         objTextModels = aTextModels;
         objTokenTracker = aTokenTracker;
@@ -61,7 +64,8 @@ public class TextGenerationService : ITextGenerationService
             };
         }
 
-        var vPrompt = BuildScriptPrompt(aRequest);
+        var vNotes = await LoadCharacterNotesAsync(aRequest.CharacterId, aUserId, aCancellationToken).ConfigureAwait(false);
+        var vPrompt = BuildScriptPrompt(aRequest, vNotes);
         var vLlm = await SafeGetLlmAsync(aCancellationToken).ConfigureAwait(false);
 
         if (vLlm is not null)
@@ -135,6 +139,30 @@ public class TextGenerationService : ITextGenerationService
         }
 
         return await DegradeCaptionsAsync(aRequest, aUserId, aCancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The notes in the chosen character's Bible (REQ-FN-126), newest first; none when no character is chosen or it is not the user's.</summary>
+    private async Task<IReadOnlyList<string>> LoadCharacterNotesAsync(Guid? aCharacterId, string aUserId, CancellationToken aCancellationToken)
+    {
+        if (aCharacterId is null || objBible is null)
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            var vEntries = await objBible.ListEntriesAsync(aCharacterId.Value, aUserId, aCancellationToken).ConfigureAwait(false);
+            return (vEntries ?? Array.Empty<CharacterBibleEntryResponse>())
+                .Where(aEntry => !string.IsNullOrWhiteSpace(aEntry.Content))
+                .Take(MaxCharacterNotes)
+                .Select(aEntry => aEntry.Content.Trim())
+                .ToList();
+        }
+        catch (Exception vException)
+        {
+            objLogger.LogWarning(vException, "Character notes could not be read for script-assist; the script is written without them");
+            return Array.Empty<string>();
+        }
     }
 
     private async Task<ILlmProvider?> SafeGetLlmAsync(CancellationToken aCancellationToken)
@@ -230,13 +258,28 @@ public class TextGenerationService : ITextGenerationService
     private static int EstimateTokens(string aText)
         => string.IsNullOrEmpty(aText) ? 0 : Math.Max(1, aText.Length / 4);
 
-    private static string BuildScriptPrompt(ScriptGenerationRequest aRequest)
+    /// <summary>Most Bible notes sent to the text model in one prompt.</summary>
+    private const int MaxCharacterNotes = 20;
+
+    /// <summary>Builds the prompt sent to the text model; the character's notes (REQ-FN-126) go in as rules to follow.</summary>
+    /// <param name="aRequest">The request.</param>
+    /// <param name="aNotes">The character's Bible notes.</param>
+    internal static string BuildScriptPrompt(ScriptGenerationRequest aRequest, IReadOnlyList<string> aNotes)
     {
         var vBuilder = new StringBuilder();
         vBuilder.Append("You are a scriptwriter. Expand the following brief into a production-ready script");
         vBuilder.Append(" in ").Append(LanguageLabel(aRequest.Language)).Append('.');
         if (!string.IsNullOrWhiteSpace(aRequest.Tone)) { vBuilder.Append(" Tone: ").Append(aRequest.Tone).Append('.'); }
         if (aRequest.TargetDurationSeconds is { } vSeconds) { vBuilder.Append(" Target duration: ~").Append(vSeconds).Append(" seconds."); }
+        if (aNotes.Count > 0)
+        {
+            vBuilder.Append("\n\nThe speaker is a character with these notes. Write the script so it follows every note:");
+            foreach (var vNote in aNotes)
+            {
+                vBuilder.Append("\n- ").Append(vNote);
+            }
+        }
+
         vBuilder.Append("\n\nBrief:\n").Append(aRequest.Brief);
         return vBuilder.ToString();
     }

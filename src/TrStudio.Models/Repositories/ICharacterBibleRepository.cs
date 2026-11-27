@@ -43,4 +43,9 @@ public interface ICharacterBibleRepository
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
     /// <returns>A task completing when the row is removed.</returns>
     Task DeleteAsync(Guid aEntryId, string aUserId, CancellationToken aCancellationToken = default);
+
+    /// <summary>Changes an entry's title and content, owner-filtered.</summary>
+    /// <param name="aEntry">The entry with its new title and content.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    Task UpdateAsync(CharacterBibleEntry aEntry, CancellationToken aCancellationToken = default);
 }

@@ -30,7 +30,9 @@ public static class VeniceRequestBuilder
             ["seed"] = FoldSeed(aSeed),
             ["format"] = "png",
             ["variants"] = 1,
-            ["return_binary"] = false
+            ["return_binary"] = false,
+            // REQ-FN-130: Venice pictures come without its watermark.
+            ["hide_watermark"] = true
         };
 
         AddIfSet(vBody, "negative_prompt", aParams.NegativePrompt);

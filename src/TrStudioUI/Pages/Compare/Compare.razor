@@ -1,5 +1,4 @@
 @page "/compare"
-@using TrBlazeUI.Components.NativeSelect
 @using System.Text.Json
 @using System.Text.RegularExpressions
 @inject IHttpClientFactory HttpClientFactory
@@ -68,19 +67,18 @@ else
             var vSlot = objSlots[vSlotIndex];
             <span class="cmp-slot">
             <span class="cmp-slottag">@vSlot.Tag</span>
-            @* A long asset name wraps in the box instead of being cut (screen check, 18 Nov 2026): the label
-               draws the chosen name; the real select lies on top of it, invisible, and takes every click and key. *@
-            <div class="select-wrap cmp-slot-wrap" data-testid="@($"slot-{vSlotIndex + 1}-box")">
-                <div class="select-wrap-label rounded-md border border-input bg-background text-sm" aria-hidden="true" data-testid="@($"slot-{vSlotIndex + 1}-chosen")">
-                    @(objAssets.FirstOrDefault(aAsset => aAsset.AssetId == vSlot.AssetId)?.OptionLabel ?? "Pick an asset")
-                </div>
-                <NativeSelect TValue="string" Value="@vSlot.AssetId" ValueChanged="@(aValue => OnSlotChangedAsync(vSlot, aValue))"
-                              Placeholder="Pick an asset" Class="cmp-slot-select select-wrap-native" aria-label="@($"Slot {vSlot.Tag}")" data-testid="@($"field-{vSlotIndex + 1}")">
-                    @foreach (var vAsset in objAssets)
-                    {
-                        <option value="@vAsset.AssetId">@vAsset.OptionLabel</option>
-                    }
-                </NativeSelect>
+            @* REQ-UI-150: the library's own Select; a long asset name wraps inside the list. *@
+            <div class="cmp-slot-wrap" data-testid="@($"slot-{vSlotIndex + 1}-box")">
+                <Select Value="@vSlot.AssetId" ValueChanged="@(aValue => OnSlotChangedAsync(vSlot, aValue))" TValue="string"
+                        Class="cmp-slot-select" data-testid="@($"field-{vSlotIndex + 1}")">
+                    <SelectTrigger AriaLabel="@($"Slot {vSlot.Tag}")"><SelectValue Placeholder="Pick an asset" /></SelectTrigger>
+                    <SelectContent>
+                        @foreach (var vAsset in objAssets)
+                        {
+                            <SelectItem Value="@vAsset.AssetId" Text="@vAsset.OptionLabel" TValue="string">@vAsset.OptionLabel</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
             </div>
             </span>
         }

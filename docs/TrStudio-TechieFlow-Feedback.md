@@ -8,9 +8,9 @@
 
 ## Summary
 
-12 entries: none blocking now, 1 open (TF-012), 7 fixed upstream and not yet re-checked (TF-001 to TF-007), 4 closed (TF-008, TF-009, TF-010 re-checked 20 Nov 2026; TF-011 re-checked 22 Nov 2026).
+13 entries: none blocking now, 2 open (TF-013 major, TF-012 minor), 7 fixed upstream and not yet re-checked (TF-001 to TF-007), 4 closed (TF-008, TF-009, TF-010 re-checked 20 Nov 2026; TF-011 re-checked 22 Nov 2026).
 
-TF-012 (open, does not block): YOLO mode lets builders run read-only git when the owner has forbidden all git.
+Nothing is blocked. TF-013 (open, major, does not block): the Mac boot starts the app on the owner's own library. TF-012 (open, minor): YOLO mode lets builders run read-only git when the owner has forbidden all git.
 
 
 ## Entries
@@ -182,3 +182,15 @@ TF-012 (open, does not block): YOLO mode lets builders run read-only git when th
 - **Encountered in:** owner run of 21 Nov 2026 (night), `*triage-and-fix`, builder clusters for points 4 and 5
 - **Workaround:** each builder's brief repeats "never run git or gh, not even to read"; it was not enough for two of four
 - **Suggested fix:** a per-run switch, written into `.tfcore/.session`, that makes block-git.sh refuse every git and gh command, read-only included
+
+### TF-013 — The Mac boot starts the app on the owner's own library
+
+- **Status:** open
+- **Severity:** major
+- **Blocks:** no — the app was quit at its Login screen within a minute, nobody signed in and nothing was clicked; the run went on with the project's own test-library guard
+- **Repro:** `bash .tfcore/utils/tf-verify-boot.sh start --head maccatalyst --project src/TrStudio/TrStudio.csproj` on a project whose real-app checks must run on a named test library (TrStudio: `--library test-<name>`, REQ-NFR-026)
+- **Expected:** the boot starts Appium only, or starts the app with the project's launch arguments (a `runtimeVerification.appium.maccatalyst.arguments` setting), never with none
+- **Actual:** the boot launched the Debug TrStudio.app with no arguments, so it opened on the owner's own library; the boot file then names the Debug app, and the project's driver started a second copy beside the installed one
+- **Encountered in:** owner run of 27 Nov 2026, `*triage-and-fix`, the real-app checks
+- **Workaround:** quit the app at once; point `tests/.artifacts/verify/boot-4723.json` `app_path` at the installed app; let the project's `mac-test-library.mjs` guard start it on the test library
+- **Suggested fix:** a launch-arguments setting for the maccatalyst head, and no app launch when it is unset

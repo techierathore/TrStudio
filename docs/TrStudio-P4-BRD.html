@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio — Business Requirements — Phase 4: The owner&#x27;s tests of 24 and 26 November</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>TrStudio — Business Requirements — Phase 4: The owner's tests of 24 and 26 November</h1>
+    <div class="subtitle">Rendered 2026-11-27 &middot; source <code>TrStudio-P4-BRD.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#summary">1. Summary</a></li>
+        <li><a href="#screens-and-flow">2. Screens and flow</a></li>
+        <li><a href="#requirements">3. Requirements</a></li>
+        <li class="h3"><a href="#owner-tests-of-24-and-26-nov-2026">Owner tests of 24 and 26 Nov 2026</a></li>
+        <li><a href="#non-functional-requirements">4. Non-functional requirements</a></li>
+        <li><a href="#development-status">5. Development status</a></li>
+        <li><a href="#where-the-rest-lives">6. Where the rest lives</a></li>
+      </ol>
+    </div>
+<table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td>App</td><td>TrStudio</td></tr>
+<tr><td>Kind</td><td>app</td></tr>
+<tr><td>Size</td><td>Medium</td></tr>
+<tr><td>Phase</td><td>4 of 4</td></tr>
+<tr><td>Status</td><td>Draft</td></tr>
+<tr><td>Date</td><td>2026-11-27</td></tr>
+</tbody>
+</table>
+<h2 id="summary"><a id="1-summary"></a>1. Summary<a class="anchor-link" href="#summary">#</a></h2>
+<p>Phase 4 holds what the owner asked for after testing the Mac app on 24 and 26 Nov 2026 (screenshots in <code>docs/screenshots/Nov-24-Run/</code> and <code>docs/screenshots/Nov-26-Run/</code>). Phase 3 was already at its size limit, so these items are a phase of their own. A character gets a real picture, and multi-shot uses it. Presets do what they say. Screens show no made-up figure. Avatar studio becomes three tabs. Drop-downs are drawn by the app, not by macOS. Two new screens compare pictures and video across models, blind.</p>
+<h2 id="screens-and-flow"><a id="2-screens-and-flow"></a>2. Screens and flow<a class="anchor-link" href="#screens-and-flow">#</a></h2>
+<p>Two new screens, Compare pictures and Compare video. The others are phase 1 and phase 3 screens whose controls change.</p>
+<table>
+<thead><tr><th>Screen</th><th>Route</th><th>Role</th><th>Mockup</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td>Compare pictures</td><td><code>/compare/pictures</code></td><td>Creator</td><td><a href="mockups/compare-pictures.html">mockup</a></td><td>prompt, 2 to 4 picture models, blind results A to D, ratings 1 to 5, reveal, saved comparisons</td></tr>
+<tr><td>Compare video</td><td><code>/compare/video</code></td><td>Creator</td><td><a href="mockups/compare-video.html">mockup</a></td><td>prompt, 2 to 4 video models, total price confirm, blind results, ratings, reveal, saved comparisons</td></tr>
+</tbody>
+</table>
+<p>Controls change on these earlier screens, each in its own mockup: Character library, Avatar studio, Library, Image studio, Video studio, Prompt studio, Admin — RunPod &amp; ops, Admin — Hardware &amp; guided setup, Admin — Model &amp; Provider Registry and Admin — Provider.</p>
+<h2 id="requirements"><a id="3-requirements"></a>3. Requirements<a class="anchor-link" href="#requirements">#</a></h2>
+<h3 id="owner-tests-of-24-and-26-nov-2026">Owner tests of 24 and 26 Nov 2026<a class="anchor-link" href="#owner-tests-of-24-and-26-nov-2026">#</a></h3>
+<ul>
+<li><strong>BRD-214</strong> — Create character makes the character's picture from its prompt. <em>Screen:</em> Character library · <em>Mockup:</em> <a href="mockups/character-library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Create character on Character library, then the picture model's price shows first and the made picture becomes the character's reference.
+</li>
+</ul>
+</li>
+<li><strong>BRD-215</strong> — A character's name is the one the creator types. <em>Screen:</em> Character library · <em>Mockup:</em> <a href="mockups/character-library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator creates a character on Character library, then the name is a field they type; the prompt only suggests it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-216</strong> — Multi-shot sends the character's picture as shot 1's reference and refuses without one. <em>Screen:</em> Avatar studio · <em>Mockup:</em> <a href="mockups/avatar-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator starts a multi-shot on Avatar studio, then shot 1 sends the character's picture, and a character without one is refused in plain words.
+</li>
+</ul>
+</li>
+<li><strong>BRD-217</strong> — Character Bible notes can be added, changed and deleted, and Script-assist uses them. <em>Screen:</em> Character library · <em>Mockup:</em> <a href="mockups/character-library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator adds a note in a character's Bible on Character library, then it can be edited or deleted, and Script-assist sends it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-218</strong> — A script preset fills Avatar studio's script; a style preset is added to studio prompts with a removable chip. <em>Screen:</em> Library · <em>Mockup:</em> <a href="mockups/library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator uses a Script or Style preset on Library, then the script box fills, or the style shows as a removable chip and joins the prompt.
+</li>
+</ul>
+</li>
+<li><strong>BRD-219</strong> — Avatar studio saves its script to the Library; Image and Video studio save a style. <em>Screen:</em> Library · <em>Mockup:</em> <a href="mockups/library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Save to Library on Avatar studio or Save style on Image studio, then the preset appears on Library.
+</li>
+</ul>
+</li>
+<li><strong>BRD-220</strong> — Tags are explained and the Library search finds by tag. <em>Screen:</em> Library · <em>Mockup:</em> <a href="mockups/library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator adds a preset on Library, then the Tags box says what tags are for, and search finds the preset by a tag.
+</li>
+</ul>
+</li>
+<li><strong>BRD-221</strong> — Library tiles are tidy and a list view has Use and Edit on each row. <em>Screen:</em> Library · <em>Mockup:</em> <a href="mockups/library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens Library, then no tile text overlaps, and the list view shows one row per preset with Use and Edit.
+</li>
+</ul>
+</li>
+<li><strong>BRD-222</strong> — RunPod &amp; Ops shows no made-up figure; with nothing connected it says so and offers Connect. <em>Screen:</em> Admin — RunPod &amp; ops · <em>Mockup:</em> <a href="mockups/admin-ops.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an owner with nothing connected opens RunPod &amp; Ops, then no figure, worker state or log row shows, and each card offers Connect.
+</li>
+</ul>
+</li>
+<li><strong>BRD-223</strong> — Switch to Management lands on Hardware &amp; Setup. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a user chooses Switch to Management on any Creator screen, then Hardware &amp; Setup opens.
+</li>
+</ul>
+</li>
+<li><strong>BRD-224</strong> — ComfyUI has one true connected state everywhere, and Add provider pre-selects nothing. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When ComfyUI does not answer and an owner opens Registry &amp; Providers, then it says Not connected as Hardware &amp; Setup does.
+</li>
+</ul>
+</li>
+<li><strong>BRD-225</strong> — Venice pictures come without a watermark. <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a picture through Venice on Image studio, then the request asks for no watermark and the picture has none.
+</li>
+</ul>
+</li>
+<li><strong>BRD-226</strong> — Prompt Studio's chat shows the tokens of that chat; the top shows the month. <em>Screen:</em> Prompt studio · <em>Mockup:</em> <a href="mockups/prompt-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator chats on Prompt studio, then the chat counts its own tokens and the top bar shows the month's.
+</li>
+</ul>
+</li>
+<li><strong>BRD-227</strong> — Arriving in Image or Video studio with a new prompt clears the old result. <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator sends a prompt from Prompt studio to Image studio, then it opens with that prompt and no earlier result on view.
+</li>
+</ul>
+</li>
+<li><strong>BRD-228</strong> — Premium render calls HeyGen with the saved key; no tier returns a stand-in clip. <em>Screen:</em> Avatar studio · <em>Mockup:</em> <a href="mockups/avatar-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator renders on Avatar studio, then Premium uses HeyGen with the saved key, and a tier with nothing connected names what to connect.
+</li>
+</ul>
+</li>
+<li><strong>BRD-229</strong> — Avatar studio has Script, Multi-shot and Digital twin as three tabs; each fits a 1920x1080 window. <em>Screen:</em> Avatar studio · <em>Mockup:</em> <a href="mockups/avatar-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens each of the three tabs on Avatar studio at 1920 by 1080, then the page does not scroll.
+</li>
+</ul>
+</li>
+<li><strong>BRD-230</strong> — The tier choice filters the model list and shows only its own detail. <em>Screen:</em> Avatar studio · <em>Mockup:</em> <a href="mockups/avatar-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks a tier on Avatar studio, then the model list offers that tier's connected models and only that tier's detail shows.
+</li>
+</ul>
+</li>
+<li><strong>BRD-231</strong> — Avatar studio's preview follows 9:16 or 16:9. <em>Screen:</em> Avatar studio · <em>Mockup:</em> <a href="mockups/avatar-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks 16:9 on Avatar studio, then the preview is landscape; with 9:16 it is portrait.
+</li>
+</ul>
+</li>
+<li><strong>BRD-232</strong> — Prompt and Generate are at the top; Upscale and Restore under Export. <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens Image studio, then the prompt is at the top with Generate under it, and Upscale and Restore are under Export.
+</li>
+</ul>
+</li>
+<li><strong>BRD-233</strong> — Results show the seed beside the picture and offer Show in Finder. <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator looks at a result on Image studio, then the seed is beside the picture, no unexplained batch word shows, and Show in Finder works.
+</li>
+</ul>
+</li>
+<li><strong>BRD-234</strong> — Venice models are chosen in a searchable tick-box drop-down; only chosen ones are listed. <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an owner ticks models in the searchable drop-down on Admin — Provider, then only chosen models are listed below, each with Remove.
+</li>
+</ul>
+</li>
+<li><strong>BRD-235</strong> — The text model card says what it is for and where its list comes from. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an owner reads the text model card on Registry &amp; Providers, then one line says its use and source, or which provider to connect.
+</li>
+</ul>
+</li>
+<li><strong>BRD-236</strong> — Prompt studio's text-only or image-attach label follows the chosen model. <em>Screen:</em> Prompt studio · <em>Mockup:</em> <a href="mockups/prompt-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks a model on Prompt studio, then the label beside it says whether that model takes a picture.
+</li>
+</ul>
+</li>
+<li><strong>BRD-237</strong> — Every drop-down is the library's own, its text the size of the rest of the screen. <em>Screen:</em> Video studio · <em>Mockup:</em> <a href="mockups/video-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a user opens a drop-down on Video studio or any screen, then it is the app's own list with no text under 13 px.
+</li>
+</ul>
+</li>
+<li><strong>BRD-238</strong> — Switch and Sign out live in the user menu, not the side menu. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a user opens the menu under their name on Hardware &amp; Setup, then Switch is above Account and Sign out; the side menu has neither.
+</li>
+</ul>
+</li>
+<li><strong>BRD-239</strong> — Compare pictures across two to four models, blind, rated, then revealed and kept. <em>Screen:</em> Compare pictures · <em>Mockup:</em> <a href="mockups/compare-pictures.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator rates every blind result A to D on Compare pictures, then model names, prices and times show and the comparison is kept.
+</li>
+</ul>
+</li>
+<li><strong>BRD-240</strong> — Compare video across models with the total price confirmed before sending. <em>Screen:</em> Compare video · <em>Mockup:</em> <a href="mockups/compare-video.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator starts a comparison on Compare video, then the total price is confirmed before anything is sent, and results are blind until rated.
+</li>
+</ul>
+</li>
+</ul>
+<h2 id="non-functional-requirements"><a id="4-non-functional-requirements"></a>4. Non-functional requirements<a class="anchor-link" href="#non-functional-requirements">#</a></h2>
+<p>None new; phase 3's apply.</p>
+<h2 id="development-status"><a id="5-development-status"></a>5. Development status<a class="anchor-link" href="#development-status">#</a></h2>
+<p>Written by the status gate after every build, verify and handoff; not by hand.</p>
+<p><strong>Snapshot as of 2026-11-27.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P4-Checklist.md</code>.</p>
+<table>
+<thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Character library</td><td>3</td><td>3</td><td>0</td><td>Done</td></tr>
+<tr><td>Avatar studio</td><td>5</td><td>5</td><td>0</td><td>Done</td></tr>
+<tr><td>Library</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — RunPod &amp; ops</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Hardware &amp; guided setup</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
+<tr><td>Image studio</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
+<tr><td>Prompt studio</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Provider</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Video studio</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Compare pictures</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Compare video</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+</tbody>
+</table>
+<h2 id="where-the-rest-lives"><a id="6-where-the-rest-lives"></a>6. Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>
+<p>Phase 1: <a href="TrStudio-BRD.html">BRD</a>. Phase 2: <a href="TrStudio-P2-BRD.html">BRD</a>. Phase 3: <a href="TrStudio-P3-BRD.html">BRD</a>. Architecture: <a href="TrStudio-Architecture.html">TrStudio-Architecture.md</a>.</p>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

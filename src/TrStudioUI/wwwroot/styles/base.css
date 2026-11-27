@@ -3847,3 +3847,98 @@ aside > .shell-sidefoot {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+
+/* ---- Avatar studio: three tabs, compact page, preview shape (REQ-UI-142, REQ-UI-144) ---- */
+.avatar-title {
+  margin-bottom: 10px;
+}
+
+/* The studio row: 280 | tabs and preview | 300. Narrow windows still wrap (the base .studio rule). */
+.avatar-studio.avatar-compact > :first-child {
+  flex: 0.0001 0 280px;
+}
+
+.avatar-studio.avatar-compact > .avatar-main {
+  flex: 3 1 560px;
+}
+
+.avatar-compact .studio-col {
+  gap: 10px;
+}
+
+.avatar-compact .avatar-card {
+  padding: 12px 14px;
+}
+
+/* A panel inside a tab drops its own card frame and the heading and intro the tab already says. */
+.avatar-tab-body[hidden] {
+  display: none;
+}
+
+.avatar-tab-body {
+  margin-top: 10px;
+}
+
+.avatar-tab-body > .avatar-card,
+.avatar-tab-body > [data-testid="card-multi-shot"],
+.avatar-tab-body > [data-testid="card-digital-twin"] {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+
+.avatar-tab-body [data-testid="card-multi-shot"] > .card-h3,
+.avatar-tab-body [data-testid="card-multi-shot"] > p.muted-sm,
+.avatar-tab-body [data-testid="card-digital-twin"] > .flex-between > .card-h3,
+.avatar-tab-body [data-testid="card-digital-twin"] > p.muted-sm:first-of-type {
+  display: none;
+}
+
+.ms-cols,
+.twin-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .ms-cols,
+  .twin-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The preview follows the aspect choice: tall for 9:16, wide for 16:9, square for 1:1. */
+.avatar-preview.is-portrait {
+  aspect-ratio: 9 / 16;
+  height: 280px;
+  max-width: 100%;
+}
+
+.avatar-preview.is-landscape {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+}
+
+.avatar-preview.is-square {
+  aspect-ratio: 1 / 1;
+  height: 260px;
+  max-width: 100%;
+}
+
+/* ---- Select lists (REQ-UI-150): an open list is at least as wide as its longest option, so no option
+   wraps. The library sets the list's width to its box's width inline; this widens it to its content
+   (never wider than the window less a margin). The box's own width stays the minimum. ---- */
+.trblazeui-portal > div:has([role="option"]) {
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.trblazeui-portal > div:has([role="option"]) [role="option"] {
+  white-space: nowrap;
+}

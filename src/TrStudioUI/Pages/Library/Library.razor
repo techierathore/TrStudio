@@ -46,6 +46,12 @@
         </div>
     </div>
     <div class="grow"></div>
+    <div class="lib-seg" role="group" aria-label="View" data-testid="view-toggle">
+        <button type="button" class="@(objListView ? null : "active")" aria-pressed="@(objListView ? "false" : "true")"
+                @onclick="@(() => objListView = false)" data-testid="btn-tiles">Tiles</button>
+        <button type="button" class="@(objListView ? "active" : null)" aria-pressed="@(objListView ? "true" : "false")"
+                @onclick="@(() => objListView = true)" data-testid="btn-list">List</button>
+    </div>
     <Button OnClick="@(() => OpenEditor(null))" data-testid="btn-new-preset">
         <LucideIcon Name="plus" Size="14" />
         New preset
@@ -78,6 +84,34 @@ else
 {
     var vShown = Filtered;
     var vIds = ControlNames(vShown);
+    @if (objListView)
+    {
+        var vRowNo = 0;
+        var vUseSeen = NewSeen();
+        <div class="lib-list" data-testid="preset-list">
+            @foreach (var vPreset in vShown)
+            {
+                vRowNo++;
+                var vNames = vIds[vPreset.PresetId];
+                <div class="lib-row" @key="vPreset.PresetId" data-testid="@($"row-{vNames.Card}")">
+                    <span class="lib-typetag lib-typetag-@vPreset.Type">@vPreset.TypeLabel</span>
+                    <div class="lib-row-main">
+                        <div class="lib-row-name" title="@vPreset.Name">@vPreset.Name</div>
+                        <div class="lib-row-text" title="@vPreset.Snippet">@vPreset.Snippet</div>
+                    </div>
+                    <div class="lib-row-tags">@string.Join(", ", vPreset.Tags)</div>
+                    <span class="lib-usecount">used @vPreset.UseCount×</span>
+                    @foreach (var vUse in vPreset.Uses)
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => UsePreset(vPreset, vUse))" data-testid="@ListUseId(vUseSeen, vUse.Name)">Use in @vUse.Name</Button>
+                    }
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => OpenEditor(vPreset))" data-testid="@(vRowNo == 1 ? "btn-edit-list" : $"btn-edit-list-{vRowNo}")">Edit</Button>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
     <div class="lib-presets" data-testid="preset-grid">
         @foreach (var vPreset in vShown)
         {
@@ -101,7 +135,7 @@ else
                 }
                 else
                 {
-                    <div class="lib-snippet">@vPreset.Snippet</div>
+                    <div class="lib-snippet"><div class="lib-snip-text">@vPreset.Snippet</div></div>
                 }
                 <div class="lib-tags">
                     @foreach (var (vTag, vTagName) in vPreset.Tags.Zip(vNames.Badges))
@@ -110,13 +144,18 @@ else
                     }
                 </div>
                 <div class="lib-preset-acts">
-                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => UsePreset(vPreset))" data-testid="@vNames.Use">Use in @vPreset.StudioName</Button>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => UsePreset(vPreset, vPreset.Uses[0]))" data-testid="@vNames.Use">Use in @vPreset.StudioName</Button>
+                    @if (vPreset.Uses.Count > 1)
+                    {
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => UsePreset(vPreset, vPreset.Uses[1]))">Use in @vPreset.Uses[1].Name</Button>
+                    }
                     <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => OpenEditor(vPreset))" data-testid="@vNames.Edit">Edit</Button>
                     <span class="lib-usecount">used @vPreset.UseCount×</span>
                 </div>
             </Card>
         }
     </div>
+    }
 }
 </div>
 
@@ -166,6 +205,93 @@ else
         background: var(--brand-soft);
         color: var(--brand-ink);
         font-weight: 600;
+    }
+
+    /* REQ-UI-137: tidy tiles. The card has its own padding, the clamp sits on an inner box so no
+       half line shows under the text, and the footer wraps instead of running off the card. */
+    .library-page .lib-preset {
+        padding: 14px;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .library-page .lib-snippet {
+        display: block;
+        -webkit-line-clamp: unset;
+        line-clamp: unset;
+        overflow: hidden;
+    }
+
+    .library-page .lib-snip-text {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+        overflow: hidden;
+        overflow-wrap: break-word;
+        line-height: 1.5;
+        max-height: 4.5em;
+    }
+
+    .library-page .lib-preset-acts {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+
+    .library-page .lib-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .library-page .lib-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--card);
+        min-width: 0;
+    }
+
+    .library-page .lib-row-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .library-page .lib-row-name {
+        font-weight: 625;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .library-page .lib-row-text {
+        font-size: 13px;
+        color: var(--muted-foreground);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .library-page .lib-row-tags {
+        font-size: 13px;
+        color: var(--muted-foreground);
+        max-width: 18%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    @@media (max-width: 760px) {
+        .library-page .lib-row {
+            flex-wrap: wrap;
+        }
+
+        .library-page .lib-row-tags {
+            display: none;
+        }
     }
 
     .library-page .lib-act {
@@ -245,9 +371,10 @@ else
                 </FieldContent>
             </Field>
             <Field Class="lib-form-field">
-                <FieldLabel>Tags (comma-separated)</FieldLabel>
+                <FieldLabel>Tags</FieldLabel>
                 <FieldContent>
-                    <Input @bind-Value="objFormTags" Placeholder="portrait, diwali, SDXL" />
+                    <Input @bind-Value="objFormTags" Placeholder="hindi, explainer" data-testid="field-tags" />
+                    <div class="muted-sm" style="margin-top:4px" data-testid="tags-help">Words to find this preset by, such as hindi, explainer. Separate them with commas. The search box finds presets by their tags.</div>
                 </FieldContent>
             </Field>
         </div>
@@ -259,6 +386,16 @@ else
 </Sheet>
 
 @code {
+    /// <summary>Control name of a list row's Use button: btn-use-in-avatar-studio-list, then -2, -3 for the same studio on later rows.</summary>
+    private static Dictionary<string, int> NewSeen() => new();
+
+    private static string ListUseId(Dictionary<string, int> aSeen, string aStudio)
+    {
+        var vBase = $"btn-use-in-{System.Text.RegularExpressions.Regex.Replace(aStudio.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-')}-list";
+        aSeen[vBase] = aSeen.GetValueOrDefault(vBase) + 1;
+        return aSeen[vBase] == 1 ? vBase : $"{vBase}-{aSeen[vBase]}";
+    }
+
     private const string PresetsRoute = "/api/v1/presets";
 
     private readonly List<PresetView> objPresets = new();
@@ -266,6 +403,7 @@ else
     private bool objApiDown;
     private string objSearch = string.Empty;
     private string objTypeTab = "all";
+    private bool objListView;
 
     private bool objSheetOpen;
     private Guid? objEditingId;
@@ -350,30 +488,15 @@ else
             : aPreset.Description.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
         aPreset.UseCount);
 
-    private bool Matches(PresetView aPreset)
+    private bool Matches(PresetView aPreset) =>
+        (objTypeTab == "all" || aPreset.Type == objTypeTab)
+        && StudioPresets.SearchMatches(aPreset.Name, aPreset.Snippet, aPreset.Tags, objSearch);
+
+    /// <summary>Routes to the studio chosen for the preset, carrying its id so it applies there.</summary>
+    private void UsePreset(PresetView aPreset, StudioTarget aTarget)
     {
-        if (objTypeTab != "all" && aPreset.Type != objTypeTab)
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(objSearch))
-        {
-            var vHay = $"{aPreset.Name} {aPreset.Snippet} {string.Join(' ', aPreset.Tags)}";
-            if (vHay.IndexOf(objSearch.Trim(), StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Routes to the studio that consumes the preset's type, carrying its id so it applies.</summary>
-    private void UsePreset(PresetView aPreset)
-    {
-        ToastService.Success($"Applied \"{aPreset.Name}\" in {aPreset.StudioName}.", "Use preset");
-        Navigation.NavigateTo($"{aPreset.StudioRoute}?preset={aPreset.PresetId}");
+        ToastService.Success($"Applied \"{aPreset.Name}\" in {aTarget.Name}.", "Use preset");
+        Navigation.NavigateTo($"{aTarget.Route}?preset={aPreset.PresetId}");
     }
 
     private void OpenEditor(PresetView? aPreset)
@@ -508,6 +631,9 @@ else
     private static string Slug(string aText) =>
         System.Text.RegularExpressions.Regex.Replace(aText.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
 
+    /// <summary>A studio a preset can be used in.</summary>
+    private sealed record StudioTarget(string Name, string Route);
+
     /// <summary>A reusable Library preset (prompt/script/style/voice) with its reuse routing.</summary>
     private sealed record PresetView(Guid PresetId, string Name, string Type, string Snippet, List<string> Tags, int UseCount)
     {
@@ -521,6 +647,11 @@ else
             "voice" => "Voice Studio",
             _ => "Image Studio",
         };
+
+        /// <summary>Every studio the preset can be used in (a style works in Image and Video studio).</summary>
+        public List<StudioTarget> Uses => Type == "style"
+            ? new() { new("Image Studio", "/image"), new("Video Studio", "/video") }
+            : new() { new(StudioName, StudioRoute) };
 
         /// <summary>The route of the studio this preset type is used in.</summary>
         public string StudioRoute => Type switch

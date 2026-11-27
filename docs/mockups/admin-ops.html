@@ -129,10 +129,6 @@ tr.sel td{background:var(--sel)}
   <nav class="nav">
     <a href="admin-policy.html" data-testid="nav-admin-policy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Content Policy</a>
   </nav>
-  <div class="sidefoot">
-    <a href="avatar-studio.html" data-testid="link-switch-to-trstudio"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>Switch to TrStudio</a>
-    <a href="login.html" data-testid="nav-sign-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</a>
-  </div>
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
@@ -199,11 +195,9 @@ tr.sel td{background:var(--sel)}
     <!-- Worker health -->
     <div class="card" data-testid="card-worker-health">
       <h3>Worker health</h3>
-      <div class="row" style="margin-top:8px"><span class="muted" style="flex:1">Status</span><span class="badge ok" data-testid="badge-status-2"><span class="dot ok"></span>healthy</span></div>
-      <div class="row" style="margin-top:10px"><span class="muted" style="flex:1">Active workers</span><b>0 / 3 max</b></div>
-      <div class="row" style="margin-top:10px"><span class="muted" style="flex:1">Queue depth</span><span class="badge brand" data-testid="badge-2-jobs">2 jobs</span></div>
+      <div class="row" style="margin-top:8px"><span class="muted" style="flex:1">Cloud GPU worker</span><span class="badge ok" data-testid="badge-status-2"><span class="dot ok"></span>scaled to zero</span></div>
+      <div class="row" style="margin-top:10px"><span class="muted" style="flex:1">Queue depth</span><span class="badge brand" data-testid="badge-2-jobs">2 queued · 0 running</span></div>
       <div class="row" style="margin-top:10px"><span class="muted" style="flex:1">Error rate (24h)</span><span class="badge ok" data-testid="badge-0-8">0.8%</span></div>
-      <div class="row" style="margin-top:10px"><span class="muted" style="flex:1">Avg cold-start</span><b>24.6s</b></div>
       <div class="row" style="margin-top:10px"><span class="muted" style="flex:1">Avg job latency</span><b>11.2s</b></div>
     </div>
   </div>
@@ -227,15 +221,60 @@ tr.sel td{background:var(--sel)}
           <td><span class="badge warn" data-testid="badge-capped">capped</span></td><td style="text-align:right"><button class="btn outline" data-act="Reproduce" onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-3">Reproduce</button></td>
         </tr>
         <tr data-tf-sample>
-          <td>priya@…</td><td>FLUX.1 [pro]</td><td class="muted">premium · 1:1</td><td>$0.05</td><td>4.3s</td>
-          <td><span class="badge ok" data-testid="badge-success-3">success</span></td><td style="text-align:right"><button class="btn outline" data-act="Reproduce" onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-4">Reproduce</button></td>
-        </tr>
-        <tr data-tf-sample>
           <td>owner@studio…</td><td>MuseTalk</td><td class="muted">fast · local Mac · 30s</td><td>$0.00</td><td>18.7s</td>
           <td><span class="badge danger" data-testid="badge-failed">failed</span></td><td style="text-align:right"><button class="btn outline" data-act="Reproduce" onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-5">Reproduce</button></td>
         </tr>
       </tbody>
     </table>
+  </div>
+
+  <!-- REQ-UI-138: the first-run state, drawn when nothing is connected. Marked as another state, so it is not measured
+       against the connected screen. Nothing made up is shown: each card says what is not connected and offers Connect. -->
+  <div data-tf-state="not-connected">
+  <!-- Spend guardrails -->
+  <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card kpi" data-testid="card-1">
+      <div class="row"><span class="lbl">RunPod (GPU)</span><span class="spacer"></span><span class="badge" data-testid="badge-this-cycle">not connected</span></div>
+      <div class="lbl" style="margin:12px 0" data-testid="runpod-spend-not-connected">RunPod is not connected, so there is no cloud GPU spend to show.</div>
+      <a class="btn outline" href="admin-provider.html" data-testid="btn-connect-runpod-spend">Connect RunPod</a>
+    </div>
+    <div class="card kpi" data-testid="card-2">
+      <div class="row"><span class="lbl">Closed APIs</span><span class="spacer"></span><span class="badge" data-testid="badge-heygen-fal-ai">not connected</span></div>
+      <div class="lbl" style="margin:12px 0" data-testid="closed-spend-not-connected">HeyGen and fal.ai are not connected, so there is no paid online spend to show.</div>
+      <div class="row" style="gap:8px"><a class="btn outline" href="admin-provider.html" data-testid="btn-connect-heygen-spend">Connect HeyGen</a><a class="btn outline" href="admin-provider.html" data-testid="btn-connect-fal-spend">Connect fal.ai</a></div>
+    </div>
+    <div class="card kpi" data-testid="card-3">
+      <div class="row"><span class="lbl">Total vs $100.00 cap</span></div>
+      <div class="lbl" style="margin:12px 0" data-testid="total-not-connected">Nothing paid is connected, so nothing has been spent. The cap applies once you connect RunPod, HeyGen or fal.ai.</div>
+    </div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <!-- RunPod control -->
+    <div class="card" data-testid="card-runpod-control">
+      <div class="row"><h3 style="margin:0">RunPod control</h3><span class="spacer"></span><span class="badge">not connected</span></div>
+      <div class="alert" style="margin-top:12px;font-size:13px" data-testid="runpod-unconfigured"><b>RunPod is not connected</b><br>Connect your RunPod key and endpoint to use a cloud GPU. Until then, TrStudio makes pictures and clips with the online providers you have connected.</div>
+      <div style="margin-top:12px"><a class="btn brand" href="admin-provider.html" data-testid="btn-connect-runpod">Connect RunPod</a></div>
+    </div>
+
+    <!-- Worker health -->
+    <div class="card" data-testid="card-worker-health">
+      <h3>Worker health</h3>
+      <div class="lbl" style="margin:8px 0 10px" data-testid="worker-not-connected">No cloud GPU worker is connected, so there is no worker to report on.</div>
+      <a class="btn outline" href="admin-provider.html" data-testid="btn-connect-runpod-worker">Connect RunPod</a>
+      <div class="lbl" style="margin-top:10px" data-testid="no-jobs-yet">No jobs have run yet.</div>
+    </div>
+  </div>
+
+  <!-- Generation log -->
+  <div class="card" style="padding:0;overflow:hidden" data-testid="card-generation-log">
+    <div class="row" style="padding:14px 16px"><h3 style="margin:0">Generation log</h3><span class="spacer"></span><input class="input" style="max-width:220px" placeholder="Filter by user / model…" data-testid="field-filter-by-user-model"></div>
+    <div class="lbl" style="padding:0 16px 16px" data-testid="log-empty">Nothing has been generated yet. Your own generations appear here.</div>
+    <table data-testid="table-1">
+      <thead><tr><th>User</th><th>Model</th><th>Params</th><th>Cost</th><th>Duration</th><th>Outcome</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
   </div>
 </div>
 </div>

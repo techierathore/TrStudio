@@ -57,4 +57,15 @@ public interface IGenerationLogRepository
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
     /// <returns>A map of outcome label to count; outcomes with no rows are absent.</returns>
     Task<IReadOnlyDictionary<string, int>> GetOutcomeCountsSinceAsync(DateTime aSinceUtc, CancellationToken aCancellationToken = default);
+
+    /// <summary>
+    /// The same counts, optionally leaving out the rows of the two test models (REQ-UI-138: the shipped app
+    /// shows only the user's own work). A store that cannot tell test rows apart counts every row.
+    /// </summary>
+    /// <param name="aSinceUtc">The inclusive lower bound of the window.</param>
+    /// <param name="aExcludeTestRows">True to leave out the test models' rows.</param>
+    /// <param name="aCancellationToken">Token to cancel the operation.</param>
+    /// <returns>A map of outcome label to count.</returns>
+    Task<IReadOnlyDictionary<string, int>> GetOutcomeCountsSinceAsync(DateTime aSinceUtc, bool aExcludeTestRows, CancellationToken aCancellationToken = default)
+        => GetOutcomeCountsSinceAsync(aSinceUtc, aCancellationToken);
 }

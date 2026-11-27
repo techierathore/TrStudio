@@ -102,10 +102,11 @@ test('REQ-UI-101 setup shows data folder', async ({ page, request }) => {
 test('REQ-UI-104 registry key note', async ({ page, request }) => {
   await openSession(page, request, 'Owner');
   await page.goto('/admin/registry');
-  const note = page.getByTestId('key-protection-note');
-  await expect(note).toBeVisible({ timeout: 30000 });
-  await expect(note).toContainText('Keys stay on this computer');
-  await expect(page.getByTestId('btn-add-provider')).toBeVisible();
+  // Changed 27 Nov 2026: the sentence about where keys are kept is in the usage guide, not on this screen.
+  await expect(page.getByTestId('btn-add-provider')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('key-protection-note')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Keychain');
+  await expect(page.locator('body')).not.toContainText('Keys stay on this computer');
   await page.goto('/admin/registry/provider/runpod');
   await expect(page.getByTestId('field-provider-endpoint')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('field-provider-key')).toBeVisible();

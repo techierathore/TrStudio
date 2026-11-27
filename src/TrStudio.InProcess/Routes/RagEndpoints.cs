@@ -67,7 +67,7 @@ public static class RagEndpoints
     }
 
     /// <summary>RAG-003: returns the caller's text-LLM token-usage rollup (feeds the LlmText spend channel).</summary>
-    private static IResult GetUsageAsync(ClaimsPrincipal aUser, ILlmTokenTracker aTracker)
+    private static async Task<IResult> GetUsageAsync(ClaimsPrincipal aUser, ILlmTokenTracker aTracker, CancellationToken aCancellationToken)
     {
         var vUserId = ResolveUserId(aUser);
         if (vUserId is null)
@@ -75,7 +75,8 @@ public static class RagEndpoints
             return Results.Unauthorized();
         }
 
-        return Results.Ok(aTracker.GetUsage(vUserId));
+        // REQ-UI-140: the month's total from the database, so it survives a restart.
+        return Results.Ok(await aTracker.GetMonthUsageAsync(vUserId, aCancellationToken));
     }
 
     private static string? ResolveUserId(ClaimsPrincipal aUser)

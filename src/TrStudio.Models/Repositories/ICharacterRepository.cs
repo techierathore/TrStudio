@@ -45,6 +45,17 @@ public interface ICharacterRepository
     Task UpdateAsync(Character aCharacter, string aUserId, CancellationToken aCancellationToken = default);
 
     /// <summary>
+    /// Sets a character's reference-asset list (its picture is the first entry), owner-filtered. Only the
+    /// picture keeper calls this; <see cref="UpdateAsync"/> leaves the locked references alone.
+    /// </summary>
+    /// <param name="aCharacterId">The character identifier.</param>
+    /// <param name="aReferenceAssetsJson">The JSON array of reference ids.</param>
+    /// <param name="aUserId">The owning AppManager user id.</param>
+    /// <param name="aCancellationToken">Token to cancel the operation.</param>
+    /// <returns>A task completing when the row is updated.</returns>
+    Task SetReferenceAssetsAsync(Guid aCharacterId, string aReferenceAssetsJson, string aUserId, CancellationToken aCancellationToken = default);
+
+    /// <summary>
     /// Deletes a character row, owner-filtered.
     /// </summary>
     /// <param name="aCharacterId">The character identifier.</param>

@@ -25,8 +25,7 @@ public class ClosedApiOptions
 
     /// <summary>The actionable message surfaced whenever the aggregator is used while not configured.</summary>
     public const string NotConfiguredMessage =
-        "Closed-API video aggregator not configured — enter its key (fal.ai / Replicate / WaveSpeed) on Registry & providers " +
-        "to appsettings to enable the Premium video tier, or run this job on the Fast (local) or High (RunPod) tier.";
+        "fal.ai is not connected, and clips through it do not work yet. Connect Venice on Registry and Providers for clips.";
 
     /// <summary>
     /// Builds options from configuration, reading the <c>ClosedApi</c> section key-by-key so the

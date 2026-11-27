@@ -1,5 +1,4 @@
 @page "/video"
-@using TrBlazeUI.Components.NativeSelect
 @using TrBlazeUI.Components.FileUpload
 @using System.Text.Json
 @inject IHttpClientFactory HttpClientFactory
@@ -66,15 +65,6 @@
                 </div>
             </Card>
         }
-        else
-        {
-            <Card Class="vid-card" data-testid="t2v-prompt">
-                <h3 class="card-h3">Prompt</h3>
-                <Textarea @bind-Value="objPrompt" Placeholder="Describe the motion and scene to generate…" MaxLength="600" />
-                <div class="seg-hint">Text→Video needs no source frame.</div>
-            </Card>
-        }
-
         <Card Class="vid-card" data-testid="card-controls">
             <h3 class="card-h3">Controls</h3>
             <div class="param-field">
@@ -85,12 +75,7 @@
                 @if (ModelStatesDurations)
                 {
                     @* REQ-FN-081: a row that states its durations offers only those. *@
-                    <NativeSelect TValue="string" @bind-Value="objDurationValue" Class="w-full" aria-label="Duration" data-testid="duration-select">
-                        @foreach (var vDur in AllowedValues.Durations)
-                        {
-                            <option value="@vDur">@vDur</option>
-                        }
-                    </NativeSelect>
+                    <StudioSelect @bind-Value="objDurationValue" Items="@AllowedValues.Durations.Select(aDur => (aDur, aDur))" AriaLabel="Duration" TestId="duration-select" />
                 }
                 else
                 {
@@ -103,12 +88,7 @@
             {
                 <div class="param-field">
                     <label class="param-label">Resolution</label>
-                    <NativeSelect TValue="string" @bind-Value="objResolution" Class="w-full" aria-label="Resolution" data-testid="resolution-select">
-                        @foreach (var vRes in AllowedValues.Resolutions)
-                        {
-                            <option value="@vRes">@vRes</option>
-                        }
-                    </NativeSelect>
+                    <StudioSelect @bind-Value="objResolution" Items="@AllowedValues.Resolutions.Select(aRes => (aRes, aRes))" AriaLabel="Resolution" TestId="resolution-select" />
                 </div>
             }
             <div class="param-field">
@@ -121,12 +101,7 @@
                 </div>
             </div>
             <label class="param-label">Aspect ratio</label>
-            <NativeSelect TValue="string" @bind-Value="objAspect" Class="w-full" aria-label="Aspect ratio" data-testid="field-1">
-                @foreach (var vAspect in AllowedValues.AspectRatios)
-                {
-                    <option value="@vAspect">@objAspects.GetValueOrDefault(vAspect, vAspect)</option>
-                }
-            </NativeSelect>
+            <StudioSelect @bind-Value="objAspect" Items="@AllowedValues.AspectRatios.Select(aAsp => (aAsp, objAspects.GetValueOrDefault(aAsp, aAsp)))" AriaLabel="Aspect ratio" TestId="field-1" />
         </Card>
 
         <Card Class="vid-card" data-testid="card-quality-tier">
@@ -135,43 +110,21 @@
                 @foreach (var vTier in objTiers)
                 {
                     <button type="button" role="radio" aria-checked="@(vTier.Key == objTier ? "true" : "false")"
-                            class="@(vTier.Key == objTier ? "is-on" : null)" title="@vTier.Detail"
+                            class="@(vTier.Key == objTier ? "is-on" : null)" title="@TierModels.Tooltip(vTier.Tier)"
                             @onclick="@(() => OnTierChanged(vTier.Key))"
-                            data-testid="@($"btn-{Slug($"{vTier.Name} {TierLine(vTier)}")}")">
-                        <b>@vTier.Name</b><small>@TierLine(vTier)</small>
+                            data-testid="@($"btn-{Slug(vTier.Name)}")">
+                        <b>@vTier.Name</b>
                     </button>
                 }
             </div>
-            <div style="margin-top:10px">
-                <Badge Class="badge-brand" data-testid="@($"badge-{Slug($"provider {SelectedTier.Provider}")}")">Provider: @SelectedTier.Provider</Badge>
-            </div>
-            @if (SelectedTier.CloudRouted)
-            {
-                <Alert Variant="AlertVariant.Info" AccentBorder="true" Class="mt-2" data-testid="alert-info">
-                    <AlertDescription>
-                        @SelectedTier.Name tier routes to <strong>@SelectedTier.Provider@(SelectedTier.HeyGen ? " (paid online service)" : " (serverless GPU)")</strong>.
-                        Output is billed against your monthly cap and stamped with provenance.
-                    </AlertDescription>
-                </Alert>
-            }
+            <div class="muted-sm" style="margin-top:8px" data-testid="tier-detail">@TierModels.Detail(SelectedTier.Tier)</div>
 
-            @* Phase 2 (decision 3A): registry-driven model picker under the tier buttons (REQ-UI-089..092). *@
+            @* The Model list offers only the chosen tier's connected models (REQ-UI-143, REQ-UI-089..092). *@
             <div data-testid="video-model-picker" style="margin-top:12px">
                 <label class="param-label">Model</label>
-                @* A closed native select shows one line and cuts a long name (owner check, 17 Nov 2026, 1280 px).
-                   The chosen name is drawn in a label that wraps; the real select lies on top of it, invisible,
-                   so a click or the keyboard still opens and drives the normal list. *@
-                <div class="select-wrap" data-testid="video-model-box">
-                    <div class="select-wrap-label rounded-md border border-input bg-background text-sm" aria-hidden="true" data-testid="video-model-chosen">
-                        @(SelectedModel is not null ? VideoModelFilter.OptionLabel(SelectedModel) : (ListedModels.Count == 0 ? "No model for this choice" : ""))
-                    </div>
-                    <NativeSelect TValue="string" Value="@objModelId" ValueChanged="@((string? aId) => OnModelChanged(aId))" Class="w-full select-wrap-native" aria-label="Model"
-                                  Placeholder="@(ListedModels.Count == 0 ? "No model for this choice" : null)" data-testid="field-video-model">
-                        @foreach (var vModel in ListedModels)
-                        {
-                            <option value="@vModel.Id">@VideoModelFilter.OptionLabel(vModel)</option>
-                        }
-                    </NativeSelect>
+                <div data-testid="video-model-box">
+                    <StudioSelect Value="@objModelId" ValueChanged="@((string? aId) => OnModelChanged(aId))" Items="@ModelItems" AriaLabel="Model"
+                                  Placeholder="@(ListedModels.Count == 0 ? "No model for this tier" : null)" TestId="field-video-model" />
                 </div>
                 <div class="muted-sm" style="margin-top:6px">
                     @(objCharacterId != NoCharacter
@@ -180,13 +133,7 @@
                 </div>
 
                 <label class="param-label" style="margin-top:10px">Character</label>
-                <NativeSelect TValue="string" Value="@objCharacterId" ValueChanged="@((string? aId) => OnCharacterChanged(aId))" Class="w-full" aria-label="Character" data-testid="field-character">
-                    <option value="@NoCharacter">No character</option>
-                    @foreach (var vChar in objCharacters)
-                    {
-                        <option value="@vChar.CharacterId.ToString()">@($"{vChar.Name} (reference set)")</option>
-                    }
-                </NativeSelect>
+                <div data-testid="video-character-box"><StudioSelect Value="@objCharacterId" ValueChanged="@((string? aId) => OnCharacterChanged(aId))" Items="@CharacterItems" AriaLabel="Character" TestId="field-character" /></div>
 
                 @if (SelectedModel is not null && VideoModelFilter.IsVenice(SelectedModel))
                 {
@@ -207,8 +154,71 @@
         </Card>
     </div>
 
-    @* ---- CENTER: timeline / editor + rendering ---- *@
+    @* ---- CENTER: prompt + Generate at the top (REQ-UI-145), then the timeline / editor ---- *@
     <div class="studio-col">
+        <Card Class="vid-card" data-testid="card-generate">
+            @if (!IsImageToVideo)
+            {
+                <div data-testid="t2v-prompt">
+                    <h3 class="card-h3">Prompt</h3>
+                    <Textarea @bind-Value="objPrompt" Placeholder="Describe the motion and scene to generate…" MaxLength="600" />
+                    <StyleChip Name="@objStyleName" Text="@objStyleText" OnRemove="RemoveStyle" />
+                </div>
+            }
+            else
+            {
+                <h3 class="card-h3">Generate</h3>
+            }
+            <div class="flex-between" style="margin-top:8px;gap:8px">
+                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="OpenSaveStyle" Disabled="@IsImageToVideo" data-testid="btn-save-style">
+                    <LucideIcon Name="book-open" Size="13" />
+                    <span>Save style</span>
+                </Button>
+                <span class="grow"></span>
+                <span class="muted-sm">@(IsImageToVideo ? "Image to video: the first frame is the start." : "Text to video needs no source frame.")</span>
+            </div>
+            <Button Class="w-full mt-3" OnClick="GenerateAsync" Disabled="@objRendering" data-testid="generate-btn">
+                @if (objRendering)
+                {
+                    <Spinner Size="SpinnerSize.Small" Class="mr-2" />
+                    <span>Rendering…</span>
+                }
+                else
+                {
+                    <span>@(IsImageToVideo ? "Generate from frame" : "Generate from prompt")</span>
+                }
+            </Button>
+            @if (objRendering)
+            {
+                <div data-testid="render-progress" style="margin-top:10px">
+                    <div class="flex-between">
+                        <span class="muted-sm">Generating clip · @ModelLabel</span>
+                        <span class="muted-sm">@objProgress% · eta @RenderEta</span>
+                    </div>
+                    <Progress Value="@objProgress" Class="mt-2 vid-prog" data-testid="progress" />
+                    @if (objVeniceRun)
+                    {
+                        <div class="muted-sm" style="margin-top:6px" data-testid="venice-progress">
+                            Venice: processing · @objProgress%@(objEta is TimeSpan vEta ? $" · about {FormatEta(vEta)} left" : "")
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="muted-sm" style="margin-top:8px">
+                    @(objClips.Count > 0 ? $"{objClips.Count} clip(s) on the timeline · ready to edit or export." : "Set your controls, then generate the first clip.")
+                </div>
+            }
+            @if (objVeniceFailure is not null)
+            {
+                <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="alert-venice-failed">
+                    <LucideIcon Name="circle-alert" Size="16" />
+                    <AlertDescription>@objVeniceFailure</AlertDescription>
+                </Alert>
+            }
+        </Card>
+
         <Card Class="vid-card" data-testid="card-timeline-editor">
             <div class="flex-between" style="margin-bottom:10px">
                 <h3 class="card-h3" style="margin:0">Timeline / editor</h3>
@@ -283,50 +293,6 @@
                 }
             </div>
         </Card>
-
-        <Card Class="vid-card" data-testid="card-rendering">
-            <h3 class="card-h3">Rendering</h3>
-            @if (objRendering)
-            {
-                <div data-testid="render-progress">
-                    <div class="flex-between">
-                        <span class="muted-sm">Generating clip · @ModelLabel</span>
-                        <span class="muted-sm">@objProgress% · eta @RenderEta</span>
-                    </div>
-                    <Progress Value="@objProgress" Class="mt-2 vid-prog" data-testid="progress" />
-                    @if (objVeniceRun)
-                    {
-                        <div class="muted-sm" style="margin-top:6px" data-testid="venice-progress">
-                            Venice: processing · @objProgress%@(objEta is TimeSpan vEta ? $" · about {FormatEta(vEta)} left" : "")
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="muted-sm" style="margin-bottom:8px">
-                    @(objClips.Count > 0 ? $"{objClips.Count} clip(s) on the timeline · ready to edit or export." : "Set your controls, then generate the first clip.")
-                </div>
-            }
-            @if (objVeniceFailure is not null)
-            {
-                <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="alert-venice-failed">
-                    <LucideIcon Name="circle-alert" Size="16" />
-                    <AlertDescription>@objVeniceFailure</AlertDescription>
-                </Alert>
-            }
-            <Button Class="w-full mt-3" OnClick="GenerateAsync" Disabled="@objRendering" data-testid="generate-btn">
-                @if (objRendering)
-                {
-                    <Spinner Size="SpinnerSize.Small" Class="mr-2" />
-                    <span>Rendering…</span>
-                }
-                else
-                {
-                    <span>@(IsImageToVideo ? "Generate from frame" : "Generate from prompt")</span>
-                }
-            </Button>
-        </Card>
     </div>
 
     @* ---- RIGHT: post-processing + export ---- *@
@@ -341,26 +307,21 @@
                 <span style="font-size:15px">Smooth motion</span>
                 <Switch @bind-Checked="objSmooth" AriaLabel="Smooth motion" data-testid="switch-2" />
             </div>
-            <Button Variant="ButtonVariant.Outline" Class="w-full" OnClick="UpscaleAsync" data-testid="btn-upscale-to-1080p">
-                <LucideIcon Name="upload" Size="14" />
-                <span>Upscale to 1080p</span>
-            </Button>
-            <div class="muted-sm" style="margin-top:8px">Upscaling adds ~40s of RunPod time.</div>
         </Card>
 
         <Card Class="vid-card" data-testid="card-export">
             <h3 class="card-h3">Export</h3>
             <label class="param-label">Platform preset</label>
-            <NativeSelect TValue="string" @bind-Value="objExportPreset" Class="w-full" aria-label="Platform preset" data-testid="field-2">
-                @foreach (var vPreset in objExportPresets)
-                {
-                    <option value="@vPreset.Key">@vPreset.Value</option>
-                }
-            </NativeSelect>
+            <StudioSelect @bind-Value="objExportPreset" Items="@objExportPresets.Select(aPre => (aPre.Key, aPre.Value))" AriaLabel="Platform preset" TestId="field-2" />
             <div class="cost-row" style="margin-top:12px">
                 <span class="muted-sm">Est. export cost</span>
                 <strong>@FormatCost(SelectedTier.Cost)</strong>
             </div>
+            <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="UpscaleAsync" data-testid="btn-upscale-to-1080p">
+                <LucideIcon Name="upload" Size="14" />
+                <span>Upscale to 1080p</span>
+            </Button>
+            <div class="muted-sm" style="margin-top:8px">Upscaling adds ~40s of RunPod time.</div>
             <Button Class="w-full mt-3" OnClick="ExportAsync" Disabled="@(objClips.Count == 0)" data-testid="btn-export-mp4">
                 <LucideIcon Name="download" Size="14" />
                 <span>Export MP4</span>
@@ -385,6 +346,8 @@
     </div>
 </div>
 
+<PresetSaveSheet @bind-Open="objSaveStyleOpen" PresetType="style-preset" InitialContent="@(objStyleText ?? string.Empty)" InitialName="@(objStyleName ?? string.Empty)" />
+
 @code {
     private string objMode = "i2v";
 
@@ -406,6 +369,25 @@
         new TierInfo("Premium", "Premium", "HeyGen", "HeyGen", "HeyGen Video", 0.90m, "~4m", "Paid online service · studio quality", GenerationTier.Premium, true, true),
     };
     private string objTier = "High";
+
+    private IEnumerable<(string Value, string Text)> ModelItems => ListedModels.Select(aModel => (aModel.Id, VideoModelFilter.OptionLabel(aModel)));
+
+    private IEnumerable<(string Value, string Text)> CharacterItems =>
+        new[] { (NoCharacter, "No character") }.Concat(objCharacters.Select(aChar => (aChar.CharacterId.ToString(), $"{aChar.Name} (reference set)")));
+
+    private string? objStyleName;
+    private string? objStyleText;
+    private bool objSaveStyleOpen;
+
+    /// <summary>REQ-FN-127: takes the active style off.</summary>
+    private void RemoveStyle()
+    {
+        objStyleName = null;
+        objStyleText = null;
+    }
+
+    /// <summary>REQ-FN-128: opens the Save style sheet, starting from the style that is on.</summary>
+    private void OpenSaveStyle() => objSaveStyleOpen = true;
 
     private string objPrompt = "A slow cinematic push-in on a neon-lit city street at dusk, gentle rain, reflective pavement.";
     private string? objFirstFrame;
@@ -449,8 +431,11 @@
     private readonly CancellationTokenSource objCts = new();
 
     /// <summary>The rows the picker lists for the current mode and character (REQ-UI-089/091/092).</summary>
-    private IReadOnlyList<CatalogModelResponse> ListedModels =>
+    private IReadOnlyList<CatalogModelResponse> ModeModels =>
         VideoModelFilter.ForStudio(objCatalog, IsImageToVideo, objCharacterId != NoCharacter);
+
+    /// <summary>The Model list: the mode's connected rows that belong to the chosen tier (REQ-UI-143).</summary>
+    private IReadOnlyList<CatalogModelResponse> ListedModels => TierModels.ForTier(ModeModels, SelectedTier.Tier);
 
     /// <summary>The picked catalog row, or null when the catalog has none for this choice.</summary>
     private CatalogModelResponse? SelectedModel => ListedModels.FirstOrDefault(aModel => aModel.Id == objModelId);
@@ -543,7 +528,29 @@
         if (vHasSession)
         {
             await LoadPickerAsync();
-            await LoadTimelineAsync();
+
+            // REQ-UI-141: arriving from Prompt Studio with a new prompt shows no earlier clip.
+            if (StudioPresets.ShouldReopenLastRun(Navigation.Uri))
+            {
+                await LoadTimelineAsync();
+            }
+
+            // Library "Use": a Prompt preset fills the prompt, a Style preset switches the style on.
+            var vPreset = await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), Navigation.Uri);
+            if (vPreset is not null)
+            {
+                if (vPreset.Type == StudioPresets.StyleType)
+                {
+                    objStyleName = vPreset.Name;
+                    objStyleText = vPreset.Content;
+                    objMode = "t2v";
+                }
+                else if (vPreset.Type == "prompt")
+                {
+                    objPrompt = vPreset.Content;
+                    objMode = "t2v";
+                }
+            }
         }
 
         SyncPicker();
@@ -647,8 +654,15 @@
     /// Re-picks the model for the current mode/character/tier and keeps duration, resolution and
     /// aspect inside the values the picked row allows (REQ-FN-081).
     /// </summary>
-    private void SyncPicker()
+    private void SyncPicker(bool aFixTier = true)
     {
+        if (aFixTier)
+        {
+            // A creator with only Venice connected still lands on a tier that has a model (REQ-UI-143).
+            var vTier = TierModels.DefaultTier(SelectedTier.Tier, ModeModels.ToList());
+            objTier = objTiers.First(aTier => aTier.Tier == vTier).Key;
+        }
+
         objModelId = VideoModelFilter.PickModel(objModelId, ListedModels, SelectedTier.Tier);
         var vAllowed = AllowedValues;
         objDurationValue = VideoModelFilter.KeepOrFirst(objDurationValue ?? $"{(int)objDuration}s", vAllowed.Durations);
@@ -670,13 +684,8 @@
     private void OnTierChanged(string? aTier)
     {
         objTier = aTier ?? "High";
-        var vOnTier = ListedModels.FirstOrDefault(aModel => aModel.Tier == SelectedTier.Tier);
-        if (vOnTier is not null && SelectedModel?.Tier != SelectedTier.Tier)
-        {
-            objModelId = vOnTier.Id;
-        }
-
-        SyncPicker();
+        objModelId = null;
+        SyncPicker(aFixTier: false);
     }
 
     /// <summary>Picks a model row and refits the duration/resolution/aspect controls to it.</summary>
@@ -826,7 +835,7 @@
                 ParamsJson = JsonSerializer.Serialize(new
                 {
                     mode = objMode,
-                    prompt = IsImageToVideo ? null : objPrompt,
+                    prompt = IsImageToVideo ? null : StudioPresets.ApplyStyle(objPrompt, objStyleText),
                     firstFrame = objFirstFrame,
                     lastFrame = objLastFrame,
                     sourceAssetId = vStartId,

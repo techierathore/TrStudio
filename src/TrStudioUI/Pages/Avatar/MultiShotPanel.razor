@@ -4,7 +4,6 @@
 @using System.Globalization
 @using System.Text.Json
 @using System.Text.Json.Serialization
-@using TrBlazeUI.Components.NativeSelect
 
 @*
     Multi-shot (REQ-FN-042). A creator lists 2 to 6 shots, one line each, for one character or one
@@ -17,17 +16,18 @@
     <h3 class="card-h3">Multi-shot</h3>
     <p class="muted-sm">Each shot starts where the last one ended, then all the shots are joined into one video on this computer.</p>
 
+    <div class="ms-cols">
+    <div>
     <Label For="shot-subject">Who is in the video</Label>
-    <NativeSelect Id="shot-subject" Value="@objSubject" ValueChanged="@((string aValue) => OnSubjectChanged(aValue))" Class="w-full" data-testid="select-shot-subject">
-        @if (objSubjects.Count == 0)
-        {
-            <option value="">No characters or twins yet</option>
-        }
-        @foreach (var vSubject in objSubjects)
-        {
-            <option value="@vSubject.Key">@vSubject.Label</option>
-        }
-    </NativeSelect>
+    <Select Value="@objSubject" ValueChanged="@((string? aValue) => OnSubjectChanged(aValue ?? string.Empty))" TValue="string" data-testid="select-shot-subject">
+        <SelectTrigger Id="shot-subject"><SelectValue Placeholder="@(objSubjects.Count == 0 ? "No characters or twins yet" : "Pick who is in the video")" /></SelectTrigger>
+        <SelectContent>
+            @foreach (var vSubject in objSubjects)
+            {
+                <SelectItem Value="@vSubject.Key" Text="@vSubject.Label" TValue="string">@vSubject.Label</SelectItem>
+            }
+        </SelectContent>
+    </Select>
 
     <div style="margin-top:12px" data-testid="list-shots">
         @for (var vIndex = 0; vIndex < objShots.Count; vIndex++)
@@ -51,25 +51,32 @@
     </div>
 
     <Button Variant="ButtonVariant.Ghost" OnClick="AddShot" Disabled="@(objShots.Count >= MaxShots || objBusy)" data-testid="btn-add-shot">+ Add a shot</Button>
-
-    <div class="flex-row" style="gap:8px;margin-top:12px">
+    </div>
+    <div>
+    <div class="flex-row" style="gap:8px">
         <div style="flex:1">
             <Label For="shot-length">Length of each shot</Label>
-            <NativeSelect Id="shot-length" @bind-Value="objDuration" Class="w-full" Disabled="@objBusy" data-testid="select-shot-length">
-                @foreach (var vLength in objLengths)
-                {
-                    <option value="@vLength">@vLength</option>
-                }
-            </NativeSelect>
+            <Select @bind-Value="objDuration" TValue="string" Disabled="@objBusy" data-testid="select-shot-length">
+                <SelectTrigger Id="shot-length"><SelectValue Placeholder="2s" /></SelectTrigger>
+                <SelectContent>
+                    @foreach (var vLength in objLengths)
+                    {
+                        <SelectItem Value="@vLength" Text="@vLength" TValue="string">@vLength</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
         </div>
         <div style="flex:1">
             <Label For="shot-quality">Quality</Label>
-            <NativeSelect Id="shot-quality" @bind-Value="objResolution" Class="w-full" Disabled="@objBusy" data-testid="select-shot-quality">
-                @foreach (var vQuality in objQualities)
-                {
-                    <option value="@vQuality">@vQuality</option>
-                }
-            </NativeSelect>
+            <Select @bind-Value="objResolution" TValue="string" Disabled="@objBusy" data-testid="select-shot-quality">
+                <SelectTrigger Id="shot-quality"><SelectValue Placeholder="480p" /></SelectTrigger>
+                <SelectContent>
+                    @foreach (var vQuality in objQualities)
+                    {
+                        <SelectItem Value="@vQuality" Text="@vQuality" TValue="string">@vQuality</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
         </div>
     </div>
 
@@ -120,6 +127,8 @@
             <div class="muted-sm" style="margin-top:6px" data-testid="text-sequence-done">Your joined video is saved in your library.</div>
         }
     }
+    </div>
+    </div>
 </Card>
 
 @code {

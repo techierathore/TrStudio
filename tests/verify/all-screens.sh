@@ -24,6 +24,8 @@ screens = [
     ("Admin sources", "/admin/sources", "admin-sources"), ("Admin models", "/admin/models", "admin-models"),
     ("Admin registry", "/admin/registry", "admin-registry"), ("Admin comfy", "/admin/comfy/import", "admin-comfy"),
     ("Admin policy", "/admin/policy", "admin-policy"),
+    ("Admin provider", "/admin/registry/provider/venice", "admin-provider"),
+    ("Compare pictures", "/compare/pictures", "compare-pictures"), ("Compare video", "/compare/video", "compare-video"),
 ]
 out = {"app": "TrStudio", "screens": [
     {"name": n, "route": r, "mockup": f"docs/mockups/{m}.html", "key": m, "rows": [], "nav": []} for n, r, m in screens]}

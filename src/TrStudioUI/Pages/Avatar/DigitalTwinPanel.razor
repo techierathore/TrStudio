@@ -39,6 +39,8 @@
         </Alert>
     }
 
+    <div class="twin-cols">
+    <div>
     <div style="margin-top:12px">
         <Label For="twin-name">Twin name</Label>
         <Input Id="twin-name" @bind-Value="objName" Placeholder="For example: Asha, host" data-testid="input-twin-name" />
@@ -83,7 +85,9 @@
     </div>
     <p class="muted-sm" style="margin-top:4px">Record consent only once the person has agreed, for their face and their voice. It is kept as evidence.</p>
 
-    <h4 class="card-h3" style="margin-top:20px">Your twins</h4>
+    </div>
+    <div>
+    <h4 class="card-h3" style="margin-top:12px">Your twins</h4>
     @if (objTwins.Count == 0)
     {
         <p class="muted-sm">No twins yet.</p>
@@ -127,6 +131,8 @@
     {
         <p class="muted-sm" style="margin-top:8px" data-testid="text-twin-status">@objStatus</p>
     }
+    </div>
+    </div>
 </Card>
 
 @code {

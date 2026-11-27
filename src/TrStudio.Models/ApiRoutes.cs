@@ -102,6 +102,9 @@ public static class ApiRoutes
     /// <summary>Owner-scoped external API-key issue/list/revoke surface (FN-069/BRD-66).</summary>
     public const string AccountApiKeys = "/api/v1/account/api-keys";
 
+    /// <summary>Compare pictures and Compare video: models on offer, price, start, results, ratings, saved list (owner-scoped, REQ-FN-132/133).</summary>
+    public const string Comparisons = "/api/v1/comparisons";
+
     /// <summary>Synthetic-character persona CRUD + RAG-backed bible (owner-scoped, FN-036/RAG-004/BRD-27/55).</summary>
     public const string Characters = "/api/v1/characters";
 

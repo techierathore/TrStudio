@@ -293,6 +293,11 @@ public sealed partial class ProviderSetupService
                 {
                     foreach (var vInfo in await objVenice.ListModelsAsync(vAddress, vType, vApiKey, aCancellationToken).ConfigureAwait(false))
                     {
+                        if (vType == "text")
+                        {
+                            await SyncVisionAsync(vInfo, vMine, aCancellationToken).ConfigureAwait(false);
+                        }
+
                         var vTask = vType == "text" ? GenerationTaskType.TextChat : vInfo.ToFill()?.Task;
                         if (vTask is null || vResponse.Available.Any(aEntry => aEntry.ProviderModelId == vInfo.Id))
                         {
@@ -336,6 +341,24 @@ public sealed partial class ProviderSetupService
             .ToList();
         _ = vKnown;
         return vResponse;
+    }
+
+    /// <summary>
+    /// REQ-UI-149: the free /models list says which Venice text models take a picture (<c>supportsVision</c>).
+    /// An existing row of the user's whose flag differs gets the flag updated; nothing else on the row changes.
+    /// </summary>
+    /// <param name="aInfo">The listed Venice text model.</param>
+    /// <param name="aRows">The user's rows of this provider.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    private async Task SyncVisionAsync(VeniceModelInfo aInfo, IReadOnlyList<RegistryModel> aRows, CancellationToken aCancellationToken)
+    {
+        foreach (var vRow in aRows.Where(aRow => aRow.Task == GenerationTaskType.TextChat
+                     && string.Equals(aRow.ChatModel, aInfo.Id, StringComparison.OrdinalIgnoreCase)
+                     && aRow.VisionCapable != aInfo.SupportsVision))
+        {
+            vRow.VisionCapable = aInfo.SupportsVision;
+            await objRegistry.UpsertAsync(vRow, aCancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Adds a model to the user's list (BRD-207, BRD-211): a ticked catalogue row or listed model, or one typed in Add model.</summary>
@@ -387,7 +410,7 @@ public sealed partial class ProviderSetupService
             }
 
             vModel = vFound.Type == "text"
-                ? ChatRow("venice-chat-" + Slug(vProviderModelId), aRequest.Name ?? vFound.Info!.Name, objAddresses.For("venice")!, vProviderModelId)
+                ? ChatRow("venice-chat-" + Slug(vProviderModelId), aRequest.Name ?? vFound.Info!.Name, objAddresses.For("venice")!, vProviderModelId, vFound.Info!.SupportsVision)
                 : VeniceRow(vFound.Info!, aRequest.Name);
         }
         else if (vProvider.Key.StartsWith(CustomPrefix, StringComparison.Ordinal))
@@ -529,7 +552,8 @@ public sealed partial class ProviderSetupService
             var vSaved = await objSettings.GetAsync(AppSettingStore.ComfyUiBaseUrlKey, aCancellationToken).ConfigureAwait(false);
             vSummary.Address = string.IsNullOrWhiteSpace(vSaved) ? "http://127.0.0.1:8188" : vSaved;
             vSummary.Saved = !string.IsNullOrWhiteSpace(vSaved);
-            vSummary.Connected = vSummary.Saved;
+            // REQ-FN-129: connected only when the check of the kept address answered (the same check Hardware & Setup runs).
+            vSummary.Connected = (await objComfy.CheckSavedAsync(aCancellationToken).ConfigureAwait(false)).Connected;
         }
         else
         {
@@ -737,7 +761,7 @@ public sealed partial class ProviderSetupService
         }
     }
 
-    private static RegistryModel ChatRow(string aId, string aName, string aEndpoint, string aChatModel) => new()
+    private static RegistryModel ChatRow(string aId, string aName, string aEndpoint, string aChatModel, bool aVision = false) => new()
     {
         Id = aId,
         DisplayName = aName.Trim(),
@@ -749,7 +773,8 @@ public sealed partial class ProviderSetupService
         IsEnabled = true,
         IsReady = true,
         Endpoint = aEndpoint,
-        ChatModel = aChatModel
+        ChatModel = aChatModel,
+        VisionCapable = aVision
     };
 
     /// <summary>A text model answers with its provider's key, kept under the model's own id (REQ-RAG-005).</summary>

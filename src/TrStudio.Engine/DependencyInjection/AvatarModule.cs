@@ -39,6 +39,8 @@ public static class AvatarModule
 
         aServices.TryAddSingleton<ICharacterService, CharacterService>();
         aServices.TryAddSingleton<ICharacterBibleService, CharacterBibleService>();
+        aServices.TryAddSingleton<CharacterPictureService>();
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Avatar.AvatarPriceService>();
 
         aServices.TryAddSingleton<IAvatarTierRouter, AvatarTierRouter>();
         aServices.TryAddSingleton<IAvatarPipeline, AvatarPipeline>();

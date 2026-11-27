@@ -17,21 +17,32 @@ public class AvatarOptions
     /// <summary>Whether a local lip-sync model (MuseTalk/LatentSync/SadTalker/LivePortrait) is installed.</summary>
     public bool LocalLipSyncInstalled { get; set; }
 
-    /// <summary>Whether to emit a deterministic placeholder video asset when no model is installed (dev only).</summary>
+    /// <summary>
+    /// Kept so old settings still load. REQ-FN-131: it no longer does anything, because no tier may hand back a
+    /// stand-in clip.
+    /// </summary>
     public bool SyntheticFallback { get; set; }
+
+    /// <summary>The HeyGen avatar to use; empty means the first one HeyGen lists (GET /v2/avatars).</summary>
+    public string HeyGenAvatarId { get; set; } = string.Empty;
+
+    /// <summary>The HeyGen voice to use; empty means the first one HeyGen lists (GET /v2/voices).</summary>
+    public string HeyGenVoiceId { get; set; } = string.Empty;
+
+    /// <summary>How long to wait between looks at a HeyGen video (tests make it short).</summary>
+    public TimeSpan HeyGenPollInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The longest a HeyGen video is followed before the render is called failed.</summary>
+    public TimeSpan HeyGenMaxWait { get; set; } = TimeSpan.FromMinutes(20);
 
     /// <summary>Whether the Premium HeyGen tier has a usable API key.</summary>
     public bool HeyGenConfigured => !string.IsNullOrWhiteSpace(HeyGenApiKey);
 
     /// <summary>The actionable message surfaced when no local lip-sync model is installed.</summary>
-    public const string LocalNotInstalledMessage =
-        "Lip-sync model not installed — install a local model (MuseTalk / LatentSync / SadTalker / LivePortrait) " +
-        "under Admin > Models for the Fast tier, or route this job to the High (RunPod) or Premium (HeyGen) tier.";
+    public const string LocalNotInstalledMessage = TrStudio.Models.Contracts.AvatarTierMessages.Fast;
 
     /// <summary>The actionable message surfaced when the HeyGen Premium tier has no API key.</summary>
-    public const string HeyGenNotConfiguredMessage =
-        "HeyGen not configured — enter the HeyGen key on Registry & providers, or run this avatar job on " +
-        "the Fast (local) or High (RunPod) tier.";
+    public const string HeyGenNotConfiguredMessage = TrStudio.Models.Contracts.AvatarTierMessages.Premium;
 
     /// <summary>
     /// Builds options from configuration, reading the <c>Avatar</c> section and the conventional
@@ -48,6 +59,8 @@ public class AvatarOptions
         };
         if (bool.TryParse(aConfiguration["Avatar:LocalLipSyncInstalled"], out var vLocal)) { vOptions.LocalLipSyncInstalled = vLocal; }
         if (bool.TryParse(aConfiguration["Avatar:SyntheticFallback"], out var vSynthetic)) { vOptions.SyntheticFallback = vSynthetic; }
+        vOptions.HeyGenAvatarId = aConfiguration["Avatar:HeyGenAvatarId"] ?? string.Empty;
+        vOptions.HeyGenVoiceId = aConfiguration["Avatar:HeyGenVoiceId"] ?? string.Empty;
         return vOptions;
     }
 }

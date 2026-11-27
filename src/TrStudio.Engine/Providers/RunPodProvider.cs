@@ -72,7 +72,7 @@ public class RunPodProvider : IGenerationProvider
                 JobState.Failed,
                 0,
                 null,
-                RunPodOptions.NotConfiguredMessage,
+                aJob.Task == GenerationTaskType.LipSync ? TrStudio.Models.Contracts.AvatarTierMessages.High : RunPodOptions.NotConfiguredMessage,
                 "Enter the RunPod key and endpoint id on Registry & providers, or run this job on the free local (Fast) tier.");
             objLogger.LogWarning("RunPod job {JobId} rejected: provider not configured", aJob.JobId);
             return Task.FromResult(aJob.JobId);
@@ -120,6 +120,17 @@ public class RunPodProvider : IGenerationProvider
                 await Task.Delay(PollInterval).ConfigureAwait(false);
                 var vStatus = await objClient.GetRunStatusAsync(vRunId, CancellationToken.None).ConfigureAwait(false);
                 var vToken = (vStatus.Status ?? string.Empty).ToUpperInvariant();
+
+                if (vToken is "COMPLETED" && aJob.Task == GenerationTaskType.LipSync)
+                {
+                    // REQ-FN-131: the 1x1 picture below is a stand-in, never a clip; RunPod's clip is not read yet.
+                    aExecution.Status = new JobStatus(
+                        JobState.Failed, aExecution.Status.Progress, null,
+                        "RunPod finished the run, but TrStudio cannot read a talking-head clip from RunPod yet. Use Premium with HeyGen for now.",
+                        null);
+                    await IdleStopIfEnabledAsync().ConfigureAwait(false);
+                    return;
+                }
 
                 if (vToken is "COMPLETED")
                 {

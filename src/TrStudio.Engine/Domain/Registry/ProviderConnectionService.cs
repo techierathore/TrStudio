@@ -78,6 +78,12 @@ public sealed class ProviderConnectionSnapshot
         => aModel.ProviderKind == ProviderKind.StubEcho
             || string.Equals(aModel.Id, StubVoiceId, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>True for the id of a test model (the stub echo and the stub voice).</summary>
+    /// <param name="aModelId">The registry id.</param>
+    public static bool IsTestModelId(string? aModelId)
+        => string.Equals(aModelId, "stub-echo", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(aModelId, StubVoiceId, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when the row must be left out of every listing (a test row in the shipped app).</summary>
     /// <param name="aModel">The registry row.</param>
     public bool IsHidden(RegistryModel aModel) => !ShowTestRows && IsTestRow(aModel);

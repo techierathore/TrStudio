@@ -3,7 +3,6 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @using TrBlazeUI.Components.Table
-@using TrBlazeUI.Components.NativeSelect
 
 @*
     Admin Model library (REQ-UI-076). A search box, task Tabs and source Select over a results table
@@ -69,14 +68,17 @@
                     <TabsTrigger Value="voice" data-testid="btn-voice">Voice</TabsTrigger>
                 </TabsList>
             </Tabs>
-            <NativeSelect TValue="string" Value="@objSourceFilter" ValueChanged="@((string? aValue) => OnSourceChanged(aValue))"
-                          Class="w-auto" style="max-width:170px" aria-label="Source" data-testid="field-2">
-                <option value="all">All sources</option>
-                @foreach (var vSource in objEnabledSources)
-                {
-                    <option value="@vSource">@vSource</option>
-                }
-            </NativeSelect>
+            <Select Value="@objSourceFilter" ValueChanged="@((string? aValue) => OnSourceChanged(aValue))" TValue="string"
+                    Class="w-auto" style="max-width:170px" data-testid="field-2">
+                <SelectTrigger AriaLabel="Source"><SelectValue Placeholder="All sources" /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem Value="@("all")" Text="All sources" TValue="string">All sources</SelectItem>
+                    @foreach (var vSource in objEnabledSources)
+                    {
+                        <SelectItem Value="@vSource" Text="@vSource" TValue="string">@vSource</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
             <span class="grow"></span>
             <span class="kpi-lbl">@FilteredCatalog.Count models · curated for TrStudio</span>
         </div>

@@ -116,13 +116,22 @@ public class GenerationLogRepository : IGenerationLogRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<string, int>> GetOutcomeCountsSinceAsync(DateTime aSinceUtc, CancellationToken aCancellationToken = default)
+    public Task<IReadOnlyDictionary<string, int>> GetOutcomeCountsSinceAsync(DateTime aSinceUtc, bool aExcludeTestRows, CancellationToken aCancellationToken = default)
+        => OutcomeCountsAsync(aSinceUtc, aExcludeTestRows, aCancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, int>> GetOutcomeCountsSinceAsync(DateTime aSinceUtc, CancellationToken aCancellationToken = default)
+        => OutcomeCountsAsync(aSinceUtc, false, aCancellationToken);
+
+    private async Task<IReadOnlyDictionary<string, int>> OutcomeCountsAsync(DateTime aSinceUtc, bool aExcludeTestRows, CancellationToken aCancellationToken)
     {
         // Instance-global aggregate for the admin ops dashboard (REQ-FN-064) — deliberately NOT
         // owner-filtered; only ever reached behind the AdminOnly policy.
-        const string vSql =
+        var vSql =
             "SELECT \"Outcome\", COUNT(*) AS \"Count\" FROM \"GenerationLog\" " +
-            "WHERE \"CreatedUtc\" >= @aSinceUtc GROUP BY \"Outcome\"";
+            "WHERE \"CreatedUtc\" >= @aSinceUtc " +
+            (aExcludeTestRows ? "AND \"ModelId\" NOT IN ('stub-echo', 'stub-voice') " : string.Empty) +
+            "GROUP BY \"Outcome\"";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         var vRows = await vConnection.QueryAsync<OutcomeCountRow>(

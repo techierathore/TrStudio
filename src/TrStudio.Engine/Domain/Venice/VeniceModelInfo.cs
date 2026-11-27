@@ -34,6 +34,9 @@ public sealed class VeniceModelInfo
     /// <summary>Whether a text-to-image model accepts style reference pictures.</summary>
     public bool SupportsStyleReferences { get; init; }
 
+    /// <summary>Whether a text model takes a picture (<c>model_spec.capabilities.supportsVision</c>; REQ-UI-149).</summary>
+    public bool SupportsVision { get; init; }
+
     /// <summary>The most input pictures Venice states, if any.</summary>
     public int? MaxInputImages { get; init; }
 
@@ -170,6 +173,8 @@ public sealed class VeniceModelInfo
                 Resolutions = Strings(vConstraints, "resolutions"),
                 AspectRatios = Strings(vConstraints, "aspect_ratios") is { Length: > 0 } vSnake ? vSnake : Strings(vConstraints, "aspectRatios"),
                 SupportsStyleReferences = vSpec is not null && vSpec.Value.TryGetProperty("supportsStyleReferences", out var vRefs) && vRefs.ValueKind == JsonValueKind.True,
+                SupportsVision = vSpec is not null && Obj(vSpec.Value, "capabilities") is { } vCaps
+                    && vCaps.TryGetProperty("supportsVision", out var vVision) && vVision.ValueKind == JsonValueKind.True,
                 MaxInputImages = vConstraints is not null && vConstraints.Value.TryGetProperty("maxInputImages", out var vMax) && vMax.ValueKind == JsonValueKind.Number
                     ? vMax.GetInt32()
                     : null,

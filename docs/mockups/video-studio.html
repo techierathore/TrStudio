@@ -138,12 +138,10 @@ tr.sel td{background:var(--sel)}
     <a href="gallery.html" data-testid="nav-gallery"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Gallery</a>
     <a href="projects.html" data-testid="nav-projects"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</a>
     <a href="library.html" data-testid="nav-library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Library</a>
+    <a href="compare-pictures.html" data-testid="nav-compare-pictures"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare pictures</a>
+    <a href="compare-video.html" data-testid="nav-compare-video"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare video</a>
     <a href="account.html" data-testid="nav-account"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></svg>Account</a>
   </nav>
-  <div class="sidefoot">
-    <a href="admin-hardware.html" data-testid="link-switch-to-trstudioadmin"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>Switch to TrStudioAdmin</a>
-    <a href="login.html" data-testid="nav-sign-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</a>
-  </div>
 </aside>
 
   <div class="main" data-testid="main">
@@ -201,13 +199,12 @@ tr.sel td{background:var(--sel)}
 
           <div class="card" data-testid="card-quality-tier">
             <h3>Quality tier</h3>
-            <div class="seg tierseg" style="display:flex;width:100%;margin-bottom:10px">
-              <button type="button" onclick="/* selects this option: page script */" data-testid="btn-fast-mac-30s-0"><b>Fast</b><small>Mac · ~30s · $0</small></button>
-              <button type="button" class="active" onclick="/* selects this option: page script */" data-testid="btn-high-wan-2-x-2m-0-18"><b>High</b><small>Wan 2.x · ~2m · $0.18</small></button>
-              <button type="button" onclick="/* selects this option: page script */" data-testid="btn-premium-heygen-4m-0-90"><b>Premium</b><small>HeyGen · ~4m · $0.90</small></button>
+            <div class="seg tierseg" style="display:flex;width:100%;margin-bottom:8px">
+              <button type="button" onclick="/* selects this option: page script */" title="Fast: on this Mac" data-testid="btn-fast"><b>Fast</b></button>
+              <button type="button" class="active" onclick="/* selects this option: page script */" title="High: cloud GPU or Venice" data-testid="btn-high"><b>High</b></button>
+              <button type="button" onclick="/* selects this option: page script */" title="Premium: HeyGen" data-testid="btn-premium"><b>Premium</b></button>
             </div>
-            <div style="margin-bottom:10px"><span class="badge brand" data-testid="badge-provider-wan-2-x-runpod">Provider: Wan 2.x (RunPod)</span></div>
-            <div class="alert" data-testid="alert-info">Premium tier routes to <strong>HeyGen (paid online service)</strong>. Output is billed against your monthly cap and stamped with provenance.</div>
+            <div class="muted" style="font-size:13px" data-testid="tier-detail">Cloud GPU or Venice. Pay per clip.</div>
             <div data-tf-phase="2" data-testid="video-model-picker" style="margin-top:12px">
               <span class="label">Model</span>
               <select class="select" data-testid="field-video-model">
@@ -216,7 +213,7 @@ tr.sel td{background:var(--sel)}
                 <option>Kling 4.0 image to video — Cloud · Venice</option>
                 <option>Veo 3.1 Fast image to video — Cloud · Venice</option>
               </select>
-              <div class="muted" style="font-size:13px;margin-top:6px">Lists only models for the chosen mode; with a character picked, only models that keep a fixed character.</div>
+              <div class="muted" style="font-size:13px;margin-top:6px">Lists only the chosen tier's connected models for this mode; with a character picked, only models that keep a fixed character.</div>
               <span class="label" style="margin-top:10px;display:block">Character</span>
               <select class="select" data-testid="field-character"><option selected>No character</option><option>Aria (reference set)</option></select>
               <div class="row" style="margin-top:8px" data-tf-state="venice-picked"><span class="badge brand" data-testid="badge-cloud-venice">Cloud · Venice</span><span class="muted" style="font-size:13px">Duration 2–30s · 480p/720p/1080p · 16:9, 9:16, 1:1 from this model</span></div>
@@ -225,8 +222,22 @@ tr.sel td{background:var(--sel)}
           </div>
         </div>
 
-        <!-- CENTER: timeline / editor -->
+        <!-- CENTER: prompt + Generate at the top, then the timeline / editor -->
         <div class="grid">
+          <div class="card" data-testid="card-generate">
+            <div data-tf-state="text-to-video" data-testid="t2v-prompt">
+            <h3>Prompt</h3>
+            <textarea rows="3" placeholder="Describe the motion and scene to generate…"></textarea>
+            <div class="badge brand" style="margin-top:8px" data-testid="style-chip">Style on: Blog hero look <button class="btn ghost" style="padding:0 4px" aria-label="Take the style off" data-testid="btn-style-off">&times;</button></div>
+            </div>
+            <div class="row" style="margin-top:8px"><button class="btn outline" data-testid="btn-save-style"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Save style</button><span class="spacer"></span><span class="muted" style="font-size:13px">Text to video needs no source frame.</span></div>
+            <button class="btn brand" style="margin-top:12px;width:100%;justify-content:center" data-testid="generate-btn">Generate from prompt</button>
+            <div class="muted" style="margin-top:8px;font-size:13px" data-tf-state="rendering">Generating clip03 · Wan 2.x · est. 1m 20s remaining</div>
+            <div class="prog" data-tf-state="rendering" data-testid="progress"><i style="width:55%"></i></div>
+            <div class="muted" style="margin-top:6px;font-size:13px" data-tf-phase="2" data-tf-state="rendering" data-testid="venice-progress">Venice: processing · about 1m 10s of 2m</div>
+            <div class="err" style="margin-top:6px" data-tf-phase="2" data-tf-state="error" data-testid="alert-venice-failed">Venice could not make this clip: Model at capacity (MODEL_AT_CAPACITY). Try again shortly.</div>
+          </div>
+
           <div class="card" data-testid="card-timeline-editor">
             <div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Timeline / editor</h3><span class="badge ok" data-testid="badge-status-2"><span class="dot ok"></span>Rendered</span></div>
             <div class="preview" style="position:relative;overflow:hidden"><video poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video>
@@ -254,14 +265,6 @@ tr.sel td{background:var(--sel)}
               <div class="clip audio" style="flex:9">Aanya (Hindi) narration · from Voice Studio</div>
             </div>
           </div>
-
-          <div class="card" data-testid="card-rendering">
-            <h3>Rendering</h3>
-            <div class="muted" style="margin-bottom:6px;font-size:13px" data-tf-state="rendering">Generating clip03 · Wan 2.x · est. 1m 20s remaining</div>
-            <div class="prog" data-tf-state="rendering" data-testid="progress"><i style="width:55%"></i></div>
-            <div class="muted" style="margin-top:6px;font-size:13px" data-tf-phase="2" data-tf-state="rendering" data-testid="venice-progress">Venice: processing · about 1m 10s of 2m</div>
-            <div class="err" style="margin-top:6px" data-tf-phase="2" data-tf-state="error" data-testid="alert-venice-failed">Venice could not make this clip: Model at capacity (MODEL_AT_CAPACITY). Try again shortly.</div>
-          </div>
         </div>
 
         <!-- RIGHT: post + export -->
@@ -270,11 +273,6 @@ tr.sel td{background:var(--sel)}
             <h3>Post-processing</h3>
             <div class="row" style="justify-content:space-between;margin-bottom:14px"><span style="font-size:15px">Interpolate (RIFE/FILM)</span><span class="toggle on" data-testid="switch"></span></div>
             <div class="row" style="justify-content:space-between;margin-bottom:14px"><span style="font-size:15px">Smooth motion</span><span class="toggle" data-testid="switch-2"></span></div>
-            <button class="btn outline" style="width:100%;justify-content:center" onclick="alert('Upscale to 1080p: done in the built app')" data-testid="btn-upscale-to-1080p">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><polyline points="7 8 12 3 17 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Upscale to 1080p
-            </button>
-            <div class="muted" style="margin-top:8px;font-size:13px">Upscaling adds ~40s of RunPod time.</div>
           </div>
 
           <div class="card" data-testid="card-export">
@@ -286,6 +284,11 @@ tr.sel td{background:var(--sel)}
               <option>Raw MP4</option>
             </select>
             <div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="muted" style="font-size:15px">Est. export cost</span><strong>$0.18</strong></div>
+            <button class="btn outline" style="width:100%;justify-content:center;margin-bottom:12px" onclick="alert('Upscale to 1080p: done in the built app')" data-testid="btn-upscale-to-1080p">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><polyline points="7 8 12 3 17 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Upscale to 1080p
+            </button>
+            <div class="muted" style="margin-top:8px;font-size:13px">Upscaling adds ~40s of RunPod time.</div>
             <button class="btn brand" data-act style="width:100%;justify-content:center" onclick="/* shows Working then Done: page script */" data-testid="btn-export-mp4">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Export MP4

@@ -6,6 +6,7 @@ using TechieRag.DependencyInjection;
 using TrStudio.Engine.Domain.PromptChat;
 using TrStudio.Engine.Domain.Rag;
 using TrStudio.Engine.Infrastructure.Data;
+using TrStudio.Models.Repositories;
 using TrStudio.Models.Services;
 
 namespace TrStudio.Engine.DependencyInjection;
@@ -31,6 +32,7 @@ public static class RagModule
         aServices.AddSingleton(RagOptions.FromConfiguration(aConfiguration));
 
         // The token tracker feeds ISpendLedger (registered by AddCostModule).
+        aServices.TryAddSingleton<ILlmUsageRepository, LlmUsageRepository>();
         aServices.TryAddSingleton<ILlmTokenTracker, LlmTokenTracker>();
         aServices.TryAddSingleton<ITextModelSource, RegistryTextModelSource>();
         aServices.TryAddSingleton<ITextGenerationService, TextGenerationService>();

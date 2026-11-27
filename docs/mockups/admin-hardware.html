@@ -134,10 +134,6 @@ tr.sel td{background:var(--sel)}
   <nav class="nav">
     <a href="admin-policy.html" data-testid="nav-admin-policy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Content Policy</a>
   </nav>
-  <div class="sidefoot">
-    <a href="avatar-studio.html" data-testid="link-switch-to-trstudio"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>Switch to TrStudio</a>
-    <a href="login.html" data-testid="nav-sign-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</a>
-  </div>
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
@@ -151,6 +147,7 @@ tr.sel td{background:var(--sel)}
     <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
     <!-- BRD-203: the menu opens inward, its right edge on the chip's right edge, so it stays inside the window at every zoom level -->
     <div class="card" data-tf-phase="3" data-tf-state="popup-open" data-testid="user-menu-popup" style="position:absolute;right:0;top:40px;min-width:180px;padding:6px;z-index:50">
+      <a href="avatar-studio.html" data-testid="link-switch-to-trstudio" style="display:block;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none">Switch to Creator studio</a>
       <a href="account.html" data-testid="menu-account" style="display:block;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none">Account</a>
       <a href="login.html" data-testid="menu-sign-out" style="display:block;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none">Sign out</a>
     </div>
@@ -205,6 +202,7 @@ tr.sel td{background:var(--sel)}
     <!-- BRD-202 (23 Nov 2026): the Network volume step had nothing behind it and is not shown. -->
   </div>
 
+  <!-- Changed 27 Nov 2026 (REQ-FN-129): ComfyUI shows Connected only when its last connection check answered, here and on Hardware &amp; Setup alike. -->
   <!-- ComfyUI on Mac (owner decision 17B, 19 Nov 2026): the sandboxed Mac app connects to a ComfyUI that runs on its own -->
   <div class="card" data-testid="card-comfyui-address">
     <div class="row"><h3 style="margin:0">ComfyUI</h3><span class="spacer"></span><span class="badge ok" data-testid="badge-comfyui-connected">Connected</span></div>

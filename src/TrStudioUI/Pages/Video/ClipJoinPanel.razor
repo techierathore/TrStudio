@@ -1,5 +1,4 @@
 @using System.Text.Json
-@using TrBlazeUI.Components.NativeSelect
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @implements IDisposable
@@ -37,24 +36,18 @@
     <hr style="margin:16px 0;opacity:.2" />
 
     <label class="param-label">Extend with Venice</label>
-    <NativeSelect TValue="string" @bind-Value="objExtendClip" Class="w-full" aria-label="Clip to extend" data-testid="select-extend-clip">
-        <option value="">Choose a clip…</option>
-        @foreach (var vClip in objClips)
-        {
-            <option value="@vClip.AssetId">@vClip.Label · @FormatSeconds(vClip.Seconds)</option>
-        }
-    </NativeSelect>
+    <StudioSelect @bind-Value="objExtendClip" Items="@ClipItems" AriaLabel="Clip to extend" Placeholder="Choose a clip…" TestId="select-extend-clip" />
     <label class="param-label" style="margin-top:8px">Seconds to add</label>
-    <NativeSelect TValue="string" @bind-Value="objExtendSeconds" Class="w-full" aria-label="Seconds to add" data-testid="select-extend-seconds">
-        <option value="3">3</option>
-        <option value="5">5</option>
-        <option value="10">10</option>
-    </NativeSelect>
+    <StudioSelect @bind-Value="objExtendSeconds" Items="@SecondItems" AriaLabel="Seconds to add" TestId="select-extend-seconds" />
     <Button Class="w-full mt-3" OnClick="ExtendAsync" Disabled="@(string.IsNullOrEmpty(objExtendClip) || objBusy)" data-testid="btn-extend-clip">Extend with Venice</Button>
     <div class="muted-sm" style="margin-top:8px">@objExtendText</div>
 </Card>
 
 @code {
+    private IEnumerable<(string Value, string Text)> ClipItems => objClips.Select(aClip => (aClip.AssetId.ToString(), $"{aClip.Label} · {FormatSeconds(aClip.Seconds)}"));
+
+    private static readonly (string Value, string Text)[] SecondItems = { ("3", "3"), ("5", "5"), ("10", "10") };
+
     private sealed record JoinClip(Guid AssetId, string Label, double Seconds);
 
     private readonly CancellationTokenSource objCts = new();

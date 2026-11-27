@@ -147,12 +147,10 @@ tr.sel td{background:var(--sel)}
     <a href="gallery.html" data-testid="nav-gallery"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Gallery</a>
     <a href="projects.html" data-testid="nav-projects"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</a>
     <a href="library.html" data-testid="nav-library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Library</a>
+    <a href="compare-pictures.html" data-testid="nav-compare-pictures"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare pictures</a>
+    <a href="compare-video.html" data-testid="nav-compare-video"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare video</a>
     <a href="account.html" data-testid="nav-account"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></svg>Account</a>
   </nav>
-  <div class="sidefoot">
-    <a href="admin-hardware.html" data-testid="link-switch-to-trstudioadmin"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>Switch to TrStudioAdmin</a>
-    <a href="login.html" data-testid="nav-sign-out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</a>
-  </div>
 </aside>
 
   <div class="main" data-testid="main">
@@ -247,7 +245,11 @@ tr.sel td{background:var(--sel)}
     <span class="spacer"></span>
     <button class="btn ghost dlg-close" style="padding:4px 8px" aria-label="Close" onclick="alert('✕: done in the built app')" data-testid="btn-action">✕</button>
   </div>
-  <label class="label">Image-gen prompt</label>
+  <label class="label">Name</label>
+  <input class="input" value="Priya Kapoor" placeholder="For example Priya" data-testid="field-character-name">
+  <div class="muted" style="font-size:13px;margin-top:4px">You type the name. The first words of the prompt are only a suggestion.</div>
+
+  <label class="label" style="margin-top:12px">Image-gen prompt</label>
   <textarea rows="3" data-testid="field-image-gen-prompt">Indian woman, late 20s, soft studio lighting, natural makeup, warm smile, neutral background, photoreal portrait</textarea>
 
   <label class="label" style="margin-top:12px">Realism</label>
@@ -267,6 +269,9 @@ tr.sel td{background:var(--sel)}
     </div>
   </div>
 
+  <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price">The picture is made on Venice Z-Image. Price: about $0.04 for one picture.</div>
+  <div class="muted" style="font-size:13px;margin-top:2px">With no picture model connected, this line says what to connect, and Create character stays off.</div>
+
   <div class="row" style="margin-top:16px">
     <span class="spacer"></span>
     <button class="btn outline dlg-close" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel">Cancel</button>
@@ -277,14 +282,22 @@ tr.sel td{background:var(--sel)}
 <!-- Character bible sheet (opens by clicking a character card) -->
 <div class="sheet" id="sheetBible" data-tf-state="bible-open">
   <div class="dlghead"><h3>Character Bible</h3><span class="spacer"></span><span class="badge brand" data-testid="badge-priya-kapoor">Priya Kapoor</span><button class="btn ghost" id="sheetClose" style="padding:4px 8px;margin-left:8px" aria-label="Close" onclick="alert('✕: done in the built app')" data-testid="btn-action-2">✕</button></div>
-  <div class="muted" style="font-size:13px;margin-bottom:14px">Persona notes (TechieRag / PgVector) used by script-assist.</div>
+  <div class="muted" style="font-size:13px;margin-bottom:14px">Notes about this character. Script-assist uses them.</div>
   <div class="card" style="margin-bottom:12px" data-testid="card-voice-tone">
     <h3>Voice &amp; tone</h3>
     <div class="muted" style="font-size:15px">Warm, upbeat, conversational Hinglish. Avoids slang. Uses "aap" for respect.</div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn outline" style="padding:4px 10px" onclick="alert('Edit: done in the built app')" data-testid="btn-edit-note-voice-tone">Edit</button><button class="btn ghost" style="padding:4px 10px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-note-voice-tone">Delete</button></div>
   </div>
   <div class="card" style="margin-bottom:12px" data-testid="card-wording-rules">
     <h3>Wording rules</h3>
     <div class="muted" style="font-size:15px">Never over-promises. Always ends with a clear single CTA. Keeps sentences under 14 words.</div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn outline" style="padding:4px 10px" onclick="alert('Edit: done in the built app')" data-testid="btn-edit-note-wording-rules">Edit</button><button class="btn ghost" style="padding:4px 10px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-note-wording-rules">Delete</button></div>
+  </div>
+  <div class="card" style="margin-bottom:12px" data-testid="card-add-note">
+    <h3>Add a note</h3>
+    <textarea rows="3" placeholder="For example: speaks simple Hindi, short sentences" data-testid="field-new-note"></textarea>
+    <button class="btn brand" style="margin-top:8px;padding:4px 12px" onclick="alert('Add note: done in the built app')" data-testid="btn-add-note">Add note</button>
+    <div class="muted" style="font-size:13px;margin-top:6px">Script-assist on Avatar studio uses these notes when it writes for this character.</div>
   </div>
   <div class="card" data-testid="card-reference-embeddings">
     <h3>Reference embeddings</h3>

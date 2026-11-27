@@ -61,18 +61,13 @@ public class AvatarProvider : IGenerationProvider
         var vExecution = new AvatarExecution();
         objExecutions[aJob.JobId] = vExecution;
 
-        if (!objOptions.LocalLipSyncInstalled && !objOptions.SyntheticFallback)
-        {
-            // Graceful degrade: no crash — the job fails with an actionable remediation (FN-037).
-            vExecution.Status = new JobStatus(
-                JobState.Failed, 0, null,
-                AvatarOptions.LocalNotInstalledMessage,
-                "Install a local lip-sync model under Admin > Models, or submit this avatar job at the High (RunPod) or Premium (HeyGen) tier.");
-            objLogger.LogWarning("Avatar job {JobId} degraded: no local lip-sync model installed", aJob.JobId);
-            return Task.FromResult(aJob.JobId);
-        }
-
-        _ = Task.Run(() => RunAsync(aJob, vExecution), CancellationToken.None);
+        // REQ-FN-131: no local lip-sync model runs on a Mac, and no stand-in clip is made. The job fails with a
+        // plain message naming what to connect (FN-037 graceful degrade).
+        vExecution.Status = new JobStatus(
+            JobState.Failed, 0, null,
+            AvatarOptions.LocalNotInstalledMessage,
+            "Connect RunPod and use High, or connect HeyGen and use Premium.");
+        objLogger.LogWarning("Avatar job {JobId} degraded: no local lip-sync model runs here", aJob.JobId);
         return Task.FromResult(aJob.JobId);
     }
 
@@ -101,73 +96,6 @@ public class AvatarProvider : IGenerationProvider
     /// <inheritdoc />
     public Task<decimal> EstimateCostAsync(GenerationJob aJob, CancellationToken aCancellationToken)
         => Task.FromResult(0m); // Local lip-sync is free; the orchestrator prices via the registry cost block.
-
-    private async Task RunAsync(GenerationJob aJob, AvatarExecution aExecution)
-    {
-        try
-        {
-            var vStepDelay = TimeSpan.FromSeconds(2d / ProgressSteps);
-            for (var vStep = 1; vStep < ProgressSteps; vStep++)
-            {
-                await Task.Delay(vStepDelay).ConfigureAwait(false);
-                var vProgress = vStep * (100 / ProgressSteps);
-                var vRemaining = TimeSpan.FromSeconds(vStepDelay.TotalSeconds * (ProgressSteps - vStep));
-                aExecution.Status = new JobStatus(JobState.Running, vProgress, vRemaining, null, null);
-            }
-
-            var vResult = await PersistAssetAsync(aJob).ConfigureAwait(false);
-            aExecution.Result = vResult;
-            aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
-        }
-        catch (Exception vException)
-        {
-            objLogger.LogError(vException, "AvatarProvider execution failed for job {JobId}", aJob.JobId);
-            aExecution.Status = new JobStatus(JobState.Failed, aExecution.Status.Progress, null, vException.Message, null);
-        }
-    }
-
-    private async Task<AssetReference> PersistAssetAsync(GenerationJob aJob)
-    {
-        var vBytes = SyntheticVideo.BuildPlaceholderMp4();
-        var vUserFolder = SanitizeForPath(aJob.UserId);
-        var vStoragePath = await objAssetStorage
-            .SaveAsync(Path.Combine(vUserFolder, "avatar", $"{aJob.JobId}.mp4"), vBytes)
-            .ConfigureAwait(false);
-
-        var vAsset = new GeneratedAsset
-        {
-            AssetId = Guid.NewGuid(),
-            JobId = aJob.JobId,
-            UserId = aJob.UserId,
-            ProjectId = aJob.ProjectId,
-            Kind = "video",
-            StoragePath = vStoragePath,
-            ThumbnailPath = null,
-            Width = null,
-            Height = null,
-            SeedUsed = aJob.SeedUsed,
-            ParamsJson = aJob.ParamsJson,
-            ModelId = aJob.ModelId,
-            ProvenanceJson = JsonSerializer.Serialize(new
-            {
-                Generator = "TrStudio AvatarProvider (synthetic-dev)",
-                ModelId = aJob.ModelId,
-                JobId = aJob.JobId,
-                CreatedUtc = DateTime.UtcNow
-            }),
-            CreatedUtc = DateTime.UtcNow
-        };
-
-        await objAssetRepository.InsertAsync(vAsset).ConfigureAwait(false);
-        return new AssetReference(vAsset.AssetId, vAsset.StoragePath, vAsset.Kind);
-    }
-
-    private static string SanitizeForPath(string aUserId)
-    {
-        var vInvalid = Path.GetInvalidFileNameChars();
-        var vClean = new string(aUserId.Select(aChar => vInvalid.Contains(aChar) ? '_' : aChar).ToArray());
-        return string.IsNullOrWhiteSpace(vClean) ? "unknown" : vClean;
-    }
 
     /// <summary>Mutable in-memory execution record for one submitted avatar job.</summary>
     private sealed class AvatarExecution

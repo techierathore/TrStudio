@@ -36,5 +36,6 @@ public static class RouteMap
         aApp.MapPromptChatEndpoints();
         aApp.MapDesktopProviderEndpoints();
         aApp.MapProviderSetupEndpoints();
+        aApp.MapComparisonEndpoints();
     }
 }

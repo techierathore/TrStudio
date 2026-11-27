@@ -3,7 +3,6 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @using Microsoft.AspNetCore.Components.Sections
-@using TrBlazeUI.Components.NativeSelect
 
 @*
     Character Library (REQ-UI-011). A grid of reusable, identity-locked characters (reference set +
@@ -177,8 +176,12 @@ else
         </DialogHeader>
 
         <div style="padding:8px 0">
-            <label class="param-label">Image-gen prompt</label>
-            <Textarea @bind-Value="objDraftPrompt" Rows="3" Placeholder="Describe the character's face and style…" data-testid="field-image-gen-prompt" />
+            <label class="param-label">Name</label>
+            <Input Value="@objDraftName" ValueChanged="@((string? aValue) => OnNameTyped(aValue))" Placeholder="For example Arjun" Disabled="@objSaving" data-testid="field-character-name" />
+            <div class="muted-sm" style="margin-top:4px">You type the name. The first words of the prompt are only a suggestion.</div>
+
+            <label class="param-label" style="margin-top:12px">Image-gen prompt</label>
+            <Textarea @bind-Value="objDraftPrompt" @bind-Value:after="OnPromptTyped" Rows="3" Placeholder="Describe the character's face and style…" Disabled="@objSaving" data-testid="field-image-gen-prompt" />
 
             <label class="param-label" style="margin-top:12px">Realism</label>
             <RadioGroup @bind-Value="objDraftRealism" TValue="string" Class="char-realism-group">
@@ -199,21 +202,39 @@ else
                 </div>
                 <div style="flex:1">
                     <label class="param-label">LoRA</label>
-                    <NativeSelect @bind-Value="objDraftLora" Class="w-full" data-testid="field-lora">
-                        @foreach (var vLora in objLoras)
-                        {
-                            <option value="@vLora">@vLora</option>
-                        }
-                    </NativeSelect>
+                    <Select @bind-Value="objDraftLora" TValue="string" data-testid="field-lora">
+                        <SelectTrigger><SelectValue Placeholder="None" /></SelectTrigger>
+                        <SelectContent>
+                            @foreach (var vLora in objLoras)
+                            {
+                                <SelectItem Value="@vLora" Text="@vLora" TValue="string">@vLora</SelectItem>
+                            }
+                        </SelectContent>
+                    </Select>
                 </div>
+            </div>
+
+            <div style="margin-top:12px" data-testid="text-picture-price">
+                @if (objQuoteLoading)
+                {
+                    <span class="muted-sm">Asking Venice for the price of the picture…</span>
+                }
+                else if (objQuote is { Available: true })
+                {
+                    <span style="font-weight:600">The picture is made on @objQuote.ModelName. Price: about @objQuote.PriceUsd.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US")) for one picture.</span>
+                }
+                else
+                {
+                    <span class="muted-sm">@(objQuote?.Message ?? "The price of the picture could not be read.")</span>
+                }
             </div>
         </div>
 
         <DialogFooter>
-            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objCreateOpen = false)" data-testid="btn-cancel">Cancel</Button>
-            <Button OnClick="SaveCharacterAsync" data-testid="btn-create-character">
+            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objCreateOpen = false)" Disabled="@objSaving" data-testid="btn-cancel">Cancel</Button>
+            <Button OnClick="SaveCharacterAsync" Disabled="@(objSaving || objQuoteLoading || objQuote is not { Available: true })" data-testid="btn-create-character">
                 <LucideIcon Name="check" Size="14" />
-                <span>Create character</span>
+                <span>@(objSaving ? "Making the picture…" : "Create character")</span>
             </Button>
         </DialogFooter>
     </DialogContent>
@@ -231,7 +252,7 @@ else
                 }
                 <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" aria-label="Close" OnClick="@(() => objBibleOpen = false)" data-testid="btn-action-2">✕</Button>
             </div>
-            <SheetDescription>Persona notes (TechieRag / PgVector) used by script-assist.</SheetDescription>
+            <SheetDescription>Notes about this character. Script-assist uses them.</SheetDescription>
         </SheetHeader>
         @if (objBibleChar is not null)
         {
@@ -246,7 +267,7 @@ else
                 else if (objBibleEntries.Count == 0)
                 {
                     <Card Class="emptystate char-bible-card">
-                        <div class="muted-sm">No bible entries yet for @objBibleChar.Name. Add persona notes (voice &amp; tone, wording rules) to guide script-assist.</div>
+                        <div class="muted-sm">No notes yet for @objBibleChar.Name. Add a note below, such as how the character speaks.</div>
                     </Card>
                 }
                 else
@@ -254,11 +275,35 @@ else
                     @foreach (var vEntry in objBibleEntries)
                     {
                         <Card @key="vEntry.EntryId" Class="char-bible-card" data-testid="@($"card-{Slug(vEntry.Title)}")">
-                            <h3 class="card-h3">@vEntry.Title</h3>
-                            <div class="muted-sm">@vEntry.Content</div>
+                            @if (objEditingEntryId == vEntry.EntryId)
+                            {
+                                <Textarea @bind-Value="objEditText" Rows="3" data-testid="field-edit-note" />
+                                <div class="flex-row" style="gap:8px;margin-top:8px">
+                                    <Button Size="ButtonSize.Small" OnClick="SaveNoteEditAsync" data-testid="btn-save-note">Save</Button>
+                                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => objEditingEntryId = null)" data-testid="btn-cancel-note">Cancel</Button>
+                                </div>
+                            }
+                            else
+                            {
+                                @if (!string.Equals(vEntry.Title, "Note", StringComparison.Ordinal))
+                                {
+                                    <h3 class="card-h3">@vEntry.Title</h3>
+                                }
+                                <div class="muted-sm">@vEntry.Content</div>
+                                <div class="flex-row" style="gap:8px;margin-top:8px">
+                                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => StartNoteEdit(vEntry))" data-testid="@($"btn-edit-note-{Slug(vEntry.Title)}")">Edit</Button>
+                                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => DeleteNoteAsync(vEntry))" data-testid="@($"btn-delete-note-{Slug(vEntry.Title)}")">Delete</Button>
+                                </div>
+                            }
                         </Card>
                     }
                 }
+                <Card Class="char-bible-card" data-testid="card-add-note">
+                    <h3 class="card-h3">Add a note</h3>
+                    <Textarea @bind-Value="objNewNote" Rows="3" Placeholder="For example: speaks simple Hindi, short sentences" data-testid="field-new-note" />
+                    <Button Size="ButtonSize.Small" Class="mt-2" OnClick="AddNoteAsync" Disabled="@string.IsNullOrWhiteSpace(objNewNote)" data-testid="btn-add-note">Add note</Button>
+                    <div class="muted-sm" style="margin-top:6px">Script-assist on Avatar studio uses these notes when it writes for this character.</div>
+                </Card>
                 <Card Class="char-bible-card" data-testid="card-reference-embeddings">
                     <h3 class="card-h3">Reference embeddings</h3>
                     <div class="muted-sm">@objBibleChar.RefCount reference images@(objBibleChar.HasLora ? " · 1 LoRA" : "")@(objBibleEntries.Count > 0 ? $" · last indexed {objBibleEntries.Max(aEntry => aEntry.CreatedUtc):yyyy-MM-dd}" : " · not indexed yet")</div>
@@ -286,6 +331,14 @@ else
     private bool objBibleLoading;
     private List<CharacterBibleEntryResponse> objBibleEntries = new();
 
+    private string objDraftName = string.Empty;
+    private bool objNameTyped;
+    private bool objSaving;
+    private bool objQuoteLoading;
+    private CharacterPictureQuoteView? objQuote;
+    private string objNewNote = string.Empty;
+    private Guid? objEditingEntryId;
+    private string objEditText = string.Empty;
     private string objDraftPrompt = string.Empty;
     private string objDraftRealism = "photoreal";
     private string objDraftSeed = string.Empty;
@@ -381,10 +434,50 @@ else
     private void OpenCreate()
     {
         objDraftPrompt = string.Empty;
+        objDraftName = string.Empty;
+        objNameTyped = false;
         objDraftRealism = "photoreal";
         objDraftSeed = string.Empty;
         objDraftLora = "None";
+        objQuote = null;
         objCreateOpen = true;
+        _ = LoadQuoteAsync();
+    }
+
+    /// <summary>Asks for the picture model and its price as soon as the dialog opens, before anything is sent (REQ-FN-124).</summary>
+    private async Task LoadQuoteAsync()
+    {
+        objQuoteLoading = true;
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{CharactersApiRoute}/picture/quote", new { });
+            objQuote = vResponse.IsSuccessStatusCode
+                ? await vResponse.Content.ReadFromJsonAsync<CharacterPictureQuoteView>()
+                : new CharacterPictureQuoteView { Message = "The price of the picture could not be read." };
+        }
+        catch (Exception vException)
+        {
+            objQuote = new CharacterPictureQuoteView { Message = "The price of the picture could not be read: " + vException.Message };
+        }
+
+        objQuoteLoading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The creator typed a name: the prompt no longer suggests one (REQ-UI-135).</summary>
+    private void OnNameTyped(string? aValue)
+    {
+        objDraftName = aValue ?? string.Empty;
+        objNameTyped = !string.IsNullOrWhiteSpace(objDraftName);
+    }
+
+    /// <summary>The prompt's first words fill the name only while the creator has not typed one.</summary>
+    private void OnPromptTyped()
+    {
+        if (!objNameTyped)
+        {
+            objDraftName = CharacterNaming.Suggest(objDraftPrompt);
+        }
     }
 
     /// <summary>
@@ -421,9 +514,10 @@ else
     }
 
     /// <summary>
-    /// Persists the drafted character with a locked identity + realism flag. The card is added only
-    /// when the POST succeeds (using the server's persisted row) — a failed save reports an honest
-    /// error instead of inserting a character that doesn't exist.
+    /// Saves the character with the name the creator typed, then makes its picture from the prompt on the
+    /// connected picture model (price already shown) through the job queue, and keeps it as the reference
+    /// (REQ-FN-124). The card is added from the server's row; if the picture fails the character stays
+    /// and the creator is told why.
     /// </summary>
     private async Task SaveCharacterAsync()
     {
@@ -433,17 +527,19 @@ else
             return;
         }
 
+        var vName = string.IsNullOrWhiteSpace(objDraftName) ? CharacterNaming.Suggest(objDraftPrompt) : objDraftName.Trim();
         var vSeed = long.TryParse(objDraftSeed, out var vParsed) ? vParsed : Random.Shared.Next(10000, 99999);
         var vHasLora = !string.Equals(objDraftLora, "None", StringComparison.OrdinalIgnoreCase);
+        objSaving = true;
+        StateHasChanged();
 
+        CharacterResponse? vCreated = null;
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            // Body matches CharacterUpsertRequest: name is required; realism is the numeric
-            // CharacterRealism enum (Photoreal=0, Stylized=1); loraRef/description are the contract names.
             var vResponse = await vClient.PostAsJsonAsync(CharactersApiRoute, new
             {
-                name = DeriveName(objDraftPrompt),
+                name = vName,
                 description = objDraftPrompt,
                 realism = objDraftRealism == "photoreal" ? 0 : 1,
                 seed = vSeed,
@@ -453,31 +549,173 @@ else
 
             if (vResponse.IsSuccessStatusCode)
             {
-                var vCreated = await vResponse.Content.ReadFromJsonAsync<CharacterResponse>();
-                if (vCreated is not null)
-                {
-                    objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
-                    objCreateOpen = false;
-                    ToastService.Success($"Character created — its face is now locked.", "Character");
-                    return;
-                }
+                vCreated = await vResponse.Content.ReadFromJsonAsync<CharacterResponse>();
+            }
+
+            if (vCreated is null)
+            {
+                ToastService.Error("Something went wrong — the character wasn't created.", "Character");
+                return;
+            }
+
+            var vProblem = await MakePictureAsync(vClient, vCreated);
+            if (vProblem is null)
+            {
+                vCreated = await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{vCreated.CharacterId}") ?? vCreated;
+                ToastService.Success($"{vName} is ready, with a picture.", "Character");
+            }
+            else
+            {
+                ToastService.Error($"{vName} was saved, but the picture was not made: {vProblem}", "Character");
+            }
+
+            objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
+            objCreateOpen = false;
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            if (vCreated is not null)
+            {
+                objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
+                objCreateOpen = false;
+                ToastService.Error($"{vCreated.Name} was saved, but the picture was not made: {vException.Message}", "Character");
+            }
+            else
+            {
+                ToastService.Error("Something went wrong — the character wasn't created.", "Character");
             }
         }
-        catch
+        finally
         {
-            // Fall through to the honest failure toast.
+            objSaving = false;
         }
-
-        ToastService.Error("Something went wrong — the character wasn't created.", "Character");
     }
 
-    /// <summary>Derives a short display name from the opening words of the prompt.</summary>
-    /// <param name="aPrompt">The image-gen prompt.</param>
-    private static string DeriveName(string aPrompt)
+    /// <summary>Queues the picture job, waits for it and keeps the result. Returns a plain sentence when it failed, else null.</summary>
+    /// <param name="aClient">The API client.</param>
+    /// <param name="aCharacter">The saved character.</param>
+    private async Task<string?> MakePictureAsync(HttpClient aClient, CharacterResponse aCharacter)
     {
-        var vWords = aPrompt.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var vTake = string.Join(' ', vWords.Take(3));
-        return string.IsNullOrWhiteSpace(vTake) ? "New character" : vTake;
+        var vStart = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacter.CharacterId}/picture", new { modelId = objQuote?.ModelId });
+        if (!vStart.IsSuccessStatusCode)
+        {
+            return await ReadErrorAsync(vStart, "the picture could not be started.");
+        }
+
+        var vJob = await vStart.Content.ReadFromJsonAsync<CharacterPictureStartedView>();
+        if (vJob is null)
+        {
+            return "the picture could not be started.";
+        }
+
+        var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(aClient, vJob.JobId, null, CancellationToken.None);
+        if (vWait.TimedOut || vWait.Status is null)
+        {
+            return "the picture did not finish in time. It may still appear in the Gallery.";
+        }
+
+        if (vWait.Status.State != JobState.Succeeded)
+        {
+            return string.IsNullOrWhiteSpace(vWait.Status.FailureMessage) ? "the picture job did not finish." : vWait.Status.FailureMessage;
+        }
+
+        var vKeep = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacter.CharacterId}/picture/keep", new { jobId = vJob.JobId });
+        return vKeep.IsSuccessStatusCode ? null : await ReadErrorAsync(vKeep, "the picture could not be kept.");
+    }
+
+    private static async Task<string> ReadErrorAsync(HttpResponseMessage aResponse, string aFallback)
+    {
+        try
+        {
+            var vError = await aResponse.Content.ReadFromJsonAsync<ErrorView>();
+            return string.IsNullOrWhiteSpace(vError?.Error) ? aFallback : vError.Error;
+        }
+        catch (Exception)
+        {
+            return aFallback;
+        }
+    }
+
+    /// <summary>Adds a note to the open character's Bible (REQ-FN-126).</summary>
+    private async Task AddNoteAsync()
+    {
+        if (objBibleChar is null || string.IsNullOrWhiteSpace(objNewNote))
+        {
+            return;
+        }
+
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi")
+                .PostAsJsonAsync($"{CharactersApiRoute}/{objBibleChar.Id}/bible", new { title = "Note", content = objNewNote.Trim() });
+            if (vResponse.IsSuccessStatusCode && await vResponse.Content.ReadFromJsonAsync<CharacterBibleEntryResponse>() is { } vEntry)
+            {
+                objBibleEntries = objBibleEntries.Prepend(vEntry).ToList();
+                objNewNote = string.Empty;
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // Fall through to the plain failure message.
+        }
+
+        ToastService.Error("The note was not saved. Try again.", "Character Bible");
+    }
+
+    private void StartNoteEdit(CharacterBibleEntryResponse aEntry)
+    {
+        objEditingEntryId = aEntry.EntryId;
+        objEditText = aEntry.Content;
+    }
+
+    /// <summary>Saves the changed text of the note being edited.</summary>
+    private async Task SaveNoteEditAsync()
+    {
+        if (objEditingEntryId is not { } vId || string.IsNullOrWhiteSpace(objEditText))
+        {
+            return;
+        }
+
+        var vOld = objBibleEntries.FirstOrDefault(aEntry => aEntry.EntryId == vId);
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi")
+                .PutAsJsonAsync($"{CharactersApiRoute}/bible/{vId}", new { title = vOld?.Title ?? "Note", content = objEditText.Trim() });
+            if (vResponse.IsSuccessStatusCode && await vResponse.Content.ReadFromJsonAsync<CharacterBibleEntryResponse>() is { } vChanged)
+            {
+                objBibleEntries = objBibleEntries.Select(aEntry => aEntry.EntryId == vId ? vChanged : aEntry).ToList();
+                objEditingEntryId = null;
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // Fall through to the plain failure message.
+        }
+
+        ToastService.Error("The note was not changed. Try again.", "Character Bible");
+    }
+
+    /// <summary>Deletes one note from the open character's Bible.</summary>
+    /// <param name="aEntry">The note.</param>
+    private async Task DeleteNoteAsync(CharacterBibleEntryResponse aEntry)
+    {
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").DeleteAsync($"{CharactersApiRoute}/bible/{aEntry.EntryId}");
+            if (vResponse.IsSuccessStatusCode)
+            {
+                objBibleEntries = objBibleEntries.Where(aOther => aOther.EntryId != aEntry.EntryId).ToList();
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            // Fall through to the plain failure message.
+        }
+
+        ToastService.Error("The note was not deleted. Try again.", "Character Bible");
     }
 
     /// <summary>The topbar count label ("7 characters", "1 character").</summary>
@@ -487,6 +725,36 @@ else
     /// <param name="aName">The display name.</param>
     private static string Slug(string aName) =>
         System.Text.RegularExpressions.Regex.Replace(aName.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+
+    private sealed class CharacterPictureQuoteView
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("available")]
+        public bool Available { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("modelId")]
+        public string? ModelId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("modelName")]
+        public string? ModelName { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("priceUsd")]
+        public decimal PriceUsd { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("message")]
+        public string? Message { get; set; }
+    }
+
+    private sealed class CharacterPictureStartedView
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("jobId")]
+        public Guid JobId { get; set; }
+    }
+
+    private sealed class ErrorView
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("error")]
+        public string? Error { get; set; }
+    }
 
     /// <summary>A library-facing character with its locked identity, realism flag and reference counts.</summary>
     private sealed class CharacterCard

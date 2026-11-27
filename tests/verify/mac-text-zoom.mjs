@@ -84,6 +84,48 @@ async function click(text) {
   return true;
 }
 
+// Switch and Sign out live in the menu under the user's name at the top right since the owner run of
+// 24 Nov 2026 (REQ-UI-151): a label not on view is looked for there, after opening that menu.
+async function menuClick(text) {
+  if (await click(text)) return true;
+  const all = await nodes();
+  const win = all.find((n) => n.type === 'Window');
+  if (!win) return false;
+  const chip = all.find((n) => /PopUpButton|Button/.test(n.type) && /account menu/i.test(n.label || ''));
+  if (!chip) return false;
+  execFileSync('tools/mac-drive/macui', ['click', String(Math.round(chip.x + chip.w / 2)), String(Math.round(chip.y + chip.h / 2))]);
+  await sleep(1200);
+  return click(text);
+}
+
+// Point 20 of the owner run of 24 Nov 2026 (REQ-UI-150): drop-down lists are the app's own, so their
+// options are measured like any other text: open the first list on view, measure, close it with Escape.
+async function measureOpenList(name, L0) {
+  const all = await nodes();
+  const menus = (list) => list.filter((n) => n.type === 'Menu').length;
+  // The app's own list (TrBlazeUI Select) shows in accessibility as an element named after its field whose
+  // value is the chosen option, e.g. Other "Aspect ratio" = "16:9 — Landscape"; a macOS list is a PopUpButton.
+  const named = (re) => all.find((n) => n.type === 'Other' && re.test(n.label || '') && (n.value || '').trim().length > 0 && n.h >= 30 && n.h <= 100 && n.w > 100);
+  // A Select whose trigger has no field name is named after its chosen option (label == value), as on Avatar studio.
+  const unnamed = all.find((n) => n.type === 'Other' && (n.label || '') === (n.value || '') && /:|—|\(/.test(n.value || '') && n.h >= 40 && n.h <= 100 && n.w > 100);
+  const trigger = named(/^Aspect ratio$/i) || named(/Resolution|Duration|Model|Preset voice/i) || unnamed
+    || all.find((n) => /PopUpButton|ComboBox|MenuButton/.test(n.type) && n.w > 20 && !/account menu/i.test(n.label || ''));
+  if (!trigger) return { screen: name, level: L0, texts: 0, smallestPx: 0, medianGrowth: 0, expectedGrowth: 0, pass: false, problems: ['no drop-down found on view'] };
+  const before = textRuns(all).length;
+  execFileSync('tools/mac-drive/macui', ['click', String(Math.round(trigger.x + trigger.w / 2)), String(Math.round(trigger.y + trigger.h / 2))]);
+  await sleep(1200);
+  const opened = await nodes();
+  const nativeMenu = menus(opened) > menus(all);
+  const added = textRuns(opened).length - before;
+  const r = await measure(name, L0);
+  r.optionsDrawnByApp = added;
+  if (nativeMenu) { r.pass = false; r.problems.push('the list is a macOS menu, not the app\'s own'); }
+  else if (added <= 0) { r.pass = false; r.problems.push(`the list of "${trigger.label}" did not open`); }
+  execFileSync('tools/mac-drive/macui', ['click', String(Math.round(trigger.x + trigger.w / 2)), String(Math.round(trigger.y + trigger.h / 2))]);
+  await sleep(800);
+  return r;
+}
+
 // The text runs on view: StaticText with words, inside the window below its title bar, not zero-sized.
 function textRuns(all) {
   const win = all.find((n) => n.type === 'Window');
@@ -91,6 +133,9 @@ function textRuns(all) {
   return all.filter((n) => n.type === 'StaticText' && (n.value || n.label).trim().length > 0 && n.h >= 4 && n.w >= 4
     && n.y >= win.y + 30 && n.y + n.h <= win.y + win.h && n.x >= win.x && n.x + n.w <= win.x + win.w)
     .filter((n) => !(n.parent >= 0 && /ProgressIndicator|Slider|LevelIndicator|ValueIndicator/.test(all[n.parent].type)))
+    // A video or audio player reports itself as a text run ("clip01, indefinite time" = "0 seconds") whose box is
+    // the whole player (seen 27 Nov 2026: 1028x580 pt); that is not text on screen.
+    .filter((n) => !/indefinite time|, [0-9:.]+ (seconds|minutes)$/i.test(n.label || ''))
     // A progress bar reports its value ("82.64") as a run whose box is the bar itself, far wider than its
     // characters could draw; that is not text on screen.
     .filter((n) => !(/^[0-9.,%\s]+$/.test((n.value || n.label).trim()) && n.w > n.h * (n.value || n.label).trim().length * 1.5))
@@ -100,7 +145,7 @@ function textRuns(all) {
 
 // The left menu's entries: text runs whose words are a menu label, in the sidebar's column.
 const MENU = ['Avatar Studio', 'Characters', 'Image Studio', 'Video Studio', 'Voice Studio', 'Prompt Studio', 'Gallery',
-  'Projects', 'Library', 'Account', 'Hardware & Setup', 'RunPod & Ops', 'Model Sources', 'Model Library',
+  'Projects', 'Library', 'Compare pictures', 'Compare video', 'Account', 'Hardware & Setup', 'RunPod & Ops', 'Model Sources', 'Model Library',
   'Registry & Providers', 'ComfyUI Import', 'Content Policy'];
 
 // ---- one screen --------------------------------------------------------------------------------------
@@ -185,15 +230,16 @@ try {
   const report = (r) => { results.push(r); console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.screen} — ${r.texts} texts, smallest ${r.smallestPx} px at actual size, growth ${r.medianGrowth} (level grew ${r.expectedGrowth})${r.problems.length ? ' — ' + r.problems.join('; ') : ''}`); };
   const inShell = async () => (await nodes()).some((x) => x.type === 'Button' && /Toggle Sidebar/i.test(x.label || ''));
   const signedInScreens = async () => {
-    const creator = ['Avatar Studio', 'Characters', 'Image Studio', 'Video Studio', 'Voice Studio', 'Prompt Studio', 'Gallery', 'Projects', 'Library', 'Account'];
+    const creator = ['Avatar Studio', 'Characters', 'Image Studio', 'Video Studio', 'Voice Studio', 'Prompt Studio', 'Gallery', 'Projects', 'Library', 'Compare pictures', 'Compare video', 'Account'];
     const admin = ['Hardware & Setup', 'RunPod & Ops', 'Model Sources', 'Model Library', 'Registry & Providers', 'ComfyUI Import', 'Content Policy'];
-    if (!(await control('Avatar Studio'))) await click('Switch to Creator');
+    if (!(await control('Avatar Studio'))) await menuClick('Switch to Creator');
     for (const label of creator) {
       if (!(await click(label))) { console.log(`SKIP ${label} — no menu entry on view`); continue; }
       report(await measure(label.toLowerCase().replace(/[^a-z]+/g, '-'), L0));
       if (label === 'Gallery' && (await click('Compare'))) { report(await measure('comparison', L0)); await click('Gallery'); }
+      if (label === 'Video Studio' || label === 'Avatar Studio') report(await measureOpenList(label.toLowerCase().replace(/[^a-z]+/g, '-') + '-list-open', L0));
     }
-    await click('Switch to Management');
+    await menuClick('Switch to Management');
     for (const label of admin) {
       if (!(await click(label))) { console.log(`SKIP ${label} — no menu entry on view`); continue; }
       report(await measure(label.toLowerCase().replace(/[^a-z]+/g, '-'), L0));
@@ -209,14 +255,14 @@ try {
   const wasSignedIn = await inShell();
   if (wasSignedIn) {
     await signedInScreens();
-    await click('Sign out');
+    await menuClick('Sign out');
     await signedOutScreens();
     const why = await signIn(true);
     if (why) { console.log(`FAIL signing back in — ${why}`); exit = 1; }
   } else {
     await signedOutScreens();
     const why = await signIn(false);
-    if (why) { console.log(`FAIL sign-in — ${why}`); exit = 1; } else { await signedInScreens(); await click('Sign out'); }
+    if (why) { console.log(`FAIL sign-in — ${why}`); exit = 1; } else { await signedInScreens(); await menuClick('Sign out'); }
   }
 } catch (e) {
   console.log(`NOT-RUN Appium: ${String(e.message).slice(0, 200)}`);

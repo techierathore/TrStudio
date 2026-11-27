@@ -33,6 +33,10 @@ public class CharacterBibleRepository : ICharacterBibleRepository
     internal const string DeleteSql =
         "DELETE FROM \"CharacterBibleEntry\" WHERE \"EntryId\" = @aEntryId AND \"UserId\" = @aUserId";
 
+    internal const string UpdateSql =
+        "UPDATE \"CharacterBibleEntry\" SET \"Title\" = @Title, \"Content\" = @Content, \"UpdatedUtc\" = @UpdatedUtc " +
+        "WHERE \"EntryId\" = @EntryId AND \"UserId\" = @UserId";
+
     private readonly IDbConnectionFactory objConnectionFactory;
 
     /// <summary>
@@ -83,5 +87,19 @@ public class CharacterBibleRepository : ICharacterBibleRepository
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         await vConnection.ExecuteAsync(
             new CommandDefinition(DeleteSql, new { aEntryId, aUserId }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateAsync(CharacterBibleEntry aEntry, CancellationToken aCancellationToken = default)
+    {
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(UpdateSql, new
+        {
+            aEntry.EntryId,
+            aEntry.UserId,
+            aEntry.Title,
+            aEntry.Content,
+            aEntry.UpdatedUtc
+        }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
     }
 }

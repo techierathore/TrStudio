@@ -1,0 +1,116 @@
+@inject IHttpClientFactory HttpClientFactory
+@inject ToastService ToastService
+
+@*
+    Save a Script or Style preset to the Library from a studio (REQ-FN-128). One shared side sheet:
+    the creator names it and may edit the text, then it is saved with POST /api/v1/presets.
+*@
+<Sheet Open="Open" OpenChanged="OpenChanged">
+    <SheetContent Class="w-[400px] sm:w-[460px]">
+        <SheetHeader>
+            <SheetTitle>@Title</SheetTitle>
+            <SheetDescription>@Help</SheetDescription>
+        </SheetHeader>
+        <div style="padding:14px 0">
+            <Field Class="lib-form-field">
+                <FieldLabel>Name</FieldLabel>
+                <FieldContent>
+                    <Input @bind-Value="objName" Placeholder="@NamePlaceholder" data-testid="save-preset-name" />
+                </FieldContent>
+            </Field>
+            <Field Class="lib-form-field">
+                <FieldLabel>@ContentLabel</FieldLabel>
+                <FieldContent>
+                    <Textarea @bind-Value="objContent" Placeholder="@ContentPlaceholder" data-testid="save-preset-content" />
+                </FieldContent>
+            </Field>
+        </div>
+        <SheetFooter>
+            <Button Variant="ButtonVariant.Outline" OnClick="Close" data-testid="save-preset-cancel">Cancel</Button>
+            <Button OnClick="SaveAsync" data-testid="save-preset-go">Save to Library</Button>
+        </SheetFooter>
+    </SheetContent>
+</Sheet>
+
+@code {
+    private string objName = string.Empty;
+    private string objContent = string.Empty;
+    private bool objWasOpen;
+
+    /// <summary>Whether the sheet is open.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Raised when the sheet opens or closes.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The preset type to save: <c>script</c> or <c>style-preset</c>.</summary>
+    [Parameter] public string PresetType { get; set; } = "script";
+
+    /// <summary>The text the sheet starts with (the script, or the active style).</summary>
+    [Parameter] public string InitialContent { get; set; } = string.Empty;
+
+    /// <summary>The name the sheet starts with.</summary>
+    [Parameter] public string InitialName { get; set; } = string.Empty;
+
+    private bool IsStyle => PresetType == "style-preset";
+    private string Title => IsStyle ? "Save style" : "Save script to Library";
+    private string Help => IsStyle
+        ? "Save this style so you can switch it on in Image studio or Video studio. Private to your account."
+        : "Save this script so you can reuse it in Avatar studio. Private to your account.";
+    private string NamePlaceholder => IsStyle ? "e.g. Cinematic night light" : "e.g. Agent vs Chatbot, opening";
+    private string ContentLabel => IsStyle ? "Style words" : "Script";
+    private string ContentPlaceholder => IsStyle ? "Words added to every prompt, e.g. cinematic night light, shallow depth of field" : "The script text";
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Open && !objWasOpen)
+        {
+            objName = InitialName;
+            objContent = InitialContent;
+        }
+
+        objWasOpen = Open;
+    }
+
+    private Task Close() => OpenChanged.InvokeAsync(false);
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(objName))
+        {
+            ToastService.Error("A preset needs a name.", "Missing name");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(objContent))
+        {
+            ToastService.Error(IsStyle ? "Write the style words first." : "Write a script first.", "Nothing to save");
+            return;
+        }
+
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Presets, new PresetUpsertRequest
+            {
+                Type = PresetType,
+                Name = objName.Trim(),
+                Content = objContent.Trim(),
+            });
+
+            if (vResponse.IsSuccessStatusCode)
+            {
+                ToastService.Success($"Saved \"{objName.Trim()}\" to your Library.", "Saved");
+                await Close();
+                return;
+            }
+        }
+        catch
+        {
+            // Fall through to the error toast.
+        }
+
+        ToastService.Error("Couldn't save it. Close and reopen TrStudio, then try again.", "Save failed");
+    }
+}

@@ -77,26 +77,24 @@ public class AvatarProviderTests
         var vStatus = await vProvider.GetStatusAsync(vJobId, CancellationToken.None);
 
         Assert.Equal(JobState.Failed, vStatus.State);
-        Assert.Contains("not installed", vStatus.FailureMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(TrStudio.Models.Contracts.AvatarTierMessages.Fast, vStatus.FailureMessage);
         Assert.False(string.IsNullOrWhiteSpace(vStatus.RemediationHint));
         await objAssets.DidNotReceive().InsertAsync(Arg.Any<GeneratedAsset>());
     }
 
-    /// <summary>With the dev synthetic fallback on, the Fast provider persists a placeholder video asset.</summary>
+    /// <summary>REQ-FN-131: even with the old dev synthetic switch on, the Fast provider makes no stand-in clip.</summary>
     [Fact]
-    public async Task SyntheticFallbackPersistsVideoAsset()
+    public async Task SyntheticFallbackNoLongerMakesAClip()
     {
         var vProvider = new AvatarProvider(
-            new AvatarOptions { SyntheticFallback = true }, objStorage, objAssets, NullLogger<AvatarProvider>.Instance);
+            new AvatarOptions { SyntheticFallback = true, LocalLipSyncInstalled = true }, objStorage, objAssets, NullLogger<AvatarProvider>.Instance);
 
-        var vJob = LipSyncJob();
-        var vJobId = await vProvider.SubmitAsync(vJob, CancellationToken.None);
-        var vStatus = await PollAsync(vProvider, vJobId);
+        var vJobId = await vProvider.SubmitAsync(LipSyncJob(), CancellationToken.None);
+        var vStatus = await vProvider.GetStatusAsync(vJobId, CancellationToken.None);
 
-        Assert.Equal(JobState.Succeeded, vStatus.State);
-        var vResult = await vProvider.GetResultAsync(vJobId, CancellationToken.None);
-        Assert.Equal("video", vResult.Kind);
-        await objAssets.Received(1).InsertAsync(Arg.Is<GeneratedAsset>(aAsset => aAsset.Kind == "video" && aAsset.UserId == "user-1"));
+        Assert.Equal(JobState.Failed, vStatus.State);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => vProvider.GetResultAsync(vJobId, CancellationToken.None));
+        await objAssets.DidNotReceive().InsertAsync(Arg.Any<GeneratedAsset>());
     }
 
     /// <summary>With no HeyGen API key the Premium provider degrades gracefully (actionable message, no crash).</summary>
@@ -109,23 +107,8 @@ public class AvatarProviderTests
         var vStatus = await vProvider.GetStatusAsync(vJobId, CancellationToken.None);
 
         Assert.Equal(JobState.Failed, vStatus.State);
-        Assert.Contains("HeyGen not configured", vStatus.FailureMessage);
+        Assert.Equal(TrStudio.Models.Contracts.AvatarTierMessages.Premium, vStatus.FailureMessage);
         Assert.False(string.IsNullOrWhiteSpace(vStatus.RemediationHint));
         await objAssets.DidNotReceive().InsertAsync(Arg.Any<GeneratedAsset>());
-    }
-
-    /// <summary>With a HeyGen key configured the Premium provider persists a placeholder video asset.</summary>
-    [Fact]
-    public async Task HeyGenConfiguredPersistsVideoAsset()
-    {
-        var vProvider = new HeyGenProvider(
-            new AvatarOptions { HeyGenApiKey = "hg-key" }, objStorage, objAssets, NullLogger<HeyGenProvider>.Instance);
-
-        var vJobId = await vProvider.SubmitAsync(LipSyncJob(), CancellationToken.None);
-        var vStatus = await PollAsync(vProvider, vJobId);
-
-        Assert.Equal(JobState.Succeeded, vStatus.State);
-        var vResult = await vProvider.GetResultAsync(vJobId, CancellationToken.None);
-        Assert.Equal("video", vResult.Kind);
     }
 }

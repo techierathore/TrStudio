@@ -2,6 +2,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
+@inject NavigationManager Navigation
 @using Microsoft.AspNetCore.Components.Sections
 
 @*
@@ -76,35 +77,64 @@
                 <CardContent Class="pt-6">
                     <div class="flex-between">
                         <span class="kpi-lbl">RunPod (GPU)</span>
-                        <Badge Variant="BadgeVariant.Outline" data-testid="badge-this-cycle">this cycle</Badge>
+                        <Badge Variant="BadgeVariant.Outline" data-testid="badge-this-cycle">@(RunPodConnected ? "this cycle" : "not connected")</Badge>
                     </div>
-                    <div class="kpi-big">@Money(objSpend.RunPodSpend)</div>
-                    <Progress Value="@Pct(objSpend.RunPodSpend, objSpend.MonthlyCap)" Class="ops-prog" IndicatorClass="hw-ind" data-testid="progress" />
-                    <div class="kpi-lbl" style="margin-top:6px">GPU serverless compute</div>
+                    @if (RunPodConnected)
+                    {
+                        <div class="kpi-big">@Money(objSpend.RunPodSpend)</div>
+                        <Progress Value="@Pct(objSpend.RunPodSpend, objSpend.MonthlyCap)" Class="ops-prog" IndicatorClass="hw-ind" data-testid="progress" />
+                        <div class="kpi-lbl" style="margin-top:6px">GPU serverless compute</div>
+                    }
+                    else
+                    {
+                        <div class="kpi-lbl ops-notconn" data-testid="runpod-spend-not-connected">RunPod is not connected, so there is no cloud GPU spend to show.</div>
+                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Connect("runpod"))" data-testid="btn-connect-runpod-spend">Connect RunPod</Button>
+                    }
                 </CardContent>
             </Card>
             <Card data-testid="card-2">
                 <CardContent Class="pt-6">
                     <div class="flex-between">
                         <span class="kpi-lbl">Closed APIs</span>
-                        <Badge Variant="BadgeVariant.Outline" data-testid="badge-heygen-fal-ai">HeyGen · fal.ai</Badge>
+                        <Badge Variant="BadgeVariant.Outline" data-testid="badge-heygen-fal-ai">@(ClosedApiConnected ? "HeyGen · fal.ai" : "not connected")</Badge>
                     </div>
-                    <div class="kpi-big">@Money(objSpend.ClosedApiSpend)</div>
-                    <Progress Value="@Pct(objSpend.ClosedApiSpend, objSpend.MonthlyCap)" Class="ops-prog" IndicatorClass="hw-ind" data-testid="progress-2" />
-                    <div class="kpi-lbl" style="margin-top:6px">Metered per-call generation keys</div>
+                    @if (ClosedApiConnected)
+                    {
+                        <div class="kpi-big">@Money(objSpend.ClosedApiSpend)</div>
+                        <Progress Value="@Pct(objSpend.ClosedApiSpend, objSpend.MonthlyCap)" Class="ops-prog" IndicatorClass="hw-ind" data-testid="progress-2" />
+                        <div class="kpi-lbl" style="margin-top:6px">Metered per-call generation keys</div>
+                    }
+                    else
+                    {
+                        <div class="kpi-lbl ops-notconn" data-testid="closed-spend-not-connected">HeyGen and fal.ai are not connected, so there is no paid online spend to show.</div>
+                        <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Connect("heygen"))" data-testid="btn-connect-heygen-spend">Connect HeyGen</Button>
+                            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Connect("fal"))" data-testid="btn-connect-fal-spend">Connect fal.ai</Button>
+                        </div>
+                    }
                 </CardContent>
             </Card>
             <Card data-testid="card-3">
                 <CardContent Class="pt-6">
                     <div class="flex-between">
                         <span class="kpi-lbl">Total vs @Money(objSpend.MonthlyCap) cap</span>
-                        <Badge Variant="BadgeVariant.Outline" Class="@(objSpend.CapPct >= 80 ? "badge-warn" : "badge-ok")" data-testid="badge-88">
-                            @objSpend.CapPct.ToString("0")%
-                        </Badge>
+                        @if (AnyPaidConnected)
+                        {
+                            <Badge Variant="BadgeVariant.Outline" Class="@(objSpend.CapPct >= 80 ? "badge-warn" : "badge-ok")" data-testid="badge-88">
+                                @objSpend.CapPct.ToString("0")%
+                            </Badge>
+                        }
                     </div>
-                    <div class="kpi-big" style="@(objSpend.CapPct >= 80 ? "color:var(--alert-warning)" : "")">@Money(objSpend.TotalSpend)</div>
-                    <Progress Value="@objSpend.CapPct" Class="ops-prog" IndicatorClass="@(objSpend.CapPct >= 80 ? "ops-warnfill" : "hw-ind")" data-testid="progress-3" />
-                    <div class="kpi-lbl" style="margin-top:6px">@Money(objSpend.Remaining) remaining</div>
+                    @if (AnyPaidConnected)
+                    {
+                        <div class="kpi-big" style="@(objSpend.CapPct >= 80 ? "color:var(--alert-warning)" : "")">@Money(objSpend.TotalSpend)</div>
+                        <Progress Value="@objSpend.CapPct" Class="ops-prog" IndicatorClass="@(objSpend.CapPct >= 80 ? "ops-warnfill" : "hw-ind")" data-testid="progress-3" />
+                        <div class="kpi-lbl" style="margin-top:6px">@Money(objSpend.Remaining) remaining</div>
+                    }
+                    else
+                    {
+                        <div class="kpi-lbl ops-notconn" data-testid="total-not-connected">Nothing paid is connected, so nothing has been spent. The cap applies once you connect RunPod, HeyGen or fal.ai.</div>
+                    }
                 </CardContent>
             </Card>
         </div>
@@ -172,18 +202,20 @@
                 {
                     <div class="flex-between">
                         <h3 class="card-h3" style="margin:0">RunPod control</h3>
-                        <Badge Variant="BadgeVariant.Outline">not configured</Badge>
+                        <Badge Variant="BadgeVariant.Outline">not connected</Badge>
                     </div>
                     <div data-testid="runpod-unconfigured" style="margin-top:12px">
                         <Alert Variant="AlertVariant.Default">
                             <LucideIcon Name="cloud-off" Size="16" />
-                            <AlertTitle>RunPod not configured</AlertTitle>
+                            <AlertTitle>RunPod is not connected</AlertTitle>
                             <AlertDescription>
-                                No RunPod serverless endpoint is attached. Add a RunPod API key and endpoint id
-                                under the environment settings to enable GPU offload — until then, generation runs
-                                on local and closed-API providers only.
+                                Connect your RunPod key and endpoint to use a cloud GPU. Until then, TrStudio makes
+                                pictures and clips with the online providers you have connected.
                             </AlertDescription>
                         </Alert>
+                        <div style="margin-top:12px">
+                            <Button OnClick="@(() => Connect("runpod"))" data-testid="btn-connect-runpod">Connect RunPod</Button>
+                        </div>
                     </div>
                 }
             </CardContent>
@@ -195,41 +227,53 @@
                 @if (objOps is null)
                 {
                     <div class="kpi-lbl" style="margin-top:8px">
-                        Live worker/queue snapshot unavailable — it loads from /api/v1/admin/ops.
+                        The snapshot could not be loaded just now.
                     </div>
                 }
                 else
                 {
-                    <div class="kv-row">
-                        <span class="kv-lbl">Status</span>
-                        <Badge Variant="BadgeVariant.Outline" Class="@(objOps.Healthy ? "badge-ok" : "badge-warn")" data-testid="badge-status-2">
-                            <span class="dot @(objOps.Healthy ? "ok" : "warn")"></span> @(objOps.Healthy ? "healthy" : "no recent heartbeat")
-                        </Badge>
-                    </div>
-                    <div class="kv-row">
-                        <span class="kv-lbl">Worker servers</span>
-                        <b>@objOps.Workers.Count · @objOps.Workers.Sum(aWorker => aWorker.WorkerCount) workers</b>
-                    </div>
-                    <div class="kv-row">
-                        <span class="kv-lbl">Queue depth</span>
-                        <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-2-jobs">@objOps.Queue.TotalEnqueued queued · @objOps.Queue.TotalProcessing running</Badge>
-                    </div>
-                    <div class="kv-row">
-                        <span class="kv-lbl">Error rate (@(objOps.Errors.WindowHours)h)</span>
-                        <Badge Variant="BadgeVariant.Outline" Class="@(objOps.Errors.ErrorRatePct > 5 ? "badge-warn" : "badge-ok")" data-testid="badge-0-8">
-                            @objOps.Errors.ErrorRatePct.ToString("0.0")%
-                        </Badge>
-                    </div>
-                    <div class="kv-row">
-                        <span class="kv-lbl">Outcomes in window</span>
-                        <b>@objOps.Errors.Succeeded ok · @objOps.Errors.Failed failed · @objOps.Errors.Blocked blocked</b>
-                    </div>
-                    @if (AvgLatency is { } vLatency)
+                    @if (RunPodConnected && objRunPod is not null)
                     {
                         <div class="kv-row">
-                            <span class="kv-lbl">Avg job latency</span>
-                            <b>@vLatency</b>
+                            <span class="kv-lbl">Cloud GPU worker</span>
+                            <Badge Variant="BadgeVariant.Outline" Class="@objRunPod.StateTone" data-testid="badge-status-2">
+                                <span class="dot @objRunPod.StateDot"></span> @objRunPod.StateLabel
+                            </Badge>
                         </div>
+                    }
+                    else
+                    {
+                        <div class="kpi-lbl" style="margin:8px 0 10px" data-testid="worker-not-connected">No cloud GPU worker is connected, so there is no worker to report on.</div>
+                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Connect("runpod"))" data-testid="btn-connect-runpod-worker">Connect RunPod</Button>
+                    }
+
+                    @if (objOps.Queue.TotalEnqueued + objOps.Queue.TotalProcessing > 0 || objOps.Errors.Total > 0)
+                    {
+                        <div class="kv-row">
+                            <span class="kv-lbl">Queue depth</span>
+                            <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-2-jobs">@objOps.Queue.TotalEnqueued queued · @objOps.Queue.TotalProcessing running</Badge>
+                        </div>
+                        <div class="kv-row">
+                            <span class="kv-lbl">Error rate (@(objOps.Errors.WindowHours)h)</span>
+                            <Badge Variant="BadgeVariant.Outline" Class="@(objOps.Errors.ErrorRatePct > 5 ? "badge-warn" : "badge-ok")" data-testid="badge-0-8">
+                                @objOps.Errors.ErrorRatePct.ToString("0.0")%
+                            </Badge>
+                        </div>
+                        <div class="kv-row">
+                            <span class="kv-lbl">Outcomes in window</span>
+                            <b>@objOps.Errors.Succeeded ok · @objOps.Errors.Failed failed · @objOps.Errors.Blocked blocked</b>
+                        </div>
+                        @if (AvgLatency is { } vLatency)
+                        {
+                            <div class="kv-row">
+                                <span class="kv-lbl">Avg job latency</span>
+                                <b>@vLatency</b>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="kpi-lbl" style="margin-top:10px" data-testid="no-jobs-yet">No jobs have run yet.</div>
                     }
                 }
             </CardContent>
@@ -241,6 +285,10 @@
             <h3 class="card-h3" style="margin:0;white-space:nowrap">Generation log</h3>
             <Input @bind-Value="objLogFilter" Placeholder="Filter by user / model…" Class="ops-log-filter" aria-label="Filter by user or model" data-testid="field-filter-by-user-model" />
         </div>
+        @if (!objLogLoading && objLogRows.Count == 0)
+        {
+            <div class="kpi-lbl" style="padding:0 16px 16px" data-testid="log-empty">Nothing has been generated yet. Your own generations appear here.</div>
+        }
         <div class="table-scroll">
             <DataTable TData="LogRow" Data="@FilteredLog" IsLoading="@objLogLoading" ShowToolbar="false" InitialPageSize="10" data-testid="table-1">
                 <Columns>
@@ -279,6 +327,10 @@
         min-width: 0;
     }
 
+    .ops-page .ops-notconn {
+        margin: 12px 0;
+    }
+
     .ops-page .ops-log-filter {
         max-width: 220px;
     }
@@ -295,6 +347,7 @@
     private SpendSummary? objSpend;
     private RunPodView? objRunPod;
     private OpsDashboardResponse? objOps;
+    private List<ProviderSummary> objProviders = new();
     private List<LogRow> objLogRows = new();
     private string objLogFilter = string.Empty;
 
@@ -303,6 +356,21 @@
     private bool objLogLoading = true;
     private bool objApiDown;
     private double objLatencyMs = -1;
+
+    private bool IsConnected(string aKey) => objProviders.Any(aProvider => aProvider.Connected && string.Equals(aProvider.Key, aKey, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>RunPod counts as connected only when its key is saved and the endpoint is switched on (REQ-UI-138).</summary>
+    private bool RunPodConnected => objRunPod is { Configured: true };
+
+    /// <summary>HeyGen or fal.ai connected.</summary>
+    private bool ClosedApiConnected => IsConnected("heygen") || IsConnected("fal");
+
+    /// <summary>Any provider that spends money is connected.</summary>
+    private bool AnyPaidConnected => RunPodConnected || ClosedApiConnected;
+
+    /// <summary>Opens Add provider for one provider (REQ-UI-138).</summary>
+    /// <param name="aKey">The provider's key.</param>
+    private void Connect(string aKey) => Navigation.NavigateTo($"/admin/registry/provider/{aKey}");
 
     /// <summary>The generation-log rows narrowed by the free-text user/model filter.</summary>
     private IEnumerable<LogRow> FilteredLog => string.IsNullOrWhiteSpace(objLogFilter)
@@ -367,6 +435,15 @@
         {
             // API unreachable — never fake data; the warning Alert renders instead.
             objApiDown = true;
+        }
+
+        try
+        {
+            objProviders = await vClient.GetFromJsonAsync<List<ProviderSummary>>(ApiRoutes.ProviderSetup) ?? new();
+        }
+        catch
+        {
+            // Providers unreadable: nothing is shown as connected.
         }
 
         try

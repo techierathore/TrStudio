@@ -157,6 +157,7 @@ public sealed class EngineHost : IAsyncDisposable
         vServices.AddPhase9Module(vConfiguration);
         vServices.AddPromptChatModule(vConfiguration);
         vServices.AddSafetyModule(vConfiguration, false);
+        vServices.AddCompareModule();
         vServices.AddDesktopProviderSettings();
 
         aOptions.ConfigureServices?.Invoke(vServices);

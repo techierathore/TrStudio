@@ -237,6 +237,13 @@ public sealed class ClipSequenceService
 
         var vCharacterId = aRequest.CharacterId!.Value;
         var (vFirst, _) = await CharacterPicturesAsync(vCharacterId, aUserId, aCancellationToken).ConfigureAwait(false);
+        if (vFirst is null)
+        {
+            // REQ-FN-125: Venice needs a picture for shot 1; stop here, before anything is priced or sent.
+            var vCharacter = await objCharacters.GetAsync(vCharacterId, aUserId, aCancellationToken).ConfigureAwait(false);
+            throw new ArgumentException($"{vCharacter?.Name ?? "This character"} has no picture yet. Open Characters and make one first.");
+        }
+
         return new SequenceSubjectInfo(SequenceSubject.Character, vCharacterId, vFirst);
     }
 

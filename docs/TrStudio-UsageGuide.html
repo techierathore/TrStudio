@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Usage Guide</h1>
-    <div class="subtitle">Rendered 2026-11-23 &middot; source <code>TrStudio-UsageGuide.md</code></div>
+    <div class="subtitle">Rendered 2026-11-27 &middot; source <code>TrStudio-UsageGuide.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -122,6 +122,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#owner-s-test-23-nov-2026-6-a-2-second-clip">Owner&#x27;s test, 23 Nov 2026 — 6. A 2-second clip</a></li>
         <li class="h3"><a href="#owner-s-test-23-nov-2026-7-a-chat-reply">Owner&#x27;s test, 23 Nov 2026 — 7. A chat reply</a></li>
         <li class="h3"><a href="#owner-s-test-23-nov-2026-8-cancel-look-only-sign-out">Owner&#x27;s test, 23 Nov 2026 — 8. Cancel, look only, sign out</a></li>
+        <li class="h3"><a href="#my-test-of-28-nov">My test of 28 Nov</a></li>
         <li class="h3"><a href="#register-register">Register (/register)</a></li>
         <li class="h3"><a href="#login-login">Login (/login)</a></li>
         <li class="h3"><a href="#forgot-password-forgot-password">Forgot password (/forgot-password)</a></li>
@@ -188,8 +189,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <pre><code>dotnet restore TrStudio.slnx
 dotnet build src/TrStudio/TrStudio.csproj -f net10.0-maccatalyst
 open src/TrStudio/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/TrStudio.app</code></pre>
-<p>On first start the app creates and migrates <code>TrStudio.db</code> (plus <code>TrStudio.vectors.db</code>) in the user's app data folder; jobs run inside the app. The owner's copy is installed at <code>/Applications/TrStudio.app</code> (Debug, signed, 23 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.</p>
+<p>On first start the app creates and migrates <code>TrStudio.db</code> (plus <code>TrStudio.vectors.db</code>) in the user's app data folder; jobs run inside the app. The owner's copy is installed at <code>/Applications/TrStudio.app</code> (Debug, signed, 27 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.</p>
 <p><strong>Phase 2 (Venice):</strong> sign in as user 1 or 3, open Registry &amp; providers, add provider <code>Venice</code> with address <code>https://api.venice.ai/api/v1</code> and the Venice API key (kept in the local database, protected by the Mac Keychain for that user), press Test connection, then add one registry row per Venice model and task.</p>
+<p><strong>Where keys are kept (REQ-UI-104):</strong> keys stay on this computer, in your TrStudio library, protected by this computer's own protection for your user (the macOS Keychain). Registry &amp; Providers no longer says this on the screen; it is said here.</p>
 <p><strong>Removing a key:</strong> on Registry &amp; providers, a configured provider shows <strong>Remove key</strong>; press it, then <strong>Remove</strong> (or <strong>Keep</strong>). The key's encrypted row is deleted and the provider shows as not configured at once, with no restart (REQ-FN-116, 18 Nov 2026). The one Keychain item that unlocks the stored keys stays (decision 16).</p>
 <h2 id="how-to-test-screen-by-screen">How to test, screen by screen<a class="anchor-link" href="#how-to-test-screen-by-screen">#</a></h2>
 <p>Screens degrade cleanly where a model, key or service is missing; those steps are marked "needs".</p>
@@ -281,6 +283,108 @@ open src/TrStudio/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/TrStudio.app</
 <li><strong>Covers:</strong> REQ-UI-075, REQ-UI-134, REQ-UI-010, REQ-UI-011, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
 </li>
 </ul>
+<h3 id="my-test-of-28-nov">My test of 28 Nov<a class="anchor-link" href="#my-test-of-28-nov">#</a></h3>
+<p>About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of Arjun, 0.39 for the three shots, 0.02 for the comparison, under 0.01 for one chat). Every click from Finder on; every model to pick and every line to paste is given.</p>
+<p><strong>1. Open, sign in, the menu under your name (free)</strong></p>
+<ol>
+<li>Finder › Applications › TrStudio, double-click.
+</li>
+<li>Type your email and password, click <strong>Sign in</strong>.
+</li>
+<li>Click your name at the top right. The menu shows <strong>Switch to Management</strong> (or <strong>Switch to Creator studio</strong>), then <strong>Account</strong>, then <strong>Sign out</strong>. The side menu has no Switch and no Sign out any more.
+</li>
+<li>Click <strong>Switch to Management</strong>. Hardware &amp; Setup opens (not RunPod &amp; Ops).
+</li>
+<li>Click <strong>RunPod &amp; Ops</strong> in the side menu. With RunPod, HeyGen and fal.ai not connected, each card says so and has a <strong>Connect</strong> button; no made-up figure, no "Healthy" worker, no generation log rows.
+</li>
+</ol>
+<p><strong>2. Venice: two more models, chosen in the drop-down (free)</strong></p>
+<ol>
+<li>Side menu › <strong>Registry &amp; Providers</strong>. There is no sentence about keys and the Keychain any more. ComfyUI says <strong>Not connected</strong> here, as on Hardware &amp; Setup, unless your ComfyUI is running.
+</li>
+<li>The card <strong>Text model for scripts and captions</strong> says in one line what it is for and where its list comes from.
+</li>
+<li>Click <strong>Venice</strong>. Under Models, click the drop-down, type <code>wan-3-0-image</code>, tick the <strong>Wan 3.0</strong> whose grey line reads <code>wan-3-0-image-to-video</code>.
+</li>
+<li>In the same drop-down type <code>z-image</code>, tick <strong>Z-Image Turbo</strong> (<code>z-image-turbo</code>, about 0.01 USD a picture).
+</li>
+<li>Close the drop-down. Below it only your chosen models are listed, each with <strong>Remove</strong>. Click Wan 3.0 again in the drop-down: nothing happens and no error shows.
+</li>
+</ol>
+<p><strong>3. A character with its picture (about 0.01 USD)</strong></p>
+<ol>
+<li>Click your name › <strong>Switch to Creator studio</strong>. Side menu › <strong>Characters</strong>, click <strong>New Character</strong>.
+</li>
+<li>Paste into <strong>Image-gen prompt</strong>: <code>Arjun, a friendly Indian man in his thirties, short black hair, blue shirt, plain studio background, looking at the camera</code>
+</li>
+<li><strong>Name</strong> suggests "Arjun"; type <code>Arjun Sharma</code> over it.
+</li>
+<li>Read the line above the buttons: "The picture is made on Venice SD35. Price: about $0.01 for one picture." Click <strong>Create character</strong>; wait about 10 seconds ("Making the picture…").
+</li>
+<li>The card shows Arjun's picture, not initials, and the name you typed.
+</li>
+<li>Click the card. In <strong>Character Bible</strong>, under <strong>Add a note</strong>, paste <code>Speaks simple Hindi and English, short sentences, friendly teacher tone.</code> and click <strong>Add note</strong>. Click <strong>Edit</strong> on it, add <code> Says namaste at the start.</code>, click <strong>Save</strong>. Leave it; close with ✕.
+</li>
+</ol>
+<p><strong>4. A script preset and a style preset, in use (free)</strong></p>
+<ol>
+<li>Side menu › <strong>Library</strong>, click <strong>New preset</strong>. <strong>Type</strong> Script, <strong>Name</strong> <code>Agent vs Chatbot, opening</code>, <strong>Content</strong> <code>A chatbot answers. An agent acts. Ask a chatbot for a flight and it tells you the options. Ask an agent and it books the ticket.</code>, <strong>Tags</strong> <code>hindi, explainer</code> (the box says tags are words to find the preset by). Click <strong>Save preset</strong>.
+</li>
+<li><strong>New preset</strong> again: <strong>Type</strong> Style preset, <strong>Name</strong> <code>Blog hero look</code>, <strong>Content</strong> <code>cinematic night light, modern desk, left third an empty dark wall, no text</code>. Click <strong>Save preset</strong>.
+</li>
+<li>Type <code>explainer</code> in the search box: the script preset is found by its tag. Clear the box. Click <strong>List</strong>: one row per preset, each with Use and Edit. Click <strong>Tiles</strong> again: no text overlaps.
+</li>
+<li>On the script preset click <strong>Use in Avatar Studio</strong>. Avatar studio opens with the script in its Script box.
+</li>
+<li>Side menu › <strong>Library</strong>, on the style preset click <strong>Use in Image Studio</strong>. Image studio shows the chip <strong>Style on: Blog hero look</strong> with an x near the prompt.
+</li>
+</ol>
+<p><strong>5. One picture with the style, then without (about 0.02 USD)</strong></p>
+<ol>
+<li>In Image studio the prompt and <strong>Generate</strong> are at the top; Upscale and Restore are on the right under Export. Model: <strong>Venice SD35 — Cloud · Venice</strong>.
+</li>
+<li>Prompt: <code>a laptop on a desk at night</code> and click <strong>Generate</strong>. The result shows "Seed …" beside the picture (nothing written on it), and no Venice watermark.
+</li>
+<li>Click <strong>Show in Finder</strong> on the result: Finder opens the folder with the picture.
+</li>
+<li>Click the x on the style chip, click <strong>Generate</strong> again: this picture is made without the style words.
+</li>
+</ol>
+<p><strong>6. Three shots of Arjun, joined into one video (about 0.39 USD)</strong></p>
+<ol>
+<li>Side menu › <strong>Avatar Studio</strong>. Script, Multi-shot and Digital twin are three tabs; nothing needs scrolling. Click the <strong>Multi-shot</strong> tab.
+</li>
+<li><strong>Who is in the video</strong>: Arjun Sharma (character). Shot 1: <code>Arjun looks at the camera and holds up a phone that shows a chat bubble</code>. Shot 2: <code>Arjun turns to a laptop on the desk where a small robot arm is typing</code>. Click <strong>+ Add a shot</strong>, Shot 3: <code>Arjun smiles at the camera and gives a thumbs up</code>.
+</li>
+<li><strong>Length of each shot</strong> 2s, <strong>Quality</strong> 480p. Click <strong>Show Venice's price</strong>: "Venice's price for 3 shots: $0.39". Click <strong>Start</strong>.
+</li>
+<li>Wait about 4 minutes. The status goes Shot 1, 2, 3, then Joining, then done; the joined 6-second clip is in Gallery. Shot 1 starts from Arjun's picture.
+</li>
+<li>On the right, Render tier: <strong>High</strong> lists your Venice video models in <strong>Model</strong>; only the chosen tier's one line shows. Write two words in the Script tab and click <strong>Show price</strong>: the cost card appears only now. Pick <strong>16:9</strong> under Aspect ratio: the preview turns landscape.
+</li>
+</ol>
+<p><strong>7. One picture comparison (about 0.02 USD)</strong></p>
+<ol>
+<li>Side menu › <strong>Compare pictures</strong>. Prompt: <code>a red apple on a wooden table, soft morning light</code>.
+</li>
+<li>Tick <strong>Venice SD35</strong> and <strong>Z-Image Turbo</strong>. The button reads "Make 2 pictures, about $0.02"; click it.
+</li>
+<li>The results show as A and B, names hidden. Give each a rating from 1 to 5. Then each shows its model, price and time.
+</li>
+<li>The comparison is listed under <strong>Saved comparisons</strong>; click <strong>Open</strong> to see it again.
+</li>
+</ol>
+<p><strong>8. Prompt studio, then quit (under 0.01 USD)</strong></p>
+<ol>
+<li>Side menu › <strong>Prompt Studio</strong>. Model: <strong>Google Gemma 4 26B A4B Instruct</strong>. The label beside it reads "Takes a picture" (this model takes one).
+</li>
+<li>Click <strong>New chat</strong>, send <code>Write one short image prompt for a Diwali poster with a rangoli.</code> The chat shows "this chat: N tokens"; the top shows "N tokens this month".
+</li>
+<li>Click <strong>Send to Image Studio</strong>: Image studio opens with that prompt and no earlier picture on view.
+</li>
+<li>Click your name › <strong>Sign out</strong>, then TrStudio › Quit.
+</li>
+</ol>
 <h3 id="register-register">Register (<code>/register</code>)<a class="anchor-link" href="#register-register">#</a></h3>
 <ul>
 <li><strong>Sign in as:</strong> nobody; then user 1 for the email-in-use path

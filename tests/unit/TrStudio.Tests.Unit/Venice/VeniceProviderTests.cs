@@ -66,6 +66,19 @@ public sealed class VeniceProviderTests : IDisposable
         Assert.Equal("a lighthouse", vBody.RootElement.GetProperty("prompt").GetString());
     }
 
+    /// <summary>REQ-FN-130: a Venice picture request asks Venice for no watermark.</summary>
+    [Fact(DisplayName = "REQ-FN-130 TextToImageRequestHidesWatermark")]
+    public async Task TextToImageRequestHidesWatermark()
+    {
+        var vModel = objKit.AddModel(GenerationTaskType.TextToImage, "test-image-model");
+        objKit.Handler.Json("image/generate", GenerateAnswer.Replace("{0}", Convert.ToBase64String(VeniceTestKit.Png(32, 32))));
+
+        await objKit.CreateProvider().SubmitAsync(VeniceTestKit.Job(vModel, "{\"prompt\":\"p\"}"), CancellationToken.None);
+
+        using var vBody = JsonDocument.Parse(Assert.Single(objKit.Handler.To("image/generate")).Body!);
+        Assert.True(vBody.RootElement.GetProperty("hide_watermark").GetBoolean());
+    }
+
     /// <summary>REQ-FN-084: safe mode is on unless the owner's unrestricted mode is effective.</summary>
     [Theory(DisplayName = "REQ-FN-084 SafeModeFollowsOwnerPolicy")]
     [InlineData(false, true)]

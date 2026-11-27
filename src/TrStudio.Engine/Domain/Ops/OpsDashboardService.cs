@@ -1,3 +1,4 @@
+using TrStudio.Engine.Domain.Registry;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Repositories;
 using TrStudio.Models.Services;
@@ -20,6 +21,7 @@ public class OpsDashboardService : IOpsDashboardService
     private readonly IJobQueueMonitor objQueueMonitor;
     private readonly ISpendLedger objSpendLedger;
     private readonly IGenerationLogRepository objLogRepository;
+    private readonly IProviderConnectionService? objConnections;
 
     /// <summary>
     /// Initialises the service.
@@ -30,8 +32,10 @@ public class OpsDashboardService : IOpsDashboardService
     public OpsDashboardService(
         IJobQueueMonitor aQueueMonitor,
         ISpendLedger aSpendLedger,
-        IGenerationLogRepository aLogRepository)
+        IGenerationLogRepository aLogRepository,
+        IProviderConnectionService? aConnections = null)
     {
+        objConnections = aConnections;
         objQueueMonitor = aQueueMonitor;
         objSpendLedger = aSpendLedger;
         objLogRepository = aLogRepository;
@@ -43,8 +47,13 @@ public class OpsDashboardService : IOpsDashboardService
         var vNow = DateTime.UtcNow;
         var vSnapshot = objQueueMonitor.GetSnapshot();
         var vSpend = await objSpendLedger.GetSummaryAsync(aCancellationToken).ConfigureAwait(false);
-        var vOutcomes = await objLogRepository
-            .GetOutcomeCountsSinceAsync(vNow.AddHours(-ErrorWindowHours), aCancellationToken)
+        // REQ-UI-138: the two test models' rows never count in the shipped app.
+        var vHideTests = objConnections is not null
+            && !(await objConnections.SnapshotAsync(aCancellationToken).ConfigureAwait(false)).ShowTestRows;
+        var vSince = vNow.AddHours(-ErrorWindowHours);
+        var vOutcomes = await (vHideTests
+                ? objLogRepository.GetOutcomeCountsSinceAsync(vSince, true, aCancellationToken)
+                : objLogRepository.GetOutcomeCountsSinceAsync(vSince, aCancellationToken))
             .ConfigureAwait(false);
 
         var vWorkers = vSnapshot.Servers
