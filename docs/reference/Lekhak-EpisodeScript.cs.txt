@@ -1,0 +1,354 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace StoryEngine.Models;
+
+/// <summary>
+/// One character of an Episode script series, with the look that is written once and repeated word for word.
+/// </summary>
+/// <remarks>[BRD-409] [BRD-415] (owner, 13 Nov 2026) The look is English, in words a picture or video model can use.</remarks>
+public class EpisodeCharacter
+{
+    /// <summary>The name the shots use.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The fixed look.</summary>
+    [JsonPropertyName("look")]
+    public string Look { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// The plan of an Episode script series: its characters and one line per part.
+/// </summary>
+/// <remarks>
+/// <para><b>Purpose:</b> [BRD-409] [BRD-410] One planning call returns it; the owner may edit any look and any line by
+/// hand; what the owner approves is stored with the series and never changes afterwards.</para>
+/// </remarks>
+public class EpisodePlan
+{
+    /// <summary>The characters, each with a fixed look.</summary>
+    [JsonPropertyName("characters")]
+    public List<EpisodeCharacter> Characters { get; set; } = new();
+
+    /// <summary>One line per part, in order.</summary>
+    [JsonPropertyName("plan")]
+    public List<string> PartLines { get; set; } = new();
+}
+
+/// <summary>
+/// One shot of a part.
+/// </summary>
+/// <remarks>[BRD-412] [BRD-416] Seen is English with each shown character's look in full; Spoken and OnScreenText are in the
+/// series language.</remarks>
+public class EpisodeShot
+{
+    /// <summary>The shot's place in the part, from 1.</summary>
+    [JsonPropertyName("shotNumber")]
+    public int ShotNumber { get; set; }
+
+    /// <summary>People, place and action.</summary>
+    [JsonPropertyName("seen")]
+    public string Seen { get; set; } = string.Empty;
+
+    /// <summary>The names of the characters in the shot.</summary>
+    [JsonPropertyName("characters")]
+    public List<string> Characters { get; set; } = new();
+
+    /// <summary>The spoken line or voice-over; empty for a silent shot.</summary>
+    [JsonPropertyName("spoken")]
+    public string Spoken { get; set; } = string.Empty;
+
+    /// <summary>A character's name, or "voice-over"; null when nobody speaks.</summary>
+    [JsonPropertyName("spokenBy")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string SpokenBy { get; set; }
+
+    /// <summary>Text drawn over the picture; null when there is none.</summary>
+    [JsonPropertyName("onScreenText")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string OnScreenText { get; set; }
+
+    /// <summary>The shot's length in seconds.</summary>
+    [JsonPropertyName("seconds")]
+    public int Seconds { get; set; }
+}
+
+/// <summary>
+/// One part of an Episode script series: a script for a 30 to 60 second vertical video.
+/// </summary>
+/// <remarks>[BRD-411] A hook for the first two seconds, three to six shots, and a closing line.</remarks>
+public class EpisodePart
+{
+    /// <summary>The part's number, from 1.</summary>
+    [JsonPropertyName("partNumber")]
+    public int PartNumber { get; set; }
+
+    /// <summary>One line for the first two seconds.</summary>
+    [JsonPropertyName("hook")]
+    public string Hook { get; set; } = string.Empty;
+
+    /// <summary>The shots, in order.</summary>
+    [JsonPropertyName("shots")]
+    public List<EpisodeShot> Shots { get; set; } = new();
+
+    /// <summary>The line that makes the viewer want the next part.</summary>
+    [JsonPropertyName("closingLine")]
+    public string ClosingLine { get; set; } = string.Empty;
+
+    /// <summary>The sum of the shots' seconds.</summary>
+    [JsonPropertyName("totalSeconds")]
+    public int TotalSeconds => Shots.Sum(aShot => aShot.Seconds);
+}
+
+/// <summary>
+/// What the code check found on one part.
+/// </summary>
+/// <remarks>[BRD-414] [BRD-415] Shot count, lengths, total seconds, hook, closing line, and every character's look.</remarks>
+public class EpisodePartCheck
+{
+    /// <summary>True when the part has no fault.</summary>
+    public bool Passed => Faults.Count == 0;
+
+    /// <summary>Each fault in plain words.</summary>
+    public List<string> Faults { get; set; } = new();
+
+    /// <summary>The measured values in one line.</summary>
+    public string Summary { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// One Episode script series as stored.
+/// </summary>
+/// <remarks>
+/// <para><b>Purpose:</b> [BRD-408] [BRD-410] The premise, the language, the plan and when it was approved. The series owns
+/// one generation session, so every call it makes is stored as sent and as answered (BRD-404).</para>
+/// </remarks>
+public class EpisodeSeries
+{
+    private static readonly JsonSerializerOptions PlanOptions = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>The series id.</summary>
+    public long EpisodeSeriesId { get; set; }
+
+    /// <summary>The generation session that holds the series' stored calls.</summary>
+    public long SessionId { get; set; }
+
+    /// <summary>The series title.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The premise the owner typed.</summary>
+    public string Premise { get; set; } = string.Empty;
+
+    /// <summary>English, Hinglish or Hindi: the language of spoken lines and on-screen text.</summary>
+    public string Language { get; set; } = "English";
+
+    /// <summary>The content rating key.</summary>
+    public string RatingKey { get; set; } = string.Empty;
+
+    /// <summary>The profile the series was started under.</summary>
+    public string ProfileKey { get; set; } = string.Empty;
+
+    /// <summary>The prompt set the series' calls resolve their rows from.</summary>
+    public string PromptSetKey { get; set; }
+
+    /// <summary>How many parts the series plans.</summary>
+    public int PartCount { get; set; }
+
+    /// <summary>The plan as JSON; before approval it is the latest proposal.</summary>
+    public string PlanJson { get; set; } = "{}";
+
+    /// <summary>When the owner approved the plan; null until then.</summary>
+    public DateTime? PlanApprovedOn { get; set; }
+
+    /// <summary>Who started the series.</summary>
+    public long CreatedBy { get; set; }
+
+    /// <summary>When the series was started.</summary>
+    public DateTime CreatedOn { get; set; }
+
+    /// <summary>[REQ-NFR-050] The verify run that made this series, stored on its generation session; null for the owner's own series.</summary>
+    public string VerifyRunId { get; set; }
+
+    /// <summary>True once the plan is approved: parts may be written and the plan no longer changes.</summary>
+    public bool IsPlanApproved => PlanApprovedOn.HasValue;
+
+    /// <summary>The plan read from <see cref="PlanJson"/>; an empty plan when it cannot be read.</summary>
+    /// <returns>The plan.</returns>
+    public EpisodePlan ReadPlan()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<EpisodePlan>(string.IsNullOrWhiteSpace(PlanJson) ? "{}" : PlanJson, PlanOptions) ?? new EpisodePlan();
+        }
+        catch (JsonException)
+        {
+            return new EpisodePlan();
+        }
+    }
+}
+
+/// <summary>
+/// One written part as stored, with its check and flags.
+/// </summary>
+/// <remarks>[BRD-413] [BRD-414] One row per part number; writing a part again replaces its row.</remarks>
+public class EpisodePartRow
+{
+    /// <summary>The part passed its code check.</summary>
+    public const string StatusChecked = "checked";
+
+    /// <summary>The part failed its code check twice and waits for "Write this part again".</summary>
+    public const string StatusFailed = "failed";
+
+    private static readonly JsonSerializerOptions ReadOptions = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>The row's id.</summary>
+    public long EpisodePartId { get; set; }
+
+    /// <summary>The series.</summary>
+    public long EpisodeSeriesId { get; set; }
+
+    /// <summary>The part's number, from 1.</summary>
+    public int PartNumber { get; set; }
+
+    /// <summary>The part as JSON.</summary>
+    public string PartJson { get; set; } = "{}";
+
+    /// <summary>The code check's faults as a JSON list; "[]" when it passed.</summary>
+    public string CheckJson { get; set; } = "[]";
+
+    /// <summary>The measured values of the check in one line.</summary>
+    public string CheckSummary { get; set; } = string.Empty;
+
+    /// <summary>The reviewer's flags as a JSON list.</summary>
+    public string FlagsJson { get; set; } = "[]";
+
+    /// <summary>checked or failed.</summary>
+    public string Status { get; set; } = StatusChecked;
+
+    /// <summary>How many writer calls the part took: 1, or 2 after the automatic second attempt.</summary>
+    public int Attempts { get; set; } = 1;
+
+    /// <summary>When the part was written.</summary>
+    public DateTime CreatedOn { get; set; }
+
+    /// <summary>The part read from <see cref="PartJson"/>.</summary>
+    /// <returns>The part; an empty part when the JSON cannot be read.</returns>
+    public EpisodePart ReadPart()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<EpisodePart>(PartJson, ReadOptions) ?? new EpisodePart { PartNumber = PartNumber };
+        }
+        catch (JsonException)
+        {
+            return new EpisodePart { PartNumber = PartNumber };
+        }
+    }
+
+    /// <summary>The check's faults read from <see cref="CheckJson"/>.</summary>
+    /// <returns>The faults; empty when the part passed.</returns>
+    public List<string> ReadFaults()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(CheckJson) ?? new List<string>();
+        }
+        catch (JsonException)
+        {
+            return new List<string>();
+        }
+    }
+
+    /// <summary>The reviewer's flags read from <see cref="FlagsJson"/>.</summary>
+    /// <returns>The flags.</returns>
+    public List<ReviewFlag> ReadFlags()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<ReviewFlag>>(FlagsJson, ReadOptions) ?? new List<ReviewFlag>();
+        }
+        catch (JsonException)
+        {
+            return new List<ReviewFlag>();
+        }
+    }
+}
+
+/// <summary>
+/// What the Author gives to start an Episode script series.
+/// </summary>
+/// <remarks>[BRD-408] Premise, number of parts (2 to 30, default 10) and language, with the profile's rating and prompt set.</remarks>
+public class EpisodeSeriesRequest
+{
+    /// <summary>The fewest parts a series may plan.</summary>
+    public const int MinParts = 2;
+
+    /// <summary>The most parts a series may plan.</summary>
+    public const int MaxParts = 30;
+
+    /// <summary>The number of parts when the Author does not choose.</summary>
+    public const int DefaultParts = 10;
+
+    /// <summary>The languages a series may be written in.</summary>
+    public static readonly IReadOnlyList<string> Languages = new[] { "English", "Hinglish", "Hindi" };
+
+    /// <summary>The premise.</summary>
+    public string Premise { get; set; } = string.Empty;
+
+    /// <summary>The series title; empty takes the premise's first words.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>How many parts.</summary>
+    public int PartCount { get; set; } = DefaultParts;
+
+    /// <summary>English, Hinglish or Hindi.</summary>
+    public string Language { get; set; } = "English";
+
+    /// <summary>The content rating key of the run.</summary>
+    public string RatingKey { get; set; } = string.Empty;
+
+    /// <summary>The profile picked.</summary>
+    public string ProfileKey { get; set; } = string.Empty;
+
+    /// <summary>The profile's prompt set.</summary>
+    public string PromptSetKey { get; set; }
+
+    /// <summary>The profile's Additional guidelines choice (Shared, Off or Own).</summary>
+    public string GuidelinesMode { get; set; }
+
+    /// <summary>The profile's own guidelines, read only for Own.</summary>
+    public string OwnGuidelines { get; set; }
+
+    /// <summary>Who starts the series.</summary>
+    public long CreatedBy { get; set; }
+
+    /// <summary>[REQ-NFR-050] (owner, 14 Nov 2026) The verify run id a proof series carries, so it lists under Show verify
+    /// stories; null when the owner starts a series in the Studio.</summary>
+    public string VerifyRunId { get; set; }
+
+    /// <summary>
+    /// Why the request cannot be started, or an empty list.
+    /// </summary>
+    /// <returns>Each fault in plain words.</returns>
+    public List<string> Validate()
+    {
+        var vErrors = new List<string>();
+        if (string.IsNullOrWhiteSpace(Premise))
+        {
+            vErrors.Add("A premise is needed.");
+        }
+
+        if (PartCount < MinParts || PartCount > MaxParts)
+        {
+            vErrors.Add($"Number of parts must be from {MinParts} to {MaxParts}.");
+        }
+
+        if (!Languages.Contains(Language))
+        {
+            vErrors.Add("Language must be English, Hinglish or Hindi.");
+        }
+
+        return vErrors;
+    }
+}

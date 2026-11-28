@@ -1,0 +1,307 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using StoryEngine.Models;
+
+namespace StoryEngine.Services;
+
+/// <summary>
+/// An Episode script as plain text for reading and as the documented JSON file, and the check of that file's shape.
+/// </summary>
+/// <remarks>
+/// <para><b>Purpose:</b> [BRD-417] [BRD-418] (owner, 13 Nov 2026) A part and a whole series leave Lekhak as text and as
+/// one JSON file whose shape is written down in <c>docs/Lekhak-Episode-Json.md</c> (shape version 1), so the owner's
+/// picture and video app can read it later. Lekhak only writes the file; nothing here calls that app.</para>
+/// <para><b>Code Flow:</b> <see cref="ToJson"/> writes the file; <see cref="ValidateShape"/> reads any such file back
+/// and returns every difference from the documented shape, so the file is checked before it is handed over. A file for
+/// one part has the same shape with one entry in <c>parts</c>. Every member is pure.</para>
+/// <para><b>Dependencies:</b> System.Text.Json.</para>
+/// </remarks>
+public static class EpisodeExport
+{
+    /// <summary>The shape version this code writes and checks.</summary>
+    public const int ShapeVersion = 1;
+
+    private static readonly JsonSerializerOptions WriteOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    /// <summary>
+    /// One part as plain text.
+    /// </summary>
+    /// <param name="aPart">The part.</param>
+    /// <returns>The hook, each shot's lines and the closing line.</returns>
+    public static string PartText(EpisodePart aPart)
+    {
+        var vText = new StringBuilder();
+        vText.AppendLine($"PART {aPart.PartNumber} ({aPart.TotalSeconds} seconds)");
+        vText.AppendLine($"HOOK: {aPart.Hook}");
+        foreach (var vShot in aPart.Shots)
+        {
+            vText.AppendLine();
+            vText.AppendLine($"SHOT {vShot.ShotNumber} ({vShot.Seconds} seconds)");
+            vText.AppendLine($"SEEN: {vShot.Seen}");
+            if (!string.IsNullOrWhiteSpace(vShot.Spoken))
+            {
+                vText.AppendLine($"SPOKEN{(string.IsNullOrWhiteSpace(vShot.SpokenBy) ? string.Empty : " (" + vShot.SpokenBy + ")")}: {vShot.Spoken}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(vShot.OnScreenText))
+            {
+                vText.AppendLine($"ON SCREEN: {vShot.OnScreenText}");
+            }
+        }
+
+        vText.AppendLine();
+        vText.AppendLine($"CLOSING LINE: {aPart.ClosingLine}");
+        return vText.ToString().Replace("\r\n", "\n").TrimEnd() + "\n";
+    }
+
+    /// <summary>
+    /// A whole series as plain text: the premise, the characters, the plan, then every written part in order.
+    /// </summary>
+    /// <param name="aSeries">The series.</param>
+    /// <param name="aParts">The written parts.</param>
+    /// <returns>The text.</returns>
+    public static string SeriesText(EpisodeSeries aSeries, IEnumerable<EpisodePart> aParts)
+    {
+        var vPlan = aSeries.ReadPlan();
+        var vText = new StringBuilder();
+        vText.AppendLine(aSeries.Title);
+        vText.AppendLine($"{aSeries.Language} · {aSeries.RatingKey} · {vPlan.PartLines.Count} parts planned");
+        vText.AppendLine();
+        vText.AppendLine($"PREMISE: {aSeries.Premise}");
+        vText.AppendLine();
+        vText.AppendLine("CHARACTERS");
+        foreach (var vCharacter in vPlan.Characters)
+        {
+            vText.AppendLine($"- {vCharacter.Name}: {vCharacter.Look}");
+        }
+
+        vText.AppendLine();
+        vText.AppendLine("PLAN");
+        for (var vIndex = 0; vIndex < vPlan.PartLines.Count; vIndex++)
+        {
+            vText.AppendLine($"{vIndex + 1}. {vPlan.PartLines[vIndex]}");
+        }
+
+        foreach (var vPart in (aParts ?? Enumerable.Empty<EpisodePart>()).OrderBy(aPart => aPart.PartNumber))
+        {
+            vText.AppendLine();
+            vText.AppendLine("----------------------------------------");
+            vText.Append(PartText(vPart));
+        }
+
+        return vText.ToString().Replace("\r\n", "\n").TrimEnd() + "\n";
+    }
+
+    /// <summary>
+    /// The series, or one part of it, as the documented JSON file.
+    /// </summary>
+    /// <param name="aSeries">The series.</param>
+    /// <param name="aParts">The parts to write: every written part for a series file, one part for a part file.</param>
+    /// <returns>The JSON text, shape version <see cref="ShapeVersion"/>.</returns>
+    public static string ToJson(EpisodeSeries aSeries, IEnumerable<EpisodePart> aParts)
+    {
+        var vPlan = aSeries.ReadPlan();
+        return JsonSerializer.Serialize(new
+        {
+            shapeVersion = ShapeVersion,
+            seriesId = aSeries.EpisodeSeriesId,
+            title = aSeries.Title,
+            language = aSeries.Language,
+            rating = aSeries.RatingKey,
+            premise = aSeries.Premise,
+            characters = vPlan.Characters,
+            plan = vPlan.PartLines,
+            parts = (aParts ?? Enumerable.Empty<EpisodePart>()).OrderBy(aPart => aPart.PartNumber).ToList()
+        }, WriteOptions);
+    }
+
+    /// <summary>
+    /// Checks a JSON file against the documented shape.
+    /// </summary>
+    /// <param name="aJson">The file's text.</param>
+    /// <returns>Every difference from the shape in plain words; empty when the file is good.</returns>
+    /// <remarks>
+    /// <para><b>Purpose:</b> [BRD-418] The checks listed at the end of <c>docs/Lekhak-Episode-Json.md</c>: every name that
+    /// is always there is present and of the right type; part numbers in order with none repeated and none beyond the
+    /// plan; three to six shots; every length above zero; <c>totalSeconds</c> the sum and from 30 to 60; every name in a
+    /// shot's characters a character of the series, with that look in the shot's seen text word for word.</para>
+    /// </remarks>
+    public static List<string> ValidateShape(string aJson)
+    {
+        var vFaults = new List<string>();
+        JsonDocument vDocument;
+        try
+        {
+            vDocument = JsonDocument.Parse(aJson ?? string.Empty);
+        }
+        catch (JsonException vError)
+        {
+            return new List<string> { "the file is not valid JSON: " + vError.Message };
+        }
+
+        using (vDocument)
+        {
+            var vRoot = vDocument.RootElement;
+            if (vRoot.ValueKind != JsonValueKind.Object)
+            {
+                return new List<string> { "the file is not a JSON object" };
+            }
+
+            if (!vRoot.TryGetProperty("shapeVersion", out var vVersion) || vVersion.ValueKind != JsonValueKind.Number || vVersion.GetInt32() != ShapeVersion)
+            {
+                vFaults.Add($"shapeVersion must be {ShapeVersion}");
+            }
+
+            Need(vRoot, "seriesId", JsonValueKind.Number, "the file", vFaults);
+            foreach (var vName in new[] { "title", "language", "rating", "premise" })
+            {
+                Need(vRoot, vName, JsonValueKind.String, "the file", vFaults);
+            }
+
+            if (vRoot.TryGetProperty("language", out var vLanguage) && vLanguage.ValueKind == JsonValueKind.String
+                && !EpisodeSeriesRequest.Languages.Contains(vLanguage.GetString()))
+            {
+                vFaults.Add("language must be English, Hinglish or Hindi");
+            }
+
+            var vLooks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (Need(vRoot, "characters", JsonValueKind.Array, "the file", vFaults))
+            {
+                foreach (var vCharacter in vRoot.GetProperty("characters").EnumerateArray())
+                {
+                    if (vCharacter.ValueKind == JsonValueKind.Object && Need(vCharacter, "name", JsonValueKind.String, "a character", vFaults)
+                        && Need(vCharacter, "look", JsonValueKind.String, "a character", vFaults))
+                    {
+                        vLooks[vCharacter.GetProperty("name").GetString() ?? string.Empty] = (vCharacter.GetProperty("look").GetString() ?? string.Empty).Trim().TrimEnd('.');
+                    }
+                }
+            }
+
+            var vPlanLines = 0;
+            if (Need(vRoot, "plan", JsonValueKind.Array, "the file", vFaults))
+            {
+                vPlanLines = vRoot.GetProperty("plan").GetArrayLength();
+                if (vRoot.GetProperty("plan").EnumerateArray().Any(aLine => aLine.ValueKind != JsonValueKind.String))
+                {
+                    vFaults.Add("every plan line must be text");
+                }
+            }
+
+            if (!Need(vRoot, "parts", JsonValueKind.Array, "the file", vFaults))
+            {
+                return vFaults;
+            }
+
+            var vLastNumber = 0;
+            foreach (var vPart in vRoot.GetProperty("parts").EnumerateArray())
+            {
+                if (vPart.ValueKind != JsonValueKind.Object || !Need(vPart, "partNumber", JsonValueKind.Number, "a part", vFaults))
+                {
+                    vFaults.Add("a part is not an object with a partNumber");
+                    continue;
+                }
+
+                var vNumber = vPart.GetProperty("partNumber").GetInt32();
+                var vWhere = $"part {vNumber}";
+                if (vNumber <= vLastNumber)
+                {
+                    vFaults.Add($"{vWhere}: part numbers must be in order with none repeated");
+                }
+
+                if (vNumber < 1 || vNumber > vPlanLines)
+                {
+                    vFaults.Add($"{vWhere}: there is no plan line for this part");
+                }
+
+                vLastNumber = vNumber;
+                Need(vPart, "hook", JsonValueKind.String, vWhere, vFaults);
+                Need(vPart, "closingLine", JsonValueKind.String, vWhere, vFaults);
+                var vHasTotal = Need(vPart, "totalSeconds", JsonValueKind.Number, vWhere, vFaults);
+                if (!Need(vPart, "shots", JsonValueKind.Array, vWhere, vFaults))
+                {
+                    continue;
+                }
+
+                var vShots = vPart.GetProperty("shots").EnumerateArray().ToList();
+                if (vShots.Count < EpisodePartRules.MinShots || vShots.Count > EpisodePartRules.MaxShots)
+                {
+                    vFaults.Add($"{vWhere}: {vShots.Count} shot(s); a part has {EpisodePartRules.MinShots} to {EpisodePartRules.MaxShots}");
+                }
+
+                var vSum = 0;
+                foreach (var vShot in vShots)
+                {
+                    if (vShot.ValueKind != JsonValueKind.Object)
+                    {
+                        vFaults.Add($"{vWhere}: a shot is not an object");
+                        continue;
+                    }
+
+                    Need(vShot, "shotNumber", JsonValueKind.Number, vWhere, vFaults);
+                    var vHasSeen = Need(vShot, "seen", JsonValueKind.String, vWhere, vFaults);
+                    Need(vShot, "spoken", JsonValueKind.String, vWhere, vFaults);
+                    if (Need(vShot, "seconds", JsonValueKind.Number, vWhere, vFaults))
+                    {
+                        var vSeconds = vShot.GetProperty("seconds").GetInt32();
+                        vSum += vSeconds;
+                        if (vSeconds <= 0)
+                        {
+                            vFaults.Add($"{vWhere}: a shot's seconds must be above 0");
+                        }
+                    }
+
+                    if (!Need(vShot, "characters", JsonValueKind.Array, vWhere, vFaults) || !vHasSeen)
+                    {
+                        continue;
+                    }
+
+                    var vSeen = vShot.GetProperty("seen").GetString() ?? string.Empty;
+                    foreach (var vName in vShot.GetProperty("characters").EnumerateArray().Where(aName => aName.ValueKind == JsonValueKind.String).Select(aName => aName.GetString()))
+                    {
+                        if (!vLooks.TryGetValue(vName ?? string.Empty, out var vLook))
+                        {
+                            vFaults.Add($"{vWhere}: {vName} is not a character of the series");
+                        }
+                        else if (!vSeen.Contains(vLook, StringComparison.Ordinal))
+                        {
+                            vFaults.Add($"{vWhere}: {vName}'s look is not in the shot word for word");
+                        }
+                    }
+                }
+
+                if (vHasTotal)
+                {
+                    var vTotal = vPart.GetProperty("totalSeconds").GetInt32();
+                    if (vTotal != vSum)
+                    {
+                        vFaults.Add($"{vWhere}: totalSeconds is {vTotal} and the shots add up to {vSum}");
+                    }
+
+                    if (vTotal < EpisodePartRules.MinSeconds || vTotal > EpisodePartRules.MaxSeconds)
+                    {
+                        vFaults.Add($"{vWhere}: totalSeconds {vTotal}; a part runs {EpisodePartRules.MinSeconds} to {EpisodePartRules.MaxSeconds}");
+                    }
+                }
+            }
+        }
+
+        return vFaults;
+    }
+
+    /// <summary>True when the object has the named value of the given kind; otherwise the fault is added.</summary>
+    private static bool Need(JsonElement aObject, string aName, JsonValueKind aKind, string aWhere, List<string> aFaults)
+    {
+        if (aObject.TryGetProperty(aName, out var vValue) && vValue.ValueKind == aKind)
+        {
+            return true;
+        }
+
+        aFaults.Add($"{aWhere}: \"{aName}\" is missing or of the wrong type");
+        return false;
+    }
+}
