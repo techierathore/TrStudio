@@ -1,0 +1,34 @@
+Here is my report of TrStudio testing : 
+1. "Step 1, open and the menu under your name" , Worked as expected but as I don't have any guide to test RunPod so don't know how to test, also you haven't mentioned how to test ComfyUI models. Another point while we are talking about management screen, What is the use of 'Model Sources' and 'Model Library' pages ? why there are no tests for them written yet?   
+2. "Step 2, two more Venice models." Step Issues: 
+	2.1 I missed to mention this earlier but when a provider is connect, adding more models is a bit confusing because to do that I have to click on the Provider Name (which act's as a link) but many newbie people will not be able to catch this feature, even I learned about this accidentally. So I would suggest to have a button adjacent to Provider name or 'Connected' Label . Also the Disconnect button should also be on the tile for more convenience. 
+	2.2 What's the purpose of this "Pictures, clips and text models in the cloud; the app lists its models for you." subtext See 'Venice-Tile.png' ? Why it's there?
+	2.3 The connected models list on the tile should appear under the Label Connected Models for more clarity. 
+	2.4 When I come on Venice Provider management page, It take 4-5 seconds to load why so ? See 'Provider-Detail-Loading-Issue.png'
+	2.5 'Wan 3.0' and 'Wan 3.0 Image to Video' both have already been aded in previous tests see 'Venice-Tile.png'
+
+3. "Step 3, a character with its picture" :
+	3.1. Why there is no button to 'Delete' any character ? like right now there is failed attempt of character creation from previous run, how can we delete that? Won't that fill the DB or disk-space? See 'Character-Library.png' 
+	3.2 Why only 'Flux 2 Pro' is being selected by default See 'New-Character.png' why not other models ? what is the criteria to select default model for this screen? 
+	3.3 Why does clicking on a character tile opens character bible ? I think there should be buttons on the tile named, 'ReGenerate' to re-generate a character with different model, 'Delete' to delete a character and 'Bible' to Add/update character Bible.
+	3.4 Why the 'Add Note' section still there when we can edit a Note to the bible, I added another note to test and it added it but I deleted it not know what will happen if I keep it , can you explain about it in the application documentation and future testing steps? See 'Character-Bible.png'
+
+4. "Step 4, two presets." Partially failed:
+	4.1. The steps are too confusing to be honest, why are you asking me to add the same preset again ? Also why there is no 'Delete' button on tiles here too ? 
+	4.2. What the hell, why the hell Render Tier still contain 'Fast', 'High', 'Premium' why it's not 'Local' and 'Paid' like mentioned earlier ? See 'Avatar-Studio-Frm-Preset.png'
+	4.3.  If you see previous point screenshot, I had clicked on 'Render' button but that Render is not working even after giving success message see   'Avatar-Studio-Render-NotWorking.png' , Neither the export is working again even after giving success message see 'Export-Note-Working.png'
+	4.4. Why the hell 'Image-Studio' loaded the character Image when I was testing the Style preset ? See 'Image-Studio-FromStylePreset.png'
+
+5. "Step 5, one picture with the style, one without" : The application worked as mentioned in the test but I don;t see any difference with with style and without style image. 
+
+6. "Step 6, three shots joined" : 
+	5.1. there is no visual cue that the application is working on generating the video. Like if you see the 'Avatar-Studio-Video-Creation-InProgress.png', 'Avatar-Studio-Video-Creation-InProgress2.png' screenshots, there is textual cue that the application is working. But there is no visual cue. Also, even after status changed to done see 'Avatar-Studio-Video-Creation-Done.png', there is no play button for the video. But when I opened the gallery the video was there see 'Gallery.png' the video is there, even the one generated in previous test, So basically video preview in 'Avatar Studio' is not working. 
+	5.2. Why there is no delete button in 'Gallery' screen, again without it the application will just fill up the memory. 
+	
+7. "Step 7, compare two picture models" : Worked as expected, but like other screens why there is no delete button ? See 'Compare-Pictures.png'
+
+8. "Step 8, Prompt Studio" : Works as mentioned. 
+
+
+   
+	
