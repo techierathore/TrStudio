@@ -3,6 +3,8 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
+@inject TrStudioUI.Services.IClipExport ClipExport
+@inject TrStudioUI.Services.IFileReveal FileReveal
 @implements IDisposable
 @using Microsoft.AspNetCore.Components.Sections
 @using TrStudioUI.Navigation
@@ -11,8 +13,8 @@
     Avatar Studio (REQ-UI-010) — the flagship creator surface. A three-column studio: (left) the
     identity-locked character picker + a preset-voice picker with an EN/HI language toggle; (centre)
     the script editor with a TechieRag script-assist button and a talking-head preview player that
-    shows render Progress + eta; (right) the Fast / High / Premium render-tier RadioGroup with per-tier
-    cost/eta and a HeyGen Badge on Premium, a closed-API routing Alert whenever a cloud tier is picked,
+    shows render Progress + eta; (right) the Local / Paid choice (REQ-UI-159) that lists the models on this Mac or on every
+    connected paid service, each labelled with its service,
     a pre-run cost estimate with an over-cap warning, and captions Switch + aspect Select + Export MP4.
 
     Data is live-only: characters load from /api/v1/characters, preset voices from
@@ -157,10 +159,21 @@
                     }
                 </SelectContent>
             </Select>
-            <Button Variant="ButtonVariant.Outline" Class="w-full mt-2" OnClick="ExportAsync" Disabled="@(!objHasClip)" data-testid="btn-export-mp4">
+            <Button Variant="ButtonVariant.Outline" Class="w-full mt-2" OnClick="ExportAsync" Disabled="@(objClipAssetId is null || objExporting)" data-testid="btn-export-mp4">
                 <LucideIcon Name="download" Size="14" />
-                <span>Export MP4</span>
+                <span>@(objExporting ? "Saving…" : "Export MP4")</span>
             </Button>
+            @if (objExportMessage is not null)
+            {
+                <p class="muted-sm" style="margin:8px 0 0" role="status" data-testid="export-message">@objExportMessage</p>
+                @if (objExportPath is not null)
+                {
+                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="w-full mt-2" OnClick="RevealExportAsync" data-testid="btn-export-reveal">
+                        <LucideIcon Name="folder-open" Size="14" />
+                        <span>Show in Finder</span>
+                    </Button>
+                }
+            }
         </Card>
     </div>
 
@@ -204,9 +217,17 @@
 
         <Card Class="avatar-card" data-testid="card-preview">
             <div class="avatar-preview @AvatarModelFilter.PreviewClass(objAspect)" data-testid="preview-box">
-                <div class="avatar-playbtn">
-                    <LucideIcon Name="@(objHasClip ? "play" : "clapperboard")" Size="20" />
-                </div>
+                @if (objClipAssetId is { } vClipId)
+                {
+                    @* REQ-UI-152: the clip the job really made plays here. *@
+                    <AssetMedia @key="vClipId" AssetId="vClipId" Kind="video" Alt="Rendered talking-head clip" Playable="true" FullPicture="true" Class="avatar-clip" />
+                }
+                else
+                {
+                    <div class="avatar-playbtn">
+                        <LucideIcon Name="clapperboard" Size="20" />
+                    </div>
+                }
             </div>
             @if (objRendering)
             {
@@ -227,36 +248,34 @@
     @* ---- RIGHT: render tier, model, price, render ---- *@
     <div class="studio-col">
         <Card Class="avatar-card" data-testid="card-render-tier">
-            <h3 class="card-h3">Render tier</h3>
-            <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Render tier">
-                @foreach (var vTier in objTiers)
+            <h3 class="card-h3">Where it runs</h3>
+            <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Where it runs">
+                @foreach (var vTier in TierModels.Choices)
                 {
-                    <button type="button" role="radio" aria-checked="@(vTier.Key == objTier ? "true" : "false")"
-                            class="@(vTier.Key == objTier ? "is-on" : null)"
-                            title="@TierModels.Tooltip(vTier.Tier)"
-                            @onclick="@(() => OnTierChanged(vTier.Key))"
-                            data-testid="@($"btn-{vTier.Key.ToLowerInvariant()}")">@vTier.Name</button>
+                    <button type="button" role="radio" aria-checked="@(vTier == objTier ? "true" : "false")"
+                            class="@(vTier == objTier ? "is-on" : null)"
+                            title="@TierModels.Tooltip(vTier)"
+                            @onclick="@(() => OnTierChanged(vTier))"
+                            data-testid="@($"btn-{vTier.ToLowerInvariant()}")">@vTier</button>
                 }
             </div>
 
             <label class="param-label" style="margin-top:10px">Model</label>
+            @* The list and the tier's line always show (the list is off while the tier has no model), so the card keeps its shape while the models load. *@
+            <Select @bind-Value="objModelId" @bind-Value:after="OnModelChanged" TValue="string" Disabled="@(ModelsOfTier.Count == 0)" data-testid="field-model">
+                <SelectTrigger><SelectValue Placeholder="@(ModelsOfTier.Count == 0 ? "No model connected" : "Pick a model")" /></SelectTrigger>
+                <SelectContent>
+                    @foreach (var vModel in ModelsOfTier)
+                    {
+                        <SelectItem Value="@vModel.Id" Text="@TierModels.Label(vModel)" TValue="string">@TierModels.Label(vModel)</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
             @if (ModelsOfTier.Count == 0)
             {
-                <div class="muted-sm" data-testid="text-no-model">@AvatarTierMessages.NothingConnected(SelectedTier.Tier)</div>
+                <div class="muted-sm" style="margin-top:6px" data-testid="text-no-model">@TierModels.NothingConnected(objTier)</div>
             }
-            else
-            {
-                <Select @bind-Value="objModelId" @bind-Value:after="OnModelChanged" TValue="string" data-testid="field-model">
-                    <SelectTrigger><SelectValue Placeholder="Pick a model" /></SelectTrigger>
-                    <SelectContent>
-                        @foreach (var vModel in ModelsOfTier)
-                        {
-                            <SelectItem Value="@vModel.Id" Text="@vModel.DisplayName" TValue="string">@vModel.DisplayName</SelectItem>
-                        }
-                    </SelectContent>
-                </Select>
-                <div class="muted-sm" style="margin-top:6px" data-testid="text-tier-detail">@TierModels.Detail(SelectedTier.Tier)</div>
-            }
+            <div class="muted-sm" style="margin-top:6px" data-testid="text-tier-detail">@TierModels.Detail(objTier)</div>
 
             @if (objSafetyBlocked)
             {
@@ -358,13 +377,8 @@
     };
     private string objAspect = "9:16";
 
-    private readonly List<TierInfo> objTiers = new()
-    {
-        new TierInfo("Fast", "Fast", GenerationTier.Fast),
-        new TierInfo("High", "High", GenerationTier.High),
-        new TierInfo("Premium", "Premium", GenerationTier.Premium),
-    };
-    private string objTier = "Fast";
+    /// <summary>The choice made on the switch: "Local" or "Paid" (REQ-UI-159).</summary>
+    private string objTier = TierModels.Local;
 
     /// <summary>The connected models the studio read from the registry (REQ-UI-143).</summary>
     private List<CatalogModelResponse> objModels = new();
@@ -397,6 +411,13 @@
     private bool objRendering;
     private int objProgress;
     private bool objHasClip;
+
+    /// <summary>The video the finished job made, once found (REQ-UI-152); null until then.</summary>
+    private Guid? objClipAssetId;
+
+    private bool objExporting;
+    private string? objExportMessage;
+    private string? objExportPath;
     private bool objSafetyBlocked;
 
     /// <summary>The character currently driving the avatar, or null before any is selected.</summary>
@@ -406,12 +427,8 @@
     /// <summary>The project renders are filed into: the most recently updated open project, or null when there is none.</summary>
     private ProjectResponse? SelectedProject => objProjects.FirstOrDefault();
 
-    /// <summary>The currently selected render tier's metadata.</summary>
-    private TierInfo SelectedTier =>
-        objTiers.FirstOrDefault(aTier => aTier.Key == objTier) ?? objTiers[0];
-
     /// <summary>The connected models of the chosen tier.</summary>
-    private IReadOnlyList<CatalogModelResponse> ModelsOfTier => AvatarModelFilter.ModelsFor(objModels, SelectedTier.Tier);
+    private IReadOnlyList<CatalogModelResponse> ModelsOfTier => AvatarModelFilter.ModelsFor(objModels, objTier);
 
     /// <summary>The model chosen in the list, or null when the tier has none connected.</summary>
     private CatalogModelResponse? SelectedModel => ModelsOfTier.FirstOrDefault(aModel => aModel.Id == objModelId);
@@ -516,8 +533,8 @@
         try
         {
             objModels = await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new List<CatalogModelResponse>();
-            var vFirstTier = TierModels.Tiers.Cast<GenerationTier?>().FirstOrDefault(aTier => AvatarModelFilter.ModelsFor(objModels, aTier!.Value).Count > 0) ?? GenerationTier.Fast;
-            objTier = objTiers.First(aTier => aTier.Tier == vFirstTier).Key;
+            var vFirst = TierModels.Choices.FirstOrDefault(aChoice => AvatarModelFilter.ModelsFor(objModels, aChoice).Count > 0) ?? TierModels.Local;
+            objTier = vFirst;
             objModelId = ModelsOfTier.FirstOrDefault()?.Id;
         }
         catch
@@ -594,8 +611,8 @@
     /// <param name="aTab">The tab value.</param>
     private void OnTabChanged(string? aTab) => objTab = aTab ?? "script";
 
-    /// <summary>A new tier: the model list shows that tier's models, and an old price no longer applies.</summary>
-    /// <param name="aKey">The tier key.</param>
+    /// <summary>A new choice (Local or Paid): the model list shows its models, and an old price no longer applies.</summary>
+    /// <param name="aKey">"Local" or "Paid".</param>
     private void OnTierChanged(string aKey)
     {
         objTier = aKey;
@@ -754,6 +771,9 @@
         objRendering = true;
         objSafetyBlocked = false;
         objHasClip = false;
+        objClipAssetId = null;
+        objExportMessage = null;
+        objExportPath = null;
         objProgress = 0;
         objRenderMessage = null;
         StateHasChanged();
@@ -779,8 +799,10 @@
             return;
         }
 
+        // REQ-UI-152: the success toast shows only because a video asset was really found for the job.
+        objClipAssetId = vOutcome.ClipAssetId;
         objHasClip = true;
-        ToastService.Success($"Talking-head clip rendered on {SelectedModel?.DisplayName ?? SelectedTier.Name}.", "Rendered");
+        ToastService.Success(AvatarClipRules.RenderedMessage(SelectedModel?.DisplayName ?? objTier), "Rendered");
     }
 
     /// <summary>The plain message shown under Render when a render did not make a clip (REQ-FN-131).</summary>
@@ -789,7 +811,8 @@
     /// <summary>How a render ended: blocked by a safety floor, or failed with a plain message.</summary>
     /// <param name="Blocked">True when a safety floor blocked it.</param>
     /// <param name="Message">The plain message when no clip was made; null when the clip was made.</param>
-    private sealed record RenderOutcome(bool Blocked, string? Message);
+    /// <param name="ClipAssetId">The made video's asset id when the clip was found.</param>
+    private sealed record RenderOutcome(bool Blocked, string? Message, Guid? ClipAssetId = null);
 
     /// <summary>
     /// Submits the render through the shared job spine. Returns true when the job came back Blocked,
@@ -847,14 +870,9 @@
 
             var vRequest = new JobSubmitRequest
             {
-                ModelId = vModel?.Id ?? SelectedTier.Tier switch
-                {
-                    GenerationTier.Premium => "heygen-premium",
-                    GenerationTier.High => "avatar-runpod-high",
-                    _ => "musetalk-fast",
-                },
+                ModelId = vModel?.Id ?? (objTier == TierModels.Local ? "musetalk-fast" : "avatar-runpod-high"),
                 Task = vModel?.Task ?? GenerationTaskType.LipSync,
-                Tier = vModel?.Tier ?? SelectedTier.Tier,
+                Tier = vModel?.Tier ?? (objTier == TierModels.Local ? GenerationTier.Fast : GenerationTier.High),
                 ParamsJson = vParams,
                 Seed = SelectedCharacter?.Seed,
                 ProjectId = SelectedProject?.ProjectId
@@ -865,7 +883,7 @@
             {
                 // The model's provider is not connected: say what to connect.
                 return vResponse.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest
-                    ? new RenderOutcome(false, AvatarTierMessages.NothingConnected(SelectedTier.Tier))
+                    ? new RenderOutcome(false, TierModels.NothingConnected(objTier))
                     : null;
             }
 
@@ -894,11 +912,16 @@
             {
                 // Not finished or failed: the message from the provider is plain; no clip is shown.
                 return new RenderOutcome(false, string.IsNullOrWhiteSpace(vWait.Status?.FailureMessage)
-                    ? AvatarTierMessages.NothingConnected(SelectedTier.Tier)
+                    ? TierModels.NothingConnected(objTier)
                     : vWait.Status!.FailureMessage);
             }
 
-            return new RenderOutcome(false, null);
+            // REQ-UI-152: find the video the job made; with none, say so instead of calling it rendered.
+            var vAssets = await vClient.GetFromJsonAsync<List<AssetResponse>>($"{ApiRoutes.Jobs}/{vSubmit.JobId}/result", objCts.Token);
+            var vVideo = AvatarClipRules.PickVideo(vAssets);
+            return vVideo is null
+                ? new RenderOutcome(false, AvatarClipRules.NoClipMessage)
+                : new RenderOutcome(false, null, vVideo.AssetId);
         }
         catch (OperationCanceledException)
         {
@@ -922,12 +945,62 @@
     private readonly CancellationTokenSource objCts = new();
 
     /// <summary>Fires the export action for the rendered clip.</summary>
-    private Task ExportAsync()
+    private async Task ExportAsync()
     {
-        var vLabel = objAspects.GetValueOrDefault(objAspect, objAspect);
-        var vCaps = objCaptions ? " · burned-in captions" : string.Empty;
-        ToastService.Success($"Exported MP4 ({vLabel}){vCaps}.", "Export");
-        return Task.CompletedTask;
+        if (objClipAssetId is not { } vAssetId || objExporting)
+        {
+            return;
+        }
+
+        objExporting = true;
+        objExportMessage = null;
+        objExportPath = null;
+        try
+        {
+            // REQ-UI-153: the clip's own file is written to the Movies folder; nothing is claimed unless it was.
+            using var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").GetAsync($"{ApiRoutes.Assets}/{vAssetId}/content", objCts.Token);
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                objExportMessage = "The clip file could not be read, so nothing was saved.";
+                ToastService.Error(objExportMessage, "Export");
+                return;
+            }
+
+            var vBytes = await vResponse.Content.ReadAsByteArrayAsync(objCts.Token);
+            var vResult = await ClipExport.SaveAsync(vBytes, SelectedCharacter?.Name ?? "clip", DateTime.Now, objCts.Token);
+            objExportMessage = vResult.Message;
+            objExportPath = vResult.Ok ? vResult.Path : null;
+            if (vResult.Ok)
+            {
+                ToastService.Success(vResult.Message, "Export");
+            }
+            else
+            {
+                ToastService.Error(vResult.Message, "Export");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Page closed.
+        }
+        catch (HttpRequestException)
+        {
+            objExportMessage = "The clip file could not be read, so nothing was saved.";
+            ToastService.Error(objExportMessage, "Export");
+        }
+        finally
+        {
+            objExporting = false;
+        }
+    }
+
+    /// <summary>Opens Finder at the exported file (REQ-UI-153).</summary>
+    private async Task RevealExportAsync()
+    {
+        if (objExportPath is null || !await FileReveal.RevealAsync(objExportPath))
+        {
+            ToastService.Error("Finder could not be opened here. The file is in the folder named above.", "Show in Finder");
+        }
     }
 
     private static string FormatCost(decimal aValue) => $"${aValue:0.00}";
@@ -936,12 +1009,6 @@
     /// <param name="aName">The display name.</param>
     private static string Slug(string aName) =>
         System.Text.RegularExpressions.Regex.Replace(aName.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
-
-    /// <summary>A render-tier button: key, name and the spine enum.</summary>
-    /// <param name="Key">Stable tier key.</param>
-    /// <param name="Name">Display name.</param>
-    /// <param name="Tier">The spine execution tier enum.</param>
-    private sealed record TierInfo(string Key, string Name, GenerationTier Tier);
 
     /// <summary>A picker-facing character summary (mirrors the character-library shape).</summary>
     private sealed class CharacterSummary

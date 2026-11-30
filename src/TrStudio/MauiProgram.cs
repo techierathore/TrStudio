@@ -72,6 +72,13 @@ public static class MauiProgram
                 Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.Replace(aServices, ServiceDescriptor.Singleton<TrStudio.Engine.Domain.Video.IClipJoiner, TrStudio.Platforms.MacCatalyst.AvFoundationClipJoiner>());
                 // REQ-UI-120: previews and poster frames come from AVFoundation too.
                 Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.Replace(aServices, ServiceDescriptor.Singleton<TrStudio.Engine.Domain.Media.IMediaThumbnailer, TrStudio.Platforms.MacCatalyst.AvFoundationMediaThumbnailer>());
+                // BRD-263: Make episode joins with AVFoundation too (cards, captions and the 1920 by 1080 frame).
+                Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.Replace(aServices, ServiceDescriptor.Singleton<TrStudio.Engine.Domain.Episodes.IEpisodeComposer, TrStudio.Platforms.MacCatalyst.AvFoundationEpisodeComposer>());
+            },
+            // BRD-263: finished episodes go to Movies/TrStudio; a test library keeps them in its own Exports folder.
+            ExtraSettings = new Dictionary<string, string?>
+            {
+                [TrStudio.Engine.Domain.Episodes.EpisodeOutput.FolderKey] = TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))
             }
 #endif
         });
@@ -85,7 +92,11 @@ public static class MauiProgram
 #if MACCATALYST
         // REQ-UI-146: "Show in Finder" opens the folder of a saved picture or clip.
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudio.Platforms.MacCatalyst.FinderFileReveal>();
+        // REQ-UI-153: Export MP4 writes to Movies/TrStudio; a test library exports to its own Exports folder instead.
+        vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport>(
+            new TrStudioUI.Services.FolderClipExport(TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))));
 #else
+        vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport, TrStudioUI.Services.NoClipExport>();
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
 #endif
         vBuilder.Services.AddTransient<MauiAuthTokenHandler>();

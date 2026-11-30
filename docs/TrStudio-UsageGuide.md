@@ -104,6 +104,58 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Expected:** Cancel is a real button beside "Enable NSFW mode"; it closes the dialog and the switch stays off. Each screen opens without an error and reads at the same size. Free
 - **Covers:** REQ-UI-075, REQ-UI-134, REQ-UI-010, REQ-UI-011, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
 
+### My test of 30 Nov
+
+About 30 minutes and about 2.10 USD on your Venice key (1.32 for one Episodes part, under 0.60 for one Avatar Studio render, 0.03 for three pictures, under 0.01 for one chat). Only what is new or changed since your test of 28 Nov.
+
+**1. Registry & Providers: the Venice tile (free)**
+1. Finder › Applications › TrStudio, double-click. Sign in if asked. The app opens where it left off.
+2. Click your name › **Switch to Management**, then side menu › **Registry & Providers**. The Venice tile shows **Manage models** and **Disconnect** beside **Connected**, your models under **Connected models**, and under the name "N models connected · key saved on this Mac".
+3. Click **Disconnect**, then **Cancel**: a question shows first and nothing is disconnected.
+4. Click **Manage models**. The Venice page opens at once; "Refreshing list…" shows for a moment.
+5. Side menu › **Model Sources**, **Model Library**, **ComfyUI Import**, **RunPod & Ops**: each says at its top, in two lines, what it is for and what it needs.
+
+**2. Characters (about 0.01 USD)**
+1. Click your name › **Switch to Creator studio**, side menu › **Characters**. Each tile has **Regenerate**, **Bible** and **Delete**; a click on the picture opens nothing.
+2. On the failed character from an earlier run click **Delete**, then **Delete** in the question. It is gone.
+3. On **Arjun Sharma** click **Regenerate**, pick **Z-Image Turbo**, read the price line (about 0.01 USD), click **Make picture**. The tile shows the new picture.
+4. Click **New Character**: the picture model starts on Z-Image Turbo, the one you used last. Click **Cancel**.
+5. On Arjun click **Bible**: beside **Add a note** a line says what a note is for and that Script-assist sends the notes. Close with ✕.
+
+**3. A style you cannot miss (about 0.02 USD)**
+1. Side menu › **Library**, click **New preset**. **Type** Style preset, **Name** `Pencil sketch`, **Content** `black and white pencil sketch, heavy cross-hatching, no colour`. Click **Save preset**. Every tile and list row now has **Delete**.
+2. On Pencil sketch click **Use in Image Studio**. Image Studio opens with no earlier picture and the chip **Style on: Pencil sketch**.
+3. Model **Venice SD35**, prompt `a tea stall at dawn`, click **Generate**. The picture is a grey pencil drawing; beside it "Style: Pencil sketch".
+4. Click the x on the chip, click **Generate**: the same scene in colour.
+
+**4. Avatar Studio: Render and Export (price shown first, under 0.60 USD)**
+1. Side menu › **Avatar Studio**. On the right, **Where it runs** has two choices only: **Local** and **Paid**. Click **Local**: the line says no ComfyUI answers on this Mac. Click **Paid**: Model lists your Venice video models, each with "(Venice)".
+2. Script: `Hello, this is TrStudio.` Click **Show price**, then **Render**. When done, the clip plays in the preview; no success message shows without a clip.
+3. Click **Export MP4**: the message names the file in Movies/TrStudio; click **Show in Finder**: Finder shows it.
+4. Click the **Multi-shot** tab, open **Quality**: 480p, 720p and 1080p, each with its price once you press **Show Venice's price**. Start nothing.
+
+**5. Delete in Gallery and Compare, the disk line (free)**
+1. Side menu › **Gallery**: every tile has **Delete**. Delete one you do not need: one question, then it is gone.
+2. Side menu › **Compare pictures**: each saved comparison has **Delete**.
+3. Side menu › **Account**: a line says how much disk your library uses.
+
+**6. Prompt Studio: a picture in the chat (under 0.01 USD)**
+1. Side menu › **Prompt Studio**, model **Google Gemma 4 26B A4B Instruct** ("Takes a picture").
+2. Click the attach button (the paper clip): the Mac's Open panel shows. Pick any photo, for example the picture you just exported. It shows in the chat.
+3. Type `Write one image prompt that recreates this picture.` and send. The answer describes your picture.
+4. Pick **Llama 3.3 70B**: the attach button is off; its tip says the model reads text only.
+
+**7. Episodes: a Lekhak part to a finished video with voice (about 1.32 USD, about 4 minutes)**
+1. Side menu › **Episodes**. Model shows **Wan 3.0 reference to video (Venice) · keeps characters the same**; Shape **Horizontal 1920 × 1080**; **Captions** unticked.
+2. Click **Pick a file**, press Cmd+Shift+G, paste `/Volumes/MacD/MyCode/TrStudio/tests/verify/fixtures/the-tea-stall-part-1.json`, press Return twice. "The Tea Stall · Characters: Meera, Ravi · Part 1: 4 shots, 0:10 long, 4 with a spoken line, 1 call(s) to the model".
+3. **Picture model for the characters**: Venice SD35. The price line reads about $1.32 and the button **Make episode — $1.32**. Click it.
+4. On the right: "Making the characters' pictures", then a moving bar on "Shots 1–4", the price so far, and **Stop**. Do not press Stop.
+5. After about 4 minutes: **Done**, the video plays there; Size 1920×1080, Length 0:16, File about 15 MB, Cost $1.32. Play it: "She left ten years ago." on black, "Pune, 6 a.m." on the first shot, Meera and Ravi speak their lines, a narrator says "Some things wait.", then "Will he forgive her?".
+6. Click **Show in Finder**: Movies/TrStudio holds `The Tea Stall - Part 1.mp4` and a `.txt` with its title and description.
+7. Characters now lists **Meera (The Tea Stall)** and **Ravi (The Tea Stall)**. Episodes again: the button reads **Carry on — $0.00**; click it: "Every part is already made with these choices". Nothing is paid twice.
+
+Expected: every step shows what its line says; the money spent is about 2.10 USD, all on Venice.
+
 ### My test of 28 Nov
 
 About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of Arjun, 0.39 for the three shots, 0.02 for the comparison, under 0.01 for one chat). Every click from Finder on; every model to pick and every line to paste is given.
@@ -197,12 +249,14 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) add a Hugging Face, a Civitai and a custom source 2) press Test connection 3) reload
 - **Expected:** tokens stored encrypted and never shown again; the model library lists from enabled sources
 - **Covers:** REQ-UI-074, BRD-82
+- **Good to know:** Model Sources is the list of sites (Hugging Face, Civitai) where free open models are kept. It works with nothing connected: it shows "No model sources yet" and an Add source button.
 
 ### Admin — Model Library (`/admin/models`)
 - **Sign in as:** user 3
 - **Steps:** 1) search 2) install a model 3) pause, resume, cancel
 - **Expected:** size, memory and licence shown; the install queue follows each action; needs a reachable model to download
 - **Covers:** REQ-UI-076, REQ-FN-011, BRD-11
+- **Good to know:** Model Library lets you pick free open models from your enabled sources and download them to this Mac. With no source, it says so and links to Model Sources.
 
 ### Admin — Model & Provider Registry (`/admin/registry`)
 - **Sign in as:** user 1
@@ -221,6 +275,7 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) import API-format workflow JSON (invalid gives 400) 2) map inputs and save as a model 3) try to enable it before a passing smoke
 - **Expected:** the graph is hidden; the sandbox gate gives 409, then 200 after the smoke; versions pin; a live run needs `ComfyUI:BaseUrl`
 - **Covers:** REQ-UI-072, BRD-34 to BRD-41
+- **Good to know:** ComfyUI Import turns a ComfyUI workflow into a model you can pick. Importing and mapping work without ComfyUI. A test run needs a running ComfyUI. To get one, install it from https://github.com/comfyanonymous/ComfyUI and start it. It listens on http://127.0.0.1:8188. Then connect it on Hardware & Setup.
 
 ### Admin — RunPod & ops (`/admin/ops`)
 - **Sign in as:** user 3
@@ -263,12 +318,32 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) choose Image to Video (first and last frames) or Text to Video 2) set duration, motion, aspect and tier 3) Generate, then trim, join and export
 - **Expected:** a foreign asset as a frame gives 400; a placeholder clip appears; generation needs a video model or key, export needs ffmpeg
 - **Covers:** REQ-UI-040, REQ-FN-053, BRD-42 to BRD-46
+- **Good to know (tiers):** Everywhere a tier is chosen there are two. Local is the ComfyUI on this Mac. Paid is any paid service you connected, and each model is labelled with its service. HeyGen is not a tier. It is one more service you can connect.
 
 ### Prompt studio (`/prompt-studio`)
 - **Sign in as:** user 1
 - **Steps:** 1) New chat, pick a model (seed: GPT-4o with vision, Llama-3 text only) 2) Send a message 3) Copy, Save to Library, Send to Studio
 - **Expected:** sessions persist per user (another user gets 404); a picture on a text-only model gives 400; without a configured model the reply is labelled synthetic
 - **Covers:** REQ-UI-081, REQ-UI-082, REQ-RAG-005, BRD-88 to BRD-92
+- **Good to know (attach):** With a model that takes pictures, such as Google Gemma 4 26B A4B Instruct, the attach button opens a picture from your Mac, shows it in the chat and sends it. With a text-only model the button is off and says why.
+
+### Episodes: a Lekhak script to a finished video, what goes in (`/episodes`)
+- **Sign in as:** user 1, with a video model connected
+- **Steps:** 1) open Episodes 2) Pick a file (one or more files) or Pick a folder of parts 3) choose Model or Local, a Picture model for the characters, a Look 4) Shape: Horizontal 1920 × 1080 (the default) or Vertical 1080 × 1920 5) Captions tick box
+- **Expected:** a part or a whole series, as JSON or text, is read: title, characters, and per part the shots, length, spoken lines and calls to the model. Captions is off at first. Text from the script is always drawn; Captions adds the spoken lines. The price shows before anything is sent
+- **Covers:** REQ-FN-141, REQ-UI-163, BRD-259 to BRD-262
+
+### Episodes: what it does by itself, and while it works
+- **Sign in as:** user 1
+- **Steps:** 1) press Make episode 2) watch the bars 3) press Stop once
+- **Expected:** one picture per character is made once per series and reused. Shots are packed into calls of up to 15 seconds. Each shot is a timed section; its spoken line is its voice. A hook card opens it, a closing line card ends it. One MP4 and a title-and-description .txt land in Movies/TrStudio. Each call has a bar; the price so far shows; Stop stops. A failed call is tried once more, then left out with a note, and the episode still finishes
+- **Covers:** REQ-FN-142, REQ-FN-143, REQ-UI-164, BRD-263 to BRD-265
+
+### Episodes: carrying on, and Local
+- **Sign in as:** user 1
+- **Steps:** 1) stop an episode, or hit an error, the money limit, or close the app 2) open Episodes and press Make episode again 3) pick Local
+- **Expected:** it carries on from the first unfinished call. Finished calls are never made or paid for twice. The button reads "Carry on — $x". Local uses a ComfyUI running on this Mac when one answers and has a video model. If not, the screen says so and you pick a paid model. Local makes no sound
+- **Covers:** REQ-FN-144 to REQ-FN-146, REQ-UI-165, REQ-UI-166, BRD-266 to BRD-268
 
 ### Gallery (`/gallery`)
 - **Sign in as:** user 2, then user 4
@@ -299,6 +374,32 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) open Account 2) compare the spend cards with recent jobs
 - **Expected:** spend by channel against the cap; licence state from AppManager
 - **Covers:** REQ-UI-060, BRD-52, BRD-58
+- **Good to know (Delete):** Characters, presets, Gallery items and saved comparisons each have a Delete button with one confirmation. The files leave the disk too. Account shows how much disk your library uses.
+
+### Registry & Providers: the provider tile, and why Venice was slow
+- **Sign in as:** user 1
+- **Steps:** 1) open Registry & Providers 2) look at a connected tile 3) press Manage models, then Disconnect
+- **Expected:** the line under the name says how many models are connected. Manage models opens that provider's model list. The models you chose are under "Connected models". Disconnect removes the key from this Mac. The Venice page used to ask Venice for five model lists before it drew. Now it opens at once from the saved list and refreshes behind it ("Refreshing list…")
+
+### RunPod & Ops: without a RunPod key
+- **Sign in as:** user 3
+- **Steps:** 1) open RunPod & Ops 2) press Connect RunPod
+- **Expected:** it shows spending limits, cloud GPU state and the generation log. Without a key it says "RunPod is not connected". Get a key in your RunPod account under Settings › API Keys. In TrStudio open Registry & Providers › Add provider › RunPod, paste the key and endpoint id, then Connect
+
+### Characters: the tile, Regenerate and Bible
+- **Sign in as:** user 1
+- **Steps:** 1) use Delete, Regenerate and Bible on a tile 2) click elsewhere on the tile 3) open Bible, press Add a note, then edit one note
+- **Expected:** a click elsewhere opens nothing. Regenerate lets you pick a picture model, shows the price, then makes a new picture. New character starts on the picture model you used last (before, Flux 2 Pro was chosen). Script-assist sends up to 20 notes, newest first, with every script, so a note you keep is always sent. If it contradicts an older one, edit or delete the old one
+
+### Image studio: style presets and the Venice watermark
+- **Sign in as:** user 2
+- **Steps:** 1) in Library press Use in Image Studio on a style preset 2) Generate
+- **Expected:** no earlier picture shows. The style words are added to the prompt sent to the model. The result shows "Style: <name>", and so do Gallery's details. For a clear difference use a strong style such as "black and white pencil sketch, heavy cross-hatching". New pictures come without the Venice watermark. Pictures you edit or enlarge keep it, because Venice offers no setting for that
+
+### Avatar studio: Render, Export and Multi-shot
+- **Sign in as:** user 1
+- **Steps:** 1) press Render now 2) press Export MP4 3) open Multi-shot and Start
+- **Expected:** Render plays the clip it made in the preview, and gives no success message without a clip. Export MP4 writes the file to Movies/TrStudio and offers Show in Finder. Each shot has its own moving bar. When done the joined video plays there with its size, length and file size. Quality offers 480p, 720p and 1080p, each with its price
 
 ## Automated tests
 

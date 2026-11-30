@@ -11,7 +11,7 @@
 
 ## Screens
 
-Phase 4 adds two screens. The phase 1 and phase 3 screens whose controls it changes keep their entries in [the phase 1 UI design](TrStudio-UIDesign.md); their mockups carry the changes.
+Phase 4 adds three screens. The phase 1 and phase 3 screens whose controls it changes keep their entries in [the phase 1 UI design](TrStudio-UIDesign.md); their mockups carry the changes.
 
 ### Screen: Compare pictures (/compare/pictures)
 
@@ -60,6 +60,35 @@ Phase 4 adds two screens. The phase 1 and phase 3 screens whose controls it chan
 | Rating | 1 to 5 | yes, per result | one value each |
 
 **Empty/loading/error:** empty: with fewer than two connected video models, a card says to connect two and links Registry & Providers; loading: each slot shows "Making…" until its job ends; error: a slot whose job failed shows the provider's reason and is rated as 1 only if the creator chooses.
+
+### Screen: Episodes (/episodes)
+
+**Mockup:** [docs/mockups/episodes.html](./mockups/episodes.html) · **Role(s):** Creator · **BRD:** BRD-259 to BRD-268 · **REQ:** REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166
+
+**Layout (one line):** left card: pick a Lekhak file or a folder of parts, a read-out, then model, picture model, look, shape, Captions, price line, Make episode and Stop; right side: one card per episode with state, price so far, a moving bar per call, and when finished the player with size, length, file size, cost and Show in Finder.
+
+**Component map:**
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| Script | two file pickers | title, characters, shots, length, calls | a fault → shown, Make off |
+| Choices | `Select` x3 + segmented `Button`s + `Checkbox` | model, picture model, look, shape, captions | Local with no ComfyUI answering → says so |
+| Start | `Button` + `Button` Stop | price line, Make episode with the price, Stop | busy → choices off, Stop shown |
+| Runs | `Card` per episode, `Badge`, progress bars | state, price so far, one bar per call | none → "No episodes yet" |
+| Result | video player + `Button` Show in Finder | size, length, file size, cost | only when finished |
+
+**Fields:**
+
+| Field | Type | Required | Validation |
+|-------|------|----------|------------|
+| Episode script | one or more files (.json, .txt) | yes | must read without a fault |
+| Model | pick one, or Local | yes | Local only when a ComfyUI answers |
+| Picture model for the characters | pick one | only for a model that keeps characters the same | none |
+| Look | pick one, or No look | no | none |
+| Shape | Horizontal or Vertical | yes, Horizontal at first | one value |
+| Captions | tick box | no, off at first | none |
+
+**Empty/loading/error:** empty: "No episodes yet" asks for a file, a model and a shape; loading: a bar for each call that is being made; error: a call that failed is tried once more, then left out with a note, and the episode still finishes; if the screen cannot load, it says to close and reopen TrStudio.
 
 ## Where the rest lives
 

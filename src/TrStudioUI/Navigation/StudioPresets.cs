@@ -43,10 +43,11 @@ public static class StudioPresets
 
     /// <summary>
     /// REQ-UI-141: a studio opened from Prompt Studio (it carries a new prompt) shows no earlier
-    /// picture or clip; only a plain visit reopens the last run.
+    /// picture or clip; only a plain visit reopens the last run. REQ-UI-155: a studio opened from the Library
+    /// with a preset (<c>?preset=</c>) also starts clean, so a style does not open on the last character's picture.
     /// </summary>
     /// <param name="aUri">The current absolute URI.</param>
-    public static bool ShouldReopenLastRun(string aUri) => ReadValue(aUri, "prompt") is null;
+    public static bool ShouldReopenLastRun(string aUri) => ReadValue(aUri, "prompt") is null && ReadValue(aUri, "preset") is null;
 
     /// <summary>REQ-FN-127: the prompt that is really sent: the creator's prompt followed by the active style text.</summary>
     /// <param name="aPrompt">The prompt the creator typed.</param>
@@ -68,11 +69,13 @@ public static class StudioPresets
     /// <param name="aNumbers">The number params.</param>
     /// <param name="aFlags">The on/off params.</param>
     /// <param name="aStyle">The active style text, or empty.</param>
+    /// <param name="aStyleName">The active style's name; kept in the params as <c>styleName</c> so the result and the Gallery can name it (REQ-FN-135).</param>
     public static string BuildParamsJson(
         IEnumerable<KeyValuePair<string, string?>> aText,
         IEnumerable<KeyValuePair<string, double>> aNumbers,
         IEnumerable<KeyValuePair<string, bool>> aFlags,
-        string? aStyle)
+        string? aStyle,
+        string? aStyleName = null)
     {
         var vBag = new Dictionary<string, object?>();
         foreach (var vPair in aText)
@@ -94,9 +97,38 @@ public static class StudioPresets
         {
             var vPrompt = vBag.TryGetValue("prompt", out var vValue) ? vValue as string : null;
             vBag["prompt"] = ApplyStyle(vPrompt, aStyle);
+            if (!string.IsNullOrWhiteSpace(aStyleName))
+            {
+                vBag["styleName"] = aStyleName.Trim();
+            }
         }
 
         return JsonSerializer.Serialize(vBag);
+    }
+
+    /// <summary>REQ-FN-135: reads the style name a run was made with from its params JSON, or null when it had none.</summary>
+    /// <param name="aParamsJson">The run's params document.</param>
+    public static string? ReadStyleName(string? aParamsJson)
+    {
+        if (string.IsNullOrWhiteSpace(aParamsJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var vDocument = JsonDocument.Parse(aParamsJson);
+            return vDocument.RootElement.ValueKind == JsonValueKind.Object
+                && vDocument.RootElement.TryGetProperty("styleName", out var vName)
+                && vName.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(vName.GetString())
+                    ? vName.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>REQ-UI-136: the Library search finds a preset by its name, its text or one of its tags.</summary>
@@ -118,6 +150,53 @@ public static class StudioPresets
     /// <summary>REQ-UI-149: the label beside the Model box: whether the chosen model takes a picture.</summary>
     /// <param name="aTakesPicture">Whether the chosen model takes a picture (the registry's vision flag).</param>
     public static string VisionLabel(bool aTakesPicture) => aTakesPicture ? "Takes a picture" : "Text only";
+
+    /// <summary>The biggest picture the attach button accepts (REQ-UI-158): 10 MB.</summary>
+    public const long AttachLimitBytes = 10L * 1024 * 1024;
+
+    /// <summary>REQ-UI-158: the tooltip of the attach button; says why it is off for a text-only model.</summary>
+    /// <param name="aTakesPicture">Whether the chosen model takes a picture (the registry's vision flag).</param>
+    public static string AttachTip(bool aTakesPicture) => aTakesPicture
+        ? "Attach a picture from this Mac"
+        : "This model reads text only; pick a model that takes pictures";
+
+    /// <summary>
+    /// REQ-UI-158: the picture type to send. The WebView may report no type, so the file's ending decides.
+    /// Returns null when the file is not a PNG, JPEG or WebP picture.
+    /// </summary>
+    /// <param name="aFileName">The picked file's name.</param>
+    /// <param name="aContentType">The type the browser reported (may be empty).</param>
+    public static string? AttachMediaType(string? aFileName, string? aContentType)
+    {
+        var vType = (aContentType ?? string.Empty).Trim().ToLowerInvariant();
+        if (vType is "image/png" or "image/jpeg" or "image/webp")
+        {
+            return vType;
+        }
+
+        return Path.GetExtension(aFileName ?? string.Empty).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => null
+        };
+    }
+
+    /// <summary>REQ-UI-158: the data address the chat shows and the model receives for a picture.</summary>
+    /// <param name="aMediaType">The picture type, such as image/png.</param>
+    /// <param name="aBase64">The picture bytes as base64.</param>
+    public static string AttachDataUri(string aMediaType, string aBase64) => $"data:{aMediaType};base64,{aBase64}";
+
+    /// <summary>REQ-UI-157: the line Account shows for the room the library takes on this Mac.</summary>
+    /// <param name="aBytes">The sum of the files under the user's library folder.</param>
+    public static string LibraryUseLabel(long aBytes)
+    {
+        var vMegabytes = (long)Math.Round(Math.Max(0, aBytes) / 1048576d, MidpointRounding.AwayFromZero);
+        return aBytes > 0 && vMegabytes == 0
+            ? "Your library uses less than 1 MB on this Mac"
+            : $"Your library uses {vMegabytes.ToString("N0", CultureInfo.InvariantCulture)} MB on this Mac";
+    }
 
     /// <summary>REQ-UI-140: the label for the open chat's own tokens.</summary>
     /// <param name="aTokens">The tokens of this chat only.</param>

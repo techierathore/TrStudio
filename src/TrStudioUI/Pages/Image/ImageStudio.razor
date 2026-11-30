@@ -63,7 +63,7 @@
                 </Alert>
             }
             <div class="seg-hint" data-testid="model-filter-note">Only models that can do this task are listed: a reference picture keeps models that take one; a drawn mask hides Venice models.</div>
-            <div class="seg-hint">Settings below come from the model you picked · @objTierLabel tier</div>
+            <div class="seg-hint">Settings below come from the model you picked · @objTierLabel</div>
         </Card>
 
         <Card Class="image-card" data-testid="card-parameters">
@@ -256,6 +256,11 @@
                                 {
                                     <div class="muted-sm" data-testid="badge-result-venice">Made with Venice</div>
                                 }
+                                @if (vResult.StyleName is not null)
+                                {
+                                    @* REQ-FN-135: the result names the style it was made with. *@
+                                    <div class="muted-sm" data-testid="result-style">Style: @vResult.StyleName</div>
+                                }
                                 @if (vResult.StoragePath is not null)
                                 {
                                     <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => ShowInFinderAsync(vResult.StoragePath))" data-testid="btn-show-in-finder">
@@ -379,7 +384,7 @@
         VisibleModels.FirstOrDefault(aModel => aModel.Id == objSelectedModelId);
 
     /// <summary>The selected model's tier as a lower-case label for the schema hint.</summary>
-    private string objTierLabel => SelectedModel?.Tier.ToString().ToLowerInvariant() ?? "—";
+    private string objTierLabel => SelectedModel is null ? "—" : TrStudioUI.Navigation.TierModels.ChoiceOf(SelectedModel.Tier);
 
     private string? objStyleName;
     private string? objStyleText;
@@ -535,7 +540,7 @@
                 var vAsset = vRun[vIndex];
                 var vFromVenice = string.Equals(vAsset.ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
                 var vPicture = await LoadPictureDataUrlAsync(vClient, vAsset.AssetId);
-                objResults.Add(new ResultTile(vAsset.SeedUsed ?? 0, vArts[vIndex % vArts.Length], vAsset.AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAsset.StoragePath) ? null : vAsset.StoragePath));
+                objResults.Add(new ResultTile(vAsset.SeedUsed ?? 0, vArts[vIndex % vArts.Length], vAsset.AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAsset.StoragePath) ? null : vAsset.StoragePath, StudioPresets.ReadStyleName(vAsset.ParamsJson)));
             }
 
             objSeedText = vRun.FirstOrDefault()?.SeedUsed?.ToString() ?? string.Empty;
@@ -790,7 +795,7 @@
                     var vSeedValue = vAssets[vIndex].SeedUsed ?? vSubmit.JobId.GetHashCode() & 0xFFFFF;
                     var vFromVenice = string.Equals(vAssets[vIndex].ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
                     var vPicture = await LoadPictureDataUrlAsync(vClient, vAssets[vIndex].AssetId);
-                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath));
+                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath, StudioPresets.ReadStyleName(vAssets[vIndex].ParamsJson)));
                 }
             }
 
@@ -869,7 +874,7 @@
     private readonly CancellationTokenSource objCts = new();
 
     /// <summary>Serialises the current dynamic control values into the job's ParamsJson document.</summary>
-    private string BuildParamsJson() => StudioPresets.BuildParamsJson(objText, objNumeric, objBool, objStyleText);
+    private string BuildParamsJson() => StudioPresets.BuildParamsJson(objText, objNumeric, objBool, objStyleText, objStyleName);
 
     /// <summary>
     /// Upscales the first result. The local choice keeps the face-restore path; a Venice upscale row
@@ -998,7 +1003,7 @@
     };
 
     /// <summary>A single result-strip tile carrying its reproduction seed and preview gradient.</summary>
-    private sealed record ResultTile(long Seed, string Art, Guid? AssetId = null, bool FromVenice = false, string? PictureDataUrl = null, string? StoragePath = null);
+    private sealed record ResultTile(long Seed, string Art, Guid? AssetId = null, bool FromVenice = false, string? PictureDataUrl = null, string? StoragePath = null, string? StyleName = null);
 
     /// <summary>
     /// Reads the picture a job produced (<c>GET /api/v1/assets/{id}/content</c>, owner-filtered) and returns it as

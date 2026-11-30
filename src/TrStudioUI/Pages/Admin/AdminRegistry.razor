@@ -52,13 +52,31 @@
                 var vKey = vProvider.Key;
                 <Card Class="registry-provider" data-testid="@($"provider-card-{vKey}")">
                     <CardHeader>
-                        <div class="flex-between">
+                        <div class="flex-between registry-tile-head">
                             <a class="registry-provider-name" href="@($"/admin/registry/provider/{vKey}")" data-testid="@($"open-provider-{vKey}")">@vProvider.Name</a>
-                            <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="@($"provider-state-{vKey}")">Connected</Badge>
+                            <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                                <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="@($"provider-state-{vKey}")">Connected</Badge>
+                                <Button Variant="ButtonVariant.Outline" Href="@($"/admin/registry/provider/{vKey}")" data-testid="@($"btn-manage-{vKey}")">Manage models</Button>
+                                <Button Variant="ButtonVariant.Outline" OnClick="@(() => objConfirmKey = vKey)" data-testid="@($"btn-disconnect-{vKey}")">Disconnect</Button>
+                            </div>
                         </div>
-                        <CardDescription>@vProvider.Description</CardDescription>
+                        <CardDescription data-testid="@($"provider-summary-{vKey}")">@Summary(vProvider)</CardDescription>
                     </CardHeader>
                     <CardContent>
+                        @if (objConfirmKey == vKey)
+                        {
+                            <div class="registry-confirm" role="alertdialog" aria-label="Disconnect @vProvider.Name?" data-testid="@($"disconnect-confirm-{vKey}")">
+                                <p style="margin:0">Disconnect @vProvider.Name? Its key is removed. Its models stay in your list, but no studio offers them until you connect again.</p>
+                                <div class="flex-row" style="gap:8px">
+                                    <Button Variant="ButtonVariant.Destructive" OnClick="@(() => DisconnectAsync(vProvider))" data-testid="@($"btn-disconnect-confirm-{vKey}")">Disconnect</Button>
+                                    <Button Variant="ButtonVariant.Outline" OnClick="@(() => objConfirmKey = null)" data-testid="@($"btn-disconnect-cancel-{vKey}")">Cancel</Button>
+                                </div>
+                            </div>
+                        }
+                        @if (vProvider.Models.Count > 0)
+                        {
+                            <div class="registry-label" data-testid="@($"connected-models-label-{vKey}")">Connected models</div>
+                        }
                         @if (vProvider.Models.Count == 0)
                         {
                             <p class="muted-sm" style="margin:0" data-testid="@($"provider-no-models-{vKey}")">
@@ -123,6 +141,9 @@
     .registry-models li:first-child { border-top: 0; padding-top: 0; }
     .registry-model-name { font-weight: 500; overflow-wrap: anywhere; }
     .registry-empty { padding: 20px; }
+    .registry-tile-head { align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .registry-label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground, #6b7280); margin-bottom: 8px; }
+    .registry-confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
 </style>
 
 @code {
@@ -130,6 +151,34 @@
     private ScriptTextModelResponse? objTextModel;
     private bool objLoading = true;
     private string? objLoadError;
+    private string? objConfirmKey;
+
+    /// <summary>The line under a connected provider's name (REQ-UI-160): how many models are connected and where the key is.</summary>
+    /// <param name="aProvider">The provider.</param>
+    private static string Summary(ProviderSummary aProvider)
+    {
+        var vCount = aProvider.Models.Count;
+        var vModels = vCount == 0 ? "No models connected yet" : vCount == 1 ? "1 model connected" : $"{vCount} models connected";
+        return aProvider.MaskedKey.Length > 0 ? $"{vModels} · key saved on this Mac" : vModels;
+    }
+
+    /// <summary>Disconnects a provider from its tile (REQ-UI-160): the same call as the provider page, which also removes the key copies on venice-chat rows.</summary>
+    /// <param name="aProvider">The provider.</param>
+    private async Task DisconnectAsync(ProviderSummary aProvider)
+    {
+        objConfirmKey = null;
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.PostAsync($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(aProvider.Key)}/disconnect", null);
+        if (vResponse.IsSuccessStatusCode)
+        {
+            ToastService.Success($"{aProvider.Name} is disconnected.", "Disconnected");
+            await LoadAsync();
+        }
+        else
+        {
+            ToastService.Error("It could not be disconnected just now. Try again.", "Not done");
+        }
+    }
 
     /// <summary>The connected providers, in the order the app knows them.</summary>
     private List<ProviderSummary> Connected => objProviders.Where(aProvider => aProvider.Connected).ToList();

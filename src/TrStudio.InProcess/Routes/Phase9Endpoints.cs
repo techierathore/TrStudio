@@ -244,7 +244,7 @@ public static class Phase9Endpoints
     private static async Task<IResult> DeletePresetAsync(
         Guid aPresetId,
         ClaimsPrincipal aUser,
-        IPresetRepository aPresetRepository,
+        TrStudio.Engine.Domain.Library.LibraryDeletionService aDeletion,
         CancellationToken aCancellationToken)
     {
         var vUserId = ResolveUserId(aUser);
@@ -253,14 +253,10 @@ public static class Phase9Endpoints
             return Results.Unauthorized();
         }
 
-        var vExisting = await aPresetRepository.GetAsync(aPresetId, vUserId, aCancellationToken).ConfigureAwait(false);
-        if (vExisting is null)
-        {
-            return Results.NotFound();
-        }
-
-        await aPresetRepository.DeleteAsync(aPresetId, vUserId, aCancellationToken).ConfigureAwait(false);
-        return Results.NoContent();
+        // REQ-FN-136: only the signed-in user's own preset.
+        return await aDeletion.DeletePresetAsync(aPresetId, vUserId, aCancellationToken).ConfigureAwait(false)
+            ? Results.NoContent()
+            : Results.NotFound();
     }
 
     // ---- FN-067 export -----------------------------------------------------------------------

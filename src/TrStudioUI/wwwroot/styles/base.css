@@ -3942,3 +3942,46 @@ aside > .shell-sidefoot {
 .trblazeui-portal > div:has([role="option"]) [role="option"] {
   white-space: nowrap;
 }
+
+/* Multi-shot (REQ-UI-154): one row per shot, a bar that moves while the shot is being made, and the joined video with its facts. */
+.ms-shot-rows { display: grid; gap: 6px; }
+.ms-shot-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 64px; gap: 8px; align-items: center; font-size: 13px; }
+.ms-bar { height: 8px; border-radius: 999px; background: var(--muted, rgba(128, 128, 128, 0.2)); overflow: hidden; }
+.ms-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+.ms-bar-muted .ms-bar-fill { background: transparent; }
+.ms-bar-active .ms-bar-fill { background: repeating-linear-gradient(45deg, #7c3aed 0 8px, #a78bfa 8px 16px); background-size: 22px 22px; animation: ms-bar-move 0.9s linear infinite; }
+.ms-bar-success .ms-bar-fill { background: #16a34a; }
+.ms-bar-danger .ms-bar-fill { background: #dc2626; }
+.ms-state-muted { color: var(--muted-foreground); }
+.ms-state-active { color: #7c3aed; font-weight: 600; }
+.ms-state-success { color: #16a34a; font-weight: 600; }
+.ms-state-danger { color: #dc2626; font-weight: 600; }
+@keyframes ms-bar-move { from { background-position: 0 0; } to { background-position: 22px 0; } }
+@media (prefers-reduced-motion: reduce) { .ms-bar-active .ms-bar-fill { animation: none; } }
+.ms-joined { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.ms-joined-player { aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0b0b14; }
+.ms-joined-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.ms-joined-facts dt { color: var(--muted-foreground); }
+.ms-joined-facts dd { margin: 0; font-weight: 600; }
+@media (max-width: 600px) { .ms-joined { grid-template-columns: minmax(0, 1fr); } }
+
+/* Episodes (BRD-259 to BRD-268): setup on the left, the runs on the right; auto-fit so CSS zoom never squeezes it. */
+.ep-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; align-items: start; }
+.ep-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.ep-pick:hover { background: var(--muted, rgba(128, 128, 128, 0.12)); }
+.ep-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.ep-read { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.ep-fault { color: var(--alert-warning, #d97706); font-size: 14px; }
+.ep-takes { display: grid; gap: 6px; }
+.ep-take { display: flex; align-items: center; gap: 10px; }
+.ep-take-name { min-width: 92px; font-size: 14px; font-weight: 600; }
+.ep-take-word { min-width: 64px; text-align: right; }
+.ep-take-note { margin: -2px 0 2px 102px; overflow-wrap: break-word; }
+.ep-player { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
+.ep-player-v { aspect-ratio: 9 / 16; max-height: 70vh; width: auto; margin: 0 auto; }
+.ep-player .asset-media, .ep-player .asset-img { width: 100%; height: 100%; object-fit: contain; }
+.ep-facts { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 14px; }
+.ep-cols > * { min-width: 0; }
+.ep-cols .avatar-seg button { white-space: normal; }
+.ep-cols .stack > * { min-width: 0; }
+.ep-folder { overflow-wrap: anywhere; }

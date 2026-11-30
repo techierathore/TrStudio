@@ -15,14 +15,15 @@ Phase 4 holds what the owner asked for after testing the Mac app on 24 and 26 No
 
 ## 2. Screens and flow
 
-Two new screens, Compare pictures and Compare video. The others are phase 1 and phase 3 screens whose controls change.
+Three new screens: Compare pictures, Compare video and (run of 29 Nov) Episodes. The others are phase 1 and phase 3 screens whose controls change.
 
 | Screen | Route | Role | Mockup | Fields |
 |---|---|---|---|---|
 | Compare pictures | `/compare/pictures` | Creator | [mockup](mockups/compare-pictures.html) | prompt, 2 to 4 picture models, blind results A to D, ratings 1 to 5, reveal, saved comparisons |
 | Compare video | `/compare/video` | Creator | [mockup](mockups/compare-video.html) | prompt, 2 to 4 video models, total price confirm, blind results, ratings, reveal, saved comparisons |
+| Episodes | `/episodes` | Creator | [mockup](mockups/episodes.html) | Lekhak file or folder, model or Local, style preset, Horizontal or Vertical, captions tick box, Make episode, progress per shot, price so far, Stop, player, Show in Finder |
 
-Controls change on these earlier screens, each in its own mockup: Character library, Avatar studio, Library, Image studio, Video studio, Prompt studio, Admin — RunPod & ops, Admin — Hardware & guided setup, Admin — Model & Provider Registry and Admin — Provider.
+Controls change on these earlier screens, each in its own mockup: Character library, Avatar studio, Library, Image studio, Video studio, Prompt studio, Gallery, Account, Admin — Model sources, Admin — RunPod & ops, Admin — Hardware & guided setup, Admin — Model & Provider Registry and Admin — Provider.
 
 ## 3. Requirements
 
@@ -83,6 +84,67 @@ Controls change on these earlier screens, each in its own mockup: Character libr
 - **BRD-240** — Compare video across models with the total price confirmed before sending. *Screen:* Compare video · *Mockup:* [mockup](mockups/compare-video.html)
   - *Acceptance:* When a creator starts a comparison on Compare video, then the total price is confirmed before anything is sent, and results are blind until rated.
 
+### Owner test of 28 Nov 2026 (run of 29 Nov)
+
+Source: `docs/Owner-Fix-Run-2026-11-29.md` and `docs/screenshots/Nov-28-Run/RunIssues.txt`; the owner's four changes to point 14 of 29 Nov (horizontal by default, voice in, resume, proof) are folded in.
+
+- **BRD-241** — Render shows the clip it made on the screen, or says in plain words what is missing; no success message without a clip. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
+  - *Acceptance:* When a creator presses Render on Avatar studio, then the made clip plays in the preview, or a plain message says what is missing and no success message shows.
+- **BRD-242** — Export writes the clip to a file and shows where. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
+  - *Acceptance:* When a creator presses Export MP4 on Avatar studio, then an MP4 file is written to the Movies folder and the message names it with Show in Finder.
+- **BRD-243** — Multi-shot shows progress per shot that the eye catches and plays the joined video on the same screen with its size, length and file size. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
+  - *Acceptance:* When a creator starts a multi-shot on Avatar studio, then each shot shows its own moving progress, and when done the joined video plays there with its pixels, length and file size.
+- **BRD-244** — Multi-shot offers 480p, 720p or 1080p before starting, with the price of each. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
+  - *Acceptance:* When a creator opens Quality in Multi-shot on Avatar studio, then 480p, 720p and 1080p are offered, each with its price.
+- **BRD-245** — Arriving in Image studio with a style preset shows no earlier picture. *Screen:* Image studio · *Mockup:* [mockup](mockups/image-studio.html)
+  - *Acceptance:* When a creator uses a style preset that opens Image studio, then no earlier picture is shown.
+- **BRD-246** — The style words reach the model, and a result says which style it was made with. *Screen:* Image studio · *Mockup:* [mockup](mockups/image-studio.html)
+  - *Acceptance:* When a creator makes a picture with a style on Image studio, then the prompt sent carries the style words and the result names the style.
+- **BRD-247** — A provider page opens at once from what is known and refreshes its model list behind. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
+  - *Acceptance:* When a creator opens the Venice provider page, then it shows within a second from the saved list and refreshes the list without blocking.
+- **BRD-248** — Characters, presets, Gallery items and saved comparisons can be deleted with one confirmation, files included. *Screen:* Gallery · *Mockup:* [mockup](mockups/gallery.html)
+  - *Acceptance:* When a creator presses Delete and confirms on a character, preset, Gallery item or saved comparison, then it and its files are gone from the disk.
+- **BRD-249** — Account shows how much disk the library uses. *Screen:* Account · *Mockup:* [mockup](mockups/account.html)
+  - *Acceptance:* When a creator opens Account, then the size of their library on disk is shown.
+- **BRD-250** — Prompt studio attaches a picture from the Mac and sends it with the message to a model that takes pictures; with a text-only model the button is off and says why. *Screen:* Prompt studio · *Mockup:* [mockup](mockups/prompt-studio.html)
+  - *Acceptance:* When a creator attaches a picture in Prompt studio with a picture-taking model, then the picture shows in the chat and is sent; with a text-only model the button is off with the reason.
+- **BRD-251** — Everywhere a tier is chosen there are two: Local (the ComfyUI on this Mac) and Paid (any connected paid service, with its models); no tier is tied to one company. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
+  - *Acceptance:* When a creator chooses a tier anywhere, then the choices are Local and Paid only, and Paid lists the models of every connected paid service.
+- **BRD-252** — The provider tile has a Manage models button, Disconnect, the chosen models under "Connected models", and no idle sub-line. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When a creator looks at a connected provider's tile on Registry & Providers, then it shows Manage models, Disconnect and a "Connected models" list.
+- **BRD-253** — A character tile carries Regenerate (with a model to pick), Bible and Delete; a click on the tile opens nothing by itself. *Screen:* Character library · *Mockup:* [mockup](mockups/character-library.html)
+  - *Acceptance:* When a creator looks at a character tile on Character library, then Regenerate, Bible and Delete are buttons, and a click elsewhere on the tile opens nothing.
+- **BRD-254** — New character's picture model is chosen by the creator, starting from the one used last. *Screen:* Character library · *Mockup:* [mockup](mockups/character-library.html)
+  - *Acceptance:* When a creator opens New character on Character library, then the picture model list starts on the model they used last.
+- **BRD-255** — The Bible says what "Add a note" is for beside editing a note. *Screen:* Character library · *Mockup:* [mockup](mockups/character-library.html)
+  - *Acceptance:* When a creator opens a character's Bible on Character library, then a line says that each note is one fact Script-assist sends, added as a new note or changed in place.
+- **BRD-256** — Edited and upscaled Venice pictures come without a watermark, or the app says what it does instead. *Screen:* Image studio · *Mockup:* [mockup](mockups/image-studio.html)
+  - *Acceptance:* When a creator edits or upscales a picture on Venice in Image studio, then the request asks for no watermark, and the guide states the result.
+- **BRD-257** — The digital twin is walked end to end with one real clip and the consent step. *Screen:* Avatar studio · *Mockup:* [mockup](mockups/avatar-studio.html)
+  - *Acceptance:* When a creator makes a digital twin from a clip with consent on Avatar studio, then a twin clip is made on Venice, or a plain message says what the clip lacks.
+- **BRD-258** — Model Sources, Model Library, ComfyUI models and RunPod each say what they are for and what they need. *Screen:* Admin — Model sources · *Mockup:* [mockup](mockups/admin-sources.html)
+  - *Acceptance:* When a creator opens Model Sources, Model Library, ComfyUI models or RunPod, then two lines say what the page is for and what it needs to work.
+- **BRD-259** — Episodes reads one Lekhak episode file (JSON or text) or a folder of them. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator picks a Lekhak file or folder on Episodes, then its parts, shots and characters are read and listed, with any fault in plain words.
+- **BRD-260** — Make episode keeps each character the same: one reference picture per character from its look, made once and reused. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator presses Make episode on Episodes, then one picture per character is made once and sent with every shot that character is in.
+- **BRD-261** — Every shot is made at its Seconds with its Spoken line as the shot's speech, in the multi-shot form, so the video has voice. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator presses Make episode on Episodes, then each shot's prompt carries its timing and its Spoken line as speech, and the clip comes back with sound.
+- **BRD-262** — Make episode offers Horizontal 1920 by 1080 (the default) or Vertical 1080 by 1920. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator opens Episodes, then Horizontal is chosen, Vertical can be chosen, and the MP4 has that size.
+- **BRD-263** — The shots are joined with the hook at the start and the closing line at the end into one MP4 with a title and description text file beside it; captions are a tick box, off by default. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When an episode finishes on Episodes, then one MP4 and one text file are written to the Movies folder, with captions only when the box was ticked.
+- **BRD-264** — While it works, each shot shows its progress, the price so far shows, and Stop stops it. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When an episode is being made on Episodes, then each shot has a progress line, the price so far is shown, and Stop ends the run after the shot in flight.
+- **BRD-265** — A failed shot is tried once more, then skipped with a note; the episode still finishes. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a shot fails twice on Episodes, then it is skipped with a note and the episode still joins.
+- **BRD-266** — A stopped run carries on from the last finished shot when Make episode is pressed again; no finished shot is made or paid for twice. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator presses Make episode again after a stop, an error or the money limit on Episodes, then only the unfinished shots are sent.
+- **BRD-267** — When done, the video plays on the screen with Show in Finder, its size, length and cost; a folder of parts is made one after another. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When an episode finishes on Episodes, then it plays there with Show in Finder, pixels, length and cost, and the next part of a folder starts by itself.
+- **BRD-268** — "Local" uses the ComfyUI on this Mac when one is running; otherwise the paid service chosen. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator picks Local on Episodes and no ComfyUI answers, then the screen says so and offers the paid models instead.
+
 ## 4. Non-functional requirements
 
 None new; phase 3's apply.
@@ -91,22 +153,26 @@ None new; phase 3's apply.
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-27.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P4-Checklist.md`.
+**Snapshot as of 2026-11-30.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P4-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
-| Character library | 3 | 3 | 0 | Done |
-| Avatar studio | 5 | 5 | 0 | Done |
-| Library | 4 | 4 | 0 | Done |
+| Character library | 6 | 6 | 0 | Done |
+| Avatar studio | 11 | 8 | 3 | Partial |
+| Library | 4 | 3 | 1 | Partial |
 | Admin — RunPod & ops | 1 | 1 | 0 | Done |
 | Admin — Hardware & guided setup | 2 | 2 | 0 | Done |
-| Admin — Model & Provider Registry | 2 | 2 | 0 | Done |
-| Image studio | 4 | 4 | 0 | Done |
-| Prompt studio | 2 | 2 | 0 | Done |
-| Admin — Provider | 1 | 1 | 0 | Done |
+| Admin — Model & Provider Registry | 3 | 3 | 0 | Done |
+| Image studio | 7 | 6 | 1 | Partial |
+| Prompt studio | 3 | 2 | 1 | Partial |
+| Admin — Provider | 2 | 2 | 0 | Done |
 | Video studio | 1 | 1 | 0 | Done |
 | Compare pictures | 1 | 1 | 0 | Done |
 | Compare video | 1 | 1 | 0 | Done |
+| Gallery | 1 | 1 | 0 | Done |
+| Account | 1 | 1 | 0 | Done |
+| Admin — Model sources | 1 | 1 | 0 | Done |
+| Episodes | 10 | 10 | 0 | Done |
 
 ## 6. Where the rest lives
 

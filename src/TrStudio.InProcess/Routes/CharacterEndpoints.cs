@@ -108,7 +108,7 @@ public static class CharacterEndpoints
 
         try
         {
-            return Results.Ok(await aService.StartAsync(aCharacterId, aRequest?.ModelId, vUserId, aCancellationToken));
+            return Results.Ok(await aService.StartAsync(aCharacterId, aRequest?.ModelId, vUserId, aCancellationToken, aRememberModel: true));
         }
         catch (KeyNotFoundException)
         {
@@ -212,7 +212,7 @@ public static class CharacterEndpoints
     private static async Task<IResult> DeleteCharacterAsync(
         Guid aCharacterId,
         ClaimsPrincipal aUser,
-        ICharacterService aService,
+        TrStudio.Engine.Domain.Library.LibraryDeletionService aDeletion,
         CancellationToken aCancellationToken)
     {
         var vUserId = ResolveUserId(aUser);
@@ -221,7 +221,8 @@ public static class CharacterEndpoints
             return Results.Unauthorized();
         }
 
-        var vDeleted = await aService.DeleteAsync(aCharacterId, vUserId, aCancellationToken);
+        // REQ-FN-136: the character, its Bible notes and its reference files; its picture stays in the Gallery.
+        var vDeleted = await aDeletion.DeleteCharacterAsync(aCharacterId, vUserId, aCancellationToken);
         return vDeleted ? Results.NoContent() : Results.NotFound();
     }
 

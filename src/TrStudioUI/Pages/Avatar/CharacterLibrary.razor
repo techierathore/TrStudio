@@ -8,8 +8,10 @@
     Character Library (REQ-UI-011). A grid of reusable, identity-locked characters (reference set +
     seed/embedding), each a Card carrying an Avatar, a realism Badge (Photoreal / Stylized) and its
     seed/ref counts. A search box filters the grid; "New Character" opens a create/edit Dialog
-    (image-gen prompt, realism RadioGroup, seed lock + LoRA lock); clicking a card opens the
-    character-bible Sheet (TechieRag persona notes, per character). The grid is live-only from the
+    (image-gen prompt, picture model, realism RadioGroup, seed lock + LoRA lock); each card carries
+    three buttons (REQ-FN-137): Regenerate (a small dialog to pick a picture model and make a new
+    picture), Bible (opens the character-bible Sheet, TechieRag persona notes, per character) and
+    Delete. A click elsewhere on the card opens nothing. The grid is live-only from the
     /api/v1/characters endpoint — no representative seed; an empty account renders the honest empty
     state and an unreachable API raises a warning Alert. Skeleton cards cover the first load.
 *@
@@ -87,10 +89,11 @@ else
         @foreach (var vChar in FilteredCharacters)
         {
             vPosition++;
+            var vPlace = vPosition; // the Card's child content is drawn later, so each tile keeps its own number
             var vRealism = vChar.Photoreal ? "photoreal" : "stylized";
             vBadgeNames[vRealism] = vBadgeNames.GetValueOrDefault(vRealism) + 1;
             var vBadgeId = vBadgeNames[vRealism] == 1 ? $"badge-{vRealism}" : $"badge-{vRealism}-{vBadgeNames[vRealism]}";
-            <Card @key="vChar.Id" Class="char-card" data-testid="@($"card-{vPosition}")" @onclick="@(() => OpenBibleAsync(vChar))">
+            <Card @key="vChar.Id" Class="char-card" data-testid="@($"card-{vPosition}")">
                 @if (vChar.PictureAssetId is { } vPicture)
                 {
                     <div class="char-face char-face-photo" data-testid="char-picture"><AssetMedia AssetId="vPicture" Kind="image" Alt="@vChar.Name" Class="char-photo" /></div>
@@ -110,6 +113,15 @@ else
                     {
                         <Badge Variant="BadgeVariant.Warning" data-testid="@vBadgeId">Stylized</Badge>
                     }
+                </div>
+                @* REQ-FN-136, REQ-FN-137: a row of three buttons on the tile. Only a button does anything; a click elsewhere on the tile opens nothing. *@
+                <div class="char-actions" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => OpenRegenerate(vChar))"
+                            data-testid="@($"btn-regenerate-character-{vPlace}")">Regenerate</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => OpenBibleAsync(vChar))"
+                            data-testid="@($"btn-bible-character-{vPlace}")">Bible</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => AskDelete(vChar))"
+                            data-testid="@($"btn-delete-character-{vPlace}")">Delete</Button>
                 </div>
             </Card>
         }
@@ -214,20 +226,7 @@ else
                 </div>
             </div>
 
-            <div style="margin-top:12px" data-testid="text-picture-price">
-                @if (objQuoteLoading)
-                {
-                    <span class="muted-sm">Asking Venice for the price of the picture…</span>
-                }
-                else if (objQuote is { Available: true })
-                {
-                    <span style="font-weight:600">The picture is made on @objQuote.ModelName. Price: about @objQuote.PriceUsd.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US")) for one picture.</span>
-                }
-                else
-                {
-                    <span class="muted-sm">@(objQuote?.Message ?? "The price of the picture could not be read.")</span>
-                }
-            </div>
+            @PictureModelPicker()
         </div>
 
         <DialogFooter>
@@ -235,6 +234,29 @@ else
             <Button OnClick="SaveCharacterAsync" Disabled="@(objSaving || objQuoteLoading || objQuote is not { Available: true })" data-testid="btn-create-character">
                 <LucideIcon Name="check" Size="14" />
                 <span>@(objSaving ? "Making the picture…" : "Create character")</span>
+            </Button>
+        </DialogFooter>
+    </DialogContent>
+</Dialog>
+
+@* ---- Regenerate dialog (REQ-FN-137): pick a picture model, see its price, make a new picture ---- *@
+<Dialog @bind-Open="objRegenOpen">
+    <DialogContent ShowClose="false">
+        <DialogHeader>
+            <div class="char-dlg-head">
+                <DialogTitle>Regenerate picture</DialogTitle>
+                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" aria-label="Close" OnClick="@(() => objRegenOpen = false)" Disabled="@objSaving" data-testid="btn-regenerate-close">✕</Button>
+            </div>
+            <DialogDescription>Make a new picture for @(objRegenChar?.Name) from its description. It replaces the picture on the card.</DialogDescription>
+        </DialogHeader>
+        <div style="padding:8px 0">
+            @PictureModelPicker()
+        </div>
+        <DialogFooter>
+            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objRegenOpen = false)" Disabled="@objSaving" data-testid="btn-regenerate-cancel">Cancel</Button>
+            <Button OnClick="RegenerateAsync" Disabled="@(objSaving || objQuoteLoading || objQuote is not { Available: true })" data-testid="btn-regenerate-make">
+                <LucideIcon Name="check" Size="14" />
+                <span>@(objSaving ? "Making the picture…" : "Make new picture")</span>
             </Button>
         </DialogFooter>
     </DialogContent>
@@ -300,9 +322,9 @@ else
                 }
                 <Card Class="char-bible-card" data-testid="card-add-note">
                     <h3 class="card-h3">Add a note</h3>
+                    <div class="muted-sm" style="margin-bottom:6px" data-testid="text-note-help">@CharacterPictureChoice.NoteHelp</div>
                     <Textarea @bind-Value="objNewNote" Rows="3" Placeholder="For example: speaks simple Hindi, short sentences" data-testid="field-new-note" />
                     <Button Size="ButtonSize.Small" Class="mt-2" OnClick="AddNoteAsync" Disabled="@string.IsNullOrWhiteSpace(objNewNote)" data-testid="btn-add-note">Add note</Button>
-                    <div class="muted-sm" style="margin-top:6px">Script-assist on Avatar studio uses these notes when it writes for this character.</div>
                 </Card>
                 <Card Class="char-bible-card" data-testid="card-reference-embeddings">
                     <h3 class="card-h3">Reference embeddings</h3>
@@ -313,7 +335,58 @@ else
     </SheetContent>
 </Sheet>
 
+@* REQ-FN-136: the one confirmation before a character is deleted. *@
+<ConfirmDeleteDialog @bind-Open="objDeleteOpen" Busy="objDeleting" OnConfirm="DeleteCharacterAsync"
+                     Title="@($"Delete {objDeleteChar?.Name}?")"
+                     Message="This deletes the character and its Bible notes. Its picture stays in the Gallery, where you can delete it too." />
+
 @code {
+    private bool objRegenOpen;
+    private CharacterCard? objRegenChar;
+    private IReadOnlyList<CatalogModelResponse> objPictureModels = Array.Empty<CatalogModelResponse>();
+    private string? objPictureModelId;
+
+    /// <summary>The picture model choice and its price, shared by New Character and Regenerate (REQ-UI-161, REQ-FN-137).</summary>
+    private RenderFragment PictureModelPicker() => @<div data-testid="picture-model-picker">
+        <label class="param-label" style="margin-top:12px">Picture model</label>
+        @if (objPictureModels.Count == 0)
+        {
+            <div class="muted-sm" data-testid="text-no-picture-model">@(objQuote?.Message ?? CharacterPictureService_NoModel)</div>
+        }
+        else
+        {
+            <Select @bind-Value="objPictureModelId" @bind-Value:after="OnPictureModelChanged" TValue="string" Disabled="@objSaving" data-testid="field-picture-model">
+                <SelectTrigger><SelectValue Placeholder="Pick a picture model" /></SelectTrigger>
+                <SelectContent>
+                    @foreach (var vModel in objPictureModels)
+                    {
+                        <SelectItem Value="@vModel.Id" Text="@TierModels.Label(vModel)" TValue="string">@TierModels.Label(vModel)</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
+        }
+        <div style="margin-top:8px" data-testid="text-picture-price">
+            @if (objQuoteLoading)
+            {
+                <span class="muted-sm">Asking Venice for the price of the picture…</span>
+            }
+            else if (objQuote is { Available: true })
+            {
+                <span style="font-weight:600">@CharacterPictureChoice.PriceLine(objQuote.ModelName ?? "this model", objQuote.PriceUsd)</span>
+            }
+            else
+            {
+                <span class="muted-sm">@(objQuote?.Message ?? "The price of the picture could not be read.")</span>
+            }
+        </div>
+    </div>;
+
+    private const string CharacterPictureService_NoModel = "No picture model is connected yet. Open Registry and Providers, connect Venice, and add a text-to-image model.";
+
+    private bool objDeleteOpen;
+    private bool objDeleting;
+    private CharacterCard? objDeleteChar;
+
     /// <summary>The characters route (live-only; owner-scoped server-side).</summary>
     private const string CharactersApiRoute = "/api/v1/characters";
 
@@ -441,16 +514,55 @@ else
         objDraftLora = "None";
         objQuote = null;
         objCreateOpen = true;
-        _ = LoadQuoteAsync();
+        _ = LoadPictureChoiceAsync();
     }
 
+    /// <summary>REQ-FN-137: opens the small dialog that makes a new picture for one character.</summary>
+    /// <param name="aChar">The character's tile.</param>
+    private void OpenRegenerate(CharacterCard aChar)
+    {
+        objRegenChar = aChar;
+        objQuote = null;
+        objRegenOpen = true;
+        _ = LoadPictureChoiceAsync();
+    }
+
+    /// <summary>
+    /// Reads the connected picture models, asks the server which one the creator used last (the quote
+    /// with no model named answers with it), and shows its price (REQ-UI-161, REQ-FN-124).
+    /// </summary>
+    private async Task LoadPictureChoiceAsync()
+    {
+        objQuoteLoading = true;
+        StateHasChanged();
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vModels = await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new List<CatalogModelResponse>();
+            objPictureModels = CharacterPictureChoice.Listed(vModels);
+        }
+        catch (Exception)
+        {
+            objPictureModels = Array.Empty<CatalogModelResponse>();
+        }
+
+        // No model named: the server answers with the one used last, else the first by name.
+        await LoadQuoteAsync(null);
+        objPictureModelId = CharacterPictureChoice.StartOn(objPictureModels, objQuote?.ModelId);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The creator picked another picture model: its own price is asked before anything is sent.</summary>
+    private async Task OnPictureModelChanged() => await LoadQuoteAsync(objPictureModelId);
+
     /// <summary>Asks for the picture model and its price as soon as the dialog opens, before anything is sent (REQ-FN-124).</summary>
-    private async Task LoadQuoteAsync()
+    /// <param name="aModelId">The picture model to price, or null for the one used last.</param>
+    private async Task LoadQuoteAsync(string? aModelId)
     {
         objQuoteLoading = true;
         try
         {
-            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{CharactersApiRoute}/picture/quote", new { });
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{CharactersApiRoute}/picture/quote", new { modelId = aModelId });
             objQuote = vResponse.IsSuccessStatusCode
                 ? await vResponse.Content.ReadFromJsonAsync<CharacterPictureQuoteView>()
                 : new CharacterPictureQuoteView { Message = "The price of the picture could not be read." };
@@ -558,7 +670,7 @@ else
                 return;
             }
 
-            var vProblem = await MakePictureAsync(vClient, vCreated);
+            var vProblem = await MakePictureAsync(vClient, vCreated.CharacterId, objPictureModelId ?? objQuote?.ModelId);
             if (vProblem is null)
             {
                 vCreated = await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{vCreated.CharacterId}") ?? vCreated;
@@ -593,10 +705,11 @@ else
 
     /// <summary>Queues the picture job, waits for it and keeps the result. Returns a plain sentence when it failed, else null.</summary>
     /// <param name="aClient">The API client.</param>
-    /// <param name="aCharacter">The saved character.</param>
-    private async Task<string?> MakePictureAsync(HttpClient aClient, CharacterResponse aCharacter)
+    /// <param name="aCharacterId">The saved character.</param>
+    /// <param name="aModelId">The picture model the creator chose.</param>
+    private async Task<string?> MakePictureAsync(HttpClient aClient, Guid aCharacterId, string? aModelId)
     {
-        var vStart = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacter.CharacterId}/picture", new { modelId = objQuote?.ModelId });
+        var vStart = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacterId}/picture", new { modelId = aModelId });
         if (!vStart.IsSuccessStatusCode)
         {
             return await ReadErrorAsync(vStart, "the picture could not be started.");
@@ -619,8 +732,55 @@ else
             return string.IsNullOrWhiteSpace(vWait.Status.FailureMessage) ? "the picture job did not finish." : vWait.Status.FailureMessage;
         }
 
-        var vKeep = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacter.CharacterId}/picture/keep", new { jobId = vJob.JobId });
+        var vKeep = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacterId}/picture/keep", new { jobId = vJob.JobId });
         return vKeep.IsSuccessStatusCode ? null : await ReadErrorAsync(vKeep, "the picture could not be kept.");
+    }
+
+    /// <summary>
+    /// REQ-FN-137: makes a new picture for the tile's character on the chosen model and keeps it as the
+    /// character's picture (the same start and keep routes Create character uses). The tile then shows it.
+    /// </summary>
+    private async Task RegenerateAsync()
+    {
+        if (objRegenChar is null || objSaving)
+        {
+            return;
+        }
+
+        var vChar = objRegenChar;
+        objSaving = true;
+        StateHasChanged();
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vProblem = await MakePictureAsync(vClient, Guid.Parse(vChar.Id), objPictureModelId ?? objQuote?.ModelId);
+            if (vProblem is not null)
+            {
+                ToastService.Error($"The new picture was not made: {vProblem}", "Character");
+                return;
+            }
+
+            var vFresh = await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{vChar.Id}");
+            if (vFresh is not null)
+            {
+                var vIndex = objCharacters.FindIndex(aOther => aOther.Id == vChar.Id);
+                if (vIndex >= 0)
+                {
+                    objCharacters[vIndex] = ToCard(vFresh, vIndex);
+                }
+            }
+
+            objRegenOpen = false;
+            ToastService.Success($"{vChar.Name} has a new picture.", "Character");
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            ToastService.Error($"The new picture was not made: {vException.Message}", "Character");
+        }
+        finally
+        {
+            objSaving = false;
+        }
     }
 
     private static async Task<string> ReadErrorAsync(HttpResponseMessage aResponse, string aFallback)
@@ -716,6 +876,48 @@ else
         }
 
         ToastService.Error("The note was not deleted. Try again.", "Character Bible");
+    }
+
+    /// <summary>REQ-FN-136: opens the one confirmation for a character.</summary>
+    /// <param name="aChar">The character's tile.</param>
+    private void AskDelete(CharacterCard aChar)
+    {
+        objDeleteChar = aChar;
+        objDeleteOpen = true;
+    }
+
+    /// <summary>REQ-FN-136: deletes the confirmed character (rows and files) and drops its tile.</summary>
+    private async Task DeleteCharacterAsync()
+    {
+        if (objDeleteChar is null || objDeleting)
+        {
+            return;
+        }
+
+        objDeleting = true;
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").DeleteAsync($"{CharactersApiRoute}/{objDeleteChar.Id}");
+            if (vResponse.IsSuccessStatusCode || vResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                var vId = objDeleteChar.Id;
+                objCharacters = objCharacters.Where(aOther => aOther.Id != vId).ToList();
+                ToastService.Success($"{objDeleteChar.Name} was deleted.", "Character");
+                objDeleteOpen = false;
+            }
+            else
+            {
+                ToastService.Error("The character was not deleted. Try again.", "Character");
+            }
+        }
+        catch (Exception)
+        {
+            ToastService.Error("The character was not deleted. Try again.", "Character");
+        }
+        finally
+        {
+            objDeleting = false;
+        }
     }
 
     /// <summary>The topbar count label ("7 characters", "1 character").</summary>

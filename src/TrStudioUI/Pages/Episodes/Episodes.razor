@@ -1,0 +1,597 @@
+@page "/episodes"
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject ToastService ToastService
+@inject IAuthSession AuthSession
+@inject NavigationManager Navigation
+@inject TrStudioUI.Services.IFileReveal FileReveal
+
+<PageTitle>TrStudio — Episodes</PageTitle>
+
+@*
+    Episodes (BRD-259 to BRD-268, REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166). A Lekhak episode file in, a
+    finished video out: pick the file (or the files of a folder of parts), a video model or Local, a look, and
+    Horizontal (1920 by 1080, the default) or Vertical (1080 by 1920); Captions is a tick box, off by default. The
+    price shows before anything is sent; Make episode makes every part one after another. While it works, each call
+    to the model has a moving bar, the price so far shows, and Stop stops it. Pressing Make episode again carries on
+    from the first unfinished shot; finished shots are never made or paid for twice. When done, the video plays here
+    with Show in Finder, its size, length, file size and cost. Mockup: docs/mockups/episodes.html.
+*@
+
+<div class="stack" style="max-width:1100px" data-testid="page-episodes">
+    <div>
+        <h1 class="page-title">Episodes</h1>
+        <p class="page-sub" style="margin-bottom:0">A Lekhak episode script in, a finished video out. Each shot's spoken line becomes the voice in the video.</p>
+    </div>
+
+    @if (objLoading)
+    {
+        <Skeleton Class="h-24 w-full" />
+    }
+    else if (objApiDown)
+    {
+        <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="api-down-alert">
+            <AlertDescription>Episodes could not be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
+        </Alert>
+    }
+    else
+    {
+        <div class="ep-cols">
+            <Card data-testid="card-episode-setup">
+                <CardContent Class="pt-6 stack" style="gap:12px">
+                    <div>
+                        <label class="param-label">Episode script</label>
+                        <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                            <label class="ep-pick" data-testid="btn-pick-file">
+                                <LucideIcon Name="file-text" Size="14" />
+                                <span>Pick a file</span>
+                                <InputFile @key="objPickKey" accept=".json,.txt,application/json,text/plain" multiple class="ep-file" OnChange="OnFilesPickedAsync" disabled="@Busy" />
+                            </label>
+                            <label class="ep-pick" data-testid="btn-pick-folder">
+                                <LucideIcon Name="folder-open" Size="14" />
+                                <span>Pick a folder of parts</span>
+                                <InputFile @key="objFolderKey" webkitdirectory multiple class="ep-file" OnChange="OnFilesPickedAsync" disabled="@Busy" />
+                            </label>
+                        </div>
+                        <p class="muted-sm" style="margin:6px 0 0">A part or a whole series as Lekhak downloads it, in JSON or text.</p>
+                    </div>
+
+                    @if (objRead is not null)
+                    {
+                        <div class="ep-read" data-testid="episode-read">
+                            <div><strong>@objRead.Title</strong> <span class="muted-sm">· @objFileNames</span></div>
+                            @if (objRead.Characters.Count > 0)
+                            {
+                                <div class="muted-sm">Characters: @string.Join(", ", objRead.Characters)</div>
+                            }
+                            @foreach (var vPart in objRead.Parts)
+                            {
+                                <div class="muted-sm" data-testid="@($"read-part-{vPart.PartNumber}")">
+                                    Part @vPart.PartNumber: @vPart.Shots shots, @EpisodeScreenRules.Length(vPart.Seconds) long, @vPart.Speaking with a spoken line, @vPart.Calls call(s) to the model
+                                </div>
+                            }
+                            @foreach (var vFault in objRead.Faults)
+                            {
+                                <div class="ep-fault" role="alert">@vFault</div>
+                            }
+                        </div>
+                    }
+
+                    <div>
+                        <label class="param-label">Model</label>
+                        <Select Value="@objVideoModel" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objVideoModel = aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-model">
+                            <SelectTrigger><SelectValue Placeholder="Pick a video model" /></SelectTrigger>
+                            <SelectContent>
+                                @foreach (var vModel in objOptions.VideoModels)
+                                {
+                                    <SelectItem Value="@vModel.Id" Text="@ModelText(vModel)" TValue="string">@ModelText(vModel)</SelectItem>
+                                }
+                                <SelectItem Value="@LocalId" Text="Local (the ComfyUI on this Mac)" TValue="string">Local (the ComfyUI on this Mac)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        @if (objVideoModel == LocalId)
+                        {
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="text-local-note">@objOptions.LocalNote</p>
+                        }
+                    </div>
+
+                    @if (ShowPictureModel)
+                    {
+                        <div>
+                            <label class="param-label">Picture model for the characters</label>
+                            <Select Value="@objPictureModel" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objPictureModel = aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-picture-model">
+                                <SelectTrigger><SelectValue Placeholder="Pick a picture model" /></SelectTrigger>
+                                <SelectContent>
+                                    @foreach (var vModel in objOptions.PictureModels)
+                                    {
+                                        <SelectItem Value="@vModel.Id" Text="@vModel.Name" TValue="string">@vModel.Name</SelectItem>
+                                    }
+                                </SelectContent>
+                            </Select>
+                            <p class="muted-sm" style="margin:6px 0 0">One picture per character, made once from the look in the script and used for every shot, so each character stays the same.</p>
+                        </div>
+                    }
+
+                    <div>
+                        <label class="param-label">Look</label>
+                        <Select Value="@objStyle" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objStyle = aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-look">
+                            <SelectTrigger><SelectValue Placeholder="No look" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem Value="@NoStyle" Text="No look" TValue="string">No look</SelectItem>
+                                @foreach (var vStyle in objOptions.Styles)
+                                {
+                                    <SelectItem Value="@vStyle.Id.ToString()" Text="@vStyle.Name" TValue="string">@vStyle.Name</SelectItem>
+                                }
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div>
+                        <label class="param-label">Shape</label>
+                        <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Shape">
+                            <button type="button" role="radio" aria-checked="@(objOrientation == "horizontal" ? "true" : "false")" class="@(objOrientation == "horizontal" ? "is-on" : null)"
+                                    disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "horizontal"))" data-testid="btn-horizontal">Horizontal 1920 × 1080</button>
+                            <button type="button" role="radio" aria-checked="@(objOrientation == "vertical" ? "true" : "false")" class="@(objOrientation == "vertical" ? "is-on" : null)"
+                                    disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "vertical"))" data-testid="btn-vertical">Vertical 1080 × 1920</button>
+                        </div>
+                    </div>
+
+                    <div class="flex-row" style="gap:8px;align-items:center">
+                        <Checkbox Checked="@objCaptions" CheckedChanged="@((bool aOn) => OnChoiceChangedAsync(() => objCaptions = aOn))" Id="ep-captions" Disabled="@Busy" data-testid="check-captions" />
+                        <label for="ep-captions">Captions <span class="muted-sm">(the spoken lines written on the picture)</span></label>
+                    </div>
+
+                    @if (objQuoteMessage is not null)
+                    {
+                        <p class="muted-sm" role="alert" style="margin:0;color:var(--alert-warning)" data-testid="text-quote-message">@objQuoteMessage</p>
+                    }
+                    else if (objQuote is not null)
+                    {
+                        <p class="muted-sm" style="margin:0" data-testid="text-episode-price">
+                            Price before anything is sent: <strong>@EpisodeScreenRules.Money(objQuote.TotalUsd)</strong>
+                            · @objQuote.CallsToMake call(s) to make@(objQuote.NewCharacters > 0 ? $" · {objQuote.NewCharacters} character picture(s)" : string.Empty)
+                            @if (objQuote.Note is not null)
+                            {
+                                <span> · @objQuote.Note</span>
+                            }
+                        </p>
+                    }
+
+                    <div class="flex-row" style="gap:8px">
+                        <Button Class="flex-1" OnClick="MakeAsync" Disabled="@(!CanMake)" data-testid="btn-make-episode">
+                            @if (objStarting)
+                            {
+                                <Spinner Size="SpinnerSize.Small" Class="mr-2" />
+                            }
+                            else
+                            {
+                                <LucideIcon Name="clapperboard" Size="14" />
+                            }
+                            <span>@EpisodeScreenRules.MakeLabel(objQuote?.TotalUsd, objQuote?.CallsKept ?? 0)</span>
+                        </Button>
+                        @if (Busy)
+                        {
+                            <Button Variant="ButtonVariant.Outline" OnClick="StopAsync" data-testid="btn-stop-episode">
+                                <LucideIcon Name="square" Size="14" />
+                                <span>Stop</span>
+                            </Button>
+                        }
+                    </div>
+                    <p class="muted-sm ep-folder" style="margin:0">Finished videos go to @EpisodeScreenRules.Folder(objOptions.OutputFolder), with a title and description text file beside each.</p>
+                </CardContent>
+            </Card>
+
+            <div class="stack" style="gap:12px">
+                @if (objRuns.Count == 0)
+                {
+                    <Card data-testid="card-episodes-empty">
+                        <CardContent Class="pt-6">
+                            <h3 class="card-h3" style="margin:0 0 4px">No episodes yet</h3>
+                            <p class="muted-sm" style="margin:0">Pick a Lekhak file, a model and a shape, then press Make episode.</p>
+                        </CardContent>
+                    </Card>
+                }
+                @foreach (var vRun in objRuns.Take(6))
+                {
+                    <Card data-testid="@($"card-episode-run-{vRun.PartNumber}")">
+                        <CardContent Class="pt-6 stack" style="gap:8px">
+                            <div class="flex-between">
+                                <strong>@vRun.Title — Part @vRun.PartNumber</strong>
+                                <Badge Variant="@(vRun.State == "Succeeded" ? BadgeVariant.Success : vRun.State is "Stopped" or "Failed" ? BadgeVariant.Warning : BadgeVariant.Outline)" data-testid="badge-run-state">@EpisodeScreenRules.RunWord(vRun.State)</Badge>
+                            </div>
+                            <div class="muted-sm" data-testid="text-run-cost">Price so far: @EpisodeScreenRules.Money(vRun.CostUsd)@(vRun.StyleName is null ? string.Empty : $" · Look: {vRun.StyleName}") · @(vRun.Orientation == "vertical" ? "Vertical" : "Horizontal")@(vRun.Captions ? " · Captions" : string.Empty)</div>
+                            @if (vRun.Message is not null)
+                            {
+                                <div class="muted-sm" role="alert" data-testid="text-run-message">@vRun.Message</div>
+                            }
+                            @if (vRun.State != "Succeeded" || vRun.Takes.Any(aTake => aTake.State == "Skipped"))
+                            {
+                                <div class="ep-takes" data-testid="list-episode-takes">
+                                    @foreach (var vTake in vRun.Takes)
+                                    {
+                                        <div class="ep-take" data-testid="@($"take-{vTake.TakeIndex}")">
+                                            <span class="ep-take-name">@EpisodeScreenRules.Shots(vTake.Shots)</span>
+                                            <div class="ms-bar @EpisodeScreenRules.TakeBar(vTake.State)" style="flex:1"><div class="ms-bar-fill" style="width:@(EpisodeScreenRules.TakeFill(vTake.State))%"></div></div>
+                                            <span class="muted-sm ep-take-word">@EpisodeScreenRules.TakeWord(vTake.State)</span>
+                                        </div>
+                                        @if (vTake.Note is not null)
+                                        {
+                                            <div class="muted-sm ep-take-note">@vTake.Note</div>
+                                        }
+                                    }
+                                </div>
+                            }
+                            @if (vRun.ResultAssetId is { } vAsset)
+                            {
+                                <div class="@(vRun.Orientation == "vertical" ? "ep-player ep-player-v" : "ep-player")" data-testid="episode-player">
+                                    <AssetMedia AssetId="@vAsset" Kind="video" Playable="true" FullPicture="true" Alt="@($"{vRun.Title} part {vRun.PartNumber}")" />
+                                </div>
+                                <div class="ep-facts" data-testid="episode-facts">
+                                    <span>Size <strong>@(vRun.Width)×@(vRun.Height)</strong></span>
+                                    <span>Length <strong>@EpisodeScreenRules.Length(vRun.DurationSeconds)</strong></span>
+                                    <span>File <strong>@EpisodeScreenRules.FileSize(vRun.FileBytes)</strong></span>
+                                    <span>Cost <strong>@EpisodeScreenRules.Money(vRun.CostUsd)</strong></span>
+                                    @if (vRun.OutputPath is not null)
+                                    {
+                                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => RevealAsync(vRun.OutputPath))" data-testid="btn-show-in-finder">Show in Finder</Button>
+                                    }
+                                </div>
+                            }
+                        </CardContent>
+                    </Card>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private const string LocalId = "local";
+    private const string NoStyle = "none";
+
+    private bool objLoading = true;
+    private bool objApiDown;
+    private bool objStarting;
+    private bool objBusy;
+    private OptionsView objOptions = new();
+    private ReadView? objRead;
+    private string objFileNames = string.Empty;
+    private List<FileText> objFiles = new();
+    private string? objVideoModel;
+    private string? objPictureModel;
+    private string? objStyle = NoStyle;
+    private string objOrientation = "horizontal";
+    private bool objCaptions;
+    private QuoteView? objQuote;
+    private string? objQuoteMessage;
+    private List<RunView> objRuns = new();
+    private int objPickKey;
+    private int objFolderKey;
+    private readonly CancellationTokenSource objCts = new();
+
+    private bool Busy => objBusy || objStarting;
+
+    private bool CanMake => !Busy && objFiles.Count > 0 && objRead is { Faults.Count: 0 } && !string.IsNullOrEmpty(objVideoModel)
+        && (objVideoModel != LocalId || objOptions.LocalAvailable) && objQuoteMessage is null;
+
+    private bool ShowPictureModel => objVideoModel != LocalId
+        && objOptions.VideoModels.FirstOrDefault(aModel => aModel.Id == objVideoModel)?.KeepsCharacters == true
+        && objOptions.PictureModels.Count > 0;
+
+    private static string ModelText(ModelOption aModel) => aModel.KeepsCharacters ? $"{aModel.Name} · keeps characters the same" : aModel.Name;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await AuthSession.EnsureLoadedAsync();
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objOptions = await vClient.GetFromJsonAsync<OptionsView>(ApiRoutes.Episodes + "/options") ?? new OptionsView();
+            objVideoModel = objOptions.VideoModels.FirstOrDefault()?.Id ?? (objOptions.LocalAvailable ? LocalId : null);
+            objPictureModel = objOptions.PictureModels.FirstOrDefault()?.Id;
+            await LoadRunsAsync();
+        }
+        catch
+        {
+            objApiDown = true;
+        }
+
+        objLoading = false;
+        StateHasChanged();
+        _ = PollAsync();
+    }
+
+    private async Task OnFilesPickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        var vFiles = new List<FileText>();
+        var vNames = new List<string>();
+        try
+        {
+            foreach (var vFile in aArgs.GetMultipleFiles(300).Where(aFile => EpisodeScreenRules.IsScriptFile(aFile.Name)).OrderBy(aFile => aFile.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                await using var vStream = vFile.OpenReadStream(EpisodeScreenRules.MaxFileBytes);
+                using var vReader = new StreamReader(vStream);
+                vFiles.Add(new FileText { Name = vFile.Name, Text = await vReader.ReadToEndAsync() });
+                vNames.Add(vFile.Name);
+            }
+        }
+        catch (Exception vException)
+        {
+            ToastService.Error("A file could not be read: " + vException.Message, "Episodes");
+            return;
+        }
+
+        if (vFiles.Count == 0)
+        {
+            ToastService.Error("Pick a .json or .txt file that Lekhak downloaded.", "Episodes");
+            return;
+        }
+
+        objFiles = vFiles;
+        objFileNames = vNames.Count == 1 ? vNames[0] : $"{vNames.Count} files";
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Episodes + "/read", new { files = objFiles });
+            objRead = await vResponse.Content.ReadFromJsonAsync<ReadView>();
+        }
+        catch
+        {
+            objRead = new ReadView { Faults = { "The files could not be read. Close and reopen TrStudio, then try again." } };
+        }
+
+        await QuoteAsync();
+    }
+
+    private async Task OnChoiceChangedAsync(Action aChange)
+    {
+        aChange();
+        await QuoteAsync();
+    }
+
+    private object Request() => new
+    {
+        files = objFiles,
+        videoModelId = objVideoModel,
+        pictureModelId = objPictureModel,
+        stylePresetId = Guid.TryParse(objStyle, out var vStyle) ? vStyle : (Guid?)null,
+        orientation = objOrientation,
+        captions = objCaptions
+    };
+
+    /// <summary>Asks the price whenever a choice changes; nothing is sent to the model.</summary>
+    private async Task QuoteAsync()
+    {
+        objQuote = null;
+        objQuoteMessage = null;
+        if (objFiles.Count == 0 || objRead is not { Faults.Count: 0 } || string.IsNullOrEmpty(objVideoModel))
+        {
+            StateHasChanged();
+            return;
+        }
+
+        if (objVideoModel == LocalId && !objOptions.LocalAvailable)
+        {
+            objQuoteMessage = objOptions.LocalNote;
+            StateHasChanged();
+            return;
+        }
+
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Episodes + "/quote", Request());
+            if (vResponse.IsSuccessStatusCode)
+            {
+                objQuote = await vResponse.Content.ReadFromJsonAsync<QuoteView>();
+            }
+            else
+            {
+                objQuoteMessage = (await vResponse.Content.ReadFromJsonAsync<ErrorView>())?.Error ?? "The price could not be read.";
+            }
+        }
+        catch
+        {
+            objQuoteMessage = "The price could not be read. Check the connection and try again.";
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task MakeAsync()
+    {
+        objStarting = true;
+        StateHasChanged();
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Episodes, Request());
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                var vError = (await vResponse.Content.ReadFromJsonAsync<ErrorView>())?.Error ?? "The episode could not be started.";
+                ToastService.Error(vError, "Episodes");
+            }
+            else
+            {
+                objBusy = true;
+                await LoadRunsAsync();
+            }
+        }
+        catch
+        {
+            ToastService.Error("The episode could not be started. Close and reopen TrStudio, then try again.", "Episodes");
+        }
+
+        objStarting = false;
+        StateHasChanged();
+    }
+
+    private async Task StopAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            await vClient.PostAsync(ApiRoutes.Episodes + "/stop", null);
+            ToastService.Show("Stopping. The shot being made is kept if it finishes; press Make episode to carry on.", "Episodes");
+        }
+        catch
+        {
+            ToastService.Error("Stop could not be sent. Try again.", "Episodes");
+        }
+    }
+
+    private async Task LoadRunsAsync()
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vList = await vClient.GetFromJsonAsync<RunList>(ApiRoutes.Episodes);
+        var vWasBusy = objBusy;
+        objRuns = vList?.Runs ?? new List<RunView>();
+        objBusy = vList?.Busy ?? false;
+        if (vWasBusy && !objBusy)
+        {
+            // Finished or stopped: the price of what is left is asked again.
+            await QuoteAsync();
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        while (!objCts.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(objBusy ? 2 : 6), objCts.Token);
+                await LoadRunsAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch
+            {
+                // The next look tries again.
+            }
+        }
+    }
+
+    private async Task RevealAsync(string aPath)
+    {
+        if (!await FileReveal.RevealAsync(aPath))
+        {
+            ToastService.Show("Show in Finder works in the Mac app. The file is at " + aPath, "Show in Finder");
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+
+    private sealed class FileText
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
+
+    private sealed class ErrorView
+    {
+        public string? Error { get; set; }
+    }
+
+    private sealed class ModelOption
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public bool KeepsCharacters { get; set; }
+    }
+
+    private sealed class StyleOption
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class OptionsView
+    {
+        public List<ModelOption> VideoModels { get; set; } = new();
+        public List<ModelOption> PictureModels { get; set; } = new();
+        public List<StyleOption> Styles { get; set; } = new();
+        public bool LocalAvailable { get; set; }
+        public string LocalNote { get; set; } = string.Empty;
+        public string OutputFolder { get; set; } = string.Empty;
+    }
+
+    private sealed class PartView
+    {
+        public int PartNumber { get; set; }
+        public int Shots { get; set; }
+        public int Seconds { get; set; }
+        public int Calls { get; set; }
+        public int ModelSeconds { get; set; }
+        public string Hook { get; set; } = string.Empty;
+        public int Speaking { get; set; }
+    }
+
+    private sealed class ReadView
+    {
+        public string Title { get; set; } = string.Empty;
+        public List<string> Characters { get; set; } = new();
+        public List<PartView> Parts { get; set; } = new();
+        public List<string> Faults { get; set; } = new();
+    }
+
+    private sealed class QuoteView
+    {
+        public decimal TotalUsd { get; set; }
+        public int NewCharacters { get; set; }
+        public int CallsToMake { get; set; }
+        public int CallsKept { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class TakeView
+    {
+        public int TakeIndex { get; set; }
+        public List<int>? Shots { get; set; }
+        public int Seconds { get; set; }
+        public string State { get; set; } = string.Empty;
+        public int Attempts { get; set; }
+        public decimal CostUsd { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class RunView
+    {
+        public Guid RunId { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public int PartNumber { get; set; }
+        public string State { get; set; } = string.Empty;
+        public string? Message { get; set; }
+        public string Orientation { get; set; } = "horizontal";
+        public string? StyleName { get; set; }
+        public bool Captions { get; set; }
+        public decimal CostUsd { get; set; }
+        public Guid? ResultAssetId { get; set; }
+        public string? OutputPath { get; set; }
+        public int? Width { get; set; }
+        public int? Height { get; set; }
+        public double? DurationSeconds { get; set; }
+        public long? FileBytes { get; set; }
+        public List<TakeView> Takes { get; set; } = new();
+    }
+
+    private sealed class RunList
+    {
+        public bool Busy { get; set; }
+        public List<RunView> Runs { get; set; } = new();
+    }
+}

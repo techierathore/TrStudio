@@ -8,9 +8,9 @@
 
 ## Summary
 
-13 entries: none blocking now, 2 open (TF-013 major, TF-012 minor), 7 fixed upstream and not yet re-checked (TF-001 to TF-007), 4 closed (TF-008, TF-009, TF-010 re-checked 20 Nov 2026; TF-011 re-checked 22 Nov 2026).
+14 entries: none blocking now, 3 open (TF-013 major, TF-014 major, TF-012 minor), 7 fixed upstream and not yet re-checked (TF-001 to TF-007), 4 closed (TF-008, TF-009, TF-010 re-checked 20 Nov 2026; TF-011 re-checked 22 Nov 2026).
 
-Nothing is blocked. TF-013 (open, major, does not block): the Mac boot starts the app on the owner's own library. TF-012 (open, minor): YOLO mode lets builders run read-only git when the owner has forbidden all git.
+Nothing is blocked. TF-013 (open, major, does not block): the Mac boot starts the app on the owner's own library. TF-014 (open, major, does not block): the Mac screen check relaunches the app on the owner's own library. TF-012 (open, minor): YOLO mode lets builders run read-only git when the owner has forbidden all git.
 
 
 ## Entries
@@ -194,3 +194,15 @@ Nothing is blocked. TF-013 (open, major, does not block): the Mac boot starts th
 - **Encountered in:** owner run of 27 Nov 2026, `*triage-and-fix`, the real-app checks
 - **Workaround:** quit the app at once; point `tests/.artifacts/verify/boot-4723.json` `app_path` at the installed app; let the project's `mac-test-library.mjs` guard start it on the test library
 - **Suggested fix:** a launch-arguments setting for the maccatalyst head, and no app launch when it is unset
+
+### TF-014 — The Mac screen check relaunches the app on the owner's own library
+
+- **Status:** open
+- **Severity:** major
+- **Blocks:** no — the copy it started was quit within about two minutes; the check only opens screens and lists and measured one screen; the run went on with the project's own test-library guard for the rest of the real-app checks
+- **Repro:** with TrStudio already running on its test library (`--library test-owner-run`), run `bash .tfcore/utils/tf-verify-screens.sh --list tests/.artifacts/verify/list.json --appium http://localhost:4723 --bundle com.techierathore.trstudio --login-path /login --user … --password …`
+- **Expected:** the check attaches to the running app, or starts it with the project's launch arguments, never with none
+- **Actual:** `tf-verify-native` ended the running copy and started `/Applications/TrStudio.app` with no arguments, so it opened the owner's own library; it then measured one screen (Gallery: "already on view") and left 15 "not measured"
+- **Encountered in:** owner run of 29 Nov 2026 (night), `*triage-and-fix`, the final real-app screen check
+- **Workaround:** never pass `--bundle` or `--app-path` for this app; drive the real app only through the project's `tests/verify/mac-real-app.mjs`, which refuses any library but a test library
+- **Suggested fix:** the same launch-arguments setting TF-013 asks for, read by `tf-verify-native` too; and refuse to start an app the project marks as needing arguments

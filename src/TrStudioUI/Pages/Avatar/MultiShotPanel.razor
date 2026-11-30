@@ -56,7 +56,7 @@
     <div class="flex-row" style="gap:8px">
         <div style="flex:1">
             <Label For="shot-length">Length of each shot</Label>
-            <Select @bind-Value="objDuration" TValue="string" Disabled="@objBusy" data-testid="select-shot-length">
+            <Select @bind-Value="objDuration" @bind-Value:after="ClearPrice" TValue="string" Disabled="@objBusy" data-testid="select-shot-length">
                 <SelectTrigger Id="shot-length"><SelectValue Placeholder="2s" /></SelectTrigger>
                 <SelectContent>
                     @foreach (var vLength in objLengths)
@@ -71,9 +71,10 @@
             <Select @bind-Value="objResolution" TValue="string" Disabled="@objBusy" data-testid="select-shot-quality">
                 <SelectTrigger Id="shot-quality"><SelectValue Placeholder="480p" /></SelectTrigger>
                 <SelectContent>
-                    @foreach (var vQuality in objQualities)
+                    @* REQ-FN-134: every choice carries the price of the whole multi-shot at that quality, once asked. *@
+                    @foreach (var vQuality in MultiShotRules.QualityOptions(objPrices))
                     {
-                        <SelectItem Value="@vQuality" Text="@vQuality" TValue="string">@vQuality</SelectItem>
+                        <SelectItem Value="@vQuality.Value" Text="@vQuality.Label" TValue="string">@vQuality.Label</SelectItem>
                     }
                 </SelectContent>
             </Select>
@@ -86,7 +87,7 @@
         </Button>
         @if (objPrice is not null)
         {
-            <div style="margin-top:8px;font-weight:600" data-testid="text-sequence-price">Venice's price for @objPricedShots shots: @objPrice.Value.ToString("C2", CultureInfo.GetCultureInfo("en-US"))</div>
+            <div style="margin-top:8px;font-weight:600" data-testid="text-sequence-price">Venice's price for @objPricedShots shots at @objResolution: @MultiShotRules.Money(objPrice.Value)</div>
         }
         else
         {
@@ -116,15 +117,36 @@
         {
             <div class="muted-sm" style="margin-top:6px" data-testid="text-sequence-message">@objMessage</div>
         }
+        @* REQ-UI-154: one row for every shot, with a bar that moves while the shot is being made. *@
         @if (objShotStates.Count > 0)
         {
-            <div class="muted-sm" style="margin-top:6px" data-testid="text-sequence-shots">
-                @string.Join(" · ", objShotStates.Select(aShot => $"Shot {aShot.Index}: {Plain(aShot.State)}"))
+            <div class="ms-shot-rows" style="margin-top:8px" data-testid="list-shot-progress">
+                @foreach (var vShot in objShotStates.OrderBy(aShot => aShot.Index))
+                {
+                    var vRow = MultiShotRules.RowFor(vShot.State);
+                    <div class="ms-shot-row" data-testid="@($"shot-row-{vShot.Index}")">
+                        <span class="ms-shot-name">Shot @vShot.Index</span>
+                        <div class="ms-bar ms-bar-@vRow.Tone @(vRow.Moving ? "is-moving" : null)" role="progressbar" aria-label="@($"Shot {vShot.Index}: {vRow.Label}")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@vRow.Percent" data-testid="@($"shot-bar-{vShot.Index}")">
+                            <div class="ms-bar-fill" style="width:@(vRow.Percent)%"></div>
+                        </div>
+                        <span class="ms-shot-state ms-state-@vRow.Tone" data-testid="@($"shot-state-{vShot.Index}")">@vRow.Label</span>
+                    </div>
+                }
             </div>
         }
-        @if (objJoinedAssetId is not null)
+        @if (objJoinedAssetId is { } vJoinedId)
         {
             <div class="muted-sm" style="margin-top:6px" data-testid="text-sequence-done">Your joined video is saved in your library.</div>
+            <div class="ms-joined" style="margin-top:8px" data-testid="card-joined-video">
+                <div class="ms-joined-player">
+                    <AssetMedia @key="vJoinedId" AssetId="vJoinedId" Kind="video" Alt="Your joined video" Playable="true" FullPicture="true" />
+                </div>
+                <dl class="ms-joined-facts" data-testid="joined-facts">
+                    <dt>Size</dt><dd data-testid="joined-size">@MultiShotRules.SizeText(objJoined?.Width, objJoined?.Height)</dd>
+                    <dt>Length</dt><dd data-testid="joined-length">@MultiShotRules.LengthText(MultiShotRules.LengthOrEstimate(objJoined?.DurationSeconds, objDuration, objShotStates.Count))</dd>
+                    <dt>File size</dt><dd data-testid="joined-filesize">@MultiShotRules.FileSizeText(objJoined?.FileSizeBytes)</dd>
+                </dl>
+            </div>
         }
     }
     </div>
@@ -138,15 +160,15 @@
     private readonly CancellationTokenSource objDisposed = new();
     private readonly List<string> objShots = new() { string.Empty, string.Empty };
     private readonly string[] objLengths = { "2s", "5s", "10s" };
-    private readonly string[] objQualities = { "480p", "720p", "1080p" };
     private List<SubjectItem> objSubjects = new();
     private string objSubject = string.Empty;
     private string objDuration = "2s";
     private string objResolution = "480p";
 
     private bool objPricing;
-    private decimal? objPrice;
+    private readonly Dictionary<string, decimal> objPrices = new();
     private int objPricedShots;
+    private AssetResponse? objJoined;
     private string? objProblem;
 
     private bool objBusy;
@@ -154,6 +176,9 @@
     private string? objMessage;
     private Guid? objJoinedAssetId;
     private List<ShotView> objShotStates = new();
+
+    /// <summary>The price of the whole multi-shot at the chosen quality, once asked.</summary>
+    private decimal? objPrice => objPrices.TryGetValue(objResolution, out var vPrice) ? vPrice : null;
 
     private bool HasAllLines => objShots.Count >= MinShots && objShots.All(aShot => !string.IsNullOrWhiteSpace(aShot));
 
@@ -252,17 +277,17 @@
 
     private void ClearPrice()
     {
-        objPrice = null;
+        objPrices.Clear();
         objProblem = null;
     }
 
-    private object BuildBody()
+    private object BuildBody(string aResolution)
     {
         var vShots = objShots.Select(aShot => new { prompt = aShot.Trim() }).ToList();
         var vId = Guid.Parse(objSubject[(objSubject.IndexOf(':') + 1)..]);
         return objSubject.StartsWith("twin:", StringComparison.Ordinal)
-            ? new { twinId = (Guid?)vId, characterId = (Guid?)null, shots = vShots, duration = objDuration, resolution = objResolution }
-            : new { twinId = (Guid?)null, characterId = (Guid?)vId, shots = vShots, duration = objDuration, resolution = objResolution };
+            ? new { twinId = (Guid?)vId, characterId = (Guid?)null, shots = vShots, duration = objDuration, resolution = aResolution }
+            : new { twinId = (Guid?)null, characterId = (Guid?)vId, shots = vShots, duration = objDuration, resolution = aResolution };
     }
 
     private async Task CheckPriceAsync()
@@ -271,15 +296,30 @@
         objProblem = null;
         try
         {
-            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{ApiRoutes.Avatar}/sequences/quote", BuildBody());
-            if (!vResponse.IsSuccessStatusCode)
+            // REQ-FN-134: ask Venice for the whole multi-shot at each of the three qualities.
+            var vFound = new Dictionary<string, decimal>();
+            foreach (var vQuality in MultiShotRules.Qualities)
             {
-                objProblem = await ReadErrorAsync(vResponse, "Venice's price could not be read.");
-                return;
+                var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{ApiRoutes.Avatar}/sequences/quote", BuildBody(vQuality));
+                if (!vResponse.IsSuccessStatusCode)
+                {
+                    objProblem = await ReadErrorAsync(vResponse, "Venice's price could not be read.");
+                    return;
+                }
+
+                var vQuote = await vResponse.Content.ReadFromJsonAsync<QuoteView>();
+                if (vQuote is not null)
+                {
+                    vFound[vQuality] = vQuote.TotalUsd;
+                }
             }
 
-            var vQuote = await vResponse.Content.ReadFromJsonAsync<QuoteView>();
-            objPrice = vQuote?.TotalUsd;
+            objPrices.Clear();
+            foreach (var vPair in vFound)
+            {
+                objPrices[vPair.Key] = vPair.Value;
+            }
+
             objPricedShots = objShots.Count;
         }
         catch (Exception vException)
@@ -297,7 +337,7 @@
         objProblem = null;
         try
         {
-            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{ApiRoutes.Avatar}/sequences", BuildBody());
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{ApiRoutes.Avatar}/sequences", BuildBody(objResolution));
             if (!vResponse.IsSuccessStatusCode)
             {
                 objProblem = await ReadErrorAsync(vResponse, "The video could not be started.");
@@ -314,6 +354,8 @@
             objState = "Running";
             objMessage = null;
             objJoinedAssetId = null;
+            objJoined = null;
+            objShotStates = Enumerable.Range(1, objShots.Count).Select(aIndex => new ShotView { Index = aIndex, State = "Pending" }).ToList();
             _ = FollowAsync(vStarted.SequenceId);
         }
         catch (Exception vException)
@@ -356,7 +398,27 @@
         }
 
         objBusy = false;
+        await LoadJoinedAsync(vClient);
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Reads the joined video's size, length and file size once the sequence is done (REQ-UI-154).</summary>
+    /// <param name="aClient">The API client.</param>
+    private async Task LoadJoinedAsync(HttpClient aClient)
+    {
+        if (objJoinedAssetId is not { } vId)
+        {
+            return;
+        }
+
+        try
+        {
+            objJoined = await aClient.GetFromJsonAsync<AssetResponse>($"{ApiRoutes.Assets}/{vId}", objDisposed.Token);
+        }
+        catch (Exception vException) when (vException is HttpRequestException or JsonException)
+        {
+            // The player still shows; the facts say "not known".
+        }
     }
 
     private static async Task<string> ReadErrorAsync(HttpResponseMessage aResponse, string aFallback)
@@ -371,15 +433,6 @@
             return aFallback;
         }
     }
-
-    private static string Plain(string? aState) => aState switch
-    {
-        "Pending" => "waiting",
-        "Running" => "being made",
-        "Succeeded" => "done",
-        "Failed" => "failed",
-        _ => aState ?? string.Empty
-    };
 
     /// <inheritdoc />
     public void Dispose()

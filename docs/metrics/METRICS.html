@@ -106,12 +106,12 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout">
   <nav class="side">
     <h1>TrStudio — Development Metrics</h1>
-    <div class="sub">Last rendered: 2026-11-27</div>
+    <div class="sub">Last rendered: 2026-11-30</div>
     <div class="group">Contents</div>
     <ol>
         <li><a href="#first-pass-rate">1. First-pass rate</a></li>
         <li><a href="#gate-catch-distribution">2. Gate catch distribution</a></li>
-        <li class="h3"><a href="#live-app-239-failures">Live · app — 239 failures</a></li>
+        <li class="h3"><a href="#live-app-245-failures">Live · app — 245 failures</a></li>
         <li><a href="#escape-rate">3. Escape rate</a></li>
         <li><a href="#throughput-and-rework-safe-to-pool">4. Throughput and rework — safe to pool</a></li>
         <li><a href="#misses-what-was-missed-who-missed-it-what-the-fix-cost">5. Misses — what was missed, who missed it, what the fix cost</a></li>
@@ -127,14 +127,14 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   </nav>
   <main>
     <h1>TrStudio — Development Metrics</h1>
-    <div class="subtitle">Rendered 2026-11-27 &middot; source <code>METRICS.md</code></div>
+    <div class="subtitle">Rendered 2026-11-30 &middot; source <code>METRICS.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
       <ol>
         <li><a href="#first-pass-rate">1. First-pass rate</a></li>
         <li><a href="#gate-catch-distribution">2. Gate catch distribution</a></li>
-        <li class="h3"><a href="#live-app-239-failures">Live · app — 239 failures</a></li>
+        <li class="h3"><a href="#live-app-245-failures">Live · app — 245 failures</a></li>
         <li><a href="#escape-rate">3. Escape rate</a></li>
         <li><a href="#throughput-and-rework-safe-to-pool">4. Throughput and rework — safe to pool</a></li>
         <li><a href="#misses-what-was-missed-who-missed-it-what-the-fix-cost">5. Misses — what was missed, who missed it, what the fix cost</a></li>
@@ -148,17 +148,17 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li><a href="#what-is-missing">7. What is missing</a></li>
       </ol>
     </div>
-<p><strong>Snapshot as of 2026-11-27, 12:51 UTC</strong> (covers the run started 2026-11-27T05:53:27Z) · project_type <code>app</code> · schema v1</p>
-<p>This snapshot adds the owner run of 27 Nov 2026: a <code>triage-and-fix</code> run that started at 2026-11-27T05:53:27Z and covered the owner's findings of 24 and 26 Nov (23 points). It logged 32 rows: 6 demoted rows and 26 new ones (the tool prints 243 REQs scored, 27 more than the 216 of the last snapshot). The 27 new rows became phase 4 (REQ-FN-124 to 133, REQ-UI-135 to 151) and all 27 are Verified. The six demoted rows (REQ-FN-042, REQ-UI-123, REQ-UI-103 and REQ-UI-104 in phase 3, REQ-FN-066 in phase 1) pass every check but stay Needs re-verify until the owner re-tests, because a passing check cannot clear a defect a person found. Their records are folded into every figure on this page.</p>
-<p><strong>Real Venice spend of this run: 0.40 USD</strong>, measured from Venice's balance before and after. This is a Venice charge, not a model-token cost; it is its own line, is not a <code>cost_usd</code> figure from any run record, and is never added to or divided into any other figure on this page.</p>
+<p><strong>Snapshot as of 2026-11-29, 21:30 UTC</strong> (covers the run started 2026-11-29T19:47:34Z) · project_type <code>app</code> · schema v1</p>
+<p>This snapshot adds the owner run of 29 Nov 2026: a <code>triage-and-fix</code> run that started at 2026-11-29T19:47:34Z and covered the owner's findings of 28 Nov (21 points), plus three things owed and the new Make episode feature. It logged 28 new phase 4 rows (REQ-FN-134 to 146, REQ-UI-152 to 166): 27 are Verified and 1 is Implemented (REQ-FN-140, the digital twin, proved by one paid run that a verify never repeats). The tool prints 270 REQs scored, 27 more than the 243 of the last snapshot. It also demoted 6 rows (REQ-FN-131, REQ-UI-141, REQ-UI-143, REQ-FN-127 and REQ-UI-149 in phase 4; REQ-FN-042 in phase 3). They pass every check and stay Needs re-verify until the owner re-tests, because a passing check cannot clear a defect a person found. Their records are folded into every figure on this page.</p>
+<p><strong>Real Venice spend of this run: 3.00 USD, measured from Venice's balance before and after (0.38 for the Prompt Studio picture call and the digital twin, 1.32 for the first episode with two character pictures, 1.30 for the same call made again after the run's own Gallery delete removed its clip).</strong> This is a Venice charge, not a model-token cost; it is its own line, is not a <code>cost_usd</code> figure from any run record, and is never added to or divided into any other figure on this page.</p>
 <table>
 <thead><tr><th>Stream</th><th>Records</th></tr></thead>
 <tbody>
-<tr><td><code>runs.jsonl</code></td><td>89</td></tr>
-<tr><td><code>gates.jsonl</code></td><td>1510 (0 backfilled, 0 malformed) — 243 REQs scored</td></tr>
-<tr><td><code>sessions.jsonl</code></td><td>15 (1 duplicate session_id collapsed — normal cumulative snapshot)</td></tr>
-<tr><td><code>commits.jsonl</code></td><td>23 (commit hook installed on this clone)</td></tr>
-<tr><td><code>misses.jsonl</code></td><td>216 miss + 302 miss-fix (6 miss-amend folded in)</td></tr>
+<tr><td><code>runs.jsonl</code></td><td>95</td></tr>
+<tr><td><code>gates.jsonl</code></td><td>1560 (0 backfilled, 0 malformed) — 270 REQs scored</td></tr>
+<tr><td><code>sessions.jsonl</code></td><td>15 (2 duplicate session_ids collapsed — normal cumulative snapshots)</td></tr>
+<tr><td><code>commits.jsonl</code></td><td>27 (commit hook installed on this clone)</td></tr>
+<tr><td><code>misses.jsonl</code></td><td>222 miss + 309 miss-fix (6 miss-amend folded in)</td></tr>
 </tbody>
 </table>
 <p>All gate records are <strong>live</strong> (written at the moment the check ran) and of one project type (<code>app</code>). There is no backfilled data and no unclassified (<code>project_type_inferred</code>) row, so no table below needs a reconstruction footnote, and no REQ is excluded for backfilled history (0).</p>
@@ -168,19 +168,19 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Provenance</th><th>project_type</th><th>REQs scored</th><th>First-pass</th><th>Rate</th></tr></thead>
 <tbody>
-<tr><td><strong>Live</strong></td><td>app</td><td>243</td><td>183</td><td>75%</td></tr>
+<tr><td><strong>Live</strong></td><td>app</td><td>270</td><td>210</td><td>78%</td></tr>
 </tbody>
 </table>
 <p>Excluded from the live rate for backfilled history: none (0 REQs).</p>
 <hr>
 <h2 id="gate-catch-distribution"><a id="2-gate-catch-distribution"></a>2. Gate catch distribution<a class="anchor-link" href="#gate-catch-distribution">#</a></h2>
 <p><em>Of all failures, which check caught them.</em></p>
-<h3 id="live-app-239-failures"><a id="live--app--239-failures"></a>Live · <code>app</code> — 239 failures<a class="anchor-link" href="#live-app-239-failures">#</a></h3>
+<h3 id="live-app-245-failures"><a id="live--app--245-failures"></a>Live · <code>app</code> — 245 failures<a class="anchor-link" href="#live-app-245-failures">#</a></h3>
 <table>
 <thead><tr><th>Gate</th><th>Caught</th><th>Share</th></tr></thead>
 <tbody>
-<tr><td>mockup-parity</td><td>94</td><td>39%</td></tr>
-<tr><td><strong>escaped</strong> — no gate caught it</td><td>86</td><td>36%</td></tr>
+<tr><td>mockup-parity</td><td>94</td><td>38%</td></tr>
+<tr><td><strong>escaped</strong> — no gate caught it</td><td>92</td><td>38%</td></tr>
 <tr><td>visual</td><td>31</td><td>13%</td></tr>
 <tr><td>acceptance</td><td>20</td><td>8%</td></tr>
 <tr><td>render</td><td>7</td><td>3%</td></tr>
@@ -191,9 +191,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Gate (added)</th><th>Ran on</th><th>Caught</th><th>Rate</th></tr></thead>
 <tbody>
-<tr><td>mockup-parity (2026-08-31)</td><td>698</td><td>94</td><td>13%</td></tr>
-<tr><td>assets (2026-08-31)</td><td>690</td><td>0</td><td>0%</td></tr>
-<tr><td>test-users (2026-11-01)</td><td>1403</td><td>1</td><td>0%</td></tr>
+<tr><td>mockup-parity (2026-08-31)</td><td>742</td><td>94</td><td>13%</td></tr>
+<tr><td>assets (2026-08-31)</td><td>732</td><td>0</td><td>0%</td></tr>
+<tr><td>test-users (2026-11-01)</td><td>1447</td><td>1</td><td>0%</td></tr>
 <tr><td>perf (2026-08-10)</td><td>0</td><td>—</td><td>not yet run on this data</td></tr>
 </tbody>
 </table>
@@ -213,26 +213,26 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Metric</th><th>Value</th></tr></thead>
 <tbody>
-<tr><td>Runs total</td><td>89 (amend-docs 6, build-phase 5, estimate-phase 1, handoff-phase 3, metrics-report 6, triage-and-fix 27, triage-issues 1, verify-phase 40)</td></tr>
-<tr><td>Rework ratio (fix-mode runs ÷ build-phase runs)</td><td>560%</td></tr>
+<tr><td>Runs total</td><td>95 (amend-docs 6, build-phase 5, estimate-phase 1, handoff-phase 4, metrics-report 7, triage-and-fix 29, triage-issues 1, verify-phase 42)</td></tr>
+<tr><td>Rework ratio (fix-mode runs ÷ build-phase runs)</td><td>600%</td></tr>
 <tr><td>Batch size — median REQs per <code>build-phase</code> run</td><td>10</td></tr>
-<tr><td>REQ throughput — median REQs/hour</td><td>149.04</td></tr>
-<tr><td>Sessions / total tokens</td><td>15 / 6,144,005</td></tr>
-<tr><td>Tokens per <code>Verified</code> REQ</td><td>4834.0</td></tr>
-<tr><td>Commit cadence</td><td>1.21 commits/active day (23 commits over 19 days)</td></tr>
+<tr><td>REQ throughput — median REQs/hour</td><td>140.9</td></tr>
+<tr><td>Sessions / total tokens</td><td>15 / 6,223,511</td></tr>
+<tr><td>Tokens per <code>Verified</code> REQ</td><td>4732.7</td></tr>
+<tr><td>Commit cadence</td><td>1.29 commits/active day (27 commits over 21 days)</td></tr>
 </tbody>
 </table>
 <p><strong>Cost in dollars is not reported.</strong> Every record here is from Claude Code, which stores <code>cost_usd: null</code> — there is no source for a dollar figure, and pricing tokens from a published price list would be a guess presented as a measurement. Tokens are the honest figure. Every run was paid for by subscription.</p>
-<p><strong>Venice spend, a separate line:</strong> the 27 Nov run spent 0.40 USD of real Venice credit, measured from Venice's balance before and after. It is a Venice charge, not a model-token cost, and it is not added to, divided into or compared with any token figure above.</p>
+<p><strong>Venice spend, a separate line:</strong> the 29 Nov run spent 3.00 USD of real Venice credit, measured from Venice's balance before and after (0.38 for the Prompt Studio picture call and the digital twin, 1.32 for the first episode with two character pictures, 1.30 for the same call made again after the run's own Gallery delete removed its clip). It is a Venice charge, not a model-token cost, and it is not added to, divided into or compared with any token figure above.</p>
 <p><code>commits.jsonl</code> runs one commit behind (the pre-commit hook records the previous commit); the hook checks itself against the git history, so the lag never turns into a loss.</p>
 <hr>
 <h2 id="misses-what-was-missed-who-missed-it-what-the-fix-cost"><a id="5-misses--what-was-missed-who-missed-it-what-the-fix-cost"></a>5. Misses — what was missed, who missed it, what the fix cost<a class="anchor-link" href="#misses-what-was-missed-who-missed-it-what-the-fix-cost">#</a></h2>
 <table>
 <thead><tr><th>Metric</th><th>Value</th></tr></thead>
 <tbody>
-<tr><td>Misses logged</td><td>216 (18 open, 198 resolved, 0 wont-fix)</td></tr>
-<tr><td>Design-miss share (<code>unspecified-gap</code> — the spec, not the build)</td><td>16%</td></tr>
-<tr><td>Found by a person (<code>owner</code> / <code>production</code>)</td><td>41%</td></tr>
+<tr><td>Misses logged</td><td>222 (24 open, 198 resolved, 0 wont-fix)</td></tr>
+<tr><td>Design-miss share (<code>unspecified-gap</code> — the spec, not the build)</td><td>15%</td></tr>
+<tr><td>Found by a person (<code>owner</code> / <code>production</code>)</td><td>43%</td></tr>
 </tbody>
 </table>
 <p><em>Shown <strong>beside</strong> the 64% escape rate in §3, never merged with it: that figure comes from <code>gates.jsonl</code> <code>gate:"escaped"</code> records and is counted a different way.</em></p>
@@ -240,38 +240,38 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <table>
 <thead><tr><th>Class</th><th>n</th><th>Share</th></tr></thead>
 <tbody>
-<tr><td>regression</td><td>80</td><td>37%</td></tr>
-<tr><td>partial-implementation</td><td>69</td><td>32%</td></tr>
-<tr><td>unspecified-gap</td><td>34</td><td>16%</td></tr>
-<tr><td>wrong-behaviour</td><td>28</td><td>13%</td></tr>
+<tr><td>regression</td><td>85</td><td>38%</td></tr>
+<tr><td>partial-implementation</td><td>69</td><td>31%</td></tr>
+<tr><td>unspecified-gap</td><td>34</td><td>15%</td></tr>
+<tr><td>wrong-behaviour</td><td>29</td><td>13%</td></tr>
 <tr><td>other</td><td>4</td><td>2%</td></tr>
 <tr><td>spec-contradiction</td><td>1</td><td>0%</td></tr>
 </tbody>
 </table>
-<p>Found by: gate 110 · owner 89 · agent-review 17.</p>
-<p><strong>Why it was missed</strong> — <em>which practice failed</em> (82 of 216 misses assessed; 0 predate the field)</p>
+<p>Found by: gate 110 · owner 95 · agent-review 17.</p>
+<p><strong>Why it was missed</strong> — <em>which practice failed</em> (88 of 222 misses assessed; 0 predate the field)</p>
 <table>
 <thead><tr><th>Practice</th><th>n</th><th>Share</th></tr></thead>
 <tbody>
-<tr><td>insufficient-verify-method</td><td>52</td><td>63%</td></tr>
-<tr><td>missing-checklist-item</td><td>29</td><td>35%</td></tr>
+<tr><td>insufficient-verify-method</td><td>58</td><td>66%</td></tr>
+<tr><td>missing-checklist-item</td><td>29</td><td>33%</td></tr>
 <tr><td>dependency-not-declared</td><td>1</td><td>1%</td></tr>
 </tbody>
 </table>
 <p><strong>7 escapes carry no <code>why_missed</code></strong> — something got past every check and nothing recorded why. Complete them with <code>bash .tfcore/utils/tf-emit.sh --amend &lt;miss_id&gt; why_missed &lt;value&gt;</code> (SCHEMA §5.5.7), never by editing <code>misses.jsonl</code>.</p>
-<p><strong>Whose gap</strong> (<code>sort</code>; 109 of 216 misses sorted; 0 predate the field)</p>
+<p><strong>Whose gap</strong> (<code>sort</code>; 115 of 222 misses sorted; 0 predate the field)</p>
 <table>
 <thead><tr><th>Sort</th><th>n</th><th>Share</th></tr></thead>
 <tbody>
-<tr><td>weak-check — the check was too weak</td><td>66</td><td>61%</td></tr>
-<tr><td>spec — the app's spec did not say it</td><td>38</td><td>35%</td></tr>
+<tr><td>weak-check — the check was too weak</td><td>72</td><td>63%</td></tr>
+<tr><td>spec — the app's spec did not say it</td><td>38</td><td>33%</td></tr>
 <tr><td>unsaid — the framework never said it</td><td>3</td><td>3%</td></tr>
 <tr><td>ignored — said and ignored</td><td>2</td><td>2%</td></tr>
 </tbody>
 </table>
 <p>Amendments: 6 fields completed by <code>miss-amend</code> records; 0 amends with no parent miss; 0 fixes with no parent miss.</p>
 <h3 id="a-who-let-it-through-linked-records-only"><a id="5a-who-let-it-through--linked-records-only"></a>5a. Who let it through — <code>linked</code> records only<a class="anchor-link" href="#a-who-let-it-through-linked-records-only">#</a></h3>
-<p><strong>29 of 216 misses are attributed; 187 are left out</strong> because they name a phase that no <code>runs.jsonl</code> record backs, so the model that produced them is unknown.</p>
+<p><strong>29 of 222 misses are attributed; 193 are left out</strong> because they name a phase that no <code>runs.jsonl</code> record backs, so the model that produced them is unknown.</p>
 <table>
 <thead><tr><th>By</th><th>Counts (n=29)</th></tr></thead>
 <tbody>
@@ -286,7 +286,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <thead><tr><th></th><th>Fix records</th><th>Tokens out per miss</th></tr></thead>
 <tbody>
 <tr><td><strong>Measured</strong> (<code>sole</code> — the run fixed only this REQ)</td><td>0</td><td>insufficient data (n=0)</td></tr>
-<tr><td>Shared out (<code>shared:n</code> — one run's tokens divided equally, <strong>not a measurement</strong>)</td><td>282</td><td>9036.5 (n=282)</td></tr>
+<tr><td>Shared out (<code>shared:n</code> — one run's tokens divided equally, <strong>not a measurement</strong>)</td><td>289</td><td>10174.1 (n=289)</td></tr>
 <tr><td>Cannot be costed (<code>none</code> — no usable token window)</td><td>20</td><td>—</td></tr>
 </tbody>
 </table>
@@ -297,27 +297,27 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <thead><tr><th></th><th>Value</th></tr></thead>
 <tbody>
 <tr><td>Finding a miss (measured)</td><td>17892.8 tokens out, 2.3 min per miss (n=52)</td></tr>
-<tr><td>Finding cost not measured</td><td>164 misses (for example, one verify pass that found 2 defects at once has a single token window; misses found by the owner have no run window at all)</td></tr>
+<tr><td>Finding cost not measured</td><td>170 misses (for example, one verify pass that found 2 defects at once has a single token window; misses found by the owner have no run window at all)</td></tr>
 </tbody>
 </table>
 <p>The per-miss detail (finding cost beside fixing cost) is in the <code>misses.per_miss_cost</code> block of <code>tf-metrics.sh --report . --json</code>. Finding cost is never an even share of one run's window.</p>
 <hr>
 <h2 id="effort-per-phase-time-tokens-model-fan-out"><a id="6-effort-per-phase--time-tokens-model-fan-out"></a>6. Effort per phase — time, tokens, model, fan-out<a class="anchor-link" href="#effort-per-phase-time-tokens-model-fan-out">#</a></h2>
-<p>Counted over <strong>89 live run records</strong>. How each run's tokens were measured: <code>tree 61</code> (saw the subagents too) · <code>main 26</code> (main conversation only) · <code>none 2</code> (nothing measured — left out of every token figure, never counted as zero).</p>
+<p>Counted over <strong>95 live run records</strong>. How each run's tokens were measured: <code>tree 67</code> (saw the subagents too) · <code>main 26</code> (main conversation only) · <code>none 2</code> (nothing measured — left out of every token figure, never counted as zero).</p>
 <table>
 <thead><tr><th>Phase (<code>cmd</code>)</th><th>Runs</th><th>Wall clock (total / median)</th><th>Tokens out</th><th>% of all output</th><th>% of time</th><th>Tokens measured on</th></tr></thead>
 <tbody>
-<tr><td><code>amend-docs</code></td><td>6</td><td>1h38m / 13m50s</td><td>2.1M</td><td>21%</td><td>4%</td><td>6 of 6</td></tr>
-<tr><td><code>build-phase</code></td><td>5</td><td>1h56m / 13m16s</td><td>2.1M</td><td>22%</td><td>5%</td><td>5 of 5</td></tr>
+<tr><td><code>amend-docs</code></td><td>6</td><td>1h38m / 13m50s</td><td>2.1M</td><td>20%</td><td>4%</td><td>6 of 6</td></tr>
+<tr><td><code>build-phase</code></td><td>5</td><td>1h56m / 13m16s</td><td>2.1M</td><td>21%</td><td>5%</td><td>5 of 5</td></tr>
 <tr><td><code>estimate-phase</code></td><td>1</td><td>1m15s / 1m15s</td><td>115.6k</td><td>1%</td><td>0%</td><td>1 of 1</td></tr>
-<tr><td><code>handoff-phase</code></td><td>3</td><td>1h00m / 3m33s</td><td>161.6k</td><td>2%</td><td>3%</td><td>3 of 3</td></tr>
-<tr><td><code>metrics-report</code></td><td>6</td><td>5m01s / 0m33s</td><td>90.5k</td><td>1%</td><td>0%</td><td>6 of 6</td></tr>
-<tr><td><code>triage-and-fix</code></td><td>27</td><td>23h29m / 6m39s</td><td>4.7M</td><td>47%</td><td>62%</td><td>26 of 27 (1 left out)</td></tr>
+<tr><td><code>handoff-phase</code></td><td>4</td><td>1h01m / 3m02s</td><td>182.9k</td><td>2%</td><td>3%</td><td>4 of 4</td></tr>
+<tr><td><code>metrics-report</code></td><td>7</td><td>5m35s / 0m34s</td><td>94.3k</td><td>1%</td><td>0%</td><td>7 of 7</td></tr>
+<tr><td><code>triage-and-fix</code></td><td>29</td><td>24h05m / 6m39s</td><td>5.1M</td><td>49%</td><td>61%</td><td>28 of 29 (1 left out)</td></tr>
 <tr><td><code>triage-issues</code></td><td>1</td><td>0m07s / 0m07s</td><td>1.4k</td><td>0%</td><td>0%</td><td>1 of 1</td></tr>
-<tr><td><code>verify-phase</code></td><td>40</td><td>9h31m / 5m24s</td><td>602.8k</td><td>6%</td><td>25%</td><td>39 of 40 (1 left out)</td></tr>
+<tr><td><code>verify-phase</code></td><td>42</td><td>10h38m / 5m24s</td><td>728.0k</td><td>7%</td><td>27%</td><td>41 of 42 (1 left out)</td></tr>
 </tbody>
 </table>
-<p>Tokens out per run (mean / median): amend-docs 346.8k / 314.1k · build-phase 429.2k / 636.2k · handoff-phase 53.9k / 24.1k · metrics-report 15.1k / 10.1k · triage-and-fix 179.2k / 18.3k · verify-phase 15.5k / 3.6k · estimate-phase insufficient data (n=1) · triage-issues insufficient data (n=1).</p>
+<p>Tokens out per run (mean / median): amend-docs 346.8k / 314.1k · build-phase 429.2k / 636.2k · handoff-phase 45.7k / 22.7k · metrics-report 13.5k / 7.1k · triage-and-fix 180.4k / 18.3k · verify-phase 17.8k / 3.6k · estimate-phase insufficient data (n=1) · triage-issues insufficient data (n=1).</p>
 <p><strong>Per-phase effort describes what each phase is, not how well it did</strong> — <code>*triage-and-fix</code> costing more than <code>*metrics-report</code> reflects the work each was given.</p>
 <h3 id="a-which-model-did-the-work"><a id="6a-which-model-did-the-work"></a>6a. Which model did the work<a class="anchor-link" href="#a-which-model-did-the-work">#</a></h3>
 <table>
@@ -329,17 +329,19 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td><code>build-phase</code></td><td><code>claude-opus-5-5</code></td><td>2.0M</td><td>95%</td><td>5</td></tr>
 <tr><td><code>build-phase</code></td><td><code>claude-sonnet-5-5</code></td><td>101.5k</td><td>5%</td><td>1</td></tr>
 <tr><td><code>estimate-phase</code></td><td><code>claude-opus-5-5</code></td><td>115.6k</td><td>100%</td><td>1</td></tr>
-<tr><td><code>handoff-phase</code></td><td><code>claude-opus-5-5</code></td><td>161.6k</td><td>100%</td><td>3</td></tr>
-<tr><td><code>metrics-report</code></td><td><code>claude-opus-5-5</code></td><td>90.5k</td><td>100%</td><td>6</td></tr>
-<tr><td><code>triage-and-fix</code></td><td><code>claude-opus-5-5</code></td><td>4.1M</td><td>87%</td><td>26</td></tr>
-<tr><td><code>triage-and-fix</code></td><td><code>claude-sonnet-5-5</code></td><td>583.4k</td><td>13%</td><td>3</td></tr>
-<tr><td><code>triage-and-fix</code></td><td><code>claude-haiku-5-5</code></td><td>9.2k</td><td>0%</td><td>1</td></tr>
+<tr><td><code>handoff-phase</code></td><td><code>claude-opus-5-5</code></td><td>170.2k</td><td>93%</td><td>4</td></tr>
+<tr><td><code>handoff-phase</code></td><td><code>claude-sonnet-5-5</code></td><td>12.7k</td><td>7%</td><td>1</td></tr>
+<tr><td><code>metrics-report</code></td><td><code>claude-opus-5-5</code></td><td>93.3k</td><td>99%</td><td>7</td></tr>
+<tr><td><code>metrics-report</code></td><td><code>claude-sonnet-5-5</code></td><td>971</td><td>1%</td><td>1</td></tr>
+<tr><td><code>triage-and-fix</code></td><td><code>claude-opus-5-5</code></td><td>4.3M</td><td>84%</td><td>28</td></tr>
+<tr><td><code>triage-and-fix</code></td><td><code>claude-sonnet-5-5</code></td><td>784.9k</td><td>16%</td><td>4</td></tr>
+<tr><td><code>triage-and-fix</code></td><td><code>claude-haiku-5-5</code></td><td>15.8k</td><td>0%</td><td>2</td></tr>
 <tr><td><code>triage-issues</code></td><td><code>claude-opus-5-5</code></td><td>1.4k</td><td>100%</td><td>1</td></tr>
-<tr><td><code>verify-phase</code></td><td><code>claude-opus-5-5</code></td><td>512.1k</td><td>85%</td><td>39</td></tr>
-<tr><td><code>verify-phase</code></td><td><code>claude-sonnet-5-5</code></td><td>90.7k</td><td>15%</td><td>2</td></tr>
+<tr><td><code>verify-phase</code></td><td><code>claude-opus-5-5</code></td><td>604.7k</td><td>83%</td><td>41</td></tr>
+<tr><td><code>verify-phase</code></td><td><code>claude-sonnet-5-5</code></td><td>123.3k</td><td>17%</td><td>3</td></tr>
 </tbody>
 </table>
-<p><strong>This shows what happened, not what caused it</strong> — the same warning as §5a. Model routing as recorded: no run in any phase ran on its planned model tier (amend-docs drifted 6, build-phase 5, estimate-phase 1, handoff-phase 3, metrics-report 6, triage-and-fix 26 + 1 unknown, triage-issues 1, verify-phase 39 + 1 unknown). Routing is recorded, never enforced.</p>
+<p><strong>This shows what happened, not what caused it</strong> — the same warning as §5a. Model routing as recorded: no run in any phase ran on its planned model tier (amend-docs drifted 6, build-phase 5, estimate-phase 1, handoff-phase 4, metrics-report 7, triage-and-fix 28 + 1 unknown, triage-issues 1, verify-phase 41 + 1 unknown). Routing is recorded, never enforced.</p>
 <h3 id="b-subagent-fan-out-measured-on-its-own-count-of-runs"><a id="6b-subagent-fan-out--measured-on-its-own-count-of-runs"></a>6b. Subagent fan-out — measured, on its own count of runs<a class="anchor-link" href="#b-subagent-fan-out-measured-on-its-own-count-of-runs">#</a></h3>
 <table>
 <thead><tr><th>Phase</th><th>Runs observed</th><th>Spawns (total / median / max)</th><th>Runs that fanned out</th><th>Output tokens in subagents</th><th>Subagent share</th></tr></thead>
@@ -347,11 +349,11 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td><code>amend-docs</code></td><td>5 of 6</td><td>13 / 1 / 6</td><td>4</td><td>631.5k</td><td>43%</td></tr>
 <tr><td><code>build-phase</code></td><td>3 of 5</td><td>7 / 2 / 5</td><td>2</td><td>1.2M</td><td>88%</td></tr>
 <tr><td><code>estimate-phase</code></td><td>0 of 1</td><td>—</td><td>0</td><td>0</td><td>—</td></tr>
-<tr><td><code>handoff-phase</code></td><td>3 of 3</td><td>3 / 1 / 2</td><td>2</td><td>68.1k</td><td>42%</td></tr>
-<tr><td><code>metrics-report</code></td><td>4 of 6</td><td>3 / 1.0 / 1</td><td>3</td><td>47.2k</td><td>59%</td></tr>
-<tr><td><code>triage-and-fix</code></td><td>15 of 27</td><td>28 / 0 / 18</td><td>5</td><td>2.3M</td><td>59%</td></tr>
+<tr><td><code>handoff-phase</code></td><td>4 of 4</td><td>5 / 1.5 / 2</td><td>3</td><td>80.8k</td><td>44%</td></tr>
+<tr><td><code>metrics-report</code></td><td>5 of 7</td><td>4 / 1 / 1</td><td>4</td><td>48.2k</td><td>57%</td></tr>
+<tr><td><code>triage-and-fix</code></td><td>17 of 29</td><td>35 / 0 / 18</td><td>6</td><td>2.5M</td><td>59%</td></tr>
 <tr><td><code>triage-issues</code></td><td>1 of 1</td><td>0 / 0 / 0</td><td>0</td><td>0</td><td>0%</td></tr>
-<tr><td><code>verify-phase</code></td><td>30 of 40</td><td>2 / 0.0 / 1</td><td>2</td><td>90.7k</td><td>16%</td></tr>
+<tr><td><code>verify-phase</code></td><td>32 of 42</td><td>3 / 0.0 / 1</td><td>3</td><td>123.3k</td><td>18%</td></tr>
 </tbody>
 </table>
 <p>Every unobserved run in this table is left out because its token window covered the main conversation only (<code>tree</code> scope is needed to see subagents) — <strong><code>0</code> there means <em>not looked</em>, not <em>none ran</strong></em>: amend-docs 1, build-phase 2, estimate-phase 1, metrics-report 2, triage-and-fix 12, verify-phase 10.</p>
@@ -359,11 +361,13 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <ul>
 <li><code>build-phase</code>: said 4 (builder, general-purpose, tf-builder, trblazeui — one each) vs counted 7.
 </li>
-<li><code>triage-and-fix</code>: said 15 (builder 7, none 4, general-purpose 1, trblazeui 1, admin 1, and one free-text entry describing 3 Sonnet helpers by screen group plus 1 for mockup parity) vs counted 28.
+<li><code>triage-and-fix</code>: said 22 (builder 14, none 4, general-purpose 1, trblazeui 1, admin 1, and one free-text entry describing 3 Sonnet helpers by screen group plus 1 for mockup parity) vs counted 35.
+</li>
+<li><code>metrics-report</code>: said 1 (a metrics refresh on Sonnet) vs counted 4.
+</li>
+<li><code>handoff-phase</code>: said 4 (general-purpose 2, Explore 1, a devguide refresh on Sonnet 1) vs counted 5.
 </li>
 <li><code>amend-docs</code>: said tf-builder 3, general-purpose 2, web-fetch 2 and one each of architecture, checklist-repair, mockup-repair, other-docs, uidesign, web-research; counted 13 spawns.
-</li>
-<li><code>handoff-phase</code>: said general-purpose 2, Explore 1; counted 3 — these agree.
 </li>
 </ul>
 <hr>
@@ -373,26 +377,26 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <thead><tr><th>Phase</th><th>Estimated by</th><th>Step</th><th>Estimate mid (low–high)</th><th>Actual</th><th>In range</th><th>Actual runs (shared out · named no row)</th></tr></thead>
 <tbody>
 <tr><td>3</td><td><code>claude-opus-5-5</code></td><td><code>build-phase</code> [0/29]</td><td>no precedent</td><td>insufficient data (n=0)</td><td>—</td><td>0 (0 · 0)</td></tr>
-<tr><td>3</td><td><code>claude-opus-5-5</code></td><td><code>verify-phase</code> [0/29]</td><td>no precedent</td><td>insufficient data (n=0)</td><td>—</td><td>0 (0 · 3)</td></tr>
+<tr><td>3</td><td><code>claude-opus-5-5</code></td><td><code>verify-phase</code> [0/29]</td><td>no precedent</td><td>insufficient data (n=0)</td><td>—</td><td>0 (0 · 4)</td></tr>
 <tr><td>3</td><td><code>claude-opus-5-5</code></td><td><code>fix-issues</code> [0/29]</td><td>no precedent</td><td>insufficient data (n=0)</td><td>—</td><td>0 (0 · 0)</td></tr>
-<tr><td>3</td><td><code>claude-opus-5-5</code></td><td>after handoff [0/29]</td><td>no precedent</td><td>insufficient data (n=0)</td><td>—</td><td>0 (0 · 17)</td></tr>
+<tr><td>3</td><td><code>claude-opus-5-5</code></td><td>after handoff [0/29]</td><td>no precedent</td><td>insufficient data (n=0)</td><td>—</td><td>0 (0 · 18)</td></tr>
 </tbody>
 </table>
 <p>In three parts (build · machine checks · after handoff): every part reads "no precedent" beside "insufficient data (n=0)". No ratio is printed. "After handoff" means <code>*triage-and-fix</code> and <code>*triage-issues</code> runs — the bugs a person found after the checks passed. A run that named no row cannot be placed in any phase, so it is counted but never shared out. No run so far, this one included, touched a phase-3 row in a way the script could place, so every phase-3 actual is still empty. The owner's own testing time is not measured.</p>
 <hr>
 <h2 id="what-is-missing"><a id="7-what-is-missing"></a>7. What is missing<a class="anchor-link" href="#what-is-missing">#</a></h2>
 <ul>
-<li><strong>Measured (<code>sole</code>) rework cost</strong> — <code>insufficient data (n=0)</code>; all 282 costed fixes are shared out and 20 cannot be costed.
+<li><strong>Measured (<code>sole</code>) rework cost</strong> — <code>insufficient data (n=0)</code>; all 289 costed fixes are shared out and 20 cannot be costed.
 </li>
 <li><strong>Estimate against actual for phase 3</strong> — no precedent on any row, and <code>insufficient data (n=0)</code> for every step's actual.
 </li>
-<li><strong><code>why_missed</code></strong> — assessed on 82 of 216 misses; 7 escapes lack it (<code>tf-emit.sh --amend</code>).
+<li><strong><code>why_missed</code></strong> — assessed on 88 of 222 misses; 7 escapes lack it (<code>tf-emit.sh --amend</code>).
 </li>
-<li><strong><code>sort</code></strong> — on 109 of 216 misses.
+<li><strong><code>sort</code></strong> — on 115 of 222 misses.
 </li>
-<li><strong>Miss attribution</strong> — 187 of 216 misses are not <code>linked</code> and stay out of §5a.
+<li><strong>Miss attribution</strong> — 193 of 222 misses are not <code>linked</code> and stay out of §5a.
 </li>
-<li><strong>Finding cost</strong> — not measured for 164 misses.
+<li><strong>Finding cost</strong> — not measured for 170 misses.
 </li>
 <li><strong>Token windows</strong> — 2 runs measured nothing (<code>none</code>): 1 <code>triage-and-fix</code>, 1 <code>verify-phase</code>; both are left out of the token figures.
 </li>

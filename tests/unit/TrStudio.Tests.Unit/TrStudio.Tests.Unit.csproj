@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="bunit" Version="2.7.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="NSubstitute" Version="5.3.0" />
@@ -26,6 +27,8 @@
     <ProjectReference Include="..\..\..\src\TrStudio.Models\TrStudio.Models.csproj" />
     <ProjectReference Include="..\..\..\src\TrStudio.InProcess\TrStudio.InProcess.csproj" />
     <ProjectReference Include="..\..\..\src\TrStudioDb\TrStudioDb.csproj" />
+    <!-- The pages themselves, for the bUnit page tests (REQ-UI-160, REQ-UI-162). -->
+    <ProjectReference Include="..\..\..\src\TrStudioUI\TrStudioUI.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +55,8 @@
   <ItemGroup>
     <!-- Pure Library/studio preset rules (REQ-FN-127, REQ-UI-136/140/141); linked, no Razor. -->
     <Compile Include="..\..\..\src\TrStudioUI\Navigation\StudioPresets.cs" Link="Linked\StudioPresets.cs" />
+    <!-- The provider page's stored-first list merge (REQ-UI-156); linked, no Razor. -->
+    <Compile Include="..\..\..\src\TrStudioUI\Navigation\ProviderModelList.cs" Link="Linked\ProviderModelList.cs" />
     <!-- The tier-to-model rule (REQ-UI-143); linked, no Razor. -->
     <Compile Include="..\..\..\src\TrStudioUI\Navigation\TierModels.cs" Link="Linked\TierModels.cs" />
     <!-- The management landing route (REQ-UI-139); linked, no Razor. -->
@@ -64,7 +69,14 @@
   <ItemGroup>
     <!-- Pure character-name suggestion rule (REQ-UI-135); linked, no Razor. -->
     <Compile Include="..\..\..\src\TrStudioUI\Pages\Avatar\CharacterNaming.cs" Link="Linked\CharacterNaming.cs" />
+    <Compile Include="..\..\..\src\TrStudioUI\Pages\Avatar\CharacterPictureChoice.cs" Link="Linked\CharacterPictureChoice.cs" />
     <Compile Include="..\..\..\src\TrStudioUI\Pages\Avatar\AvatarModelFilter.cs" Link="Linked\AvatarModelFilter.cs" />
+    <!-- Avatar clip, multi-shot and export rules (REQ-UI-152..154, REQ-FN-134); linked, no Razor. -->
+    <Compile Include="..\..\..\src\TrStudioUI\Pages\Avatar\AvatarClipRules.cs" Link="Linked\AvatarClipRules.cs" />
+    <Compile Include="..\..\..\src\TrStudioUI\Pages\Avatar\MultiShotRules.cs" Link="Linked\MultiShotRules.cs" />
+    <Compile Include="..\..\..\src\TrStudioUI\Pages\Episodes\EpisodeScreenRules.cs" Link="Linked\EpisodeScreenRules.cs" />
+    <Compile Include="..\..\..\src\TrStudioUI\Services\IClipExport.cs" Link="Linked\IClipExport.cs" />
+    <Compile Include="..\..\..\src\TrStudioUI\Services\ExportFolder.cs" Link="Linked\ExportFolder.cs" />
   </ItemGroup>
 
 </Project>

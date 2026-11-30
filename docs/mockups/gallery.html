@@ -146,6 +146,7 @@ tr.sel td{background:var(--sel)}
     <a href="video-studio.html" data-testid="nav-video-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>Video Studio</a>
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
+    <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -159,10 +160,10 @@ tr.sel td{background:var(--sel)}
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
-  <span class="crumb">TrStudio</span><span class="crumb">/</span><span class="crumb here">Gallery</span>
+  <span class="crumb" data-testid="crumb-group">Workspace</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Gallery</span>
   <span class="spacer"></span>
   <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
-  <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
+  <div class="usermenu" data-testid="user-menu" style="position:relative"><div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div></div>
 </header>
 <div class="content" data-testid="content">
   <h1 class="h">My Library</h1>
@@ -171,9 +172,9 @@ tr.sel td{background:var(--sel)}
   <!-- Filter bar -->
   <div class="filterbar">
     <input class="input" placeholder="Search prompts, titles…" data-testid="field-search-prompts-seeds-tit">
-    <select class="select" data-testid="field-2"><option>Type: All</option><option>Images</option><option>Videos</option><option>Audio</option></select>
-    <select class="select" data-testid="field-3"><option>Model: All</option><option>SDXL</option><option>FLUX.1</option><option>Hunyuan-Avatar</option><option>MuseTalk</option><option>HeyGen Avatar IV</option><option>XTTS v2</option><option>IndicF5</option></select>
-    <select class="select" data-testid="field-4"><option>Project: All</option><option>Diwali Promo</option><option>Product Explainers</option><option>Hindi Shorts</option></select>
+    <div><select class="select" data-testid="field-2"><option>Type: All</option><option>Images</option><option>Videos</option><option>Audio</option></select></div>
+    <div><select class="select" data-testid="field-3"><option>Model: All</option><option>SDXL</option><option>FLUX.1</option><option>Hunyuan-Avatar</option><option>MuseTalk</option><option>HeyGen Avatar IV</option><option>XTTS v2</option><option>IndicF5</option></select></div>
+    <div><select class="select" data-testid="field-4"><option>Project: All</option><option>Diwali Promo</option><option>Product Explainers</option><option>Hindi Shorts</option></select></div>
     <span class="spacer"></span>
     <div class="seg"><button class="active" onclick="/* selects this option: page script */" data-testid="btn-grid">Grid</button><button onclick="/* selects this option: page script */" data-testid="btn-list">List</button></div>
   </div>
@@ -197,19 +198,19 @@ tr.sel td{background:var(--sel)}
   <!-- Asset grid -->
   <div class="assets">
     <div class="card asset" data-testid="card-1">
-      <div data-tf-sample class="thumb pv"><video class="asset-img" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none"></video><span class="selbox on">✓</span><span class="typechip">VIDEO 16:9</span><span class="playbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="durchip">0:24</span></div>
+      <div data-tf-sample class="thumb pv"><video class="asset-img" style="color:#0b0b14" data-testid="asset-video" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none"></video><span class="selbox on">✓</span><span class="typechip">VIDEO 16:9</span><span class="playbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="durchip">0:24</span></div>
       <div class="meta">
         <div class="t">Diwali avatar intro — Kavya</div>
         <span class="badge" data-testid="badge-hunyuan-avatar-seed-4821">Hunyuan-Avatar · seed 4821</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-2">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-1">Show in Finder</button></div>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-2">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-1">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-1">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-2">
-      <div data-tf-sample class="thumb pa"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox on">✓</span><span class="typechip">IMAGE 1:1</span>Kavya · portrait</div>
+      <div data-tf-sample class="thumb pa"><img class="asset-img" data-testid="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox on">✓</span><span class="typechip">IMAGE 1:1</span>Kavya · portrait</div>
       <div class="meta">
         <div class="t">Kavya portrait — warm light</div>
-        <span class="badge ok" data-tf-sample data-testid="badge-sdxl-local-gpu">SDXL · local GPU</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-2">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-3">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-2">Show in Finder</button></div>
+        <span class="badge ok" data-tf-sample data-testid="badge-flux-1-dev-gguf-seed-284">FLUX.1-dev GGUF · seed 284913</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-2">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-3">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-2">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-2">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-3">
@@ -217,15 +218,15 @@ tr.sel td{background:var(--sel)}
       <div class="meta">
         <div class="t">Product reel teaser — saree line</div>
         <span class="badge warn" data-testid="badge-heygen-avatar-iv-paid-on">HeyGen Avatar IV · paid online service</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-3">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-4">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-3">Show in Finder</button></div>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-3">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-4">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-3">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-3">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-4">
       <div data-tf-sample class="thumb pb"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 4:5</span>Festival poster</div>
       <div class="meta">
         <div class="t">Diwali poster v3 — rangoli motif</div>
-        <span class="badge" data-tf-sample data-testid="badge-flux-1-seed-9012">FLUX.1 · seed 9012</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-4">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-5">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-4">Show in Finder</button></div>
+        <span class="badge" data-tf-sample data-testid="badge-flux-1-dev-gguf-seed-284-2">FLUX.1-dev GGUF · seed 284913</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-4">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-5">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-4">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-4">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-5">
@@ -233,7 +234,7 @@ tr.sel td{background:var(--sel)}
       <div class="meta">
         <div class="t">Ravi (Hindi) voice-over take 2</div>
         <span class="badge" data-testid="badge-indicf5-hindi">IndicF5 · Hindi</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-5">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-6">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-5">Show in Finder</button></div>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-5">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-6">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-5">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-5">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-6">
@@ -241,33 +242,120 @@ tr.sel td{background:var(--sel)}
       <div class="meta">
         <div class="t">Lip-sync test — MuseTalk</div>
         <span class="badge" data-testid="badge-musetalk-seed-1133">MuseTalk · seed 1133</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-6">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-7">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-6">Show in Finder</button></div>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-6">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-7">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-6">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-6">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-7">
       <div data-tf-sample class="thumb pc"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span>Arjun · headshot</div>
       <div class="meta">
         <div class="t">Arjun headshot — studio grey</div>
-        <span class="badge ok" data-tf-sample data-testid="badge-sdxl-local-gpu-2">SDXL · local GPU</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-7">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-8">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-7">Show in Finder</button></div>
+        <span class="badge ok" data-tf-sample data-testid="badge-flux-1-dev-gguf-seed-284-3">FLUX.1-dev GGUF · seed 284913</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-7">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-8">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-7">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-7">Delete</button></div>
       </div>
     </div>
     <div class="card asset" data-testid="card-8">
       <div data-tf-sample class="thumb pb"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 3:2</span>Mithai spread</div>
       <div class="meta">
         <div class="t">Sweet-box hero shot — Diwali</div>
-        <span class="badge" data-tf-sample data-testid="badge-flux-1-seed-5570">FLUX.1 · seed 5570</span>
-        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-8">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-9">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-8">Show in Finder</button></div>
+        <span class="badge" data-tf-sample data-testid="badge-sdxl-1-0-base-local-gpu">SDXL 1.0 Base · local GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-8">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-9">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-8">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-8">Delete</button></div>
       </div>
     </div>
-    <!-- loading skeleton tiles -->
-    <div class="card asset" data-tf-state="loading" data-testid="card-9">
-      <div class="thumb"><span class="muted">loading…</span></div>
-      <div class="meta"><div class="skel" style="width:80%;margin-bottom:8px"></div><div class="skel" style="width:55%"></div></div>
+        <div class="card asset" data-testid="card-9">
+      <div data-tf-sample class="thumb pv"><video class="asset-img" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none"></video><span class="selbox"></span><span class="typechip">VIDEO 16:9</span><span class="playbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="durchip">0:06</span></div>
+      <div class="meta">
+        <div class="t">Product clip 1 — Wan 2.x</div>
+        <span class="badge" data-testid="badge-wan-2-x-runpod-cloud-gpu">Wan 2.x · RunPod cloud GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-9">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-10">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-9">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-9">Delete</button></div>
+      </div>
     </div>
-    <div class="card asset" data-tf-state="loading" data-testid="card-10">
-      <div class="thumb"><span class="muted">loading…</span></div>
-      <div class="meta"><div class="skel" style="width:70%;margin-bottom:8px"></div><div class="skel" style="width:45%"></div></div>
+    <div class="card asset" data-testid="card-10">
+      <div data-tf-sample class="thumb pv"><video class="asset-img" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none"></video><span class="selbox"></span><span class="typechip">VIDEO 16:9</span><span class="playbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="durchip">0:06</span></div>
+      <div class="meta">
+        <div class="t">Product clip 2 — Wan 2.x</div>
+        <span class="badge" data-testid="badge-wan-2-x-runpod-cloud-gpu-2">Wan 2.x · RunPod cloud GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-10">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-11">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-10">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-10">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-11">
+      <div data-tf-sample class="thumb pv"><video class="asset-img" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none"></video><span class="selbox"></span><span class="typechip">VIDEO 16:9</span><span class="playbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="durchip">0:05</span></div>
+      <div class="meta">
+        <div class="t">Product clip 3 — Wan 2.x</div>
+        <span class="badge" data-testid="badge-wan-2-x-runpod-cloud-gpu-3">Wan 2.x · RunPod cloud GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-11">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-12">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-11">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-11">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-12">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Take 12 — FLUX.1-dev GGUF</div>
+        <span class="badge" data-testid="badge-flux-1-dev-gguf-seed-901">FLUX.1-dev GGUF · seed 901</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-12">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-13">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-12">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-12">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-13">
+      <div data-tf-sample class="thumb pv"><span class="selbox"></span><span class="typechip">AUDIO</span><span class="wave"><i style="height:10px"></i><i style="height:22px"></i><i style="height:32px"></i><i style="height:16px"></i><i style="height:28px"></i></span><span class="durchip">0:05</span></div>
+      <div class="meta">
+        <div class="t">Ravi (Hindi) voice-over take 2</div>
+        <span class="badge" data-testid="badge-indicf5-hindi-2">IndicF5 · Hindi</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-13">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-14">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-13">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-13">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-14">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Arjun headshot — studio grey</div>
+        <span class="badge ok" data-testid="badge-sdxl-1-0-base-local-gpu-2">SDXL 1.0 base · local GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-14">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-15">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-14">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-14">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-15">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Take 15 — FLUX.1-dev GGUF</div>
+        <span class="badge" data-testid="badge-flux-1-dev-gguf-seed-557">FLUX.1-dev GGUF · seed 557</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-15">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-16">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-15">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-15">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-16">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Take 16 — Z-Image Turbo</div>
+        <span class="badge" data-testid="badge-z-image-turbo-seed-28491">Z-Image Turbo · seed 28491</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-16">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-17">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-16">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-16">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-17">
+      <div data-tf-sample class="thumb pv"><span class="selbox"></span><span class="typechip">AUDIO</span><span class="wave"><i style="height:10px"></i><i style="height:22px"></i><i style="height:32px"></i><i style="height:16px"></i><i style="height:28px"></i></span><span class="durchip">0:12</span></div>
+      <div class="meta">
+        <div class="t">Aanya (English) narration take</div>
+        <span class="badge" data-testid="badge-xtts-v2-english">XTTS v2 · English</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-17">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-18">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-17">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-17">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-18">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Kavya portrait — studio light</div>
+        <span class="badge ok" data-testid="badge-sdxl-1-0-base-local-gpu-3">SDXL 1.0 base · local GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-18">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-19">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-18">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-18">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-19">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Ravi portrait — warm light</div>
+        <span class="badge ok" data-testid="badge-sdxl-1-0-base-local-gpu-4">SDXL 1.0 base · local GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-19">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-20">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-19">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-19">Delete</button></div>
+      </div>
+    </div>
+    <div class="card asset" data-testid="card-20">
+      <div data-tf-sample class="thumb pv"><img class="asset-img" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="><span class="selbox"></span><span class="typechip">IMAGE 1:1</span></div>
+      <div class="meta">
+        <div class="t">Meera portrait — soft grey</div>
+        <span class="badge ok" data-testid="badge-sdxl-1-0-base-local-gpu-5">SDXL 1.0 base · local GPU</span>
+        <div class="acts"><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reuse-as-input-20">Reuse as input</button><button class="btn ghost" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-reproduce-21">Reproduce</button><button class="btn ghost" data-testid="btn-show-in-finder-20">Show in Finder</button><button class="btn ghost" data-testid="btn-delete-20">Delete</button></div>
+      </div>
     </div>
   </div>
 

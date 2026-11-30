@@ -187,10 +187,17 @@
                         <div class="ps-who">You</div>
                         @if (vMessage.HasImage)
                         {
-                            <div class="ps-attachthumb">
-                                <span class="ps-ph"><LucideIcon Name="image" Size="16" /></span>
-                                <span>image attached</span>
-                            </div>
+                            @if (objSentPictures.TryGetValue(vMessage.MessageId, out var vPicture))
+                            {
+                                <img class="ps-sentpic" src="@vPicture" alt="The picture you attached" data-testid="img-sent-picture" />
+                            }
+                            else
+                            {
+                                <div class="ps-attachthumb">
+                                    <span class="ps-ph"><LucideIcon Name="image" Size="16" /></span>
+                                    <span>picture attached</span>
+                                </div>
+                            }
                         }
                         <div class="ps-msg-body">@vMessage.Content</div>
                     </div>
@@ -207,12 +214,21 @@
         </div>
 
         <div class="ps-composer">
+            @* REQ-UI-158: always shown; off with the reason when the model reads text only. *@
             @if (VisionOn)
             {
-                <label class="ps-iconbtn ps-attach @(objImageName is null ? string.Empty : "on")" title="Attach image" data-testid="icon-btn-attach-image">
+                <label for="ps-attach-input" class="ps-iconbtn ps-attach @(objImageName is null ? string.Empty : "on")"
+                       title="@StudioPresets.AttachTip(true)" aria-label="Attach a picture" data-testid="icon-btn-attach-image">
                     <LucideIcon Name="paperclip" Size="16" />
-                    <InputFile @key="objAttachKey" accept="image/*" class="ps-file" OnChange="OnImageSelectedAsync" />
+                    <InputFile @key="objAttachKey" id="ps-attach-input" accept="image/png,image/jpeg,image/webp" class="ps-file" OnChange="OnImageSelectedAsync" />
                 </label>
+            }
+            else
+            {
+                <button type="button" class="ps-iconbtn ps-attach" disabled title="@StudioPresets.AttachTip(false)"
+                        aria-label="@StudioPresets.AttachTip(false)" data-testid="icon-btn-attach-image">
+                    <LucideIcon Name="paperclip" Size="16" />
+                </button>
             }
             <Textarea @bind-Value="objComposerText" Class="ps-composer-text" data-testid="field-describe-what-you-want-t"
                       Placeholder="Describe what you want to generate or change — the model will craft the ideal prompt…" />
@@ -446,6 +462,8 @@
 
     .prompt-studio .ps-msg-body { white-space: pre-wrap; }
 
+    .prompt-studio .ps-sentpic { display: block; max-width: 240px; max-height: 200px; border-radius: 8px; margin-bottom: 7px; }
+
     .prompt-studio .ps-attachthumb {
         display: flex;
         gap: 8px;
@@ -489,6 +507,9 @@
     .prompt-studio .ps-attach .ps-file {
         position: absolute;
         inset: 0;
+        width: 100%;
+        height: 100%;
+        font-size: 40px;
         opacity: 0;
         cursor: pointer;
     }
@@ -601,6 +622,8 @@
     private string? objImageBase64;
     private string? objImageMediaType;
     private string? objImageName;
+    /// <summary>REQ-UI-158: the pictures sent in this open chat, by message id, so the bubble can show them.</summary>
+    private readonly Dictionary<Guid, string> objSentPictures = new();
 
     private bool objSaveSheetOpen;
     private string objSaveName = string.Empty;
@@ -771,6 +794,12 @@
             return;
         }
 
+        // REQ-UI-158: a picture with no words still goes: the engine needs some text beside it.
+        if (string.IsNullOrEmpty(vText))
+        {
+            vText = "Look at this picture and write the prompt that would make a picture like it.";
+        }
+
         if (string.IsNullOrWhiteSpace(objModelId))
         {
             ToastService.Error("Pick a model before sending.", "No model");
@@ -831,6 +860,11 @@
             {
                 ToastService.Error(vResult.RejectionReason ?? "That message was rejected.", "Not sent");
                 return;
+            }
+
+            if (objImageBase64 is not null && objImageMediaType is not null)
+            {
+                objSentPictures[vResult.UserMessage.MessageId] = StudioPresets.AttachDataUri(objImageMediaType, objImageBase64);
             }
 
             objMessages.Add(vResult.UserMessage);
@@ -935,11 +969,26 @@
         var vItem = aArgs.File;
         try
         {
-            await using var vStream = vItem.OpenReadStream(20L * 1024 * 1024);
+            var vType = StudioPresets.AttachMediaType(vItem.Name, vItem.ContentType);
+            if (vType is null)
+            {
+                ClearAttachment();
+                ToastService.Error("Pick a PNG, JPEG or WebP picture.", "Attach failed");
+                return;
+            }
+
+            if (vItem.Size > StudioPresets.AttachLimitBytes)
+            {
+                ClearAttachment();
+                ToastService.Error("That picture is bigger than 10 MB. Pick a smaller one.", "Attach failed");
+                return;
+            }
+
+            await using var vStream = vItem.OpenReadStream(StudioPresets.AttachLimitBytes);
             using var vMemory = new MemoryStream();
             await vStream.CopyToAsync(vMemory);
             objImageBase64 = Convert.ToBase64String(vMemory.ToArray());
-            objImageMediaType = string.IsNullOrWhiteSpace(vItem.ContentType) ? "image/png" : vItem.ContentType;
+            objImageMediaType = vType;
             objImageName = vItem.Name;
         }
         catch

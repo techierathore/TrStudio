@@ -5,9 +5,9 @@ using TrStudioUI.Navigation;
 namespace TrStudioUI.Pages.Avatar;
 
 /// <summary>
-/// Pure rules behind Avatar studio's render-tier switch and model list (REQ-UI-143). The model list
+/// Pure rules behind Avatar studio's render-tier switch and model list (REQ-UI-143, REQ-UI-159). The model list
 /// shows only models that are connected (the catalog the studio reads already leaves out the rest)
-/// and that belong to the chosen tier. The tier rule itself is the shared <see cref="TierModels"/>. No I/O, so it is unit tested directly.
+/// and that belong to the chosen choice, Local or Paid (REQ-UI-159). The rule itself is the shared <see cref="TierModels"/>. No I/O, so it is unit tested directly.
 /// </summary>
 public static class AvatarModelFilter
 {
@@ -20,11 +20,11 @@ public static class AvatarModelFilter
         => aModel.Task == GenerationTaskType.LipSync
            || (aModel.ProviderKind == ProviderKind.Venice && aModel.Task is GenerationTaskType.ImageToVideo or GenerationTaskType.TextToVideo);
 
-    /// <summary>The connected Avatar models of one tier, by name.</summary>
+    /// <summary>The connected Avatar models of one choice (Local or Paid), by name.</summary>
     /// <param name="aModels">The catalog the studio read (connected models only).</param>
-    /// <param name="aTier">The tier chosen on the switch.</param>
-    public static IReadOnlyList<CatalogModelResponse> ModelsFor(IEnumerable<CatalogModelResponse> aModels, GenerationTier aTier)
-        => TierModels.ForTier(aModels.Where(aModel => aModel.IsEnabled && IsAvatarModel(aModel)), aTier)
+    /// <param name="aChoice">"Local" or "Paid", as chosen on the switch.</param>
+    public static IReadOnlyList<CatalogModelResponse> ModelsFor(IEnumerable<CatalogModelResponse> aModels, string aChoice)
+        => TierModels.ForChoice(aModels.Where(aModel => aModel.IsEnabled && IsAvatarModel(aModel)), aChoice)
             .OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

@@ -67,19 +67,18 @@ public static class VideoModelFilter
 
     /// <summary>
     /// Picks the row for the current state: keeps the current row when still listed, else the first
-    /// listed row on the chosen tier, else the first listed row; null when nothing is listed.
+    /// listed row (the list is already the Local or Paid choice's, REQ-UI-159); null when nothing is listed.
     /// </summary>
     /// <param name="aCurrentId">The currently picked row id.</param>
     /// <param name="aListed">The rows the picker lists.</param>
-    /// <param name="aTier">The tier button the creator chose.</param>
-    public static string? PickModel(string? aCurrentId, IReadOnlyList<CatalogModelResponse> aListed, GenerationTier aTier)
+    public static string? PickModel(string? aCurrentId, IReadOnlyList<CatalogModelResponse> aListed)
     {
         if (aCurrentId is not null && aListed.Any(aModel => aModel.Id == aCurrentId))
         {
             return aCurrentId;
         }
 
-        return (aListed.FirstOrDefault(aModel => aModel.Tier == aTier) ?? aListed.FirstOrDefault())?.Id;
+        return aListed.FirstOrDefault()?.Id;
     }
 
     /// <summary>

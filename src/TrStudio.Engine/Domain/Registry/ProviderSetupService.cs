@@ -270,7 +270,19 @@ public sealed partial class ProviderSetupService
     /// <param name="aKey">The provider's key.</param>
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>The screen's data, or null when the provider is not known.</returns>
-    public async Task<ProviderModelsResponse?> ModelsAsync(string aKey, CancellationToken aCancellationToken = default)
+    public Task<ProviderModelsResponse?> ModelsAsync(string aKey, CancellationToken aCancellationToken = default)
+        => ModelsAsync(aKey, true, aCancellationToken);
+
+    /// <summary>
+    /// A provider's screen (BRD-207), with a choice: <paramref name="aLive"/> false answers at once from what is stored
+    /// (the saved model rows) and never calls the provider; true also reads the provider's own list (REQ-UI-156:
+    /// Venice's list is five calls to Venice and took 4-5 s, so the screen asks for the stored answer first).
+    /// </summary>
+    /// <param name="aKey">The provider's key.</param>
+    /// <param name="aLive">Whether to read the provider's own model list too.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The screen's data, or null when the provider is not known.</returns>
+    public async Task<ProviderModelsResponse?> ModelsAsync(string aKey, bool aLive, CancellationToken aCancellationToken = default)
     {
         var vProvider = await GetAsync(aKey, aCancellationToken).ConfigureAwait(false);
         if (vProvider is null)
@@ -283,7 +295,7 @@ public sealed partial class ProviderSetupService
         var vRows = await objRegistry.ListAsync(false, aCancellationToken).ConfigureAwait(false);
         var vMine = vRows.Where(aRow => BelongsTo(aRow, vProvider.Key, vProvider.Address)).ToList();
 
-        if (vProvider.Key == "venice" && vProvider.Connected)
+        if (aLive && vProvider.Key == "venice" && vProvider.Connected)
         {
             try
             {

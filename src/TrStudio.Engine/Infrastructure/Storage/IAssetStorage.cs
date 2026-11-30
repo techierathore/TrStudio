@@ -16,4 +16,15 @@ public interface IAssetStorage
     /// <returns>The absolute storage path recorded on the asset row.</returns>
     /// <exception cref="System.ArgumentException"><paramref name="aRelativePath"/> escapes the assets root.</exception>
     Task<string> SaveAsync(string aRelativePath, byte[] aContent, CancellationToken aCancellationToken = default);
+
+    /// <summary>The folder every stored file lives under (REQ-FN-136, REQ-UI-157).</summary>
+    string RootPath { get; }
+
+    /// <summary>
+    /// Deletes one stored file. Refuses (returns false) a path outside <see cref="RootPath"/>; a file that is
+    /// already gone counts as deleted (REQ-FN-136).
+    /// </summary>
+    /// <param name="aFullPath">The full path of the file.</param>
+    /// <returns>True when the file is gone afterwards; false when the path is outside the storage folder.</returns>
+    bool TryDelete(string aFullPath);
 }

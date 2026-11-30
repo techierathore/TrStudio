@@ -111,6 +111,7 @@ tr.sel td{background:var(--sel)}
 </style>
 <style data-note="tf-phone-layout: owner decision 13, the app shows the sidebar as a slide-out menu on a phone">@media (max-width:600px){.app{grid-template-columns:1fr}.side[data-testid="sidebar"]{display:none}}</style>
 <style data-note="tf-phone-topbar: on a phone the top bar wraps onto a second row instead of clipping; the role badge keeps its word whole">@media (max-width:640px){.top{flex-wrap:wrap;height:auto;min-height:56px;padding:8px 10px;gap:8px}.top>*{min-width:0}.top .badge{white-space:nowrap;flex:none}}</style>
+<style data-note="phone: the tile summary wraps onto 2 rows like the app">@media (max-width:640px){.reg-sum{max-width:230px}}.registry-model-name{font-size:14px}[data-testid^="provider-models-"]>li+li{border:1px solid var(--border);border-radius:8px;padding:6px 10px}</style>
 </head>
 <body>
 <div class="app">
@@ -140,9 +141,10 @@ tr.sel td{background:var(--sel)}
   <a class="btn brand" href="admin-provider.html" data-tf-phase="3" data-testid="btn-add-provider">+ Add provider</a>
   <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
   <span class="badge" data-testid="badge-admin">admin</span>
-  <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
+  <div class="usermenu" data-testid="user-menu" style="position:relative"><div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div></div>
 </header>
 <div class="content grid" style="max-width:1100px" data-testid="content">
+  <!-- Changed 30 Nov 2026 (REQ-UI-160): each connected tile has Manage models and Disconnect beside the name and badge, the label "Connected models" over its models, and a line "N models connected · key saved on this Mac" instead of the idle sub-line. -->
   <!-- Changed 27 Nov 2026 (REQ-FN-129): ComfyUI shows Connected only when its last connection check answered, here and on Hardware &amp; Setup alike. -->
   <!-- Changed 23 Nov 2026 (BRD-204, BRD-209, BRD-211; owner run of 22 Nov 2026): only connected providers, each with the models
        the user added or ticked; one Add provider button; the text model chosen here. No switch, no key column, no Add model sheet:
@@ -168,34 +170,62 @@ tr.sel td{background:var(--sel)}
   </div>
 
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))" data-tf-phase="3" data-testid="provider-cards">
-    <div class="card" data-tf-sample data-testid="card-provider-venice">
-      <div class="row"><h3 style="margin:0">Venice</h3><span class="badge ok" style="margin-left:6px" data-testid="badge-venice-connected">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-open-venice">Open</a></div>
-      <table style="margin-top:8px" data-testid="table-venice-models">
-        <thead><tr><th>model</th><th>makes</th></tr></thead>
-        <tbody>
-          <tr><td><b>Z-Image Turbo</b></td><td>pictures</td></tr>
-          <tr><td><b>Kling 4.0 reference</b></td><td>clips</td></tr>
-          <tr><td><b>Llama 3.3 70B</b></td><td>text</td></tr>
-        </tbody>
-      </table>
+    <div class="card" data-tf-sample data-testid="provider-card-venice">
+      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-venice">Venice</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-venice">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-venice">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-venice">Disconnect</button></div>
+      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-venice">5 models connected · key saved on this Mac</p>
+      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-venice">Connected models</div>
+      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-venice">
+          <li data-testid="model-venice-kling-4-0-i2v"><span class="registry-model-name"><b>Kling 4.0 image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+          <li data-testid="model-venice-chat-llama-3-3-70b"><span class="registry-model-name"><b>Llama 3.3 70B</b></span> <span class="muted" style="font-size:13px">text</span></li>
+          <li data-testid="model-venice-veo-3-1-fast-i2v"><span class="registry-model-name"><b>Veo 3.1 Fast image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+          <li data-testid="model-venice-wan-3-0-i2v"><span class="registry-model-name"><b>Wan 3.0 image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+          <li data-testid="model-venice-z-image-turbo"><span class="registry-model-name"><b>Z-Image Turbo</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+      </ul>
     </div>
-    <div class="card" data-tf-sample data-testid="card-provider-heygen">
-      <div class="row"><h3 style="margin:0">HeyGen</h3><span class="badge ok" style="margin-left:6px" data-testid="badge-heygen-connected">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-open-heygen">Open</a></div>
-      <table style="margin-top:8px" data-testid="table-heygen-models">
-        <thead><tr><th>model</th><th>makes</th></tr></thead>
-        <tbody>
-          <tr><td><b>HeyGen Avatar IV</b></td><td>talking avatars</td></tr>
-        </tbody>
-      </table>
+    <div class="card" data-tf-sample data-testid="provider-card-heygen">
+      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-heygen">HeyGen</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-heygen">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-heygen">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-heygen">Disconnect</button></div>
+      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-heygen">1 model connected · key saved on this Mac</p>
+      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-heygen">Connected models</div>
+      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-heygen">
+          <li data-testid="model-heygen-avatar-iv"><span class="registry-model-name"><b>HeyGen Avatar IV</b></span> <span class="muted" style="font-size:13px">talking avatars</span></li>
+      </ul>
     </div>
-    <div class="card" data-tf-sample data-testid="card-provider-runpod">
-      <div class="row"><h3 style="margin:0">RunPod</h3><span class="badge ok" style="margin-left:6px" data-testid="badge-runpod-connected">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-open-runpod">Open</a></div>
-      <table style="margin-top:8px" data-testid="table-runpod-models">
-        <thead><tr><th>model</th><th>makes</th></tr></thead>
-        <tbody>
-          <tr><td><b>SDXL</b></td><td>pictures</td></tr>
-        </tbody>
-      </table>
+    <div class="card" data-tf-sample data-testid="provider-card-fal">
+      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-fal">fal</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-fal">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-fal">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-fal">Disconnect</button></div>
+      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-fal">1 model connected · key saved on this Mac</p>
+      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-fal">Connected models</div>
+      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-fal">
+          <li data-testid="model-flux-pro-fal"><span class="registry-model-name"><b>FLUX.1 Pro (fal)</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+      </ul>
+    </div>
+    <div class="card" data-tf-sample data-testid="provider-card-runpod">
+      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-runpod">RunPod</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-runpod">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-runpod">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-runpod">Disconnect</button></div>
+      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-runpod">2 models connected · key saved on this Mac</p>
+      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-runpod">Connected models</div>
+      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-runpod">
+          <li data-testid="model-hunyuan-avatar"><span class="registry-model-name"><b>Hunyuan-Avatar</b></span> <span class="muted" style="font-size:13px">talking avatars</span></li>
+          <li data-testid="model-wan-2-x-runpod"><span class="registry-model-name"><b>Wan 2.x (RunPod)</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+      </ul>
+    </div>
+    <div class="card" data-tf-sample data-testid="provider-card-comfyui">
+      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-comfyui">ComfyUI</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-comfyui">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-comfyui">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-comfyui">Disconnect</button></div>
+      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-comfyui">13 models connected</p>
+      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-comfyui">Connected models</div>
+      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-comfyui">
+          <li data-testid="model-flux-1-dev-gguf"><span class="registry-model-name"><b>FLUX.1-dev GGUF</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-sdxl-1-0-base"><span class="registry-model-name"><b>SDXL 1.0 Base</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-sdxl-turbo"><span class="registry-model-name"><b>SDXL Turbo</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-playground-v2-5"><span class="registry-model-name"><b>Playground v2.5</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-musetalk"><span class="registry-model-name"><b>MuseTalk</b></span> <span class="muted" style="font-size:13px">talking avatars</span></li>
+          <li data-testid="model-compare-pictures-1"><span class="registry-model-name"><b>Compare pictures 1</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-compare-pictures-2"><span class="registry-model-name"><b>Compare pictures 2</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-compare-pictures-3"><span class="registry-model-name"><b>Compare pictures 3</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-compare-pictures-4"><span class="registry-model-name"><b>Compare pictures 4</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
+          <li data-testid="model-compare-video-1"><span class="registry-model-name"><b>Compare video 1</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+          <li data-testid="model-compare-video-2"><span class="registry-model-name"><b>Compare video 2</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+          <li data-testid="model-compare-video-3"><span class="registry-model-name"><b>Compare video 3</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+          <li data-testid="model-compare-video-4"><span class="registry-model-name"><b>Compare video 4</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+      </ul>
     </div>
   </div>
 </div>

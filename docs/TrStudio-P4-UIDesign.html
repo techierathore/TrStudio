@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — UI Design (phase 4)</h1>
-    <div class="subtitle">Rendered 2026-11-27 &middot; source <code>TrStudio-P4-UIDesign.md</code></div>
+    <div class="subtitle">Rendered 2026-11-30 &middot; source <code>TrStudio-P4-UIDesign.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -114,6 +114,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li><a href="#screens">Screens</a></li>
         <li class="h3"><a href="#screen-compare-pictures-compare-pictures">Screen: Compare pictures (/compare/pictures)</a></li>
         <li class="h3"><a href="#screen-compare-video-compare-video">Screen: Compare video (/compare/video)</a></li>
+        <li class="h3"><a href="#screen-episodes-episodes">Screen: Episodes (/episodes)</a></li>
         <li><a href="#where-the-rest-lives">Where the rest lives</a></li>
       </ol>
     </div>
@@ -129,7 +130,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <h2 id="screens">Screens<a class="anchor-link" href="#screens">#</a></h2>
-<p>Phase 4 adds two screens. The phase 1 and phase 3 screens whose controls it changes keep their entries in <a href="TrStudio-UIDesign.html">the phase 1 UI design</a>; their mockups carry the changes.</p>
+<p>Phase 4 adds three screens. The phase 1 and phase 3 screens whose controls it changes keep their entries in <a href="TrStudio-UIDesign.html">the phase 1 UI design</a>; their mockups carry the changes.</p>
 <h3 id="screen-compare-pictures-compare-pictures"><a id="screen-compare-pictures-comparepictures"></a>Screen: Compare pictures (/compare/pictures)<a class="anchor-link" href="#screen-compare-pictures-compare-pictures">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/compare-pictures.html">docs/mockups/compare-pictures.html</a> · <strong>Role(s):</strong> Creator · <strong>BRD:</strong> BRD-239 · <strong>REQ:</strong> REQ-FN-132</p>
 <p><strong>Layout (one line):</strong> prompt box; tick 2 to 4 connected picture models; results as A to D with names hidden, each with 1 to 5 rating buttons; once every result is rated, each shows its model name, price and time; a table of saved comparisons with Open.</p>
@@ -174,6 +175,33 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p><strong>Empty/loading/error:</strong> empty: with fewer than two connected video models, a card says to connect two and links Registry &amp; Providers; loading: each slot shows "Making…" until its job ends; error: a slot whose job failed shows the provider's reason and is rated as 1 only if the creator chooses.</p>
+<h3 id="screen-episodes-episodes">Screen: Episodes (/episodes)<a class="anchor-link" href="#screen-episodes-episodes">#</a></h3>
+<p><strong>Mockup:</strong> <a href="./mockups/episodes.html">docs/mockups/episodes.html</a> · <strong>Role(s):</strong> Creator · <strong>BRD:</strong> BRD-259 to BRD-268 · <strong>REQ:</strong> REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166</p>
+<p><strong>Layout (one line):</strong> left card: pick a Lekhak file or a folder of parts, a read-out, then model, picture model, look, shape, Captions, price line, Make episode and Stop; right side: one card per episode with state, price so far, a moving bar per call, and when finished the player with size, length, file size, cost and Show in Finder.</p>
+<p><strong>Component map:</strong></p>
+<table>
+<thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
+<tbody>
+<tr><td>Script</td><td>two file pickers</td><td>title, characters, shots, length, calls</td><td>a fault → shown, Make off</td></tr>
+<tr><td>Choices</td><td><code>Select</code> x3 + segmented <code>Button</code>s + <code>Checkbox</code></td><td>model, picture model, look, shape, captions</td><td>Local with no ComfyUI answering → says so</td></tr>
+<tr><td>Start</td><td><code>Button</code> + <code>Button</code> Stop</td><td>price line, Make episode with the price, Stop</td><td>busy → choices off, Stop shown</td></tr>
+<tr><td>Runs</td><td><code>Card</code> per episode, <code>Badge</code>, progress bars</td><td>state, price so far, one bar per call</td><td>none → "No episodes yet"</td></tr>
+<tr><td>Result</td><td>video player + <code>Button</code> Show in Finder</td><td>size, length, file size, cost</td><td>only when finished</td></tr>
+</tbody>
+</table>
+<p><strong>Fields:</strong></p>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
+<tbody>
+<tr><td>Episode script</td><td>one or more files (.json, .txt)</td><td>yes</td><td>must read without a fault</td></tr>
+<tr><td>Model</td><td>pick one, or Local</td><td>yes</td><td>Local only when a ComfyUI answers</td></tr>
+<tr><td>Picture model for the characters</td><td>pick one</td><td>only for a model that keeps characters the same</td><td>none</td></tr>
+<tr><td>Look</td><td>pick one, or No look</td><td>no</td><td>none</td></tr>
+<tr><td>Shape</td><td>Horizontal or Vertical</td><td>yes, Horizontal at first</td><td>one value</td></tr>
+<tr><td>Captions</td><td>tick box</td><td>no, off at first</td><td>none</td></tr>
+</tbody>
+</table>
+<p><strong>Empty/loading/error:</strong> empty: "No episodes yet" asks for a file, a model and a shape; loading: a bar for each call that is being made; error: a call that failed is tried once more, then left out with a note, and the episode still finishes; if the screen cannot load, it says to close and reopen TrStudio.</p>
 <h2 id="where-the-rest-lives">Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>
 <p>Phase 1 screens: <a href="TrStudio-UIDesign.html">TrStudio-UIDesign.md</a>. Requirements: <a href="TrStudio-P4-BRD.html">phase 4 BRD</a>. Checklist: <a href="TrStudio-P4-Checklist.md">phase 4 checklist</a>.</p>
   </main>

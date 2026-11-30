@@ -22,6 +22,7 @@ vBuilder.Services.AddRazorComponents()
 vBuilder.Services.AddTrBlazeUIPrimitives();
 vBuilder.Services.AddScoped<ToastService>();
 vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
+vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport, TrStudioUI.Services.NoClipExport>();
 
 vBuilder.Services.AddTrStudioRoleBasedNavigation(
     TrStudioNavSets.CreateCreatorNavigation(),
@@ -696,6 +697,66 @@ vApp.MapPost("/test/seed/compare-video", async (EngineHost aHost) =>
     await SeedComparisonAsync(aHost.Services, "video", GenerationTaskType.TextToVideo, "video", "a paper boat drifting on a calm pond, gentle ripples",
         new[] { "Wan 3.0", "Seedance 2.0", "Kling 2.5", "Veo 3.1 Fast" });
     return Results.Ok(new { seeded = "compare-video" });
+});
+
+// TEST ONLY (REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166): the Episodes sample data
+// (docs/mockups/episodes.html) for user 4242: the Venice reference-to-video row switched on, one episode
+// part being made (call 1 done, call 2 waiting) and one finished part whose video is a clip of the Gallery
+// seed. Each is added once. Called by tests/verify/seed/episodes.sh.
+vApp.MapPost("/test/seed/episodes", async (EngineHost aHost) =>
+{
+    const string cUserId = "4242";
+    var vServices = aHost.Services;
+    await SeedGalleryAsync(vServices);
+    await SeedMedia.FillAsync(vServices, cUserId);
+    var vRegistry = vServices.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>();
+    if (await vRegistry.GetAsync("venice-wan3-r2v") is { } vReference and { IsEnabled: false })
+    {
+        vReference.IsEnabled = true;
+        await vRegistry.UpsertAsync(vReference);
+    }
+
+    var vRepository = vServices.GetRequiredService<TrStudio.Engine.Domain.Episodes.IEpisodeRepository>();
+    if ((await vRepository.ListAsync(cUserId, 5)).Count > 0)
+    {
+        return Results.Ok(new { seeded = "episodes" });
+    }
+
+    var vClip = (await vServices.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>()
+        .ListAsync(new TrStudio.Models.Contracts.AssetFilterRequest { Kind = "video", PageSize = 1 }, cUserId)).Items.FirstOrDefault();
+    var vNow = DateTime.UtcNow;
+    TrStudio.Engine.Domain.Episodes.EpisodeRun Run(int aPart, string aState, decimal aCost, bool aDone) => new()
+    {
+        EpisodeRunId = Guid.NewGuid(),
+        UserId = cUserId,
+        RunKey = "seed-" + aPart,
+        SeriesKey = "lekhak-42",
+        Title = "The Tea Stall",
+        PartNumber = aPart,
+        ScriptJson = "{}",
+        Orientation = "horizontal",
+        VideoModelId = "venice-wan3-r2v",
+        Resolution = "720p",
+        State = aState,
+        CostUsd = aCost,
+        ResultAssetId = aDone ? vClip?.AssetId : null,
+        OutputPath = aDone ? "/Users/you/Movies/TrStudio/The Tea Stall - Part 2.mp4" : null,
+        Width = aDone ? 1920 : null,
+        Height = aDone ? 1080 : null,
+        DurationSeconds = aDone ? 22 : null,
+        FileBytes = aDone ? 19_293_798 : null,
+        CreatedUtc = vNow.AddMinutes(aDone ? -30 : -2),
+        StartedUtc = vNow.AddMinutes(aDone ? -30 : -2),
+        FinishedUtc = aDone ? vNow.AddMinutes(-26) : null
+    };
+    var vMaking = Run(1, "Running", 1.95m, false);
+    vMaking.Takes.Add(new() { EpisodeRunId = vMaking.EpisodeRunId, TakeIndex = 1, UserId = cUserId, ShotsJson = "[1,2,3]", Prompt = "seed", Seconds = 12, ModelSeconds = 15, State = "Succeeded", Attempts = 1, CostUsd = 1.95m });
+    vMaking.Takes.Add(new() { EpisodeRunId = vMaking.EpisodeRunId, TakeIndex = 2, UserId = cUserId, ShotsJson = "[4]", Prompt = "seed", Seconds = 4, ModelSeconds = 5, State = "Running", Attempts = 1 });
+    var vDone = Run(2, "Succeeded", 2.05m, true);
+    vDone.Takes.Add(new() { EpisodeRunId = vDone.EpisodeRunId, TakeIndex = 1, UserId = cUserId, ShotsJson = "[1,2,3]", Prompt = "seed", Seconds = 14, ModelSeconds = 15, State = "Succeeded", Attempts = 1, CostUsd = 1.95m });
+    await vRepository.InsertAsync(vDone);
+    await vRepository.InsertAsync(vMaking);
+    return Results.Ok(new { seeded = "episodes" });
 });
 
 vApp.MapPost("/test/seed/compare", async (EngineHost aHost) =>

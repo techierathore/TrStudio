@@ -36,6 +36,8 @@ public static class WorkspaceEndpoints
         vAssets.MapGet("{aAssetId:guid}", GetAssetAsync).WithName("GetAsset");
         vAssets.MapGet("{aAssetId:guid}/content", GetAssetContentAsync).WithName("GetAssetContent");
         vAssets.MapGet("{aAssetId:guid}/thumbnail", GetAssetThumbnailAsync).WithName("GetAssetThumbnail");
+        vAssets.MapGet("{aAssetId:guid}/use", GetAssetUseAsync).WithName("GetAssetUse");
+        vAssets.MapDelete("{aAssetId:guid}", DeleteAssetAsync).WithName("DeleteAsset");
 
         var vProjects = aApp.MapGroup(ApiRoutes.Projects).WithTags("Projects");
         vProjects.MapGet("", ListProjectsAsync).WithName("ListProjects");
@@ -49,6 +51,39 @@ public static class WorkspaceEndpoints
     }
 
     // ---- Assets (REQ-FN-025) --------------------------------------------------------------
+
+    /// <summary>REQ-FN-136: what still uses one of the caller's Gallery items, for the confirmation.</summary>
+    private static async Task<IResult> GetAssetUseAsync(
+        Guid aAssetId,
+        ClaimsPrincipal aUser,
+        TrStudio.Engine.Domain.Library.LibraryDeletionService aDeletion,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vUse = await aDeletion.AssetUseAsync(aAssetId, vUserId, aCancellationToken);
+        return vUse is null ? Results.NotFound() : Results.Ok(vUse);
+    }
+
+    /// <summary>REQ-FN-136: deletes one of the caller's Gallery items with its files (owner-filtered, BRD-81).</summary>
+    private static async Task<IResult> DeleteAssetAsync(
+        Guid aAssetId,
+        ClaimsPrincipal aUser,
+        TrStudio.Engine.Domain.Library.LibraryDeletionService aDeletion,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        return await aDeletion.DeleteAssetAsync(aAssetId, vUserId, aCancellationToken) ? Results.NoContent() : Results.NotFound();
+    }
 
     private static async Task<IResult> ListAssetsAsync(
         ClaimsPrincipal aUser,
@@ -376,8 +411,15 @@ public static class WorkspaceEndpoints
         SeedUsed = aAsset.SeedUsed,
         ParamsJson = aAsset.ParamsJson,
         ProvenanceSigned = AssetResponse.IsSignedManifest(aAsset.ProvenanceJson),
+        DurationSeconds = AssetResponse.ReadDurationSeconds(aAsset.ProvenanceJson),
+        FileSizeBytes = FileSizeOrNull(aAsset.StoragePath),
         CreatedUtc = aAsset.CreatedUtc
     };
+
+    /// <summary>The stored file's size in bytes, or null when it is not on this computer (REQ-UI-154).</summary>
+    /// <param name="aPath">The stored file path.</param>
+    private static long? FileSizeOrNull(string? aPath) =>
+        !string.IsNullOrWhiteSpace(aPath) && File.Exists(aPath) ? new FileInfo(aPath).Length : null;
 
     private static ProjectResponse ToProjectResponse(Project aProject) => new()
     {

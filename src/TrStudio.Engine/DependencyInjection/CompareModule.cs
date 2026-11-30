@@ -17,6 +17,8 @@ public static class CompareModule
         aServices.TryAddSingleton<ComparisonStore>();
         aServices.TryAddSingleton<IComparisonPriceSource, ComparisonPriceSource>();
         aServices.TryAddSingleton<ModelComparisonService>();
+        // REQ-FN-136: the one place that deletes rows and files together.
+        aServices.TryAddSingleton<TrStudio.Engine.Domain.Library.LibraryDeletionService>();
         return aServices;
     }
 }

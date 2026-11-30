@@ -1,0 +1,60 @@
+@* REQ-FN-136: the ONE confirmation every Delete in the app asks first (characters, presets, Gallery, comparisons).
+   Same AlertDialog pattern as AdminPolicy; Cancel is a real outline button (TR-017). *@
+<AlertDialog Open="Open" OpenChanged="OnOpenChanged">
+    <AlertDialogContent>
+        <div data-testid="delete-confirm">
+            <AlertDialogHeader>
+                <AlertDialogTitle>@Title</AlertDialogTitle>
+                <AlertDialogDescription>
+                    @Message
+                    @if (!string.IsNullOrWhiteSpace(Detail))
+                    {
+                        <span class="block mt-2" data-testid="delete-confirm-detail">@Detail</span>
+                    }
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter Class="gap-2">
+                <Button Variant="ButtonVariant.Outline" OnClick="CancelAsync" data-testid="delete-confirm-cancel">Cancel</Button>
+                <AlertDialogAction AsChild>
+                    <Button Variant="ButtonVariant.Destructive" Disabled="@Busy" OnClick="ConfirmAsync" data-testid="delete-confirm-action">@(Busy ? "Deleting…" : "Delete")</Button>
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </div>
+    </AlertDialogContent>
+</AlertDialog>
+
+@code {
+    /// <summary>Whether the dialog is showing.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Tells the page the dialog opened or closed.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The question, for example: Delete this character?</summary>
+    [Parameter] public string Title { get; set; } = "Delete this?";
+
+    /// <summary>What deleting does, in plain words.</summary>
+    [Parameter] public string Message { get; set; } = "This cannot be undone.";
+
+    /// <summary>An extra line, for example which character shows this picture.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    /// <summary>True while the delete runs.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Runs when the owner confirms.</summary>
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    private async Task OnOpenChanged(bool aOpen)
+    {
+        Open = aOpen;
+        await OpenChanged.InvokeAsync(aOpen);
+    }
+
+    private Task CancelAsync() => OnOpenChanged(false);
+
+    private async Task ConfirmAsync()
+    {
+        await OnConfirm.InvokeAsync();
+    }
+}

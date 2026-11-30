@@ -24,6 +24,9 @@
             <p class="page-sub" style="margin-bottom:0">
                 Browse and install open models from your enabled sources@(objEnabledSources.Count > 0 ? $" — {string.Join(" and ", objEnabledSources)}" : "").
             </p>
+        @* REQ-UI-162: what this page is for and what it needs. *@
+        <p class="page-sub" style="margin-bottom:0" data-testid="page-purpose">Pick free open models from your sources and download them to this Mac.</p>
+        <p class="page-sub" style="margin-bottom:0" data-testid="page-needs">Needs at least one model source switched on in Model Sources.</p>
         </div>
         <div class="flex-row">
             <Badge Variant="BadgeVariant.Outline" Class="@(objEnabledSources.Count > 0 ? "badge-ok" : "")" data-testid="badge-status">

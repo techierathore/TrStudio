@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TrStudio.Engine.Domain.Jobs;
+using TrStudio.Engine.Infrastructure.Data;
 using TrStudio.Engine.Domain.Registry;
 using TrStudio.Engine.Providers;
 using TrStudio.Models.Contracts;
@@ -17,6 +18,9 @@ namespace TrStudio.Engine.Domain.Characters;
 /// </summary>
 public sealed class CharacterPictureService
 {
+    /// <summary>Settings key of the picture model the creator used last for a character (REQ-UI-161).</summary>
+    public const string LastPictureModelKey = "Characters:LastPictureModel";
+
     /// <summary>Said when no picture model is connected.</summary>
     public const string NoModelMessage = "No picture model is connected yet. Open Registry and Providers, connect Venice, and add a text-to-image model.";
 
@@ -25,6 +29,7 @@ public sealed class CharacterPictureService
     private readonly IJobOrchestrator objOrchestrator;
     private readonly ICharacterRepository objCharacters;
     private readonly IAssetRepository objAssets;
+    private readonly IAppSettingStore objSettings;
 
     /// <summary>Initialises the service.</summary>
     /// <param name="aCatalog">The models a creator can pick.</param>
@@ -32,22 +37,25 @@ public sealed class CharacterPictureService
     /// <param name="aOrchestrator">The job pipeline.</param>
     /// <param name="aCharacters">Characters (owner-scoped).</param>
     /// <param name="aAssets">Assets (owner-scoped).</param>
+    /// <param name="aSettings">The app settings (the picture model used last).</param>
     public CharacterPictureService(
         IModelCatalogService aCatalog,
         IEnumerable<IGenerationProvider> aProviders,
         IJobOrchestrator aOrchestrator,
         ICharacterRepository aCharacters,
-        IAssetRepository aAssets)
+        IAssetRepository aAssets,
+        IAppSettingStore aSettings)
     {
         objCatalog = aCatalog;
         objProviders = aProviders;
         objOrchestrator = aOrchestrator;
         objCharacters = aCharacters;
         objAssets = aAssets;
+        objSettings = aSettings;
     }
 
     /// <summary>The picture model and its price, asked before anything is sent.</summary>
-    /// <param name="aModelId">A model the creator chose, or null for the first connected one.</param>
+    /// <param name="aModelId">A model the creator chose, or null for the one used last (else the first connected one).</param>
     /// <param name="aUserId">The signed-in user.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <returns>The model and price, or a plain sentence saying what to connect.</returns>
@@ -82,13 +90,14 @@ public sealed class CharacterPictureService
 
     /// <summary>Queues the picture of a character from its prompt (its description).</summary>
     /// <param name="aCharacterId">The character.</param>
-    /// <param name="aModelId">A model the creator chose, or null for the first connected one.</param>
+    /// <param name="aModelId">A model the creator chose, or null for the one used last (else the first connected one).</param>
     /// <param name="aUserId">The signed-in user.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <param name="aRememberModel">True when this is the creator's own choice, so the model is kept as the one used last (REQ-UI-161).</param>
     /// <returns>The queued job and its price.</returns>
     /// <exception cref="ArgumentException">No picture model is connected, or the character has no prompt.</exception>
     /// <exception cref="KeyNotFoundException">The character is not this user's.</exception>
-    public async Task<CharacterPictureStarted> StartAsync(Guid aCharacterId, string? aModelId, string aUserId, CancellationToken aCancellationToken = default)
+    public async Task<CharacterPictureStarted> StartAsync(Guid aCharacterId, string? aModelId, string aUserId, CancellationToken aCancellationToken = default, bool aRememberModel = false)
     {
         var vCharacter = await objCharacters.GetAsync(aCharacterId, aUserId, aCancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException("That character was not found.");
@@ -108,6 +117,11 @@ public sealed class CharacterPictureService
             ParamsJson = JsonSerializer.Serialize(new { prompt = vCharacter.Description.Trim(), characterId = vCharacter.CharacterId }),
             Seed = vCharacter.Seed
         }, aUserId, aCancellationToken).ConfigureAwait(false);
+        if (aRememberModel)
+        {
+            await objSettings.SetAsync(LastPictureModelKey, vModel.Id, aCancellationToken).ConfigureAwait(false);
+        }
+
         return new CharacterPictureStarted { JobId = vResponse.JobId, PriceUsd = vResponse.CostEstimate };
     }
 
@@ -154,7 +168,12 @@ public sealed class CharacterPictureService
             return vModels.FirstOrDefault(aModel => string.Equals(aModel.Id, aModelId, StringComparison.OrdinalIgnoreCase));
         }
 
-        return vModels.OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        // REQ-UI-161: no choice made means the model used last, while it is still connected. Before a
+        // first choice (or when it is gone) the first by name wins; that rule alone made "Flux 2 Pro"
+        // the default for everyone, because it sorts first.
+        var vLast = await objSettings.GetAsync(LastPictureModelKey, aCancellationToken).ConfigureAwait(false);
+        return vModels.FirstOrDefault(aModel => string.Equals(aModel.Id, vLast, StringComparison.OrdinalIgnoreCase))
+            ?? vModels.OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
     }
 }
 

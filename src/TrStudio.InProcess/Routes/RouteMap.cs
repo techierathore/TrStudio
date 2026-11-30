@@ -28,6 +28,7 @@ public static class RouteMap
         aApp.MapCharacterEndpoints();
         aApp.MapAvatarEndpoints();
         aApp.MapSequenceEndpoints();
+        aApp.MapEpisodeEndpoints();
         aApp.MapTwinEndpoints();
         aApp.MapVideoEndpoints();
         aApp.MapSafetyEndpoints();
@@ -37,5 +38,6 @@ public static class RouteMap
         aApp.MapDesktopProviderEndpoints();
         aApp.MapProviderSetupEndpoints();
         aApp.MapComparisonEndpoints();
+        aApp.MapLibrarySizeEndpoints();
     }
 }

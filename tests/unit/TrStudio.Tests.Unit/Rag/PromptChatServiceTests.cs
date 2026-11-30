@@ -150,4 +150,54 @@ public class PromptChatServiceTests
         await objTokenTracker.Received(1).RecordUsageAsync(
             UserId, "synthetic-dev", Arg.Is<int>(v => v > 0), Arg.Is<int>(v => v > 0), Arg.Any<decimal>(), null, Arg.Any<CancellationToken>());
     }
+
+    /// <summary>REQ-UI-158: with a picture attached, the body sent to Venice carries a text part and an image_url data part.</summary>
+    [Fact(DisplayName = "REQ-UI-158 PictureIsSentAsImageUrlPart")]
+    public async Task REQ_UI_158_PictureIsSentAsImageUrlPart()
+    {
+        objRegistry.GetAsync("gpt-chat", Arg.Any<CancellationToken>())
+            .Returns(TextChatModel(aVision: true, aEndpoint: "https://api.venice.ai/api/v1", aKeyModel: "gemma-test"));
+        objKeyStore.RetrieveAsync("gpt-chat", Arg.Any<CancellationToken>()).Returns("test-key");
+        var vHandler = new CaptureHandler("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}");
+        objHttpClientFactory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(vHandler));
+
+        var vResult = await CreateService().CompleteAsync(new PromptChatCompletionRequest
+        {
+            ModelId = "gpt-chat",
+            Message = "what is this",
+            Image = new byte[] { 1, 2, 3 },
+            ImageMediaType = "image/jpeg"
+        }, UserId);
+
+        Assert.False(vResult.Degraded);
+        Assert.EndsWith("/chat/completions", vHandler.Url);
+        using var vDoc = System.Text.Json.JsonDocument.Parse(vHandler.Body!);
+        var vMessages = vDoc.RootElement.GetProperty("messages");
+        var vLast = vMessages[vMessages.GetArrayLength() - 1].GetProperty("content");
+        Assert.Equal("text", vLast[0].GetProperty("type").GetString());
+        Assert.Equal("image_url", vLast[1].GetProperty("type").GetString());
+        Assert.Equal("data:image/jpeg;base64,AQID", vLast[1].GetProperty("image_url").GetProperty("url").GetString());
+    }
+
+    /// <summary>Remembers the one request it was given and answers with a fixed body.</summary>
+    private sealed class CaptureHandler : HttpMessageHandler
+    {
+        private readonly string objReply;
+
+        public CaptureHandler(string aReply) => objReply = aReply;
+
+        public string? Url { get; private set; }
+
+        public string? Body { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage aRequest, CancellationToken aToken)
+        {
+            Url = aRequest.RequestUri?.ToString();
+            Body = aRequest.Content is null ? null : await aRequest.Content.ReadAsStringAsync(aToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(objReply, System.Text.Encoding.UTF8, "application/json")
+            };
+        }
+    }
 }

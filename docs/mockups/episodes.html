@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio — Episodes</title>
+<style>
+:root{
+  --bg:#f6f6fa;--card:#ffffff;--border:#e5e5ef;--ink:#17171f;--muted:#6f6f83;
+  --primary:#17171f;--primary-fg:#fafafa;
+  --brand:#7c3aed;--brand-2:#c026d3;--brand-soft:#f1ecfe;--brand-bd:#ddd0fb;--brand-ink:#5b21b6;
+  --ok:#16a34a;--ok-bg:#f0fdf4;--ok-ink:#166534;--ok-bd:#bbf7d0;
+  --warn:#d97706;--warn-bg:#fffbeb;--warn-ink:#92400e;--warn-bd:#fde68a;
+  --danger:#dc2626;--danger-bg:#fef2f2;--danger-ink:#991b1b;--danger-bd:#fecaca;
+  --hover:#f0f0f7;--active:#e5e5ef;--chip:#f0f0f7;--sel:#f1ecfe;
+  --skel-a:#f0f0f7;--skel-b:#e5e5ef;--thumb-a:#e5e5ef;--thumb-b:#d6d6e4;
+  --sidebar:#f9f9fd;--shadow:0 1px 2px rgba(23,23,31,.05),0 1px 3px rgba(23,23,31,.07);
+  --glow:0 4px 14px rgba(124,58,237,.16);
+  --wash:radial-gradient(1100px 480px at 82% -12%,rgba(124,58,237,.05),transparent);
+  --radius:12px;
+  --sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+html.dark{
+  --bg:#0b0b12;--card:#14141d;--border:#262636;--ink:#f2f2f8;--muted:#9d9db0;
+  --primary:#f2f2f8;--primary-fg:#14141d;
+  --brand:#8b5cf6;--brand-2:#d946ef;--brand-soft:#251b52;--brand-bd:#4c3ba8;--brand-ink:#c4b5fd;
+  --ok:#4ade80;--ok-bg:#0a2e1a;--ok-ink:#86efac;--ok-bd:#1d6a3c;
+  --warn:#fbbf24;--warn-bg:#33210a;--warn-ink:#fcd34d;--warn-bd:#92400e;
+  --danger:#f87171;--danger-bg:#391111;--danger-ink:#fca5a5;--danger-bd:#7f1d1d;
+  --hover:#1c1c28;--active:#262636;--chip:#1c1c28;--sel:#251b52;
+  --skel-a:#1c1c28;--skel-b:#262636;--thumb-a:#20202e;--thumb-b:#2b2b3d;
+  --sidebar:#0e0e16;--shadow:0 1px 2px rgba(0,0,0,.45);
+  --glow:0 4px 22px rgba(139,92,246,.38);
+  --wash:radial-gradient(1100px 480px at 82% -12%,rgba(139,92,246,.10),transparent);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);background:var(--wash),var(--bg);color:var(--ink);font-size:15px;-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+.side{background:var(--sidebar);border-right:1px solid var(--border);padding:14px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;padding:8px;margin-bottom:12px;font-size:15px}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px;margin:1px 0}
+.nav a svg{color:var(--muted);flex:none}
+.nav a.active{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;font-weight:600}
+.nav a.active svg{color:#fff}
+.nav a:hover:not(.active){background:var(--hover)}
+.navgroup{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:14px 10px 4px;font-weight:600}
+.sidefoot{margin-top:auto;padding-top:14px;border-top:1px solid var(--border)}
+.sidefoot a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:13px}
+.sidefoot a:hover{background:var(--hover);color:var(--ink)}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:56px;border-bottom:1px solid var(--border);background:var(--card);display:flex;align-items:center;gap:12px;padding:0 18px;position:sticky;top:0;z-index:40}
+.crumb{color:var(--muted);font-size:15px}.crumb.here{color:var(--ink);font-weight:550}.spacer{flex:1}
+.crumb a{color:var(--muted);text-decoration:none}.crumb a:hover{color:var(--ink)}
+.iconbtn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.iconbtn:hover{background:var(--hover)}
+.userchip{min-width:32px;height:32px;padding:0 14px;border-radius:999px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:650;flex:none}
+.content{padding:24px;overflow:auto}
+.h{font-size:22px;font-weight:700;margin:0 0 3px;letter-spacing:-.3px}.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 8px;font-size:15px;font-weight:625}
+.btn{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;box-shadow:var(--glow);border:none;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:550;cursor:pointer;font-family:inherit}
+.btn:hover{opacity:.92}
+.btn.brand{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;box-shadow:var(--glow)}
+.btn.outline{background:transparent;color:var(--ink);border:1px solid var(--border);box-shadow:none}.btn.outline:hover{background:var(--hover);opacity:1}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:none}.btn.ghost:hover{background:var(--hover);opacity:1}
+.badge{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:13px;background:var(--chip);font-weight:500}
+.badge.brand{background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand-bd)}
+.badge.ok{background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-bd)}
+.badge.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-bd)}
+.dot{width:7px;height:7px;border-radius:999px;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}
+.input,.select,textarea{border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:15px;background:var(--card);color:var(--ink);font-family:inherit}
+.input:focus,.select:focus{outline:2px solid var(--brand);outline-offset:-1px}
+.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid var(--border);padding:9px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.4px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg button{border:none;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer;font-size:15px;font-family:inherit;border-right:1px solid var(--border)}
+.seg button:last-child{border-right:none}
+.seg button.active{background:var(--brand-soft);color:var(--brand-ink);font-weight:600}
+.alert{border:1px solid var(--brand-bd);border-left:3px solid var(--brand);border-radius:8px;padding:10px 12px;background:var(--brand-soft);font-size:15px;color:var(--brand-ink)}
+.thumb .asset-img,.cmp-media .asset-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.thumb{position:relative}.thumb .playbtn,.thumb .typechip,.thumb .durchip{position:relative;z-index:1}
+.thumb{aspect-ratio:16/10;border-radius:10px;background:linear-gradient(135deg,var(--thumb-a),var(--thumb-b));display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;overflow:hidden;position:relative}
+.row{display:flex;gap:12px;align-items:center}
+.toggle{width:36px;height:20px;border-radius:999px;background:var(--active);position:relative;flex:none;cursor:pointer}
+.toggle.on{background:var(--brand)}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.toggle.on::after{left:18px}
+.kv{display:flex;justify-content:space-between;padding:4px 0;font-size:15px;gap:12px}
+.kv b{font-weight:600}
+/* ---- compare page ---- */
+.slotbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.slotbar .select{min-width:250px}
+.slottag{width:26px;height:26px;border-radius:8px;background:var(--brand-soft);color:var(--brand-ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none;border:1px solid var(--brand-bd)}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.pane .thumb{margin-bottom:12px;font-size:15px;font-weight:550}
+.pane .t{font-size:15px;font-weight:625;margin-bottom:6px}
+.pane .badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pane .acts{display:flex;gap:6px;margin-top:10px}
+.pane .acts .btn{padding:5px 10px;font-size:13px}
+.durchip{position:absolute;bottom:8px;right:8px;border-radius:6px;padding:1px 7px;font-size:13px;font-weight:600;background:var(--primary);color:var(--primary-fg)}
+.playbtn{width:40px;height:40px;border-radius:999px;background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+.pv{background:linear-gradient(160deg,#16162a,#4c1d95);color:#c4b5fd}
+.pv2{background:linear-gradient(160deg,#1d1030,#7c2d92);color:#e9d5ff}
+tr.diff td{background:var(--sel)}
+tr.diff td:first-child{border-left:3px solid var(--brand)}
+.diffmark{font-size:13px;font-weight:650;letter-spacing:.4px;color:var(--brand-ink);background:var(--brand-soft);border:1px solid var(--brand-bd);border-radius:999px;padding:1px 8px;margin-left:6px}
+.emptystate{margin-top:18px;text-align:center;padding:34px 16px}
+.emptyicon{width:46px;height:46px;border-radius:12px;background:var(--brand-soft);color:var(--brand-ink);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+</style>
+<style data-note="tf-phone-layout: owner decision 13, the app shows the sidebar as a slide-out menu on a phone">@media (max-width:600px){.app{grid-template-columns:1fr}.side[data-testid="sidebar"]{display:none}}</style>
+<style data-note="tf-phone-topbar: on a phone the top bar wraps onto a second row instead of clipping; the role badge keeps its word whole">@media (max-width:640px){.top{flex-wrap:wrap;height:auto;min-height:56px;padding:8px 10px;gap:8px}.top>*{min-width:0}.top .badge{white-space:nowrap;flex:none}}</style>
+</head>
+<style data-note="phase 4 episodes screen">
+.ep-cols{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:16px;align-items:start}
+@media (max-width:900px){.ep-cols{grid-template-columns:1fr}}
+.stack{display:flex;flex-direction:column;gap:12px}
+.param-label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.muted-sm{color:var(--muted);font-size:13px}
+.ep-pick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer;background:var(--card)}
+.ep-pick:hover{background:var(--hover)}
+.ep-read{border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--chip);display:flex;flex-direction:column;gap:3px;font-size:14px}
+.ep-sel{width:100%;border:none;box-shadow:0 0 0 1px var(--border)}
+.ep-seg{display:flex}.ep-seg button{flex:1}
+.ep-take{display:flex;align-items:center;gap:10px;font-size:14px}
+.ep-take-name{min-width:84px;font-weight:550}
+.ep-take-word{min-width:64px;text-align:right}
+.bar{height:8px;border-radius:999px;background:var(--active);overflow:hidden;flex:1}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.bar.moving i{width:55%;animation:epmove 1.4s ease-in-out infinite alternate}
+.bar.wait i{width:0}
+@keyframes epmove{from{margin-left:0}to{margin-left:45%}}
+.ep-player{aspect-ratio:16/9;background:#000;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff}
+.ep-facts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px}
+.flexrow{display:flex;gap:8px;align-items:center}
+.tick{width:18px;height:18px;border:1px solid var(--border);border-radius:5px;background:var(--card);flex:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
+.tick.on{background:var(--brand);border-color:var(--brand)}
+</style>
+<body>
+<div class="app">
+<aside class="side" data-testid="sidebar">
+  <div class="brand"><div class="logo" data-testid="shell-logo">TR</div>TrStudio</div>
+  <div class="navgroup">Studios</div>
+  <nav class="nav">
+    <a href="avatar-studio.html" data-testid="nav-avatar-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Avatar Studio</a>
+    <a href="character-library.html" data-testid="nav-character-library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Characters</a>
+    <a href="image-studio.html" data-testid="nav-image-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Image Studio</a>
+    <a href="video-studio.html" data-testid="nav-video-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>Video Studio</a>
+    <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
+    <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
+    <a href="episodes.html" class="active" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
+  </nav>
+  <div class="navgroup">Workspace</div>
+  <nav class="nav">
+    <a href="gallery.html" data-testid="nav-gallery"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Gallery</a>
+    <a href="projects.html" data-testid="nav-projects"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</a>
+    <a href="library.html" data-testid="nav-library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Library</a>
+    <a href="compare-pictures.html" data-testid="nav-compare-pictures"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare pictures</a>
+    <a href="compare-video.html" data-testid="nav-compare-video"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare video</a>
+    <a href="account.html" data-testid="nav-account"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></svg>Account</a>
+  </nav>
+</aside>
+<div class="main" data-testid="main">
+<header class="top" data-testid="topbar">
+  <span class="crumb" data-testid="crumb-group">Studios</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Episodes</span>
+  <span class="spacer"></span>
+  <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
+  <div class="usermenu" data-testid="user-menu" style="position:relative"><div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div></div>
+</header>
+<div class="content" data-testid="content">
+  <div data-testid="page-episodes">
+  <h1 class="h">Episodes</h1>
+  <p class="sub">A Lekhak episode script in, a finished video out. Each shot's spoken line becomes the voice in the video.</p>
+
+  <div class="ep-cols">
+    <div class="card stack" data-testid="card-episode-setup">
+      <div>
+        <label class="param-label">Episode script</label>
+        <div class="flexrow" style="flex-wrap:wrap">
+          <label class="ep-pick" data-testid="btn-pick-file"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Pick a file</label>
+          <label class="ep-pick" data-testid="btn-pick-folder"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Pick a folder of parts</label>
+        </div>
+        <p class="muted-sm" style="margin:6px 0 0">A part or a whole series as Lekhak downloads it, in JSON or text.</p>
+      </div>
+
+      <div class="ep-read" data-tf-state="file-read" data-testid="episode-read" data-tf-state="file-read">
+        <div><strong>The Tea Stall</strong> <span class="muted-sm">· tea-stall-part-1.json</span></div>
+        <div class="muted-sm">Characters: Meera, Ravi</div>
+        <div class="muted-sm" data-testid="read-part-1">Part 1: 4 shots, 0:16 long, 3 with a spoken line, 2 call(s) to the model</div>
+      </div>
+
+      <div>
+        <label class="param-label">Model</label>
+        <select class="select ep-sel" data-testid="select-episode-model">
+          <option>Wan 3.0 reference to video (Venice) · keeps characters the same</option>
+          <option>Local (the ComfyUI on this Mac)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="param-label">Picture model for the characters</label>
+        <select class="select ep-sel" data-testid="select-episode-picture-model" data-tf-state="character-model">
+          <option>Flux 2 Pro</option>
+          <option>Qwen Image</option>
+        </select>
+        <p class="muted-sm" style="margin:6px 0 0">One picture per character, made once from the look in the script and used for every shot, so each character stays the same.</p>
+      </div>
+
+      <div>
+        <label class="param-label">Look</label>
+        <select class="select ep-sel" data-testid="select-episode-look">
+          <option>No look</option>
+          <option>Warm film</option>
+          <option>Pencil sketch</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="param-label">Shape</label>
+        <div class="seg ep-seg" role="radiogroup" aria-label="Shape">
+          <button type="button" class="active" data-testid="btn-horizontal">Horizontal 1920 × 1080</button>
+          <button type="button" data-testid="btn-vertical">Vertical 1080 × 1920</button>
+        </div>
+      </div>
+
+      <div class="flexrow">
+        <span class="tick" role="checkbox" aria-checked="false" data-testid="check-captions" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'✓':''"></span>
+        <label>Captions <span class="muted-sm">(the spoken lines written on the picture)</span></label>
+      </div>
+
+      <p class="muted-sm" style="margin:0" data-testid="text-episode-price" data-tf-state="file-read">Price before anything is sent: <strong>$2.05</strong> · 2 call(s) to make · 2 character picture(s)</p>
+
+      <div class="flexrow">
+        <button class="btn brand" type="button" style="flex:1;justify-content:center" data-testid="btn-make-episode"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg> Make episode — $2.05</button>
+        <button class="btn outline" type="button" data-testid="btn-stop-episode" data-tf-state="making"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg> Stop</button>
+      </div>
+      <p class="muted-sm" style="margin:0">Finished videos go to Movies/TrStudio, with a title and description text file beside each.</p>
+    </div>
+
+    <div class="stack">
+      <div class="card stack" data-tf-state="running" data-testid="card-episode-run-1">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>The Tea Stall — Part 1</strong>
+          <span class="badge brand" data-testid="badge-run-state">Making the shots</span>
+        </div>
+        <div class="muted-sm" data-testid="text-run-cost">Price so far: $1.95 · Horizontal</div>
+        <div data-testid="list-episode-takes" class="stack" style="gap:8px">
+          <div class="ep-take" data-testid="take-1"><span class="ep-take-name">Shots 1–3</span><div class="bar moving"><i></i></div><span class="muted-sm ep-take-word">Making</span></div>
+          <div class="ep-take" data-testid="take-2"><span class="ep-take-name">Shot 4</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Waiting</span></div>
+        </div>
+      </div>
+
+      <div class="card stack" data-tf-state="finished" data-testid="card-episode-run-2">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>The Tea Stall — Part 1</strong>
+          <span class="badge ok" data-testid="badge-run-state">Done</span>
+        </div>
+        <div class="muted-sm">Price so far: $2.05 · Horizontal</div>
+        <div class="ep-player" data-testid="episode-player"><div class="playbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
+        <div class="ep-facts" data-testid="episode-facts">
+          <span>Size <strong>1920×1080</strong></span>
+          <span>Length <strong>0:22</strong></span>
+          <span>File <strong>18.4 MB</strong></span>
+          <span>Cost <strong>$2.05</strong></span>
+          <button class="btn outline" type="button" style="padding:5px 10px;font-size:13px" onclick="alert('Opens the file in Finder')" data-testid="btn-show-in-finder">Show in Finder</button>
+        </div>
+      </div>
+
+      <div class="card" data-tf-state="empty" data-testid="card-episodes-empty" data-tf-state="empty">
+        <h3 style="margin:0 0 4px">No episodes yet</h3>
+        <p class="muted-sm" style="margin:0">Pick a Lekhak file, a model and a shape, then press Make episode. (This card shows only before the first episode.)</p>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+</div>
+</div>
+<script>
+(function(){
+  var KEY='trstudio-mock-theme';
+  var SUN='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  var MOON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>';
+  function apply(t){
+    document.documentElement.classList.toggle('dark',t==='dark');
+    var b=document.getElementById('themeBtn');
+    if(b)b.innerHTML=t==='dark'?SUN:MOON;
+  }
+  var s=null;try{s=localStorage.getItem(KEY);}catch(e){}
+  apply(s==='light'?'light':'dark');
+  document.addEventListener('click',function(e){
+    var tb=e.target.closest&&e.target.closest('#themeBtn');
+    if(tb){var n=document.documentElement.classList.contains('dark')?'light':'dark';
+      try{localStorage.setItem(KEY,n);}catch(e2){}apply(n);return;}
+    var tg=e.target.closest&&e.target.closest('.toggle');
+    if(tg){tg.classList.toggle('on');tg.setAttribute('aria-checked',tg.classList.contains('on'));return;}
+    var sg=e.target.closest&&e.target.closest('.seg button');
+    if(sg&&sg.parentElement){Array.prototype.forEach.call(sg.parentElement.querySelectorAll('button'),function(x){x.classList.remove('active');});sg.classList.add('active');}
+    var ib=e.target.closest&&e.target.closest('[data-act]');
+    if(ib&&!ib.disabled){ib.disabled=true;ib.style.opacity=.7;ib.textContent='Working…';setTimeout(function(){ib.textContent='Done ✓';},700);}
+  });
+})();
+</script>
+</body>
+</html>

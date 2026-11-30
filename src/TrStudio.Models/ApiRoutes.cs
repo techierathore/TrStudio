@@ -122,4 +122,7 @@ public static class ApiRoutes
 
     /// <summary>Text-chat LLM picker list for the Prompt Studio — the registry's <c>text-chat</c> rows only (FN-074/UI-081/BRD-89).</summary>
     public const string TextChatModels = "/api/v1/models/text-chat";
+
+    /// <summary>Make episode (BRD-259 to BRD-268): read Lekhak files, options, price, start or carry on, stop, runs.</summary>
+    public const string Episodes = "/api/v1/episodes";
 }

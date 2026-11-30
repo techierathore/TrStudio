@@ -52,6 +52,11 @@
                     <b style="font-size:15px">@objProfile.Name</b>
                     <span class="muted">@objProfile.Email</span>
                     <span class="muted-sm">Account ID · @objProfile.UserId · joined @objProfile.Joined</span>
+                    @if (objLibraryBytes is { } vLibraryBytes)
+                    {
+                        @* REQ-UI-157: the room this user's library takes on this Mac. *@
+                        <span class="muted-sm" data-testid="library-size">@StudioPresets.LibraryUseLabel(vLibraryBytes)</span>
+                    }
                 </div>
                 <div class="grow"></div>
                 <Button Variant="ButtonVariant.Outline" OnClick="ManageInAppManager" data-testid="btn-manage-in-appmanager">
@@ -275,6 +280,7 @@
 @code {
     private bool objLoading = true;
     private bool objApiDown;
+    private long? objLibraryBytes;
     private ProfileView objProfile = ProfileView.Empty;
     private LicenseView objLicense = LicenseView.Empty;
     private SpendView objSpend = SpendView.Empty;
@@ -363,6 +369,16 @@
         catch
         {
             // Cap not readable for this role — the total card renders without a cap bar.
+        }
+
+        // REQ-UI-157: the room the library takes on this Mac (a nicety: left out when it cannot be read).
+        try
+        {
+            objLibraryBytes = (await vClient.GetFromJsonAsync<LibrarySizeResponse>($"{ApiRoutes.Account}/library-size"))?.Bytes;
+        }
+        catch
+        {
+            objLibraryBytes = null;
         }
 
         // The model catalog names each logged model and says what it makes (picture, video or voice).
@@ -527,7 +543,7 @@
             var vDuration = aEntry.DurationMs is null ? "—" : $"{TimeSpan.FromMilliseconds(aEntry.DurationMs.Value):m\\m\\ ss\\s}";
             var vCost = aEntry.ActualCost ?? aEntry.CostEstimate;
             var vOk = string.Equals(aEntry.Outcome, "succeeded", StringComparison.OrdinalIgnoreCase);
-            return new UsageRow(vKind, vTitle, vModelName, aEntry.Tier.ToString(),
+            return new UsageRow(vKind, vTitle, vModelName, TrStudioUI.Navigation.TierModels.ChoiceOf(aEntry.Tier),
                 vDuration, vCost is null ? "$0.00" : vCost.Value.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US")),
                 OutcomeLabel(aEntry), vOk);
         }

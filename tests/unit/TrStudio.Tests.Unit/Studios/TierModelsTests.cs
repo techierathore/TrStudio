@@ -11,8 +11,8 @@ using TrStudioUI.Navigation;
 namespace TrStudio.Tests.Unit.Studios;
 
 /// <summary>
-/// REQ-UI-143: the quality tier decides which connected models the Model list offers, and the
-/// default tier is one that has a model. REQ-UI-149: Prompt Studio's label follows the model's picture flag.
+/// REQ-UI-159: the Local / Paid choice decides which connected models the Model list offers, and the
+/// default choice is one that has a model. REQ-UI-149: Prompt Studio's label follows the model's picture flag.
 /// </summary>
 public class TierModelsTests
 {
@@ -22,52 +22,73 @@ public class TierModelsTests
     };
 
     private static readonly CatalogModelResponse Local = Row("svd-local", ProviderKind.OnnxLocal, GenerationTier.Fast);
+    private static readonly CatalogModelResponse Comfy = Row("comfy-wan", ProviderKind.ComfyUi, GenerationTier.Fast);
     private static readonly CatalogModelResponse Wan = Row("wan-runpod", ProviderKind.RunPod, GenerationTier.High);
     private static readonly CatalogModelResponse Venice = Row("venice-t2v", ProviderKind.Venice, GenerationTier.Premium);
     private static readonly CatalogModelResponse HeyGen = Row("heygen", ProviderKind.HeyGen, GenerationTier.Premium);
 
-    /// <summary>REQ-UI-143: the Model list offers only the chosen tier's models; Venice rows sit under High.</summary>
-    [Fact(DisplayName = "REQ-UI-143 ModelListOffersOnlyTheChosenTiersModels")]
-    public void ModelListOffersOnlyTheChosenTiersModels()
+    /// <summary>REQ-UI-159: the names are exactly "Local" and "Paid", in that order, and nothing else.</summary>
+    [Fact(DisplayName = "REQ-UI-159 TierNamesAreExactlyLocalAndPaid")]
+    public void TierNamesAreExactlyLocalAndPaid()
     {
-        var vAll = new[] { Local, Wan, Venice, HeyGen };
-
-        Assert.Equal(new[] { "svd-local" }, TierModels.ForTier(vAll, GenerationTier.Fast).Select(aRow => aRow.Id));
-        Assert.Equal(new[] { "wan-runpod", "venice-t2v" }, TierModels.ForTier(vAll, GenerationTier.High).Select(aRow => aRow.Id));
-        Assert.Equal(new[] { "heygen" }, TierModels.ForTier(vAll, GenerationTier.Premium).Select(aRow => aRow.Id));
+        Assert.Equal(new[] { "Local", "Paid" }, TierModels.Choices);
+        Assert.DoesNotContain("Premium", TierModels.Choices);
+        Assert.All(TierModels.Choices, aChoice => Assert.False(string.IsNullOrWhiteSpace(TierModels.Tooltip(aChoice))));
     }
 
-    /// <summary>REQ-UI-143: with only Venice connected the studio opens on a tier that has a model.</summary>
-    [Theory(DisplayName = "REQ-UI-143 DefaultTierHasAModelWhenOnlyVeniceIsConnected")]
-    [InlineData(GenerationTier.Fast)]
-    [InlineData(GenerationTier.High)]
-    [InlineData(GenerationTier.Premium)]
-    public void DefaultTierHasAModelWhenOnlyVeniceIsConnected(GenerationTier aChosen)
+    /// <summary>REQ-UI-159: Local lists only models on this Mac; Paid lists Venice, RunPod and HeyGen models together.</summary>
+    [Fact(DisplayName = "REQ-UI-159 LocalListsOnlyLocalModelsAndPaidListsEveryConnectedService")]
+    public void LocalListsOnlyLocalModelsAndPaidListsEveryConnectedService()
+    {
+        var vAll = new[] { Local, Comfy, Wan, Venice, HeyGen };
+
+        Assert.Equal(new[] { "svd-local", "comfy-wan" }, TierModels.ForChoice(vAll, TierModels.Local).Select(aRow => aRow.Id));
+        Assert.Equal(new[] { "wan-runpod", "venice-t2v", "heygen" }, TierModels.ForChoice(vAll, TierModels.Paid).Select(aRow => aRow.Id));
+    }
+
+    /// <summary>REQ-UI-159: a paid model is labelled with its service; the service name is not repeated.</summary>
+    [Fact(DisplayName = "REQ-UI-159 PaidModelsAreLabelledWithTheirService")]
+    public void PaidModelsAreLabelledWithTheirService()
+    {
+        Assert.Equal("venice-t2v (Venice)", TierModels.Label(Venice));
+        Assert.Equal("heygen (HeyGen)", TierModels.Label(HeyGen));
+        Assert.Equal("Wan 2.x (RunPod)", TierModels.Label(new CatalogModelResponse { Id = "w", DisplayName = "Wan 2.x (RunPod)", ProviderKind = ProviderKind.RunPod }));
+    }
+
+    /// <summary>REQ-UI-159: with only Venice connected the studio opens on Paid; a choice that has a model is kept.</summary>
+    [Theory(DisplayName = "REQ-UI-159 DefaultChoiceHasAModelWhenOnlyVeniceIsConnected")]
+    [InlineData("Local")]
+    [InlineData("Paid")]
+    public void DefaultChoiceHasAModelWhenOnlyVeniceIsConnected(string aChosen)
     {
         var vOnlyVenice = new[] { Venice };
 
-        var vTier = TierModels.DefaultTier(aChosen, vOnlyVenice);
+        var vChoice = TierModels.DefaultChoice(aChosen, vOnlyVenice);
 
-        Assert.Equal(GenerationTier.High, vTier);
-        Assert.NotEmpty(TierModels.ForTier(vOnlyVenice, vTier));
+        Assert.Equal("Paid", vChoice);
+        Assert.NotEmpty(TierModels.ForChoice(vOnlyVenice, vChoice));
+        Assert.Equal("Local", TierModels.DefaultChoice("Local", new[] { Local, Venice }));
+        Assert.Equal("Local", TierModels.DefaultChoice("Local", Array.Empty<CatalogModelResponse>()));
     }
 
-    /// <summary>REQ-UI-143: a tier that has a model is kept; with no model at all the choice stays.</summary>
-    [Fact(DisplayName = "REQ-UI-143 ChosenTierIsKeptWhenItHasAModel")]
-    public void ChosenTierIsKeptWhenItHasAModel()
+    /// <summary>REQ-UI-159: Local with nothing running says so in the owner's plain words; each choice has its own detail.</summary>
+    [Fact(DisplayName = "REQ-UI-159 LocalWithNoComfyUiSaysPlainlyWhatToDo")]
+    public void LocalWithNoComfyUiSaysPlainlyWhatToDo()
     {
-        Assert.Equal(GenerationTier.Fast, TierModels.DefaultTier(GenerationTier.Fast, new[] { Local, Venice }));
-        Assert.Equal(GenerationTier.Premium, TierModels.DefaultTier(GenerationTier.Premium, Array.Empty<CatalogModelResponse>()));
+        Assert.Equal(
+            "No ComfyUI answers on this Mac. Start ComfyUI and connect it on Hardware and Setup, or choose Paid.",
+            TierModels.NothingConnected("Local"));
+        Assert.Contains("Local", TierModels.NothingConnected("Paid"));
+        Assert.Equal(2, TierModels.Choices.Select(TierModels.Detail).Distinct().Count());
     }
 
-    /// <summary>REQ-UI-143: each tier has its own one-line detail and a short tooltip.</summary>
-    [Fact(DisplayName = "REQ-UI-143 EachTierHasItsOwnDetail")]
-    public void EachTierHasItsOwnDetail()
+    /// <summary>REQ-UI-159: a job's stored tier reads as Local for Fast and Paid for the cloud tiers.</summary>
+    [Fact(DisplayName = "REQ-UI-159 StoredTierReadsAsLocalOrPaid")]
+    public void StoredTierReadsAsLocalOrPaid()
     {
-        var vDetails = TierModels.Tiers.Select(TierModels.Detail).Distinct().ToList();
-
-        Assert.Equal(3, vDetails.Count);
-        Assert.All(TierModels.Tiers, aTier => Assert.False(string.IsNullOrWhiteSpace(TierModels.Tooltip(aTier))));
+        Assert.Equal("Local", TierModels.ChoiceOf(GenerationTier.Fast));
+        Assert.Equal("Paid", TierModels.ChoiceOf(GenerationTier.High));
+        Assert.Equal("Paid", TierModels.ChoiceOf(GenerationTier.Premium));
     }
 
     /// <summary>REQ-UI-149: the label says whether the chosen model takes a picture.</summary>

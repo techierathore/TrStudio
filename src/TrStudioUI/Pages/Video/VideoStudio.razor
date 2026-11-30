@@ -10,9 +10,8 @@
 @*
     Video Studio (REQ-UI-040). A three-column studio: (left) an Image→Video / Text→Video mode Tabs
     that swaps the conditioning controls — first/last-frame FileUpload for I2V, a prompt Textarea for
-    T2V — over shared duration/motion Sliders + an aspect Select, plus a Fast/High/Premium quality
-    tier RadioGroup (cost/eta, HeyGen Badge on Premium) with a closed-API routing Alert whenever a
-    cloud tier is picked; (centre) a timeline/editor Card with a 16:9 preview player, a trim/join/
+    T2V — over shared duration/motion Sliders + an aspect Select, plus a Local/Paid
+    choice (REQ-UI-159) that lists the models on this Mac or on every connected paid service; (centre) a timeline/editor Card with a 16:9 preview player, a trim/join/
     reframe/add-audio/split Toolbar, video + audio tracks (placeholder when empty), and a render pass
     that animates Progress with an eta; (right) an interpolate/smooth-motion post-processing panel with
     an upscale action, and a platform-preset Export MP4 panel.
@@ -105,26 +104,26 @@
         </Card>
 
         <Card Class="vid-card" data-testid="card-quality-tier">
-            <h3 class="card-h3">Quality tier</h3>
-            <div class="avatar-seg avatar-seg-full vid-tierseg" role="radiogroup" aria-label="Quality tier" data-testid="tier-group">
-                @foreach (var vTier in objTiers)
+            <h3 class="card-h3">Where it runs</h3>
+            <div class="avatar-seg avatar-seg-full vid-tierseg" role="radiogroup" aria-label="Where it runs" data-testid="tier-group">
+                @foreach (var vTier in TierModels.Choices)
                 {
-                    <button type="button" role="radio" aria-checked="@(vTier.Key == objTier ? "true" : "false")"
-                            class="@(vTier.Key == objTier ? "is-on" : null)" title="@TierModels.Tooltip(vTier.Tier)"
-                            @onclick="@(() => OnTierChanged(vTier.Key))"
-                            data-testid="@($"btn-{Slug(vTier.Name)}")">
-                        <b>@vTier.Name</b>
+                    <button type="button" role="radio" aria-checked="@(vTier == objTier ? "true" : "false")"
+                            class="@(vTier == objTier ? "is-on" : null)" title="@TierModels.Tooltip(vTier)"
+                            @onclick="@(() => OnTierChanged(vTier))"
+                            data-testid="@($"btn-{Slug(vTier)}")">
+                        <b>@vTier</b>
                     </button>
                 }
             </div>
-            <div class="muted-sm" style="margin-top:8px" data-testid="tier-detail">@TierModels.Detail(SelectedTier.Tier)</div>
+            <div class="muted-sm" style="margin-top:8px" data-testid="tier-detail">@(ListedModels.Count == 0 ? TierModels.NothingConnected(objTier) : TierModels.Detail(objTier))</div>
 
             @* The Model list offers only the chosen tier's connected models (REQ-UI-143, REQ-UI-089..092). *@
             <div data-testid="video-model-picker" style="margin-top:12px">
                 <label class="param-label">Model</label>
                 <div data-testid="video-model-box">
                     <StudioSelect Value="@objModelId" ValueChanged="@((string? aId) => OnModelChanged(aId))" Items="@ModelItems" AriaLabel="Model"
-                                  Placeholder="@(ListedModels.Count == 0 ? "No model for this tier" : null)" TestId="field-video-model" />
+                                  Placeholder="@(ListedModels.Count == 0 ? "No model here" : null)" TestId="field-video-model" />
                 </div>
                 <div class="muted-sm" style="margin-top:6px">
                     @(objCharacterId != NoCharacter
@@ -315,7 +314,7 @@
             <StudioSelect @bind-Value="objExportPreset" Items="@objExportPresets.Select(aPre => (aPre.Key, aPre.Value))" AriaLabel="Platform preset" TestId="field-2" />
             <div class="cost-row" style="margin-top:12px">
                 <span class="muted-sm">Est. export cost</span>
-                <strong>@FormatCost(SelectedTier.Cost)</strong>
+                <strong>@FormatCost(objTier == TierModels.Local ? 0m : 0.18m)</strong>
             </div>
             <Button Variant="ButtonVariant.Outline" Class="w-full mt-3" OnClick="UpscaleAsync" data-testid="btn-upscale-to-1080p">
                 <LucideIcon Name="upload" Size="14" />
@@ -362,15 +361,10 @@
     };
     private string objAspect = "16:9";
 
-    private readonly List<TierInfo> objTiers = new()
-    {
-        new TierInfo("Fast", "Fast", "Mac", "Local Mac (MPS)", "SVD local", 0.00m, "~30s", "Local Mac (MPS) · Stable Video Diffusion", GenerationTier.Fast, false, false),
-        new TierInfo("High", "High", "Wan 2.x", "Wan 2.x (RunPod)", "Wan 2.x", 0.18m, "~2m", "Serverless GPU · high-motion HD", GenerationTier.High, true, false),
-        new TierInfo("Premium", "Premium", "HeyGen", "HeyGen", "HeyGen Video", 0.90m, "~4m", "Paid online service · studio quality", GenerationTier.Premium, true, true),
-    };
-    private string objTier = "High";
+    /// <summary>The choice made on the switch: "Local" or "Paid" (REQ-UI-159).</summary>
+    private string objTier = TierModels.Paid;
 
-    private IEnumerable<(string Value, string Text)> ModelItems => ListedModels.Select(aModel => (aModel.Id, VideoModelFilter.OptionLabel(aModel)));
+    private IEnumerable<(string Value, string Text)> ModelItems => ListedModels.Select(aModel => (aModel.Id, TierModels.Label(aModel)));
 
     private IEnumerable<(string Value, string Text)> CharacterItems =>
         new[] { (NoCharacter, "No character") }.Concat(objCharacters.Select(aChar => (aChar.CharacterId.ToString(), $"{aChar.Name} (reference set)")));
@@ -435,7 +429,7 @@
         VideoModelFilter.ForStudio(objCatalog, IsImageToVideo, objCharacterId != NoCharacter);
 
     /// <summary>The Model list: the mode's connected rows that belong to the chosen tier (REQ-UI-143).</summary>
-    private IReadOnlyList<CatalogModelResponse> ListedModels => TierModels.ForTier(ModeModels, SelectedTier.Tier);
+    private IReadOnlyList<CatalogModelResponse> ListedModels => TierModels.ForChoice(ModeModels, objTier);
 
     /// <summary>The picked catalog row, or null when the catalog has none for this choice.</summary>
     private CatalogModelResponse? SelectedModel => ListedModels.FirstOrDefault(aModel => aModel.Id == objModelId);
@@ -450,7 +444,7 @@
     private int DurationSeconds => ModelStatesDurations ? VideoModelFilter.Seconds(objDurationValue) : (int)objDuration;
 
     /// <summary>The model name shown in captions: the picked row, else the tier's default.</summary>
-    private string ModelLabel => SelectedModel?.DisplayName ?? SelectedTier.Model;
+    private string ModelLabel => SelectedModel?.DisplayName ?? "the chosen model";
 
     /// <summary>One line naming the values the picked row allows.</summary>
     private string AllowedSummary
@@ -471,10 +465,6 @@
     /// <summary>Whether the studio is in Image→Video mode (vs Text→Video).</summary>
     private bool IsImageToVideo => objMode == "i2v";
 
-    /// <summary>The currently selected quality tier's metadata.</summary>
-    private TierInfo SelectedTier =>
-        objTiers.FirstOrDefault(aTier => aTier.Key == objTier) ?? objTiers[0];
-
     /// <summary>Total timeline length shown in the toolbar, as <c>elapsed / total</c>.</summary>
     private string TimelineDuration
     {
@@ -487,11 +477,6 @@
 
     /// <summary>The clip the creator picked on the video track, or null when none is picked.</summary>
     private ClipSegment? SelectedClip => objClips.FirstOrDefault(aClip => aClip.Label == objSelectedClip);
-
-    /// <summary>A tier button's second line: where it runs, its eta and its cost (<c>Mac · ~30s · $0</c>).</summary>
-    /// <param name="aTier">The tier.</param>
-    private static string TierLine(TierInfo aTier) =>
-        $"{aTier.Short} · {aTier.Eta} · {(aTier.Cost == 0m ? "$0" : FormatCost(aTier.Cost))}";
 
     /// <summary>Lower-case dash slug for control names (<c>Wan 2.x (RunPod)</c> → <c>wan-2-x-runpod</c>).</summary>
     /// <param name="aText">The text to slug.</param>
@@ -659,11 +644,10 @@
         if (aFixTier)
         {
             // A creator with only Venice connected still lands on a tier that has a model (REQ-UI-143).
-            var vTier = TierModels.DefaultTier(SelectedTier.Tier, ModeModels.ToList());
-            objTier = objTiers.First(aTier => aTier.Tier == vTier).Key;
+            objTier = TierModels.DefaultChoice(objTier, ModeModels.ToList());
         }
 
-        objModelId = VideoModelFilter.PickModel(objModelId, ListedModels, SelectedTier.Tier);
+        objModelId = VideoModelFilter.PickModel(objModelId, ListedModels);
         var vAllowed = AllowedValues;
         objDurationValue = VideoModelFilter.KeepOrFirst(objDurationValue ?? $"{(int)objDuration}s", vAllowed.Durations);
         objResolution = VideoModelFilter.KeepOrFirst(objResolution, vAllowed.Resolutions);
@@ -683,7 +667,7 @@
     /// <param name="aTier">The tier key.</param>
     private void OnTierChanged(string? aTier)
     {
-        objTier = aTier ?? "High";
+        objTier = aTier ?? TierModels.Paid;
         objModelId = null;
         SyncPicker(aFixTier: false);
     }
@@ -829,9 +813,9 @@
             Guid? vEndId = IsImageToVideo && objLastFrameFile is not null ? await UploadFrameAsync(vClient, objLastFrameFile) : null;
             var vRequest = new JobSubmitRequest
             {
-                ModelId = aModel?.Id ?? (SelectedTier.HeyGen ? "heygen-video" : SelectedTier.Tier == GenerationTier.High ? "wan-video" : "svd-local"),
+                ModelId = aModel?.Id ?? (objTier == TierModels.Local ? "svd-local" : "wan-video"),
                 Task = IsImageToVideo ? GenerationTaskType.ImageToVideo : GenerationTaskType.TextToVideo,
-                Tier = aModel?.Tier ?? SelectedTier.Tier,
+                Tier = aModel?.Tier ?? (objTier == TierModels.Local ? GenerationTier.Fast : GenerationTier.High),
                 ParamsJson = JsonSerializer.Serialize(new
                 {
                     mode = objMode,
@@ -1027,28 +1011,4 @@
     /// <param name="Aspect">The clip's aspect ratio.</param>
     private sealed record ClipSegment(string Label, int Seconds, string Model, string Aspect, Guid? AssetId = null);
 
-    /// <summary>A quality-tier row: cost, eta, provider, closed-API/HeyGen flags and the spine enum.</summary>
-    /// <param name="Key">Stable tier key (matches the RadioGroup value).</param>
-    /// <param name="Name">Display name.</param>
-    /// <param name="Short">Where the tier runs, as its button's second line names it.</param>
-    /// <param name="Provider">Provider shown in the routing Alert and provider Badge.</param>
-    /// <param name="Model">Underlying model shown in the preview caption.</param>
-    /// <param name="Cost">Estimated per-render cost.</param>
-    /// <param name="Eta">Human eta string.</param>
-    /// <param name="Detail">One-line tier detail.</param>
-    /// <param name="Tier">The spine execution tier enum.</param>
-    /// <param name="CloudRouted">Whether the tier routes to the cloud (shows the routing Alert).</param>
-    /// <param name="HeyGen">Whether the tier is the HeyGen closed API (shows the badge + closed-API wording).</param>
-    private sealed record TierInfo(
-        string Key,
-        string Name,
-        string Short,
-        string Provider,
-        string Model,
-        decimal Cost,
-        string Eta,
-        string Detail,
-        GenerationTier Tier,
-        bool CloudRouted,
-        bool HeyGen);
 }

@@ -106,6 +106,7 @@ else
                         <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => UsePreset(vPreset, vUse))" data-testid="@ListUseId(vUseSeen, vUse.Name)">Use in @vUse.Name</Button>
                     }
                     <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => OpenEditor(vPreset))" data-testid="@(vRowNo == 1 ? "btn-edit-list" : $"btn-edit-list-{vRowNo}")">Edit</Button>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => AskDeletePreset(vPreset))" data-testid="@($"btn-delete-list-{vRowNo}")">Delete</Button>
                 </div>
             }
         </div>
@@ -150,6 +151,7 @@ else
                         <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => UsePreset(vPreset, vPreset.Uses[1]))">Use in @vPreset.Uses[1].Name</Button>
                     }
                     <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => OpenEditor(vPreset))" data-testid="@vNames.Edit">Edit</Button>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="lib-act" OnClick="@(() => AskDeletePreset(vPreset))" data-testid="@($"btn-delete-{vNames.Card}")">Delete</Button>
                     <span class="lib-usecount">used @vPreset.UseCount×</span>
                 </div>
             </Card>
@@ -385,7 +387,58 @@ else
     </SheetContent>
 </Sheet>
 
+@* REQ-FN-136: the one confirmation before a preset is deleted. *@
+<ConfirmDeleteDialog @bind-Open="objDeleteOpen" Busy="objDeleting" OnConfirm="DeletePresetAsync"
+                     Title="@($"Delete {objDeletePreset?.Name}?")"
+                     Message="This removes the preset from your Library. It cannot be undone." />
+
 @code {
+    private bool objDeleteOpen;
+    private bool objDeleting;
+    private PresetView? objDeletePreset;
+
+    /// <summary>REQ-FN-136: opens the one confirmation for a preset.</summary>
+    /// <param name="aPreset">The preset on the tile or row.</param>
+    private void AskDeletePreset(PresetView aPreset)
+    {
+        objDeletePreset = aPreset;
+        objDeleteOpen = true;
+    }
+
+    /// <summary>REQ-FN-136: deletes the confirmed preset and drops it from the list.</summary>
+    private async Task DeletePresetAsync()
+    {
+        if (objDeletePreset is null || objDeleting)
+        {
+            return;
+        }
+
+        objDeleting = true;
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").DeleteAsync($"{PresetsRoute}/{objDeletePreset.PresetId}");
+            if (vResponse.IsSuccessStatusCode || vResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                var vId = objDeletePreset.PresetId;
+                objPresets.RemoveAll(aPreset => aPreset.PresetId == vId);
+                ToastService.Success($"{objDeletePreset.Name} was deleted.", "Library");
+                objDeleteOpen = false;
+            }
+            else
+            {
+                ToastService.Error("The preset was not deleted. Try again.", "Library");
+            }
+        }
+        catch (Exception)
+        {
+            ToastService.Error("The preset was not deleted. Try again.", "Library");
+        }
+        finally
+        {
+            objDeleting = false;
+        }
+    }
+
     /// <summary>Control name of a list row's Use button: btn-use-in-avatar-studio-list, then -2, -3 for the same studio on later rows.</summary>
     private static Dictionary<string, int> NewSeen() => new();
 

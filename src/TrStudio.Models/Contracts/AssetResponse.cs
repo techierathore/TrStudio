@@ -59,6 +59,40 @@ public class AssetResponse
     /// </summary>
     public bool ProvenanceSigned { get; set; }
 
+    /// <summary>The length in seconds of a clip, when the maker stored it (the multi-shot joiner does); null otherwise (REQ-UI-154).</summary>
+    public double? DurationSeconds { get; set; }
+
+    /// <summary>The stored file's size in bytes, when the file is on this computer; null otherwise (REQ-UI-154).</summary>
+    public long? FileSizeBytes { get; set; }
+
+    /// <summary>Reads the clip length a maker stored in the provenance JSON (<c>DurationSeconds</c>).</summary>
+    /// <param name="aProvenanceJson">The asset's stored provenance JSON, or null.</param>
+    /// <returns>The length in seconds, or null when absent, not positive or unreadable.</returns>
+    public static double? ReadDurationSeconds(string? aProvenanceJson)
+    {
+        if (string.IsNullOrWhiteSpace(aProvenanceJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var vDocument = System.Text.Json.JsonDocument.Parse(aProvenanceJson);
+            var vRoot = vDocument.RootElement;
+            return vRoot.ValueKind == System.Text.Json.JsonValueKind.Object
+                && vRoot.TryGetProperty("DurationSeconds", out var vValue)
+                && vValue.ValueKind == System.Text.Json.JsonValueKind.Number
+                && vValue.TryGetDouble(out var vSeconds)
+                && vSeconds > 0
+                    ? vSeconds
+                    : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Whether a stored provenance manifest JSON carries a claim and a non-empty signature value.</summary>
     /// <param name="aProvenanceJson">The asset's stored provenance manifest JSON, or null.</param>
     /// <returns>True for a signed manifest; false when absent, unsigned or unreadable.</returns>

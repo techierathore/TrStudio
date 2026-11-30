@@ -29,6 +29,8 @@ public static class TrStudioNavSets
                 new("Video Studio", "/video", "video"),
                 new("Voice Studio", "/voice", "mic"),
                 new("Prompt Studio", "/prompt-studio", "message-square"),
+                // BRD-259: a Lekhak episode script in, a finished video out.
+                new("Episodes", "/episodes", "clapperboard"),
             }),
             new("Workspace", new List<AppNavItem>
             {

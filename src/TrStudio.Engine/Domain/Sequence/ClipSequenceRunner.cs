@@ -311,7 +311,7 @@ public sealed class ClipSequenceRunner : IHostedService, IAsyncDisposable
                 Height = vOutcome.Height > 0 ? vOutcome.Height : null,
                 ParamsJson = JsonSerializer.Serialize(new { sequenceId = aSequence.SequenceId, subjectKind = aSequence.SubjectKind, subjectId = aSequence.SubjectId, shots = aResults.Count }),
                 ModelId = vLast.ModelId,
-                ProvenanceJson = JsonSerializer.Serialize(new { Generator = "TrStudio multi-shot", Joiner = aJoiner.Name, Shots = aResults.Select(aAsset => aAsset.AssetId), CreatedUtc = DateTime.UtcNow }),
+                ProvenanceJson = JsonSerializer.Serialize(new { Generator = "TrStudio multi-shot", Joiner = aJoiner.Name, DurationSeconds = vOutcome.DurationSeconds, Shots = aResults.Select(aAsset => aAsset.AssetId), CreatedUtc = DateTime.UtcNow }),
                 CreatedUtc = DateTime.UtcNow
             }, aCancellationToken).ConfigureAwait(false);
             return vAssetId;

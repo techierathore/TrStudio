@@ -9,6 +9,13 @@
         <!-- When App Sandbox is enabled, this value is required to open outgoing network connections. -->
         <key>com.apple.security.network.client</key>
         <true/>
+        <!-- REQ-UI-153, REQ-FN-144: exported clips and finished episodes go to ~/Movies/TrStudio. -->
+        <key>com.apple.security.assets.movies.read-write</key>
+        <true/>
+        <!-- REQ-UI-158, REQ-FN-141 (run of 29 Nov): without it the sandbox shows no Open panel, so every file button
+             in the web view (Prompt Studio attach, the twin's files, the studios' uploads, Episodes) opened nothing. -->
+        <key>com.apple.security.files.user-selected.read-only</key>
+        <true/>
     </dict>
 </plist>
 

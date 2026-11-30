@@ -4,6 +4,7 @@
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
 @using TrBlazeUI.Components.MultiSelect
+@using TrStudioUI.Navigation
 
 @*
     Admin — Provider (owner run of 22 Nov 2026, point 3; BRD-205 to BRD-208). A screen of its own, never a
@@ -177,6 +178,11 @@
                         </CardDescription>
                     </CardHeader>
                     <CardContent Class="flex-col">
+                        @if (objRefreshing)
+                        {
+                            @* REQ-UI-156: the stored list is shown at once; Venice's own list is read in the background. *@
+                            <p class="muted-sm" style="margin:0" data-testid="models-refreshing">Refreshing list…</p>
+                        }
                         @if (objModels?.ListProblem is { } vProblem)
                         {
                             <Alert Variant="AlertVariant.Warning" data-testid="models-list-problem"><AlertDescription>@vProblem</AlertDescription></Alert>
@@ -362,6 +368,8 @@
     private string objNewParams = string.Empty;
 
     private bool objTickBusy;
+    private bool objRefreshing;
+    private int objRefreshId;
     private bool objAdvancedOpen;
 
     /// <summary>The provider ids of the models the user has chosen (REQ-UI-147).</summary>
@@ -443,9 +451,15 @@
         await LoadAsync();
     }
 
-    /// <summary>Reads the provider list, or one provider with its models.</summary>
+    /// <summary>
+    /// Reads the provider list, or one provider with its models. REQ-UI-156: a provider's page is drawn from what is
+    /// stored (no call to the provider); a provider that lists its own models is then read in the background.
+    /// </summary>
     private async Task LoadAsync()
     {
+        var vRefresh = false;
+        objRefreshId++;
+        objRefreshing = false;
         objLoading = true;
         objNotFound = false;
         var vClient = HttpClientFactory.CreateClient("TrStudioApi");
@@ -464,15 +478,18 @@
                 return;
             }
 
-            var vResponse = await vClient.GetAsync($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(ProviderKey)}");
+            var vRoute = $"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(ProviderKey)}";
+            var vResponse = await vClient.GetAsync(ProviderModelList.StoredRoute(vRoute));
             if (!vResponse.IsSuccessStatusCode)
             {
                 objNotFound = true;
                 return;
             }
 
-            objModels = await vResponse.Content.ReadFromJsonAsync<ProviderModelsResponse>();
+            var vStored = await vResponse.Content.ReadFromJsonAsync<ProviderModelsResponse>();
+            objModels = vStored is null ? null : ProviderModelList.MergeStored(objModels, vStored);
             objProvider = objModels?.Provider;
+            vRefresh = objProvider is { Connected: true, ListsItsModels: true };
             objEndpointId = objProvider?.EndpointId ?? string.Empty;
             if (string.IsNullOrEmpty(objAddress))
             {
@@ -486,6 +503,46 @@
         finally
         {
             objLoading = false;
+        }
+
+        if (vRefresh)
+        {
+            _ = RefreshLiveAsync(objRefreshId, ProviderKey);
+        }
+    }
+
+    /// <summary>
+    /// REQ-UI-156: reads the provider's own model list in the background and swaps it in. An answer that arrives after
+    /// another load began, or after the page moved to another provider, is dropped.
+    /// </summary>
+    /// <param name="aRefreshId">The load this read belongs to.</param>
+    /// <param name="aKey">The provider's key at the start.</param>
+    private async Task RefreshLiveAsync(int aRefreshId, string aKey)
+    {
+        objRefreshing = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vLive = await vClient.GetFromJsonAsync<ProviderModelsResponse>($"{ApiRoutes.ProviderSetup}/{Uri.EscapeDataString(aKey)}");
+            if (vLive is not null && aRefreshId == objRefreshId && string.Equals(aKey, ProviderKey, StringComparison.OrdinalIgnoreCase))
+            {
+                objModels = vLive;
+                objProvider = vLive.Provider;
+            }
+        }
+        catch (Exception)
+        {
+            // The stored list stays; the next visit tries again.
+        }
+        finally
+        {
+            if (aRefreshId == objRefreshId)
+            {
+                objRefreshing = false;
+            }
+
+            await InvokeAsync(StateHasChanged);
         }
     }
 

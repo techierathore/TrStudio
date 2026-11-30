@@ -614,7 +614,7 @@ else
             var vDims = aAsset is { Width: not null, Height: not null } ? $"{aAsset.Width}×{aAsset.Height}" : "—";
             return new CompareAsset(
                 string.Empty, aAsset.AssetId.ToString(), aAsset.JobId, vKind, vTitle, vOwnTitle is not null,
-                vModel?.DisplayName ?? aAsset.ModelId, vProvider, vModel?.Tier.ToString(), aAsset.SeedUsed,
+                vModel?.DisplayName ?? aAsset.ModelId, vProvider, vModel is null ? null : TrStudioUI.Navigation.TierModels.ChoiceOf(vModel.Tier), aAsset.SeedUsed,
                 aAsset.ProvenanceSigned, vCost, aAsset.CreatedUtc, aAsset.CreatedUtc.ToString("d MMM yyyy"), vDims,
                 AspectOf(aAsset.Width, aAsset.Height),
                 vKind is "video" or "audio" && vSeconds is > 0 ? TimeSpan.FromSeconds(Math.Round(vSeconds.Value)).ToString(@"m\:ss") : null,

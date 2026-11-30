@@ -23,6 +23,7 @@ public static class ComparisonEndpoints
         vGroup.MapPost("", StartAsync).WithName("StartComparison");
         vGroup.MapGet("", ListAsync).WithName("ListComparisons");
         vGroup.MapGet("{aComparisonId:guid}", GetAsync).WithName("GetComparison");
+        vGroup.MapDelete("{aComparisonId:guid}", DeleteAsync).WithName("DeleteComparison");
         vGroup.MapPost("{aComparisonId:guid}/slots/{aSlot}/rating", RateAsync).WithName("RateComparisonSlot");
         return aApp;
     }
@@ -90,5 +91,16 @@ public static class ComparisonEndpoints
         {
             return Results.BadRequest(new { error = vException.Message });
         }
+    }
+
+    /// <summary>REQ-FN-136: deletes one of the caller's saved comparisons and the results nothing else shows.</summary>
+    private static async Task<IResult> DeleteAsync(Guid aComparisonId, TrStudio.Engine.Domain.Library.LibraryDeletionService aDeletion, ClaimsPrincipal aUser, CancellationToken aCancellationToken)
+    {
+        if (ResolveUserId(aUser) is not { } vUser)
+        {
+            return Results.Unauthorized();
+        }
+
+        return await aDeletion.DeleteComparisonAsync(aComparisonId, vUser, aCancellationToken) ? Results.NoContent() : Results.NotFound();
     }
 }

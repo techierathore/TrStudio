@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio: every issue the owner raised, and what happened to it</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>TrStudio: every issue the owner raised, and what happened to it</h1>
+    <div class="subtitle">Rendered 2026-11-30 &middot; source <code>TrStudio-Owner-Issues-and-Fixes.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#test-of-24-november">Test of 24 November</a></li>
+        <li><a href="#test-of-26-november">Test of 26 November</a></li>
+        <li><a href="#test-of-28-november">Test of 28 November</a></li>
+      </ol>
+    </div>
+<p>One row per point of the owner's test files. The numbers are the numbers in those files, so a row can be found in its source. Kept current by every fix run.</p>
+<table>
+<thead><tr><th>Test</th><th>Source file</th></tr></thead>
+<tbody>
+<tr><td>24 Nov 2026</td><td><code>docs/screenshots/Nov-24-Run/RunIssues.txt</code></td></tr>
+<tr><td>26 Nov 2026</td><td><code>docs/screenshots/Nov-26-Run/RunIssues.txt</code></td></tr>
+<tr><td>28 Nov 2026</td><td><code>docs/screenshots/Nov-28-Run/RunIssues.txt</code>, and one point told in chat the same evening</td></tr>
+</tbody>
+</table>
+<p><strong>What the words in the State column mean</strong></p>
+<ul>
+<li><strong>Fixed, you confirmed:</strong> fixed in a run, and your later test file says the step worked.
+</li>
+<li><strong>Fixed, not re-tested by you:</strong> fixed in a run and it passes the checks; your later test did not touch it or does not mention it.
+</li>
+<li><strong>Open again:</strong> fixed once, and your later test found it still wrong or wrong in a new way.
+</li>
+<li><strong>Open:</strong> raised, not yet worked on. The point number of the next run's prompt file is given.
+</li>
+<li><strong>Answered:</strong> it was a question or "works as expected"; nothing to fix.
+</li>
+</ul>
+<p><strong>The count on 30 Nov 2026:</strong> 51 rows (the count of 28 Nov said 52; the rows were counted again and there are 51). 44 fixed: 15 confirmed by you, 29 not yet re-tested by you (the style preset row is in both: its script half you confirmed). 7 were questions or "works as expected", answered. None open. Venice has no setting to remove its watermark from pictures you edit or enlarge, so that half of 24 Nov, 5.3 is answered, not fixed.</p>
+<h2 id="test-of-24-november">Test of 24 November<a class="anchor-link" href="#test-of-24-november">#</a></h2>
+<p>Fixed in the run of 27 Nov (11:23 to 18:50, on the Mac).</p>
+<table>
+<thead><tr><th>#</th><th>What you raised</th><th>State</th><th>What was done</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Open and read: works</td><td>Answered</td><td>Nothing to fix</td></tr>
+<tr><td>2.1</td><td>"Switch to Management" opened RunPod &amp; Ops</td><td>Fixed, you confirmed</td><td>It opens Hardware &amp; Setup</td></tr>
+<tr><td>2.2</td><td>RunPod &amp; Ops showed figures, a "Healthy" worker and a generation log with nothing connected</td><td>Fixed, you confirmed</td><td>No made-up figures. Each unconnected service says so and has a Connect button. The "Healthy" line was the app's own job runner and is gone; the test model's log row is hidden</td></tr>
+<tr><td>2.3</td><td>Hardware &amp; Setup shows as described</td><td>Answered</td><td>Nothing to fix</td></tr>
+<tr><td>3.1</td><td>The sentence about keys and the Keychain does not belong on the screen</td><td>Fixed, not re-tested by you</td><td>Removed from the screen; it is in the usage guide under "Where keys are kept"</td></tr>
+<tr><td>3.2</td><td>ComfyUI "not connected" on one screen and "connected" on another</td><td>Fixed, not re-tested by you</td><td>One true state everywhere; "Connected" only when ComfyUI really answers</td></tr>
+<tr><td>3.3</td><td>"Text model for scripts and captions": what fills it?</td><td>Fixed, not re-tested by you</td><td>The card says in one line what it is for and where its list comes from</td></tr>
+<tr><td>3.4</td><td>ComfyUI pre-selected in Add provider</td><td>Fixed, not re-tested by you</td><td>Add provider opens with nothing chosen</td></tr>
+<tr><td>4</td><td>Venice models as a long list; no searchable drop-down; chosen models not shown; a second click gives an error</td><td>Fixed, you confirmed</td><td>A searchable drop-down with tick boxes; only chosen models are listed below, each with Remove; a second click does nothing</td></tr>
+<tr><td>5.1</td><td>Image Studio: Prompt and Generate at the bottom; Upscale and Restore at the bottom</td><td>Fixed, you confirmed</td><td>Prompt and Generate at the top; Upscale and Restore on the right under Export</td></tr>
+<tr><td>5.2</td><td>"batch · 4" unclear; the seed printed on the picture; no way to open the picture in Finder</td><td>Fixed, you confirmed</td><td>It reads "N pictures"; the seed is beside the picture, never on it; every result and Gallery item has Show in Finder</td></tr>
+<tr><td>5.3</td><td>The Venice watermark on pictures</td><td>Fixed for new pictures, you confirmed. Edited and upscaled pictures: answered</td><td>New pictures ask Venice for no watermark. 29 Nov: Venice's edit, multi-edit and upscale calls have no watermark setting (its documents checked), so those pictures keep it; the guide says so</td></tr>
+<tr><td>6.1</td><td>Video Studio: Generate at the bottom of the timeline editor</td><td>Fixed, not re-tested by you</td><td>Generate sits directly under the prompt</td></tr>
+<tr><td>6.2</td><td>The quality tiers Fast, High, Premium: long text on the screen, and the model list does not change with the tier</td><td>Fixed, not re-tested by you</td><td>27 Nov: the text became a tooltip and the tier changes the model list. 29 Nov: two choices only, Local and Paid, in Avatar and Video Studio and the history columns</td></tr>
+<tr><td>6.3</td><td>Drop-down values far too small, in the whole app</td><td>Fixed, not re-tested by you</td><td>Every drop-down is the app's own list at normal text size</td></tr>
+<tr><td>7.1</td><td>"Text only / takes a picture" beside the model: is it by model? Which model takes a picture?</td><td>Fixed, you confirmed</td><td>The label follows the chosen model. Google Gemma 4 26B A4B Instruct takes a picture; Mistral Small 3.2 24B also</td></tr>
+<tr><td>7.2</td><td>Chat tokens equal the month's tokens</td><td>Fixed, you confirmed</td><td>The chat shows this chat's tokens, the top shows the month's; the month's total survives a restart</td></tr>
+<tr><td>7.3</td><td>"Send to Image Studio / Video Studio" left the old picture or clip on the screen</td><td>Fixed, you confirmed</td><td>Arriving from Prompt Studio clears the old result</td></tr>
+<tr><td>8</td><td>Works as expected</td><td>Answered</td><td>Nothing to fix</td></tr>
+<tr><td>New-Issue.png</td><td>Switch icons look wrong in the folded side menu; Switch belongs under the user's name</td><td>Fixed, you confirmed</td><td>Switch is in the menu under your name, above Account and Sign out; Switch and Sign out are gone from the side menu</td></tr>
+</tbody>
+</table>
+<h2 id="test-of-26-november">Test of 26 November<a class="anchor-link" href="#test-of-26-november">#</a></h2>
+<p>Fixed in the run of 27 Nov.</p>
+<table>
+<thead><tr><th>#</th><th>What you raised</th><th>State</th><th>What was done</th></tr></thead>
+<tbody>
+<tr><td>1.1</td><td>A new character's card shows initials, not a picture</td><td>Fixed, you confirmed</td><td>Create character makes the picture, with its price shown first</td></tr>
+<tr><td>1.2</td><td>The app named him "Arjun, an Indian"</td><td>Fixed, you confirmed</td><td>You type the name; the prompt's first words are only a suggestion</td></tr>
+<tr><td>1.3</td><td>No way to add a note in the Character Bible</td><td>Fixed, you confirmed. Your new question on it is 28 Nov, 3.4</td><td>Add, Edit and Delete for notes; Script-assist sends the character's notes to the text model</td></tr>
+<tr><td>2.1</td><td>Avatar Studio is big and confusing; Multi-shot and Digital twin should open on a click</td><td>Fixed, not re-tested by you</td><td>Script, Multi-shot and Digital twin are three tabs; each fits a 1920 by 1080 window without scrolling</td></tr>
+<tr><td>2.2</td><td>Render tier and Cost estimate show every tier, with services never connected</td><td>Fixed, not re-tested by you</td><td>27 Nov: only the chosen tier shows, the cost appears after Show price. 29 Nov: the tiers are Local and Paid; Paid lists only the services you connected</td></tr>
+<tr><td>2.3</td><td>Digital twin and Multi-shot should be tabs beside Script</td><td>Fixed, not re-tested by you</td><td>Done with 2.1</td></tr>
+<tr><td>2.4</td><td>The preview is in phone shape only</td><td>Fixed, not re-tested by you</td><td>The preview follows 9:16, 16:9 or 1:1</td></tr>
+<tr><td>2.5</td><td>Drop-down values too small here too</td><td>Fixed, not re-tested by you</td><td>Done with 24 Nov, 6.3</td></tr>
+<tr><td>2.6</td><td>The three-shot video failed</td><td>Fixed, you confirmed</td><td>The character had no picture to send. Shot 1 now uses it; a character without one is refused in plain words. Your joined video of 28 Nov is in Gallery</td></tr>
+<tr><td>3.1</td><td>What are Tags for in Add Preset?</td><td>Fixed, you confirmed</td><td>The box says what tags are for; search finds a preset by tag</td></tr>
+<tr><td>3.2</td><td>Preset tiles ugly, texts overlap, no list view</td><td>Fixed, not re-tested by you</td><td>Tidy tiles; a List view with Use and Edit on every row</td></tr>
+<tr><td>3.3</td><td>A script preset and a style preset say "applied" and nothing happens</td><td>Script preset: fixed, you confirmed. Style preset: fixed, not re-tested by you (29 Nov, see 28 Nov, 4.4 and 5)</td><td>A script preset fills Avatar Studio's script. A style preset shows a "Style on" chip and is added to the prompt</td></tr>
+</tbody>
+</table>
+<p><strong>Built in the same run, at your request of 24 Nov:</strong> Compare pictures (you tested it on 28 Nov: works) and Compare video (not tested by you yet).</p>
+<h2 id="test-of-28-november">Test of 28 November<a class="anchor-link" href="#test-of-28-november">#</a></h2>
+<p>Fixed in the run of 29 Nov (19:47 to 22:00, on the Mac). The last column says what was done.</p>
+<table>
+<thead><tr><th>#</th><th>What you raised</th><th>State</th><th>What was done</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>No guide to test RunPod or ComfyUI models; what are Model Sources and Model Library for, and why no tests for them</td><td>Answered</td><td>Each of the four pages now says at its top what it is for and what it needs. Each has a test of its empty state. Model Sources and Model Library work with nothing connected; ComfyUI Import and RunPod need a running ComfyUI or a RunPod key; the guide gives the steps</td></tr>
+<tr><td>2.1</td><td>To add models you must click the provider's name, which nobody will guess; Disconnect should be on the tile</td><td>Fixed, not re-tested by you</td><td>The tile has a Manage models button and a Disconnect button (it asks first)</td></tr>
+<tr><td>2.2</td><td>What is the sub-line under the provider's name for</td><td>Fixed, not re-tested by you</td><td>It said what the provider does, which helped nobody. It now says how many models are connected and that the key is saved on this Mac</td></tr>
+<tr><td>2.3</td><td>The chosen models on the tile need a label "Connected models"</td><td>Fixed, not re-tested by you</td><td>The models sit under "Connected models"</td></tr>
+<tr><td>2.4</td><td>The Venice provider page takes four to five seconds to open</td><td>Fixed, not re-tested by you</td><td>It asked Venice for five model lists before drawing anything. It now opens at once from the saved list and refreshes behind ("Refreshing list…")</td></tr>
+<tr><td>2.5</td><td>The test asked you to add two models that were already added</td><td>Answered</td><td>A fault of the test steps, not of the app. The next test holds only what is new</td></tr>
+<tr><td>3.1</td><td>No Delete for a character; a failed one from an earlier run is still there</td><td>Fixed, not re-tested by you</td><td>Delete on every character tile, with one confirmation; its notes and reference files leave the disk; its picture stays in Gallery until you delete it there. Your failed character is left for you to delete</td></tr>
+<tr><td>3.2</td><td>Why is Flux 2 Pro chosen by default in New Character</td><td>Fixed, not re-tested by you</td><td>It was simply the first picture model by name. New Character now starts on the model you used last, and you choose it</td></tr>
+<tr><td>3.3</td><td>A click on a character tile opens the Bible; the tile needs Regenerate, Bible and Delete</td><td>Fixed, not re-tested by you</td><td>The whole tile carried the click. Now only the Regenerate (pick a model, see the price), Bible and Delete buttons do anything</td></tr>
+<tr><td>3.4</td><td>Why is "Add a note" still there when a note can be edited</td><td>Answered</td><td>Add a note adds a new fact; Edit changes one. Script-assist sends up to 20 notes, newest first, with every script, so an extra note is always sent. The Bible and the guide now say this</td></tr>
+<tr><td>4.1</td><td>The preset steps were confusing; no Delete on preset tiles</td><td>Fixed, not re-tested by you</td><td>Delete on every preset tile and list row. The confusing steps were a fault of the test</td></tr>
+<tr><td>4.2</td><td>Render tier still reads Fast, High, Premium, not Local and Paid</td><td>Fixed, not re-tested by you</td><td>Your decision of 27 Nov reached the documents but not the code. Now Local and Paid only, everywhere a tier is chosen</td></tr>
+<tr><td>4.3</td><td>Render says success and makes nothing; Export says success and exports nothing</td><td>Fixed, not re-tested by you</td><td>Render did make the clip (it was in Gallery); the preview only drew a play icon. Now the clip plays there, and no success shows without a clip. Export MP4 writes the file to Movies/TrStudio and offers Show in Finder</td></tr>
+<tr><td>4.4</td><td>A style preset opened Image Studio with the character's picture on it</td><td>Fixed, not re-tested by you</td><td>Arriving from a preset reopened your last result. Now Image and Video Studio start clean</td></tr>
+<tr><td>5</td><td>No difference to see between the picture with the style and the one without</td><td>Fixed, not re-tested by you</td><td>The style words did reach Venice (a test reads the request). The result card and Gallery now name the style. Test with a strong style such as a pencil sketch</td></tr>
+<tr><td>6 (5.1 in your file)</td><td>Multi-shot: no visible sign of work in progress; no play button when done, though the video is in Gallery</td><td>Fixed, not re-tested by you</td><td>A moving bar per shot; the joined video plays on that screen with its size, length and file size; Quality offers 480p, 720p and 1080p, each with its price</td></tr>
+<tr><td>6 (5.2 in your file)</td><td>No Delete in Gallery</td><td>Fixed, not re-tested by you</td><td>Delete on every Gallery tile and in the details, with one confirmation; the file leaves the disk. Account shows how much disk your library uses</td></tr>
+<tr><td>7</td><td>Compare pictures works; no Delete there either</td><td>Fixed, not re-tested by you</td><td>Delete on every saved comparison</td></tr>
+<tr><td>8</td><td>Prompt Studio works as described</td><td>Answered</td><td>Nothing to fix</td></tr>
+<tr><td>Chat, 28 Nov</td><td>Prompt Studio: the attach button, to make a prompt from a picture, does not work</td><td>Fixed, not re-tested by you</td><td>The cause was in the Mac app's sandbox settings: they lacked the permission to show the Open panel, so every file button opened nothing. Added. Proved with one real call: Gemma 4 read a picture and wrote its prompt</td></tr>
+</tbody>
+</table>
+<p><strong>Done in the same run, owed from earlier:</strong> the digital twin was walked end to end for the first time, with consent and a clip of you, on Venice (one 2-second clip made in 119 seconds). The watermark on edits and upscales: Venice has no setting for it (24 Nov, 5.3).</p>
+<p><strong>Built in the same run, at your request of 29 Nov:</strong> Episodes, a Lekhak script in and a finished video with voice out. Proved with one real part: see the closing message of the run of 29 Nov.</p>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

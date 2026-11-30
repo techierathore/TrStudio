@@ -166,7 +166,8 @@
                                 <TableCell>@Shorten(vItem.Prompt)</TableCell>
                                 <TableCell>@vItem.ModelCount</TableCell>
                                 <TableCell>@(vItem.Best ?? "Not rated yet")</TableCell>
-                                <TableCell><Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => OpenAsync(vItem.ComparisonId))" data-testid="@(vIndex == 0 ? "btn-open-saved" : $"btn-open-saved-{vIndex + 1}")">Open</Button></TableCell>
+                                <TableCell><Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => OpenAsync(vItem.ComparisonId))" data-testid="@(vIndex == 0 ? "btn-open-saved" : $"btn-open-saved-{vIndex + 1}")">Open</Button>
+                                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => AskDelete(vItem))" data-testid="@($"btn-delete-saved-{vIndex + 1}")">Delete</Button></TableCell>
                             </TableRow>
                         }
                     </TableBody>
@@ -175,6 +176,11 @@
         </CardContent>
     </Card>
 </div>
+
+@* REQ-FN-136: the one confirmation before a saved comparison is deleted. *@
+<ConfirmDeleteDialog @bind-Open="objDeleteOpen" Busy="objDeleting" OnConfirm="DeleteSavedAsync"
+                     Title="Delete this comparison?"
+                     Message="This deletes the comparison and its results from this Mac, unless a character or another comparison still shows them. It cannot be undone." />
 
 <style>
     .cmpm-page > * { min-width: 0; }
@@ -255,6 +261,57 @@
         catch
         {
             objApiDown = true;
+        }
+    }
+
+    private bool objDeleteOpen;
+    private bool objDeleting;
+    private ComparisonListItem? objDeleteItem;
+
+    /// <summary>REQ-FN-136: opens the one confirmation for a saved comparison.</summary>
+    /// <param name="aItem">The saved row.</param>
+    private void AskDelete(ComparisonListItem aItem)
+    {
+        objDeleteItem = aItem;
+        objDeleteOpen = true;
+    }
+
+    /// <summary>REQ-FN-136: deletes the confirmed comparison and its results, then drops the row.</summary>
+    private async Task DeleteSavedAsync()
+    {
+        if (objDeleteItem is null || objDeleting)
+        {
+            return;
+        }
+
+        objDeleting = true;
+        try
+        {
+            var vResponse = await Client().DeleteAsync($"{ApiRoutes.Comparisons}/{objDeleteItem.ComparisonId}");
+            if (vResponse.IsSuccessStatusCode || vResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                var vId = objDeleteItem.ComparisonId;
+                objSaved = objSaved.Where(aItem => aItem.ComparisonId != vId).ToList();
+                if (objView?.ComparisonId == vId)
+                {
+                    objView = null;
+                }
+
+                ToastService.Success("The comparison was deleted.", "Compare");
+                objDeleteOpen = false;
+            }
+            else
+            {
+                ToastService.Error("The comparison was not deleted. Try again.", "Compare");
+            }
+        }
+        catch
+        {
+            ToastService.Error("The comparison was not deleted. Try again.", "Compare");
+        }
+        finally
+        {
+            objDeleting = false;
         }
     }
 

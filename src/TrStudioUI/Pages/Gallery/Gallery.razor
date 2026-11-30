@@ -166,6 +166,8 @@ else
                             <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => ShowInFinderAsync(vAsset))"
                                     data-testid="@($"btn-show-in-finder-{vPlace}")">Show in Finder</Button>
                         }
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => AskDeleteAsync(vAsset))"
+                                data-testid="@($"btn-delete-{vPlace}")">Delete</Button>
                     </div>
                 </div>
             </Card>
@@ -207,6 +209,11 @@ else
                 {
                     <div class="kv"><span class="muted">@(objDetail.Kind == "audio" ? "Text" : "Prompt")</span><b>@objDetail.Prompt</b></div>
                 }
+                @if (objDetail.StyleName is not null)
+                {
+                    @* REQ-FN-135: the style the picture was made with. *@
+                    <div class="kv"><span class="muted">Style</span><b data-testid="detail-style">@objDetail.StyleName</b></div>
+                }
                 <div class="kv"><span class="muted">Dimensions</span><b>@objDetail.Dimensions</b></div>
                 <div class="kv"><span class="muted">Project</span><b>@(objDetail.ProjectName ?? "—")</b></div>
                 <div class="kv"><span class="muted">Created</span><b>@objDetail.Created</b></div>
@@ -220,12 +227,107 @@ else
                     <LucideIcon Name="refresh-cw" Size="14" />
                     Reproduce
                 </Button>
+                <Button Variant="ButtonVariant.Outline" OnClick="@(() => AskDeleteAsync(objDetail))" data-testid="btn-delete-detail">Delete</Button>
             </SheetFooter>
         }
     </SheetContent>
 </Sheet>
 
+@* REQ-FN-136: the one confirmation before a Gallery item is deleted. *@
+<ConfirmDeleteDialog @bind-Open="objDeleteOpen" Busy="objDeleting" OnConfirm="DeleteAssetAsync"
+                     Title="@($"Delete {objDeleteAsset?.Title}?")"
+                     Message="This deletes the file from this Mac and removes it from the Gallery. It cannot be undone."
+                     Detail="@objDeleteDetail" />
+
 @code {
+    private bool objDeleteOpen;
+    private bool objDeleting;
+    private GalleryAsset? objDeleteAsset;
+    private string? objDeleteDetail;
+
+    /// <summary>REQ-FN-136: asks what still uses the item, then opens the one confirmation.</summary>
+    /// <param name="aAsset">The Gallery item.</param>
+    private async Task AskDeleteAsync(GalleryAsset aAsset)
+    {
+        objDeleteAsset = aAsset;
+        objDeleteDetail = null;
+        try
+        {
+            var vUse = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<AssetUseResponse>($"{ApiRoutes.Assets}/{aAsset.AssetId}/use");
+            objDeleteDetail = UseText(vUse);
+        }
+        catch
+        {
+            // The question is still asked; only the extra line is left out.
+        }
+
+        objDeleteOpen = true;
+    }
+
+    /// <summary>REQ-FN-136: the extra line of the confirmation when a character or comparison shows the item.</summary>
+    /// <param name="aUse">What uses the item, or null.</param>
+    private static string? UseText(AssetUseResponse? aUse)
+    {
+        if (aUse is null)
+        {
+            return null;
+        }
+
+        var vParts = new List<string>();
+        if (aUse.CharacterNames.Count > 0)
+        {
+            vParts.Add($"{string.Join(", ", aUse.CharacterNames)} uses this as its picture and will be left without a picture.");
+        }
+
+        if (aUse.ComparisonCount > 0)
+        {
+            vParts.Add("A saved comparison shows this result and will show that it was deleted.");
+        }
+
+        return vParts.Count == 0 ? null : string.Join(" ", vParts);
+    }
+
+    /// <summary>REQ-FN-136: deletes the confirmed item (row and files) and drops it from the grid.</summary>
+    private async Task DeleteAssetAsync()
+    {
+        if (objDeleteAsset is null || objDeleting)
+        {
+            return;
+        }
+
+        objDeleting = true;
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").DeleteAsync($"{ApiRoutes.Assets}/{objDeleteAsset.AssetId}");
+            if (vResponse.IsSuccessStatusCode || vResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                var vId = objDeleteAsset.AssetId;
+                objAssets.RemoveAll(aAsset => aAsset.AssetId == vId);
+                objSelected.Remove(vId);
+                if (objDetail?.AssetId == vId)
+                {
+                    objDetail = null;
+                    objSheetOpen = false;
+                }
+
+                ToastService.Success($"{objDeleteAsset.Title} was deleted.", "Gallery");
+                objDeleteOpen = false;
+            }
+            else
+            {
+                ToastService.Error("It was not deleted. Try again.", "Gallery");
+            }
+        }
+        catch (Exception)
+        {
+            ToastService.Error("It was not deleted. Try again.", "Gallery");
+        }
+        finally
+        {
+            objDeleting = false;
+        }
+    }
+
     /// <summary>The bar heights of the audio tile's waveform glyph, as the mockup draws it.</summary>
     private static readonly int[] WaveBars = { 10, 22, 32, 16, 28, 12, 24, 8 };
 
@@ -508,7 +610,7 @@ else
     private sealed record GalleryAsset(
         Guid AssetId, Guid JobId, string Kind, string Title, string? Prompt, string ModelDisplay, string Provenance,
         string? BadgeTone, long? Seed, string Dimensions, string? ProjectName, string Created,
-        string TypeChip, string? Duration, string Art, string? ProviderKind = null, decimal? ActualCost = null, string? StoragePath = null)
+        string TypeChip, string? Duration, string Art, string? ProviderKind = null, decimal? ActualCost = null, string? StoragePath = null, string? StyleName = null)
     {
         /// <summary>
         /// Projects an owner-scoped API asset into a tile. The title is the run's own title, else its
@@ -568,7 +670,8 @@ else
                 vTypeChip,
                 vKind is "video" or "audio" && vSeconds is > 0 ? TimeSpan.FromSeconds(Math.Round(vSeconds.Value)).ToString(@"m\:ss") : null,
                 aArt, aAsset.ProviderKind, aAsset.ActualCost,
-                string.IsNullOrWhiteSpace(aAsset.StoragePath) ? null : aAsset.StoragePath);
+                string.IsNullOrWhiteSpace(aAsset.StoragePath) ? null : aAsset.StoragePath,
+                TrStudioUI.Navigation.StudioPresets.ReadStyleName(aAsset.ParamsJson));
         }
 
         private static Dictionary<string, JsonElement> ReadParams(string? aJson)

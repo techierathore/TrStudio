@@ -102,7 +102,7 @@ tr.sel td{background:var(--sel)}
 .kv{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}
 /* ---- character-library specific (tokens only; persona gradients allowed) ---- */
 .cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
-.charcard{padding:12px;cursor:pointer}
+.charcard{padding:12px}
 .charcard:hover{border-color:var(--brand-bd)}
 .facethumb{aspect-ratio:3/4;border-radius:10px;display:flex;align-items:flex-end;justify-content:flex-start;padding:10px;color:#fff;font-weight:650;font-size:15px}
 .fA{background:linear-gradient(135deg,#7c3aed,#d946ef)}
@@ -141,6 +141,7 @@ tr.sel td{background:var(--sel)}
     <a href="video-studio.html" data-testid="nav-video-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>Video Studio</a>
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
+    <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -186,30 +187,35 @@ tr.sel td{background:var(--sel)}
           <div style="margin-top:10px;font-weight:600">Aarav Mehta</div>
           <div class="muted" style="font-size:13px">seed 48213 · 6 refs</div>
           <div style="margin-top:6px"><span class="badge ok" data-testid="badge-photoreal">Photoreal</span></div>
+          <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn outline regen-open" style="padding:4px 10px;font-size:13px" data-testid="btn-regenerate-character-1">Regenerate</button><button class="btn outline bible-open" style="padding:4px 10px;font-size:13px" data-testid="btn-bible-character-1">Bible</button><button class="btn outline" style="padding:4px 10px;font-size:13px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-character-1">Delete</button></div>
         </div>
         <div class="card charcard" data-testid="card-2">
           <div class="facethumb fB" style="position:relative;overflow:hidden"><img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="></div>
           <div style="margin-top:10px;font-weight:600">Priya Kapoor</div>
           <div class="muted" style="font-size:13px">seed 91002 · 8 refs · LoRA</div>
           <div style="margin-top:6px"><span class="badge ok" data-testid="badge-photoreal-2">Photoreal</span></div>
+          <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn outline regen-open" style="padding:4px 10px;font-size:13px" data-testid="btn-regenerate-character-2">Regenerate</button><button class="btn outline bible-open" style="padding:4px 10px;font-size:13px" data-testid="btn-bible-character-2">Bible</button><button class="btn outline" style="padding:4px 10px;font-size:13px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-character-2">Delete</button></div>
         </div>
         <div class="card charcard" data-testid="card-3">
           <div class="facethumb fC" style="position:relative;overflow:hidden"><img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg=="></div>
           <div style="margin-top:10px;font-weight:600">Nova (mascot)</div>
           <div class="muted" style="font-size:13px">seed 33871 · 5 refs</div>
           <div style="margin-top:6px"><span class="badge warn" data-testid="badge-stylized">Stylized</span></div>
+          <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn outline regen-open" style="padding:4px 10px;font-size:13px" data-testid="btn-regenerate-character-3">Regenerate</button><button class="btn outline bible-open" style="padding:4px 10px;font-size:13px" data-testid="btn-bible-character-3">Bible</button><button class="btn outline" style="padding:4px 10px;font-size:13px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-character-3">Delete</button></div>
         </div>
         <div class="card charcard" data-testid="card-4">
           <div class="facethumb fA">DR</div>
           <div style="margin-top:10px;font-weight:600">Dr. Rina Shah</div>
           <div class="muted" style="font-size:13px">seed 11247 · 7 refs</div>
           <div style="margin-top:6px"><span class="badge ok" data-testid="badge-photoreal-3">Photoreal</span></div>
+          <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn outline regen-open" style="padding:4px 10px;font-size:13px" data-testid="btn-regenerate-character-4">Regenerate</button><button class="btn outline bible-open" style="padding:4px 10px;font-size:13px" data-testid="btn-bible-character-4">Bible</button><button class="btn outline" style="padding:4px 10px;font-size:13px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-character-4">Delete</button></div>
         </div>
         <div class="card charcard" data-testid="card-5">
           <div class="facethumb fB">KS</div>
           <div style="margin-top:10px;font-weight:600">Kabir Singh</div>
           <div class="muted" style="font-size:13px">seed 70559 · 4 refs</div>
           <div style="margin-top:6px"><span class="badge ok" data-testid="badge-photoreal-4">Photoreal</span></div>
+          <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn outline regen-open" style="padding:4px 10px;font-size:13px" data-testid="btn-regenerate-character-5">Regenerate</button><button class="btn outline bible-open" style="padding:4px 10px;font-size:13px" data-testid="btn-bible-character-5">Bible</button><button class="btn outline" style="padding:4px 10px;font-size:13px" onclick="alert('Delete: done in the built app')" data-testid="btn-delete-character-5">Delete</button></div>
         </div>
         <!-- loading skeleton cards -->
         <div class="card charcard" data-tf-state="loading" data-testid="card-6">
@@ -269,6 +275,9 @@ tr.sel td{background:var(--sel)}
     </div>
   </div>
 
+  <label class="label" style="margin-top:12px">Picture model</label>
+  <select class="select" data-testid="field-picture-model"><option selected>Z-Image (Venice)</option><option>Flux 2 Pro (Venice)</option></select>
+  <div class="muted" style="font-size:13px;margin-top:4px">Starts on the model you used last.</div>
   <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price">The picture is made on Venice Z-Image. Price: about $0.04 for one picture.</div>
   <div class="muted" style="font-size:13px;margin-top:2px">With no picture model connected, this line says what to connect, and Create character stays off.</div>
 
@@ -279,7 +288,17 @@ tr.sel td{background:var(--sel)}
   </div>
 </div>
 
-<!-- Character bible sheet (opens by clicking a character card) -->
+<!-- Regenerate dialog (REQ-FN-137): pick a picture model, see its price, make a new picture -->
+<div class="dialog" id="dlgRegen" data-tf-state="regenerate-open">
+  <div class="dlghead"><h3>Regenerate picture</h3><span class="spacer"></span><button class="btn ghost regen-close" style="padding:4px 8px" aria-label="Close" data-testid="btn-regenerate-close">✕</button></div>
+  <div class="muted" style="font-size:13px">Make a new picture for Priya Kapoor from its description. It replaces the picture on the card.</div>
+  <label class="label" style="margin-top:12px">Picture model</label>
+  <select class="select" data-testid="field-picture-model-2"><option selected>Z-Image (Venice)</option><option>Flux 2 Pro (Venice)</option></select>
+  <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price-2">The picture is made on Z-Image. Price: about $0.04 for one picture.</div>
+  <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn outline regen-close" data-testid="btn-regenerate-cancel">Cancel</button><button class="btn brand" data-act="Make new picture" onclick="/* shows Working then Done: page script */" data-testid="btn-regenerate-make">Make new picture</button></div>
+</div>
+
+<!-- Character bible sheet (opens from the Bible button on a character card; a click elsewhere on the card opens nothing) -->
 <div class="sheet" id="sheetBible" data-tf-state="bible-open">
   <div class="dlghead"><h3>Character Bible</h3><span class="spacer"></span><span class="badge brand" data-testid="badge-priya-kapoor">Priya Kapoor</span><button class="btn ghost" id="sheetClose" style="padding:4px 8px;margin-left:8px" aria-label="Close" onclick="alert('✕: done in the built app')" data-testid="btn-action-2">✕</button></div>
   <div class="muted" style="font-size:13px;margin-bottom:14px">Notes about this character. Script-assist uses them.</div>
@@ -295,9 +314,9 @@ tr.sel td{background:var(--sel)}
   </div>
   <div class="card" style="margin-bottom:12px" data-testid="card-add-note">
     <h3>Add a note</h3>
+    <div class="muted" style="font-size:13px;margin-bottom:6px" data-testid="text-note-help">Each note is one fact about this character (age, voice, habits). Script-assist sends the notes with your script. Add a note for a new fact; edit a note to change one.</div>
     <textarea rows="3" placeholder="For example: speaks simple Hindi, short sentences" data-testid="field-new-note"></textarea>
     <button class="btn brand" style="margin-top:8px;padding:4px 12px" onclick="alert('Add note: done in the built app')" data-testid="btn-add-note">Add note</button>
-    <div class="muted" style="font-size:13px;margin-top:6px">Script-assist on Avatar studio uses these notes when it writes for this character.</div>
   </div>
   <div class="card" data-testid="card-reference-embeddings">
     <h3>Reference embeddings</h3>
@@ -313,9 +332,14 @@ tr.sel td{background:var(--sel)}
   document.getElementById('btnNew2').addEventListener('click',openDlg);
   document.getElementById('scrim').addEventListener('click',closeDlg);
   Array.prototype.forEach.call(document.querySelectorAll('.dlg-close'),function(b){b.addEventListener('click',closeDlg);});
-  Array.prototype.forEach.call(document.querySelectorAll('.charcard:not(:has(.skel))'),function(c){
-    c.addEventListener('click',function(){document.getElementById('sheetBible').classList.add('open');});
+  Array.prototype.forEach.call(document.querySelectorAll('.bible-open'),function(b){
+    b.addEventListener('click',function(){document.getElementById('sheetBible').classList.add('open');});
   });
+  function closeRegen(){document.getElementById('scrim').classList.remove('open');document.getElementById('dlgRegen').classList.remove('open');}
+  Array.prototype.forEach.call(document.querySelectorAll('.regen-open'),function(b){
+    b.addEventListener('click',function(){document.getElementById('scrim').classList.add('open');document.getElementById('dlgRegen').classList.add('open');});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.regen-close'),function(b){b.addEventListener('click',closeRegen);});
   document.getElementById('sheetClose').addEventListener('click',function(){document.getElementById('sheetBible').classList.remove('open');});
 })();
 </script>

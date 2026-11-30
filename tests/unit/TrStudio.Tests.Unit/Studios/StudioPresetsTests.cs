@@ -77,7 +77,32 @@ public class StudioPresetsTests
     [InlineData("http://localhost/image?prompt=a%20new%20prompt", false)]
     [InlineData("http://localhost/video?prompt=x", false)]
     [InlineData("http://localhost/image", true)]
-    [InlineData("http://localhost/image?preset=11111111-2222-3333-4444-555555555555", true)]
     public void NewPromptArrivalClearsOldResult(string aUri, bool aExpectedReopen) =>
         Assert.Equal(aExpectedReopen, StudioPresets.ShouldReopenLastRun(aUri));
+
+    /// <summary>REQ-UI-155: a studio opened from the Library with a preset shows no earlier picture or clip.</summary>
+    [Theory(DisplayName = "REQ-UI-155 PresetArrivalShowsNoEarlierPicture")]
+    [InlineData("http://localhost/image?preset=11111111-2222-3333-4444-555555555555")]
+    [InlineData("http://localhost/video?preset=11111111-2222-3333-4444-555555555555")]
+    public void PresetArrivalShowsNoEarlierPicture(string aUri) =>
+        Assert.False(StudioPresets.ShouldReopenLastRun(aUri));
+
+    /// <summary>REQ-UI-158: the attach button is off with a reason for a text-only model and on for a model that takes pictures.</summary>
+    [Fact(DisplayName = "REQ-UI-158 AttachTipSaysWhyForTextOnlyModel")]
+    public void REQ_UI_158_AttachTipSaysWhyForTextOnlyModel()
+    {
+        Assert.Equal("This model reads text only; pick a model that takes pictures", StudioPresets.AttachTip(false));
+        Assert.Equal("Attach a picture from this Mac", StudioPresets.AttachTip(true));
+    }
+
+    /// <summary>REQ-UI-158: only PNG, JPEG and WebP are accepted; a missing browser type falls back to the file ending.</summary>
+    [Theory(DisplayName = "REQ-UI-158 AttachMediaTypeAcceptsThreeKinds")]
+    [InlineData("a.png", "", "image/png")]
+    [InlineData("a.JPG", null, "image/jpeg")]
+    [InlineData("a.webp", "image/webp", "image/webp")]
+    [InlineData("a.gif", "image/gif", null)]
+    public void REQ_UI_158_AttachMediaTypeAcceptsThreeKinds(string aName, string? aType, string? aExpected)
+    {
+        Assert.Equal(aExpected, StudioPresets.AttachMediaType(aName, aType));
+    }
 }

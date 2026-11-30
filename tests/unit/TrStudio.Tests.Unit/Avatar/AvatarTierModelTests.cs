@@ -11,7 +11,7 @@ using TrStudioUI.Pages.Avatar;
 
 namespace TrStudio.Tests.Unit.Avatar;
 
-/// <summary>Avatar studio's tier switch and model list (REQ-UI-143) and the preview shape (REQ-UI-144).</summary>
+/// <summary>Avatar studio's Local / Paid switch and model list (REQ-UI-143, REQ-UI-159) and the preview shape (REQ-UI-144).</summary>
 public class AvatarTierModelTests
 {
     private static CatalogModelResponse Row(string aId, GenerationTaskType aTask, ProviderKind aKind, GenerationTier aTier, bool aEnabled = true)
@@ -28,37 +28,38 @@ public class AvatarTierModelTests
         Row("off-model", GenerationTaskType.LipSync, ProviderKind.ComfyUi, GenerationTier.Fast, aEnabled: false),
     };
 
-    /// <summary>REQ-UI-143: a tier change changes the list; each list holds that tier's models only.</summary>
-    [Fact(DisplayName = "REQ-UI-143 TierChangeChangesTheModelList")]
+    /// <summary>REQ-UI-159: a change of choice changes the list; Local holds local models only, Paid every connected cloud model.</summary>
+    [Fact(DisplayName = "REQ-UI-159 TierChangeChangesTheModelList")]
     public void TierChangeChangesTheModelList()
     {
-        Assert.Equal(new[] { "musetalk-fast" }, AvatarModelFilter.ModelsFor(Connected, GenerationTier.Fast).Select(aModel => aModel.Id));
-        Assert.Equal(new[] { "avatar-runpod-high", "venice-wan3-i2v", "venice-wan3-r2v" }, AvatarModelFilter.ModelsFor(Connected, GenerationTier.High).Select(aModel => aModel.Id));
-        Assert.Equal(new[] { "heygen-premium" }, AvatarModelFilter.ModelsFor(Connected, GenerationTier.Premium).Select(aModel => aModel.Id));
+        Assert.Equal(new[] { "musetalk-fast" }, AvatarModelFilter.ModelsFor(Connected, TierModels.Local).Select(aModel => aModel.Id));
+        Assert.Equal(
+            new[] { "avatar-runpod-high", "heygen-premium", "venice-wan3-i2v", "venice-wan3-r2v" },
+            AvatarModelFilter.ModelsFor(Connected, TierModels.Paid).Select(aModel => aModel.Id));
     }
 
-    /// <summary>REQ-UI-143: the owner's connected Venice video models are listed; a picture model and a switched-off row are not.</summary>
-    [Fact(DisplayName = "REQ-UI-143 VeniceVideoModelsAreListedAndOnlyConnectedOnes")]
+    /// <summary>REQ-UI-159: the owner's connected Venice video models are listed under Paid; a picture model and a switched-off row are not.</summary>
+    [Fact(DisplayName = "REQ-UI-159 VeniceVideoModelsAreListedAndOnlyConnectedOnes")]
     public void VeniceVideoModelsAreListedAndOnlyConnectedOnes()
     {
-        var vAll = TierModels.Tiers.SelectMany(aTier => AvatarModelFilter.ModelsFor(Connected, aTier)).Select(aModel => aModel.Id).ToList();
+        var vAll = TierModels.Choices.SelectMany(aChoice => AvatarModelFilter.ModelsFor(Connected, aChoice)).Select(aModel => aModel.Id).ToList();
 
         Assert.Contains("venice-wan3-i2v", vAll);
         Assert.Contains("venice-wan3-r2v", vAll);
         Assert.DoesNotContain("venice-picture", vAll);
         Assert.DoesNotContain("off-model", vAll);
-        // Nothing connected for a tier: the list is empty, never made up.
-        Assert.Empty(AvatarModelFilter.ModelsFor(Connected.Where(aModel => aModel.ProviderKind == ProviderKind.Venice), GenerationTier.Fast));
-        Assert.Empty(AvatarModelFilter.ModelsFor(Array.Empty<CatalogModelResponse>(), GenerationTier.Premium));
+        // Nothing connected for a choice: the list is empty, never made up.
+        Assert.Empty(AvatarModelFilter.ModelsFor(Connected.Where(aModel => aModel.ProviderKind == ProviderKind.Venice), TierModels.Local));
+        Assert.Empty(AvatarModelFilter.ModelsFor(Array.Empty<CatalogModelResponse>(), TierModels.Paid));
     }
 
-    /// <summary>REQ-UI-143: each tier has its own one-line detail.</summary>
-    [Fact(DisplayName = "REQ-UI-143 EachTierHasItsOwnOneLineDetail")]
+    /// <summary>REQ-UI-159: each choice has its own one-line detail.</summary>
+    [Fact(DisplayName = "REQ-UI-159 EachTierHasItsOwnOneLineDetail")]
     public void EachTierHasItsOwnOneLineDetail()
     {
-        var vDetails = TierModels.Tiers.Select(TierModels.Detail).ToList();
+        var vDetails = TierModels.Choices.Select(TierModels.Detail).ToList();
 
-        Assert.Equal(3, vDetails.Distinct().Count());
+        Assert.Equal(2, vDetails.Distinct().Count());
         Assert.All(vDetails, aDetail => Assert.DoesNotContain('\n', aDetail));
     }
 
@@ -94,7 +95,7 @@ public class AvatarTierModelTests
         });
 
         var vModels = await vKit.Client.GetFromJsonAsync<List<CatalogModelResponse>>("/api/v1/models");
-        var vListed = AvatarModelFilter.ModelsFor(vModels!, GenerationTier.High);
+        var vListed = AvatarModelFilter.ModelsFor(vModels!, TierModels.Paid);
         Assert.Contains(vListed, aModel => aModel.Id == "venice-test-i2v");
         Assert.Empty(vVenice.Requests);
 

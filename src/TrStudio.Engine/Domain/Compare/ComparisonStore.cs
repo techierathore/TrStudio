@@ -159,4 +159,56 @@ public class ComparisonStore
             "SELECT * FROM \"ModelComparison\" WHERE \"UserId\" = @aUserId AND \"Kind\" = @aKind ORDER BY \"CreatedUtc\" DESC LIMIT 50",
             new { aUserId, aKind }, cancellationToken: aCancellationToken)).ConfigureAwait(false)).ToList();
     }
+
+    /// <summary>Removes one of this user's comparisons and its slots (REQ-FN-136). False when it is not theirs.</summary>
+    /// <param name="aComparisonId">The comparison.</param>
+    /// <param name="aUserId">The owner.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    public async Task<bool> DeleteAsync(Guid aComparisonId, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        if (await vConnection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT COUNT(1) FROM \"ModelComparison\" WHERE \"ComparisonId\" = @aComparisonId AND \"UserId\" = @aUserId",
+            new { aComparisonId, aUserId }, cancellationToken: aCancellationToken)).ConfigureAwait(false) == 0)
+        {
+            return false;
+        }
+
+        await vConnection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM \"ModelComparisonSlot\" WHERE \"ComparisonId\" = @aComparisonId",
+            new { aComparisonId }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM \"ModelComparison\" WHERE \"ComparisonId\" = @aComparisonId AND \"UserId\" = @aUserId",
+            new { aComparisonId, aUserId }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>How many slots of this user's comparisons show an asset, leaving one comparison out (REQ-FN-136).</summary>
+    /// <param name="aAssetId">The asset.</param>
+    /// <param name="aUserId">The owner.</param>
+    /// <param name="aExceptComparisonId">A comparison not to count (the one being deleted), or null.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    public async Task<int> CountSlotsUsingAssetAsync(Guid aAssetId, string aUserId, Guid? aExceptComparisonId, CancellationToken aCancellationToken = default)
+    {
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        return await vConnection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT COUNT(1) FROM \"ModelComparisonSlot\" s JOIN \"ModelComparison\" c ON c.\"ComparisonId\" = s.\"ComparisonId\" " +
+            "WHERE s.\"AssetId\" = @aAssetId AND c.\"UserId\" = @aUserId AND s.\"ComparisonId\" <> @aExcept",
+            new { aAssetId, aUserId, aExcept = aExceptComparisonId ?? Guid.Empty }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A deleted Gallery asset no longer shows in a saved comparison: its slots are marked failed with a plain reason (REQ-FN-136).
+    /// </summary>
+    /// <param name="aAssetId">The deleted asset.</param>
+    /// <param name="aUserId">The owner.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    public async Task ForgetAssetAsync(Guid aAssetId, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(
+            "UPDATE \"ModelComparisonSlot\" SET \"AssetId\" = NULL, \"State\" = 'Failed', \"FailureMessage\" = 'This result was deleted from the Gallery.' " +
+            "WHERE \"AssetId\" = @aAssetId AND \"ComparisonId\" IN (SELECT \"ComparisonId\" FROM \"ModelComparison\" WHERE \"UserId\" = @aUserId)",
+            new { aAssetId, aUserId }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
 }

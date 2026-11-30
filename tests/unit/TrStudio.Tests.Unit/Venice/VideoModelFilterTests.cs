@@ -74,14 +74,14 @@ public class VideoModelFilterTests
     }
 
     [Fact]
-    public void PickModel_keeps_a_listed_row_else_prefers_the_tier_else_the_first()
+    public void PickModel_keeps_a_listed_row_else_the_first()
     {
         var vRows = VideoModelFilter.ForStudio(Catalog, aImageToVideo: false, aCharacterChosen: false);
 
-        Assert.Equal("venice-t2v", VideoModelFilter.PickModel("venice-t2v", vRows, GenerationTier.High));
-        Assert.Equal("wan-t2v", VideoModelFilter.PickModel("venice-i2v", vRows, GenerationTier.High));
-        Assert.Equal("venice-t2v", VideoModelFilter.PickModel(null, vRows, GenerationTier.Premium));
-        Assert.Null(VideoModelFilter.PickModel("x", Array.Empty<CatalogModelResponse>(), GenerationTier.High));
+        Assert.Equal("venice-t2v", VideoModelFilter.PickModel("venice-t2v", vRows));
+        Assert.Equal("wan-t2v", VideoModelFilter.PickModel("venice-i2v", vRows));
+        Assert.Equal("wan-t2v", VideoModelFilter.PickModel(null, vRows));
+        Assert.Null(VideoModelFilter.PickModel("x", Array.Empty<CatalogModelResponse>()));
     }
 
     [Fact(DisplayName = "REQ-FN-081 AllowedValuesFollowThePickedVeniceModel")]

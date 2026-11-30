@@ -23,8 +23,8 @@ public static class ProviderSetupEndpoints
 
         vGroup.MapGet("", async (ProviderSetupService aService, CancellationToken aCt) => Results.Ok(await aService.ListAsync(aCt)))
             .WithName("ListProviderSetup");
-        vGroup.MapGet("{aKey}", async (string aKey, ProviderSetupService aService, CancellationToken aCt) =>
-                await aService.ModelsAsync(aKey, aCt) is { } vModels ? Results.Ok(vModels) : Results.NotFound())
+        vGroup.MapGet("{aKey}", async (string aKey, bool? aLive, ProviderSetupService aService, CancellationToken aCt) =>
+                await aService.ModelsAsync(aKey, aLive ?? true, aCt) is { } vModels ? Results.Ok(vModels) : Results.NotFound())
             .WithName("GetProviderSetup");
         vGroup.MapPost("{aKey}/connect", async (string aKey, ProviderConnectRequest aRequest, ProviderSetupService aService, CancellationToken aCt) =>
                 Results.Ok(await aService.ConnectAsync(aKey, aRequest, aCt)))

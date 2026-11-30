@@ -132,6 +132,7 @@ tr.sel td{background:var(--sel)}
     <a class="active" href="video-studio.html" data-testid="nav-video-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>Video Studio</a>
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
+    <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -146,22 +147,22 @@ tr.sel td{background:var(--sel)}
 
   <div class="main" data-testid="main">
     <header class="top" data-testid="topbar">
-      <span class="crumb">TrStudio</span><span class="crumb">/</span><span class="crumb here">Video Studio</span>
+      <span class="crumb" data-testid="crumb-group">Studios</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Video Studio</span>
       <span class="spacer"></span>
       <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
-      <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
+      <div class="usermenu" data-testid="user-menu" style="position:relative"><div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div></div>
     </header>
 
     <div class="content" data-testid="content">
       <h1 class="h">Video Studio</h1>
       <p class="sub">Turn an image or a description into a video, then edit and export it.</p>
 
-      <div class="studio">
+      <div class="studio" data-testid="video-studio">
         <!-- LEFT: controls -->
         <div class="grid">
           <div class="card" data-testid="card-mode">
             <h3>Mode</h3>
-            <div class="seg" style="display:flex;width:100%">
+            <div class="seg" style="display:flex;width:100%" data-testid="mode-tabs">
               <button type="button" class="active" style="flex:1" onclick="/* selects this option: page script */" data-testid="btn-image-video">Image → Video</button>
               <button type="button" style="flex:1" onclick="/* selects this option: page script */" data-testid="btn-text-video">Text → Video</button>
             </div>
@@ -171,10 +172,10 @@ tr.sel td{background:var(--sel)}
             <h3>Conditioning frames</h3>
             <div class="row" style="align-items:stretch">
               <div class="col" style="flex:1"><span class="label">First frame</span>
-                <div class="drop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 5 17 10"/><line x1="12" y1="5" x2="12" y2="15"/></svg>first.png</div>
+                <div class="drop" style="border:none" data-testid="first-frame-upload"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 5 17 10"/><line x1="12" y1="5" x2="12" y2="15"/></svg>first.png</div>
               </div>
               <div class="col" style="flex:1"><span class="label">Last frame (optional)</span>
-                <div class="drop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 5 17 10"/><line x1="12" y1="5" x2="12" y2="15"/></svg>drop image</div>
+                <div class="drop" style="border:none" data-testid="last-frame-upload"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 5 17 10"/><line x1="12" y1="5" x2="12" y2="15"/></svg>drop image</div>
               </div>
             </div>
           </div>
@@ -183,11 +184,15 @@ tr.sel td{background:var(--sel)}
             <h3>Controls</h3>
             <div class="col" style="margin-bottom:14px">
               <div class="row" style="justify-content:space-between"><span class="label" style="margin:0">Duration</span><span class="muted" style="font-size:13px">5s</span></div>
-              <div class="slider"><i style="width:40%"></i><b style="left:40%"></b></div>
+              <select class="select" data-testid="duration-select"><option>4</option><option selected>5</option><option>8</option><option>10</option></select>
+            </div>
+            <div class="col" style="margin-bottom:14px">
+              <span class="label">Resolution</span>
+              <select class="select" data-testid="resolution-select"><option>480p</option><option selected>720p</option><option>1080p</option></select>
             </div>
             <div class="col" style="margin-bottom:14px">
               <div class="row" style="justify-content:space-between"><span class="label" style="margin:0">Motion strength</span><span class="muted" style="font-size:13px">0.7</span></div>
-              <div class="slider"><i style="width:70%"></i><b style="left:70%"></b></div>
+              <div class="slider" data-testid="motion-slider"><i style="width:70%"></i><b style="left:70%"></b></div>
             </div>
             <span class="label">Aspect ratio</span>
             <select class="select" data-testid="field-1">
@@ -199,23 +204,22 @@ tr.sel td{background:var(--sel)}
 
           <div class="card" data-testid="card-quality-tier">
             <h3>Quality tier</h3>
-            <div class="seg tierseg" style="display:flex;width:100%;margin-bottom:8px">
-              <button type="button" onclick="/* selects this option: page script */" title="Fast: on this Mac" data-testid="btn-fast"><b>Fast</b></button>
-              <button type="button" class="active" onclick="/* selects this option: page script */" title="High: cloud GPU or Venice" data-testid="btn-high"><b>High</b></button>
-              <button type="button" onclick="/* selects this option: page script */" title="Premium: HeyGen" data-testid="btn-premium"><b>Premium</b></button>
+            <div class="seg tierseg" style="display:flex;width:100%;margin-bottom:8px" data-testid="tier-group">
+              <button type="button" onclick="/* selects this option: page script */" title="Local: the ComfyUI on this Mac" data-testid="btn-local"><b>Local</b></button>
+              <button type="button" class="active" onclick="/* selects this option: page script */" title="Paid: any paid service you connected" data-testid="btn-paid"><b>Paid</b></button>
             </div>
             <div class="muted" style="font-size:13px" data-testid="tier-detail">Cloud GPU or Venice. Pay per clip.</div>
             <div data-tf-phase="2" data-testid="video-model-picker" style="margin-top:12px">
               <span class="label">Model</span>
-              <select class="select" data-testid="field-video-model">
+              <div data-testid="video-model-box"><select class="select" data-testid="field-video-model">
                 <option>Wan 2.x (RunPod)</option>
                 <option selected>Wan 3.0 image to video — Cloud · Venice</option>
                 <option>Kling 4.0 image to video — Cloud · Venice</option>
                 <option>Veo 3.1 Fast image to video — Cloud · Venice</option>
-              </select>
+              </select></div>
               <div class="muted" style="font-size:13px;margin-top:6px">Lists only the chosen tier's connected models for this mode; with a character picked, only models that keep a fixed character.</div>
               <span class="label" style="margin-top:10px;display:block">Character</span>
-              <select class="select" data-testid="field-character"><option selected>No character</option><option>Aria (reference set)</option></select>
+              <div data-testid="video-character-box"><select class="select" data-testid="field-character"><option selected>No character</option><option>Aria (reference set)</option></select></div>
               <div class="row" style="margin-top:8px" data-tf-state="venice-picked"><span class="badge brand" data-testid="badge-cloud-venice">Cloud · Venice</span><span class="muted" style="font-size:13px">Duration 2–30s · 480p/720p/1080p · 16:9, 9:16, 1:1 from this model</span></div>
               <div class="alert" style="margin-top:6px;font-size:13px" data-tf-state="venice-picked" data-testid="alert-sent-to-venice">Your prompt and pictures are sent to Venice. Venice price for this clip: $0.42.</div>
             </div>
@@ -240,11 +244,11 @@ tr.sel td{background:var(--sel)}
 
           <div class="card" data-testid="card-timeline-editor">
             <div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Timeline / editor</h3><span class="badge ok" data-testid="badge-status-2"><span class="dot ok"></span>Rendered</span></div>
-            <div class="preview" style="position:relative;overflow:hidden"><video poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video>
-              <div class="playbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+            <div class="preview" data-testid="timeline-preview" style="position:relative;overflow:hidden"><div data-testid="timeline-clip" style="position:absolute;inset:0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;top:8px;left:8px;z-index:1" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg><video data-testid="asset-video" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAABAAAAAQBPJcTWAAACR0lEQVR4nMWUa04DMQyEg8TZuP9fTsEJWlNE2Xo9fsQP2kgrsWaS8TTf+u3z44tWY11vz+V2wmXdH7rXjjoptd/nKvaZ+x3te6f5n0X8IVajRx10slbQ/q1WgNicTHO+L2pUarmuH8BsPjavaI8aDQYAI1JqVkOulkArNeUAJP5GlMhunuxAWW3vBiKOeW0YpZEbCJtPoIRaMrX8+mcCcHNAKcYjo13i/6UAsTnZ5goeGa3cVw9gNh+bQ62gbQfQwmTHp/0dxeOzHCDm+DnjsxxgiaYnUKpoywHCX27lUKqOz7EARw1Q2sMjo23fAJgDSmSbD6EkVz5Aw9y7tRA7GgqgNp9gHm+Na/fHZzqAxaZprmjV8AVtKcASTYcf4SZKu9qRGwhNWijlxmcrwOkdUOrh4WnLAeBA5dczzRN4ZMZnPkDDHGpcG2FHQwHU5lvM8/Pz43M7gMemam5ow5Ab30cpwGKH/ytKjtZbWzcQNt9CyR+fIwhFeITNByhF2nIAOBCunKChaZSiFQfImEcoMS2ipHu1A6gNbZpb2ofOGZ873XsBYo5fOz7DAIsdHqGU0QJKwbnlAFU89rWk6rh2LMDpfePKp1AqB4ADAY/Xj884QMac9rUadtJ35BtQG2oxz3V0rik/RjkANAhsns2Xq/WZV/3E2ekAa60xjl2Umo2bAap47GvJbp7yIdwAp3cHj4wWaoq2HAAOBDzmx+cS2uzCABlz40NUawp21t5yABkkaw5awIPs/ZXueQBoJmmeYX6JfZ0b+AYt98QWl9FjPAAAAABJRU5ErkJggg==" preload="none" style="color:#0b0b14;position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video></div>
+              <div class="playbtn" data-testid="btn-play-clip" role="button" aria-label="Play clip01"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
               Preview — clip01 (Wan 2.x, 16:9)
             </div>
-            <div class="edittools">
+            <div class="edittools" role="toolbar" aria-label="Timeline editing tools" data-testid="timeline-toolbar">
               <button class="btn outline" onclick="alert('Trim: done in the built app')" data-testid="btn-trim"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>Trim</button>
               <button class="btn outline" onclick="alert('Join: done in the built app')" data-testid="btn-join"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Join</button>
               <button class="btn outline" onclick="alert('Reframe: done in the built app')" data-testid="btn-reframe"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>Reframe</button>
@@ -315,7 +319,7 @@ tr.sel td{background:var(--sel)}
 
           <div class="card" data-testid="card-empty-segment">
             <h3>Empty segment</h3>
-            <div class="thumb" style="aspect-ratio:16/9;padding:10px;text-align:center">No clip selected — pick a segment to edit</div>
+            <div class="thumb" data-testid="segment-empty" style="border:1px dashed var(--border);aspect-ratio:16/9;padding:10px;text-align:center">No clip selected — pick a segment to edit</div>
           </div>
         </div>
       </div>

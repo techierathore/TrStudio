@@ -3,16 +3,22 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 216 logged: 18 open, 198 fixed, 0 will not fix |
+| Count | 222 logged: 24 open, 198 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-11-27 |
+| Updated | 2026-11-29 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (18)
+## Open (24)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TrStudio-20261129-06 (REQ-FN-042) | 2026-11-29 by owner | the check was too weak | Multi-shot: no visible progress beyond a line of text and no player for the joined video, though it is in Gallery |
+| MISS-TrStudio-20261129-05 (REQ-UI-149) | 2026-11-29 by owner | the check was too weak | Prompt Studio attach button does not work with Gemma 4 (takes pictures) |
+| MISS-TrStudio-20261129-04 (REQ-FN-127) | 2026-11-29 by owner | the check was too weak | No difference to see between the picture with the style and the one without; nothing shows which style was used |
+| MISS-TrStudio-20261129-03 (REQ-UI-141) | 2026-11-29 by owner | the check was too weak | A style preset opened Image Studio with the character's earlier picture on it |
+| MISS-TrStudio-20261129-02 (REQ-UI-143) | 2026-11-29 by owner | the check was too weak | Render tier still reads Fast, High, Premium instead of Local and Paid (decided 27 Nov) |
+| MISS-TrStudio-20261129-01 (REQ-FN-131) | 2026-11-29 by owner | the check was too weak | Render said Talking-head clip rendered and the preview showed nothing; Export said Exported and wrote no file |
 | MISS-TrStudio-20261127-28 (REQ-UI-104) | 2026-11-27 by owner | the check was too weak | Owner asks to remove the sentence about keys and the macOS Keychain from Registry & Providers; it belongs in the usage guide |
 | MISS-TrStudio-20261127-12 (REQ-UI-103) | 2026-11-27 by owner | the check was too weak | RunPod & Ops showed figures, a Healthy worker with 2 workers and a generation log with stub-echo although nothing was connected |
 | MISS-TrStudio-20261127-07 (REQ-FN-066) | 2026-11-27 by owner | the check was too weak | A Script preset and a Style preset say 'applied' and nothing changes: no script in Avatar studio, no style in Image studio |

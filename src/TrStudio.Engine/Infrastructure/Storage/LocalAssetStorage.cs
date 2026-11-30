@@ -48,6 +48,40 @@ public class LocalAssetStorage : IAssetStorage
         return vFullPath;
     }
 
+    /// <inheritdoc />
+    public bool TryDelete(string aFullPath)
+    {
+        if (string.IsNullOrWhiteSpace(aFullPath))
+        {
+            return false;
+        }
+
+        var vRoot = Path.GetFullPath(objRootPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var vFull = Path.GetFullPath(aFullPath);
+        if (!vFull.StartsWith(vRoot, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (File.Exists(vFull))
+            {
+                File.Delete(vFull);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static string ExpandHome(string aPath)
     {
         if (!aPath.StartsWith('~'))
