@@ -24,6 +24,21 @@ public interface ILlmTokenTracker
     Task RecordUsageAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, Guid? aJobId, CancellationToken aCancellationToken = default);
 
     /// <summary>
+    /// Accrues one chat call with its record: sent and received moments, price shown and the balance before and after
+    /// (owner brief of 30 Nov 2026, BRD-269). Trackers that keep no record fall back to the plain overload.
+    /// </summary>
+    /// <param name="aUserId">The user.</param>
+    /// <param name="aModelId">The model.</param>
+    /// <param name="aInputTokens">Input tokens.</param>
+    /// <param name="aOutputTokens">Output tokens.</param>
+    /// <param name="aCostUsd">The price paid.</param>
+    /// <param name="aTiming">The call's record, or null.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>A task.</returns>
+    Task RecordCallAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, LlmCallTiming? aTiming, CancellationToken aCancellationToken = default)
+        => RecordUsageAsync(aUserId, aModelId, aInputTokens, aOutputTokens, aCostUsd, null, aCancellationToken);
+
+    /// <summary>
     /// Returns the per-user token-usage rollup for the current calendar month (UTC).
     /// </summary>
     /// <param name="aUserId">The AppManager user id.</param>

@@ -21,7 +21,7 @@ Three new screens: Compare pictures, Compare video and (run of 29 Nov) Episodes.
 |---|---|---|---|---|
 | Compare pictures | `/compare/pictures` | Creator | [mockup](mockups/compare-pictures.html) | prompt, 2 to 4 picture models, blind results A to D, ratings 1 to 5, reveal, saved comparisons |
 | Compare video | `/compare/video` | Creator | [mockup](mockups/compare-video.html) | prompt, 2 to 4 video models, total price confirm, blind results, ratings, reveal, saved comparisons |
-| Episodes | `/episodes` | Creator | [mockup](mockups/episodes.html) | Lekhak file or folder, model or Local, style preset, Horizontal or Vertical, captions tick box, Make episode, progress per shot, price so far, Stop, player, Show in Finder |
+| Episodes | `/episodes` | Creator | [mockup](mockups/episodes.html) | Lekhak file or folder, model or Local, style preset, Horizontal or Vertical, 480p, 720p or 1080p with prices, captions tick box, provider balance, Make episode, progress per shot, price so far, Stop, table of calls with totals, player, Show in Finder |
 
 Controls change on these earlier screens, each in its own mockup: Character library, Avatar studio, Library, Image studio, Video studio, Prompt studio, Gallery, Account, Admin — Model sources, Admin — RunPod & ops, Admin — Hardware & guided setup, Admin — Model & Provider Registry and Admin — Provider.
 
@@ -144,6 +144,25 @@ Source: `docs/Owner-Fix-Run-2026-11-29.md` and `docs/screenshots/Nov-28-Run/RunI
   - *Acceptance:* When an episode finishes on Episodes, then it plays there with Show in Finder, pixels, length and cost, and the next part of a folder starts by itself.
 - **BRD-268** — "Local" uses the ComfyUI on this Mac when one is running; otherwise the paid service chosen. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
   - *Acceptance:* When a creator picks Local on Episodes and no ComfyUI answers, then the screen says so and offers the paid models instead.
+
+### Owner brief of 30 Nov 2026: the record of every call, and the provider's balance
+
+- **BRD-269** — Every call to a model (picture, video, voice or chat; paid or Local) records the price shown before sending, the price paid (0 for Local), the moment the request was sent, the moment the answer came, and the time taken. *Screen:* Projects · *Mockup:* [mockup](mockups/projects.html)
+  - *Acceptance:* When any call to a model ends on Projects, then its record holds price shown, price paid (0 for Local), sent and received moments and time taken.
+- **BRD-270** — Projects run details and Gallery details show those five, with the clip's length named "Clip length", not "Duration". *Screen:* Gallery · *Mockup:* [mockup](mockups/gallery.html)
+  - *Acceptance:* When a creator opens details on Gallery or Projects, then price shown, price paid, sent, received and time taken show, and the clip's length reads "Clip length".
+- **BRD-271** — Episodes shows the five for every call while it works, and at the end a table of every call with the totals (money, time from the first request to the finished file, the longest call); the same table is written beside the MP4 as a .csv, and the file names carry the resolution. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When an episode finishes on Episodes, then a table of every call with totals shows, and a .csv of it sits beside the MP4; names carry the resolution.
+- **BRD-272** — Where a provider gives its balance (Venice does), the balance is read before and after every paid call and kept in the call's record, with the difference beside the price paid. *Screen:* Projects · *Mockup:* [mockup](mockups/projects.html)
+  - *Acceptance:* When a paid call on Venice ends, then its record holds the balance before and after, and run details show the difference beside the price paid.
+- **BRD-273** — Registry & Providers shows the provider's current balance on its tile, or "not given by the provider", never a zero. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+  - *Acceptance:* When a creator opens the provider tiles on Registry & Providers, then Venice shows its balance with its parts, and others say "not given by the provider".
+- **BRD-274** — Every screen that shows a price before sending also shows the provider's current balance, and the Episodes table and .csv carry the balance. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator sees a price before sending on a studio, Compare, Character library or Episodes, then the provider's balance is shown beside it.
+- **BRD-275** — A call whose price is above the provider's balance is not sent; the screen says in plain words how much is missing; a long run pauses there and carries on when Make episode is pressed again. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a call's price is above the balance on Episodes, then nothing is sent, the missing amount is shown, and the next press carries the run on.
+- **BRD-276** — Make episode offers 480p, 720p or 1080p with the price of each, before starting. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+  - *Acceptance:* When a creator opens Episodes with a file read, then 480p, 720p and 1080p are offered, each with its price, and the clips are asked at the chosen one.
 
 ## 4. Non-functional requirements
 

@@ -1,5 +1,6 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject IJSRuntime Js
+@inject IServiceProvider Services
 
 @*
     AssetMedia (REQ-UI-120, REQ-UI-121): draws the real saved file of an asset instead of a gradient.
@@ -34,6 +35,10 @@ else if (Kind == "video")
     <div class="asset-media @Class">
         <video @ref="objVideo" class="asset-img" data-testid="asset-video" poster="@objThumb" preload="none" playsinline
                controls="@(objPlaySrc is not null)" src="@objPlaySrc" aria-label="@Alt"></video>
+        @if (objTooLarge)
+        {
+            <span class="asset-too-large" data-testid="asset-too-large">This clip is too large to play here. Use Show in Finder to open it.</span>
+        }
         @if (Playable && objPlaySrc is null)
         {
             <button type="button" class="asset-play asset-play-btn" aria-label="@($"Play {Alt}")" data-testid="btn-play-clip"
@@ -82,6 +87,7 @@ else
     private Guid objLoadedFor;
     private ElementReference objVideo;
     private bool objPlayPending;
+    private bool objTooLarge;
 
     private string MissingText => Kind switch
     {
@@ -139,8 +145,25 @@ else
         StateHasChanged();
     }
 
+    /// <summary>A clip larger than this is not handed to the web view whole: it opens in the app's own player.</summary>
+    public const long LargeClipBytes = 64L * 1024 * 1024;
+
     private async Task LoadForPlayAsync()
     {
+        // Owner brief of 30 Nov 2026: an 8-minute episode (610 MB) as one data URL stopped the screen with
+        // "An unhandled error has occurred". A large clip plays in the app's own player, read from its file.
+        var vLarge = await LargeClipPathAsync();
+        if (vLarge is not null)
+        {
+            var vReveal = Services.GetService(typeof(TrStudioUI.Services.IFileReveal)) as TrStudioUI.Services.IFileReveal;
+            if (vReveal is null || !await vReveal.PlayAsync(vLarge, Alt))
+            {
+                objTooLarge = true;
+            }
+
+            return;
+        }
+
         objPlaySrc = await FetchAsync($"{ApiRoutes.Assets}/{AssetId}/content", "video/");
         if (objPlaySrc is null)
         {
@@ -149,6 +172,20 @@ else
         }
 
         objPlayPending = true;
+    }
+
+    private async Task<string?> LargeClipPathAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vAsset = await vClient.GetFromJsonAsync<AssetResponse>($"{ApiRoutes.Assets}/{AssetId}");
+            return vAsset is { FileSizeBytes: > LargeClipBytes } && !string.IsNullOrEmpty(vAsset.StoragePath) ? vAsset.StoragePath : null;
+        }
+        catch (Exception aError) when (aError is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private async Task<string?> FetchAsync(string aUrl, string aTypePrefix)

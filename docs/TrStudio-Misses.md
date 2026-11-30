@@ -3,16 +3,21 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 222 logged: 24 open, 198 fixed, 0 will not fix |
+| Count | 227 logged: 29 open, 198 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-11-29 |
+| Updated | 2026-11-30 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (24)
+## Open (29)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TrStudio-20261130-05 (REQ-FN-148) | 2026-11-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261130-04 (REQ-UI-172) | 2026-11-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261130-03 (REQ-UI-171) | 2026-11-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261130-02 (REQ-UI-169) | 2026-11-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
+| MISS-TrStudio-20261130-01 (REQ-UI-168) | 2026-11-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261129-06 (REQ-FN-042) | 2026-11-29 by owner | the check was too weak | Multi-shot: no visible progress beyond a line of text and no player for the joined video, though it is in Gallery |
 | MISS-TrStudio-20261129-05 (REQ-UI-149) | 2026-11-29 by owner | the check was too weak | Prompt Studio attach button does not work with Gemma 4 (takes pictures) |
 | MISS-TrStudio-20261129-04 (REQ-FN-127) | 2026-11-29 by owner | the check was too weak | No difference to see between the picture with the style and the one without; nothing shows which style was used |

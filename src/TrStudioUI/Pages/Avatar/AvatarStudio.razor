@@ -320,6 +320,8 @@
                 {
                     <div class="cost-row"><span class="muted-sm">@(SelectedModel?.DisplayName ?? "Render")</span><span data-testid="text-price">@FormatCost(vPrice)</span></div>
                     <div class="cost-row cost-total"><strong>Estimated total</strong><strong>@FormatCost(EstimatedTotal)</strong></div>
+                    @* REQ-UI-171: the provider's balance beside the price. *@
+                    <ProviderBalanceLine ModelId="@objModelId" PriceUsd="@EstimatedTotal" />
                     @if (objCapLimit > 0)
                     {
                         <div style="margin-top:8px">

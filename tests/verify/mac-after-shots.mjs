@@ -3,6 +3,7 @@
 // Signs in as test user 1 through tools/mac-drive/signin.sh (values read by that script, never printed),
 // signs out again and quits, so the app is left as it was found.
 //   node tests/verify/mac-after-shots.mjs
+import { appiumPort } from './mac-port.mjs';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
@@ -17,7 +18,7 @@ const q = (t) => t.replace(/'/g, "\\'");
 
 await ensureTestLibrary(APP); // BRD-213: a test library only, never the owner's
 
-const s = await openSession('http://localhost:4723', { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
+const s = await openSession(`http://localhost:${appiumPort()}`, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
 const nodes = async () => parseSource(await s.source());
 const inShell = async () => (await nodes()).some((x) => x.type === 'Button' && /Toggle Sidebar/i.test(x.label || ''));
 async function click(label) {

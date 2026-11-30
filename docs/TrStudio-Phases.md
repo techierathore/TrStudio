@@ -35,7 +35,7 @@ rule: phases-table
 | 1 | Studio and platform (built July 2026) | Register, Login, Forgot password, Setup required (first-run gate), Avatar studio, Character library, Image studio, Voice studio, Video studio, Prompt studio, Gallery, Projects, Comparison, Library, Account & spend, Admin — Hardware & setup, Admin — Model Sources, Admin — Model Library, Admin — Model & Provider Registry, Admin — ComfyUI import & debug, Admin — RunPod & ops, Admin — Content policy (NSFW) | BRD-1 to BRD-92 | kept-whole |
 | 2 | Venice cloud provider | — | BRD-93 to BRD-123 | planned |
 | 3 | One desktop app with the engine inside (Mac first) | Admin — Provider | BRD-124 to BRD-178, BRD-179 to BRD-180, BRD-181 to BRD-198, BRD-199 to BRD-213 | building |
-| 4 | The owner's tests of 24 and 26 November | Compare pictures, Compare video | BRD-214 to BRD-240 | building |
+| 4 | The owner's tests of 24 and 26 November | Compare pictures, Compare video, Episodes | BRD-214 to BRD-240, BRD-241 to BRD-276 | building |
 
 Phase 1 is larger than one phase may be (22 screens, 114 checklist rows). It was written and built before the size rule, so it is kept as one document; its size is reported, not refused.
 

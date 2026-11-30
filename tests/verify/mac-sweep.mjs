@@ -3,9 +3,10 @@
 //   node tests/verify/mac-sweep.mjs
 import { mkdirSync, readFileSync } from 'node:fs';
 import { openSession, parseSource, appPid, resizeWindow, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
+import { boot } from './mac-port.mjs';
 import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 
-const BOOT = JSON.parse(readFileSync('tests/.artifacts/verify/boot-4723.json', 'utf8'));
+const BOOT = boot();
 const OUT = 'tests/.artifacts/verify/mac/sweep';
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));

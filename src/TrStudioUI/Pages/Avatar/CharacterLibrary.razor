@@ -373,6 +373,8 @@ else
             else if (objQuote is { Available: true })
             {
                 <span style="font-weight:600">@CharacterPictureChoice.PriceLine(objQuote.ModelName ?? "this model", objQuote.PriceUsd)</span>
+                @* REQ-UI-171: the provider's balance beside the price. *@
+                <ProviderBalanceLine ModelId="@objPictureModelId" PriceUsd="@objQuote.PriceUsd" />
             }
             else
             {

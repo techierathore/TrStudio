@@ -19,7 +19,7 @@ public class GenerationLogRepository : IGenerationLogRepository
     internal const string SelectColumns =
         "l.\"GenerationLogId\" AS \"LogId\", l.\"GenerationJobId\" AS \"JobId\", l.\"UserId\", l.\"ModelId\", " +
         "l.\"Tier\", l.\"ParamsJson\", l.\"CostEstimate\", l.\"ActualCost\", l.\"DurationMs\", l.\"Outcome\", " +
-        "l.\"FailureMessage\", l.\"CreatedUtc\", l.\"PriceSource\", r.\"ProviderKind\"";
+        "l.\"FailureMessage\", l.\"CreatedUtc\", l.\"PriceSource\", l.\"RequestSentUtc\", l.\"AnswerReceivedUtc\", l.\"BalanceBeforeUsd\", l.\"BalanceAfterUsd\", r.\"ProviderKind\"";
 
     /// <summary>The FROM clause pairing each log row with its registry row for the provider kind.</summary>
     internal const string FromClause =
@@ -29,9 +29,9 @@ public class GenerationLogRepository : IGenerationLogRepository
     internal const string InsertSql =
         "INSERT INTO \"GenerationLog\" (\"GenerationLogId\", \"GenerationJobId\", \"UserId\", \"ModelId\", " +
         "\"Tier\", \"ParamsJson\", \"CostEstimate\", \"ActualCost\", \"DurationMs\", \"Outcome\", " +
-        "\"FailureMessage\", \"PriceSource\", \"CreatedUtc\") " +
+        "\"FailureMessage\", \"PriceSource\", \"RequestSentUtc\", \"AnswerReceivedUtc\", \"BalanceBeforeUsd\", \"BalanceAfterUsd\", \"CreatedUtc\") " +
         "VALUES (@LogId, @JobId, @UserId, @ModelId, @Tier, @ParamsJson, @CostEstimate, " +
-        "@ActualCost, @DurationMs, @Outcome, @FailureMessage, @PriceSource, @CreatedUtc)";
+        "@ActualCost, @DurationMs, @Outcome, @FailureMessage, @PriceSource, @RequestSentUtc, @AnswerReceivedUtc, @BalanceBeforeUsd, @BalanceAfterUsd, @CreatedUtc)";
 
     private readonly IDbConnectionFactory objConnectionFactory;
 
@@ -62,6 +62,10 @@ public class GenerationLogRepository : IGenerationLogRepository
             aEntry.Outcome,
             aEntry.FailureMessage,
             aEntry.PriceSource,
+            aEntry.RequestSentUtc,
+            aEntry.AnswerReceivedUtc,
+            aEntry.BalanceBeforeUsd,
+            aEntry.BalanceAfterUsd,
             aEntry.CreatedUtc
         }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
     }

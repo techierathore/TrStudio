@@ -78,7 +78,10 @@ public static class MauiProgram
             // BRD-263: finished episodes go to Movies/TrStudio; a test library keeps them in its own Exports folder.
             ExtraSettings = new Dictionary<string, string?>
             {
-                [TrStudio.Engine.Domain.Episodes.EpisodeOutput.FolderKey] = TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))
+                // --episodes-to-movies (Debug, test library only): the paid trial of 30 Nov 2026 leaves its MP4s in Movies/TrStudio.
+                [TrStudio.Engine.Domain.Episodes.EpisodeOutput.FolderKey] = vLibrary.EpisodesToMovies
+                    ? Path.Combine(MoviesFolder(), "TrStudio")
+                    : TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, MoviesFolder())
             }
 #endif
         });
@@ -94,7 +97,7 @@ public static class MauiProgram
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudio.Platforms.MacCatalyst.FinderFileReveal>();
         // REQ-UI-153: Export MP4 writes to Movies/TrStudio; a test library exports to its own Exports folder instead.
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport>(
-            new TrStudioUI.Services.FolderClipExport(TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))));
+            new TrStudioUI.Services.FolderClipExport(TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, MoviesFolder())));
 #else
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport, TrStudioUI.Services.NoClipExport>();
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
@@ -148,4 +151,13 @@ public static class MauiProgram
             .CreateLogger();
         return LoggerFactory.Create(aLogging => aLogging.AddSerilog(Log.Logger, dispose: false));
     }
+
+    /// <summary>
+    /// The Mac's Movies folder as the sandboxed app reaches it (owner run of 30 Nov 2026): the container's <c>Movies</c>
+    /// link, which the movies entitlement opens to ~/Movies. <c>SpecialFolder.MyVideos</c> is the container's own
+    /// Documents/Videos in Mac Catalyst, a folder the owner never sees, so exports and episodes never reached ~/Movies.
+    /// </summary>
+    /// <returns>The folder.</returns>
+    private static string MoviesFolder() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Movies");
+
 }

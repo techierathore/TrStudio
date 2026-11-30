@@ -48,6 +48,8 @@ public static class Phase3Endpoints
             .RequireAuthorization(SpineModule.AdminOnlyPolicy)
             .WithTags("AdminSpend");
         vSpend.MapGet("", GetSpendAsync).WithName("GetSpendSummary");
+        // Owner brief of 30 Nov 2026: the monthly limit is set on Account, for this month.
+        vSpend.MapPost("limit", SetLimitAsync).WithName("SetMonthlyLimit");
 
         // REQ-FN-028 — RunPod serverless ops (status / start / stop / auto-idle-stop).
         var vRunPod = aApp.MapGroup(ApiRoutes.RunPod)
@@ -234,6 +236,32 @@ public static class Phase3Endpoints
     {
         var vSummary = await aSpendLedger.GetSummaryAsync(aCancellationToken);
         return Results.Ok(vSummary);
+    }
+
+    /// <summary>Sets this month's limit; answers the new summary, or 400 with the reason.</summary>
+    private static async Task<IResult> SetLimitAsync(MonthlyLimitRequest aRequest, ISpendLedger aSpendLedger, CancellationToken aCancellationToken)
+    {
+        if (aSpendLedger is not TrStudio.Engine.Domain.Cost.SpendLedger vLedger)
+        {
+            return Results.BadRequest(new { error = "The monthly limit cannot be set here." });
+        }
+
+        try
+        {
+            await vLedger.SetMonthCapAsync(aRequest?.MonthlyCapUsd ?? 0m, aCancellationToken);
+            return Results.Ok(await aSpendLedger.GetSummaryAsync(aCancellationToken));
+        }
+        catch (Exception vException) when (vException is ArgumentOutOfRangeException or InvalidOperationException)
+        {
+            return Results.BadRequest(new { error = vException.Message.Split(" (Parameter")[0] });
+        }
+    }
+
+    /// <summary>The body of the monthly limit.</summary>
+    public sealed class MonthlyLimitRequest
+    {
+        /// <summary>The limit in US dollars.</summary>
+        public decimal MonthlyCapUsd { get; set; }
     }
 
     // ----- REQ-FN-028 RunPod ops -----

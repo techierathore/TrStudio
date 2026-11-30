@@ -207,6 +207,12 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
             await EndAsync(vRun, EpisodeStates.Stopped, "Stopped. Press Make episode to carry on from the first unfinished shot; finished shots are kept and not paid for again.").ConfigureAwait(false);
             return false;
         }
+        catch (BalanceShortException vException)
+        {
+            // BRD-275: the call above the balance was not sent; the run pauses here and carries on with the next press.
+            await EndAsync(vRun, EpisodeStates.Stopped, "Paused before a call. " + vException.Message + " Finished shots are kept and not paid for again.").ConfigureAwait(false);
+            return false;
+        }
         catch (SpendCapExceededException vException)
         {
             await EndAsync(vRun, EpisodeStates.Failed, "The money limit was reached: " + vException.Message + " Raise the limit on Account, then press Make episode to carry on; finished shots are kept.").ConfigureAwait(false);
@@ -275,6 +281,16 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
             }
 
             var vStarted = await vPictureService.StartAsync(vCharacterId.Value, aRun.PictureModelId, aRun.UserId, aStop).ConfigureAwait(false);
+            await objRepository.AddCallAsync(new EpisodeCall
+            {
+                EpisodeRunId = aRun.EpisodeRunId,
+                UserId = aRun.UserId,
+                JobId = vStarted.JobId,
+                Kind = "picture",
+                Attempt = 1,
+                Label = $"{vInfo.Name}'s picture",
+                CreatedUtc = DateTime.UtcNow
+            }, CancellationToken.None).ConfigureAwait(false);
             var vStatus = await WaitAsync(vStarted.JobId, aRun.UserId, aStop).ConfigureAwait(false);
             if (vStatus.State != JobState.Succeeded)
             {
@@ -353,7 +369,6 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
         while (aTake.Attempts < MaxAttempts)
         {
             aStop.ThrowIfCancellationRequested();
-            aTake.Attempts++;
             aTake.State = EpisodeStates.Running;
             aTake.StartedUtc = DateTime.UtcNow;
             aTake.Note = null;
@@ -364,7 +379,20 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
                 Tier = aModel.Tier,
                 ParamsJson = EpisodeService.Params(new EpisodeTake { Prompt = vPrompt, ModelSeconds = aTake.ModelSeconds }, aRun, vReferences, vStart)
             }, aRun.UserId, aStop).ConfigureAwait(false);
+            // Counted only once it is sent: a call refused before sending (money limit, balance) is not an attempt.
+            aTake.Attempts++;
             aTake.JobId = vSubmit.JobId;
+            await objRepository.AddCallAsync(new EpisodeCall
+            {
+                EpisodeRunId = aRun.EpisodeRunId,
+                UserId = aRun.UserId,
+                JobId = vSubmit.JobId,
+                Kind = "video",
+                TakeIndex = aTake.TakeIndex,
+                Attempt = aTake.Attempts,
+                Label = "shots " + string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>()),
+                CreatedUtc = DateTime.UtcNow
+            }, CancellationToken.None).ConfigureAwait(false);
             aTake.CostUsd += vSubmit.CostEstimate ?? 0m;
             await objRepository.UpdateTakeAsync(aTake, CancellationToken.None).ConfigureAwait(false);
             // The price so far shows as soon as a call is sent (Venice charges when it queues).
@@ -509,10 +537,15 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
 
         var vFolder = EpisodeOutput.Folder(objConfiguration);
         Directory.CreateDirectory(vFolder);
-        var vName = EpisodeOutput.FileName(aRun.Title, aRun.PartNumber);
+        var vName = EpisodeOutput.FileName(aRun.Title, aRun.PartNumber, aRun.Resolution);
         var vOutput = Path.Combine(vFolder, vName + ".mp4");
         File.Copy(vStoragePath, vOutput, true);
         await File.WriteAllTextAsync(Path.Combine(vFolder, vName + ".txt"), EpisodeDescription.For(aScript, aPart), CancellationToken.None).ConfigureAwait(false);
+
+        // BRD-271: the table of every call, with its totals, beside the MP4 as a .csv.
+        var vFinished = DateTime.UtcNow;
+        var vTable = await CallTableAsync(aRun, vFinished).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(vFolder, vName + ".csv"), EpisodeCallTable.ToCsv(aRun, vTable.Rows, vTable.Totals, "Venice"), CancellationToken.None).ConfigureAwait(false);
 
         aRun.ResultAssetId = vAssetId;
         aRun.OutputPath = vOutput;
@@ -520,6 +553,30 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
         aRun.Height = vResult.Height;
         aRun.DurationSeconds = vResult.DurationSeconds;
         aRun.FileBytes = new FileInfo(vOutput).Length;
+    }
+
+    /// <summary>The run's calls with their records and totals (BRD-271).</summary>
+    /// <param name="aRun">The run.</param>
+    /// <param name="aFinishedFileUtc">When the finished file was written, or null.</param>
+    /// <returns>The rows and totals.</returns>
+    public async Task<(List<EpisodeCallRow> Rows, EpisodeCallTotals Totals)> CallTableAsync(EpisodeRun aRun, DateTime? aFinishedFileUtc)
+    {
+        var vCalls = await objRepository.ListCallsAsync(aRun.EpisodeRunId, aRun.UserId, CancellationToken.None).ConfigureAwait(false);
+        var vLog = objServices.GetRequiredService<IGenerationLogRepository>();
+        var vRecords = await vLog.ListByJobsAsync(vCalls.Select(aCall => aCall.JobId).Distinct().ToList(), aRun.UserId, CancellationToken.None).ConfigureAwait(false);
+        var vRecorded = vRecords.Select(aRecord => aRecord.JobId).ToHashSet();
+        var vJobRepository = objServices.GetRequiredService<IJobRepository>();
+        var vInFlight = new List<GenerationJob>();
+        foreach (var vJobId in vCalls.Select(aCall => aCall.JobId).Where(aJobId => !vRecorded.Contains(aJobId)).Distinct())
+        {
+            if (await vJobRepository.GetAsync(vJobId, aRun.UserId, CancellationToken.None).ConfigureAwait(false) is { } vJob)
+            {
+                vInFlight.Add(vJob);
+            }
+        }
+
+        var vRows = EpisodeCallTable.Rows(vCalls, vRecords, vInFlight);
+        return (vRows, EpisodeCallTable.Totals(vRows, aFinishedFileUtc));
     }
 
     private static string SafeFolder(string aUserId)

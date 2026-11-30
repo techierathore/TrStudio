@@ -54,6 +54,18 @@ public class GenerationLogEntry
     /// </summary>
     public string? ProviderKind { get; set; }
 
+    /// <summary>When the request was sent to the provider (UTC); null for a call refused before sending (BRD-269).</summary>
+    public DateTime? RequestSentUtc { get; set; }
+
+    /// <summary>When the provider's answer came (UTC): the result, or the failure (BRD-269).</summary>
+    public DateTime? AnswerReceivedUtc { get; set; }
+
+    /// <summary>The provider's balance in US dollars just before the request; null when the provider gives none (BRD-272).</summary>
+    public decimal? BalanceBeforeUsd { get; set; }
+
+    /// <summary>The provider's balance in US dollars just after the answer; null when the provider gives none (BRD-272).</summary>
+    public decimal? BalanceAfterUsd { get; set; }
+
     /// <summary>UTC timestamp when the entry was written.</summary>
     public DateTime CreatedUtc { get; set; }
 }

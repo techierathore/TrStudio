@@ -15,9 +15,10 @@ import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
 import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 import { testSettings } from '../../.tfcore/utils/tf-testsettings.mjs';
+import { boot } from './mac-port.mjs';
 
-const BOOT = JSON.parse(readFileSync('tests/.artifacts/verify/boot-4723.json', 'utf8'));
-const URL = BOOT.url || 'http://localhost:4723';
+const BOOT = boot();
+const URL = BOOT.url;
 const BUNDLE = BOOT.bundle_id;
 const APP = BOOT.app_path;
 const OUT = 'tests/.artifacts/verify/mac';
@@ -32,7 +33,7 @@ function running() {
 
 async function session() {
   await ensureTestLibrary(APP); // BRD-213: a test library only, never the owner's
-  return openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()] } });
+  return openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()].concat(testSettings()?.Verify?.Mac?.EpisodesToMovies === true ? ['--episodes-to-movies'] : []) } });
 }
 
 async function nodes(s) { return parseSource(await s.source()); }
@@ -171,6 +172,45 @@ try {
       if (!el) { console.log(`STEP type FAIL no field "${a1}"`); break; }
       await s.click(el); await s.type(el, [a2, ...rest].join(' '));
       console.log(`STEP type PASS typed into "${a1}"`);
+      break;
+    }
+    case 'retype': {
+      // retype <label> <text>: empties the field first, then types (a number field that already holds a value)
+      const win = await s.find('-ios predicate string', 'elementType == 4');
+      const el = await s.find('-ios predicate string', `elementType IN {49, 50, 52} AND (label CONTAINS[c] '${q(a1)}' OR placeholderValue CONTAINS[c] '${q(a1)}' OR title CONTAINS[c] '${q(a1)}')`, win).catch(() => null);
+      if (!el) { console.log(`STEP retype FAIL no field "${a1}"`); break; }
+      await s.click(el);
+      await s.call('POST', `/element/${el}/clear`, {}).catch(() => null);
+      await s.type(el, [a2, ...rest].join(' '));
+      console.log(`STEP retype PASS typed into "${a1}"`);
+      break;
+    }
+    case 'keys': {
+      // keys <cmd|cmdshift|none> <text>: sends keys to the front window (an Open panel included), e.g. Cmd+Shift+G then a path.
+      const flags = a1 === 'cmdshift' ? (1 << 20) | (1 << 17) : a1 === 'cmd' ? (1 << 20) : 0;
+      const text = [a2, ...rest].join(' ').replace(/\\n/g, '\n');
+      // \n is Return, \b is Delete (backspace), \e is Escape; anything else is typed as itself.
+      const named = { '\n': 'XCUIKeyboardKeyReturn', '\b': 'XCUIKeyboardKeyDelete', '\u001b': 'XCUIKeyboardKeyEscape' };
+      const keys = [...text.replace(/\\b/g, '\b').replace(/\\e/g, '\u001b')].map((ch) => ({ key: named[ch] || ch, modifierFlags: flags }));
+      await s.call('POST', '/execute/sync', { script: 'macos: keys', args: [{ keys }] });
+      await sleep(800);
+      console.log(`STEP keys PASS sent ${keys.length} key(s)`);
+      break;
+    }
+    case 'typesecret': {
+      // typesecret <field label> <settings file under tests/> <dotted key>: the value is read here and typed through
+      // Appium (started with --log-level error); it is never printed, never on a command line, never on the clipboard.
+      const file = String(a2 || '');
+      if (!/^tests\/[A-Za-z0-9._\/-]+\.json$/.test(file) || file.includes('..')) { console.log('STEP typesecret FAIL the settings file must be a .json under tests/'); break; }
+      let value = JSON.parse(readFileSync(file, 'utf8'));
+      for (const part of String(rest[0] || '').split('.')) value = value?.[part];
+      if (typeof value !== 'string' || value.length === 0) { console.log('STEP typesecret FAIL no value at that key'); break; }
+      const win = await s.find('-ios predicate string', 'elementType == 4');
+      const el = await s.find('-ios predicate string', `elementType IN {49, 50, 52} AND (label CONTAINS[c] '${q(a1)}' OR placeholderValue CONTAINS[c] '${q(a1)}' OR title CONTAINS[c] '${q(a1)}')`, win).catch(() => null);
+      if (!el) { console.log(`STEP typesecret FAIL no field "${a1}"`); break; }
+      await s.click(el); await s.type(el, value);
+      value = null;
+      console.log(`STEP typesecret PASS typed the value into "${a1}" (not shown)`);
       break;
     }
     case 'dump': {

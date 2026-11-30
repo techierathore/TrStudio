@@ -1,0 +1,78 @@
+@using System.Net.Http.Json
+@using TrStudio.Models
+@using TrStudio.Models.Contracts
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    The provider's balance beside a price shown before sending (owner brief of 30 Nov 2026, BRD-274, REQ-UI-171), and
+    on the Registry tile (BRD-273). A provider that gives none reads "not given by the provider", never a zero. When a
+    price is passed and it is above the balance, the line says how much is missing: the call will not be sent (BRD-275).
+*@
+@if (objBalance is not null)
+{
+    <div class="balance-line @(Missing is not null ? "balance-short" : null)" data-testid="@TestId" title="@objBalance.Parts">
+        <span>@objBalance.Label()@(ShowParts && objBalance.Parts is not null ? $" ({objBalance.Parts})" : string.Empty)</span>
+        @if (Missing is { } vMissing)
+        {
+            <span data-testid="text-balance-missing"> · @ProviderBalanceResponse.Money(vMissing) USD is missing, so it will not be sent</span>
+        }
+    </div>
+    <style>
+        .balance-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+        .balance-short { color: var(--alert-warning); font-weight: 600; }
+    </style>
+}
+
+@code {
+    private ProviderBalanceResponse? objBalance;
+    private string? objLoadedFor;
+
+    /// <summary>The model whose provider's balance is shown.</summary>
+    [Parameter] public string? ModelId { get; set; }
+
+    /// <summary>Or the provider by name (e.g. "Venice"), when no model is chosen.</summary>
+    [Parameter] public string? Provider { get; set; }
+
+    /// <summary>The price shown before sending; when above the balance the missing amount is shown.</summary>
+    [Parameter] public decimal? PriceUsd { get; set; }
+
+    /// <summary>Show what the balance is made of (USD, bundled credits, DIEM).</summary>
+    [Parameter] public bool ShowParts { get; set; }
+
+    /// <summary>The test id.</summary>
+    [Parameter] public string TestId { get; set; } = "text-provider-balance";
+
+    /// <summary>How much the balance is short of the price, or null.</summary>
+    private decimal? Missing => PriceUsd is { } vPrice && objBalance is { Given: true, AmountUsd: { } vAmount } && vPrice > vAmount ? vPrice - vAmount : null;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        var vKey = !string.IsNullOrWhiteSpace(ModelId) ? "m:" + ModelId : !string.IsNullOrWhiteSpace(Provider) ? "p:" + Provider : null;
+        if (vKey is null)
+        {
+            objBalance = null;
+            objLoadedFor = null;
+            return;
+        }
+
+        if (vKey == objLoadedFor)
+        {
+            return;
+        }
+
+        objLoadedFor = vKey;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vQuery = vKey.StartsWith("m:", StringComparison.Ordinal)
+                ? "?modelId=" + Uri.EscapeDataString(ModelId!)
+                : "?provider=" + Uri.EscapeDataString(Provider!);
+            objBalance = await vClient.GetFromJsonAsync<ProviderBalanceResponse>(ApiRoutes.Balance + vQuery);
+        }
+        catch (Exception)
+        {
+            objBalance = null;
+        }
+    }
+}

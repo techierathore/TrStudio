@@ -1,0 +1,39 @@
+@*
+    The record of one call in run details (Projects) and details (Gallery) (owner brief of 30 Nov 2026, BRD-270,
+    REQ-UI-168): price shown, price paid with the balance's difference beside it, request sent, answer received, time
+    taken, and the balance before and after ("not given by the provider" when the provider gives none).
+*@
+<div class="call-record" data-testid="call-record">
+    <div class="kv"><span class="muted">Price shown</span><b data-testid="record-price-shown">@CallRecordFormat.PriceShown(PriceShownUsd)</b></div>
+    <div class="kv">
+        <span class="muted">Price paid</span>
+        <b data-testid="record-price-paid">@CallRecordFormat.Money(PricePaidUsd)@(CallRecordFormat.Difference(BalanceBeforeUsd, BalanceAfterUsd) is { } vDiff ? $" · {vDiff}" : string.Empty)</b>
+    </div>
+    <div class="kv"><span class="muted">Request sent</span><b data-testid="record-sent">@CallRecordFormat.When(RequestSentUtc)</b></div>
+    <div class="kv"><span class="muted">Answer received</span><b data-testid="record-received">@CallRecordFormat.When(AnswerReceivedUtc)</b></div>
+    <div class="kv"><span class="muted">Time taken</span><b data-testid="record-taken">@CallRecordFormat.Taken(TimeTakenMs)</b></div>
+    <div class="kv"><span class="muted">Balance</span><b data-testid="record-balance">@CallRecordFormat.Balance(BalanceBeforeUsd, BalanceAfterUsd)</b></div>
+</div>
+
+@code {
+    /// <summary>The price shown before sending.</summary>
+    [Parameter] public decimal? PriceShownUsd { get; set; }
+
+    /// <summary>The price paid (0 for Local).</summary>
+    [Parameter] public decimal? PricePaidUsd { get; set; }
+
+    /// <summary>When the request was sent (UTC).</summary>
+    [Parameter] public DateTime? RequestSentUtc { get; set; }
+
+    /// <summary>When the answer came (UTC).</summary>
+    [Parameter] public DateTime? AnswerReceivedUtc { get; set; }
+
+    /// <summary>The time taken in milliseconds.</summary>
+    [Parameter] public long? TimeTakenMs { get; set; }
+
+    /// <summary>The balance before, or null when not given.</summary>
+    [Parameter] public decimal? BalanceBeforeUsd { get; set; }
+
+    /// <summary>The balance after, or null when not given.</summary>
+    [Parameter] public decimal? BalanceAfterUsd { get; set; }
+}

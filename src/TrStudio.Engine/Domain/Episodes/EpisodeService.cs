@@ -45,6 +45,7 @@ public sealed class EpisodeService
     private readonly ComfyUiConnector? objComfy;
     private readonly IConfiguration objConfiguration;
     private readonly EpisodeRunner objRunner;
+    private readonly TrStudio.Engine.Domain.Cost.IProviderBalanceReader? objBalanceReader;
 
     /// <summary>Initialises the service.</summary>
     public EpisodeService(
@@ -56,8 +57,10 @@ public sealed class EpisodeService
         IAssetRepository aAssets,
         IConfiguration aConfiguration,
         EpisodeRunner aRunner,
-        ComfyUiConnector? aComfy = null)
+        ComfyUiConnector? aComfy = null,
+        TrStudio.Engine.Domain.Cost.IProviderBalanceReader? aBalanceReader = null)
     {
+        objBalanceReader = aBalanceReader;
         objRepository = aRepository;
         objCatalog = aCatalog;
         objProviders = aProviders;
@@ -167,8 +170,10 @@ public sealed class EpisodeService
         var vQuote = new EpisodeQuoteView();
         var vVenice = objProviders.OfType<VeniceProvider>().FirstOrDefault();
         var vModel = vPlans[0].VideoModel;
-        var vPrices = new Dictionary<int, decimal>();
+        var vPrices = new Dictionary<(int Seconds, string Resolution), decimal>();
         var vNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var vToMake = new List<(EpisodeTake Take, EpisodeRun Run)>();
+        vQuote.Resolution = vPlans[0].Run.Resolution;
         foreach (var vPlan in vPlans)
         {
             var vExisting = await objRepository.FindByKeyAsync(vPlan.Run.RunKey, aUserId, aCancellationToken).ConfigureAwait(false);
@@ -188,15 +193,7 @@ public sealed class EpisodeService
                 }
 
                 vQuote.CallsToMake++;
-                if (!vPrices.TryGetValue(vTake.ModelSeconds, out var vPrice))
-                {
-                    vPrice = vVenice is null || vModel.ProviderKind != ProviderKind.Venice
-                        ? 0m
-                        : await vVenice.EstimateCostAsync(Job(vModel, aUserId, Params(vTake, vPlan.Run, Array.Empty<Guid>(), null)), aCancellationToken).ConfigureAwait(false);
-                    vPrices[vTake.ModelSeconds] = vPrice;
-                }
-
-                vQuote.TotalUsd += vPrice;
+                vToMake.Add((vTake, vPlan.Run));
             }
 
             if (vModel.TakesReferencePicture)
@@ -211,6 +208,56 @@ public sealed class EpisodeService
             }
         }
 
+        // BRD-276: the price of the calls at each resolution; the chosen one is the price shown.
+        // Each resolution is its own run (its own key), so clips already made at 480p do not make 720p free.
+        async Task<decimal> CallsAt(string aResolution)
+        {
+            var vList = vToMake;
+            if (!string.Equals(aResolution, vQuote.Resolution, StringComparison.OrdinalIgnoreCase))
+            {
+                vList = new List<(EpisodeTake Take, EpisodeRun Run)>();
+                foreach (var vPlan in vPlans)
+                {
+                    var vOther = await objRepository.FindByKeyAsync(vPlan.KeyAt(aResolution), aUserId, aCancellationToken).ConfigureAwait(false);
+                    if (vOther?.State == EpisodeStates.Succeeded)
+                    {
+                        continue;
+                    }
+
+                    var vOtherDone = vOther?.Takes.Where(aTake => aTake.State is EpisodeStates.Succeeded).Select(aTake => aTake.TakeIndex).ToHashSet() ?? new HashSet<int>();
+                    vList.AddRange(vPlan.Run.Takes.Where(aTake => !vOtherDone.Contains(aTake.TakeIndex)).Select(aTake => (aTake, vPlan.Run)));
+                }
+            }
+
+            decimal vSum = 0m;
+            foreach (var (vTake, vRun) in vList)
+            {
+                if (!vPrices.TryGetValue((vTake.ModelSeconds, aResolution), out var vPrice))
+                {
+                    var vAt = new EpisodeRun { Resolution = aResolution, Orientation = vRun.Orientation };
+                    vPrice = vVenice is null || vModel.ProviderKind != ProviderKind.Venice
+                        ? 0m
+                        : await vVenice.EstimateCostAsync(Job(vModel, aUserId, Params(vTake, vAt, Array.Empty<Guid>(), null)), aCancellationToken).ConfigureAwait(false);
+                    vPrices[(vTake.ModelSeconds, aResolution)] = vPrice;
+                }
+
+                vSum += vPrice;
+            }
+
+            return vSum;
+        }
+
+        vQuote.TotalUsd += await CallsAt(vQuote.Resolution).ConfigureAwait(false);
+        var vCallsByResolution = new Dictionary<string, decimal>();
+        if (vModel.ProviderKind == ProviderKind.Venice && vVenice is not null)
+        {
+            foreach (var vResolution in EpisodeResolutions.All)
+            {
+                vCallsByResolution[vResolution] = await CallsAt(vResolution).ConfigureAwait(false);
+            }
+        }
+
+        decimal vPicturesUsd = 0m;
         if (vQuote.NewCharacters > 0 && vVenice is not null && vPlans[0].PictureModel is { } vPicture)
         {
             var vPicturePrice = await vVenice.EstimateCostAsync(new GenerationJob
@@ -224,7 +271,20 @@ public sealed class EpisodeService
                 State = JobState.Pending,
                 CreatedUtc = DateTime.UtcNow
             }, aCancellationToken).ConfigureAwait(false);
-            vQuote.TotalUsd += vPicturePrice * vQuote.NewCharacters;
+            vPicturesUsd = vPicturePrice * vQuote.NewCharacters;
+            vQuote.TotalUsd += vPicturesUsd;
+        }
+
+        vQuote.Resolutions = vCallsByResolution.Select(aPair => new EpisodeResolutionPrice(aPair.Key, aPair.Value + vPicturesUsd)).ToList();
+
+        // BRD-274/275: the balance beside the price, and how much is missing when it does not cover the whole episode.
+        if (objBalanceReader is not null)
+        {
+            vQuote.Balance = await objBalanceReader.ReadForModelAsync(vModel, false, aCancellationToken).ConfigureAwait(false);
+            if (vQuote.Balance.Given && vQuote.Balance.AmountUsd is { } vAmount && vQuote.TotalUsd > vAmount)
+            {
+                vQuote.MissingUsd = vQuote.TotalUsd - vAmount;
+            }
         }
 
         if (vQuote.CallsKept > 0)
@@ -320,6 +380,12 @@ public sealed class EpisodeService
     public Task<IReadOnlyList<EpisodeRun>> ListAsync(string aUserId, CancellationToken aCancellationToken = default)
         => objRepository.ListAsync(aUserId, 20, aCancellationToken);
 
+    /// <summary>A run's calls with their records and totals (BRD-271); the finished file's moment is the run's end.</summary>
+    /// <param name="aRun">The run.</param>
+    /// <returns>The rows and totals.</returns>
+    public Task<(List<EpisodeCallRow> Rows, EpisodeCallTotals Totals)> CallTableAsync(EpisodeRun aRun)
+        => objRunner.CallTableAsync(aRun, aRun.State == EpisodeStates.Succeeded ? aRun.FinishedUtc : null);
+
     /// <summary>Whether an episode is being made for this user.</summary>
     /// <param name="aUserId">The signed-in user.</param>
     /// <returns>True while one is being made.</returns>
@@ -376,7 +442,7 @@ public sealed class EpisodeService
         CreatedUtc = DateTime.UtcNow
     };
 
-    private sealed record PreparedRun(EpisodeRun Run, RegistryModel VideoModel, RegistryModel? PictureModel);
+    private sealed record PreparedRun(EpisodeRun Run, RegistryModel VideoModel, RegistryModel? PictureModel, Func<string, string> KeyAt);
 
     private async Task<IReadOnlyList<PreparedRun>> PrepareAsync(EpisodeRequest aRequest, string aUserId, CancellationToken aCancellationToken)
     {
@@ -422,7 +488,8 @@ public sealed class EpisodeService
         }
 
         var vOrientation = EpisodeOrientation.Normalise(aRequest.Orientation);
-        var vResolution = vVideo.ProviderKind == ProviderKind.Venice ? DefaultResolution : "720p";
+        // BRD-276: 480p, 720p or 1080p, chosen on the screen (720p when none is sent).
+        var vResolution = vVideo.ProviderKind == ProviderKind.Venice ? EpisodeResolutions.Normalise(aRequest.Resolution) : "720p";
         var vRuns = new List<PreparedRun>();
         foreach (var vPart in vFile.Parts)
         {
@@ -472,7 +539,8 @@ public sealed class EpisodeService
                 });
             }
 
-            vRuns.Add(new PreparedRun(vRun, vVideo, vPicture));
+            var vKeyPartJson = vPartJson;
+            vRuns.Add(new PreparedRun(vRun, vVideo, vPicture, aAt => RunKey(vFile.SeriesKey, vKeyPartJson, vVideo.Id, vStyleText, aAt, vOrientation)));
         }
 
         if (vRuns.Count == 0)
@@ -564,11 +632,12 @@ public static class EpisodeOutput
         return Path.Combine(string.IsNullOrWhiteSpace(vData) ? Path.GetTempPath() : vData, "Exports");
     }
 
-    /// <summary>A file name safe on the Mac: "Title - Part N".</summary>
+    /// <summary>A file name safe on the Mac: "Title - Part N - 720p" (owner brief of 30 Nov 2026: the resolution in the name).</summary>
     /// <param name="aTitle">The series title.</param>
     /// <param name="aPart">The part.</param>
+    /// <param name="aResolution">The resolution, or null for none.</param>
     /// <returns>The name without extension.</returns>
-    public static string FileName(string aTitle, int aPart)
+    public static string FileName(string aTitle, int aPart, string? aResolution = null)
     {
         var vInvalid = Path.GetInvalidFileNameChars().Concat(new[] { ':', '/' }).ToHashSet();
         var vClean = new string((aTitle ?? "Episode").Select(aChar => vInvalid.Contains(aChar) ? '-' : aChar).ToArray()).Trim();
@@ -577,6 +646,23 @@ public static class EpisodeOutput
             vClean = vClean[..80].Trim();
         }
 
-        return $"{(vClean.Length == 0 ? "Episode" : vClean)} - Part {aPart}";
+        var vName = $"{(vClean.Length == 0 ? "Episode" : vClean)} - Part {aPart}";
+        return string.IsNullOrWhiteSpace(aResolution) ? vName : $"{vName} - {aResolution}";
+    }
+}
+
+/// <summary>The resolutions Make episode offers (BRD-276).</summary>
+public static class EpisodeResolutions
+{
+    /// <summary>The three, lowest first.</summary>
+    public static readonly IReadOnlyList<string> All = new[] { "480p", "720p", "1080p" };
+
+    /// <summary>One of the three; anything else is 720p.</summary>
+    /// <param name="aValue">The value sent.</param>
+    /// <returns>The resolution.</returns>
+    public static string Normalise(string? aValue)
+    {
+        var vValue = (aValue ?? string.Empty).Trim().ToLowerInvariant();
+        return All.Contains(vValue) ? vValue : EpisodeService.DefaultResolution;
     }
 }

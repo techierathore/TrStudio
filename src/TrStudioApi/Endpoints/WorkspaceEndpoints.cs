@@ -318,6 +318,12 @@ public static class WorkspaceEndpoints
                 vAsset.ActualCost = vLog.ActualCost;
                 vAsset.PriceSource = vLog.PriceSource;
                 vAsset.FailureMessage = vLog.FailureMessage;
+                vAsset.PriceShownUsd = vLog.CostEstimate;
+                vAsset.RequestSentUtc = vLog.RequestSentUtc;
+                vAsset.AnswerReceivedUtc = vLog.AnswerReceivedUtc;
+                vAsset.TimeTakenMs = vLog.DurationMs;
+                vAsset.BalanceBeforeUsd = vLog.BalanceBeforeUsd;
+                vAsset.BalanceAfterUsd = vLog.BalanceAfterUsd;
             }
         }
 

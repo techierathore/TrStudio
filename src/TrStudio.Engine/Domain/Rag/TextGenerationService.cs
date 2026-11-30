@@ -22,6 +22,8 @@ public class TextGenerationService : ITextGenerationService
 {
     private readonly ITechieRag objRag;
     private readonly ITextModelSource? objTextModels;
+    private readonly TrStudio.Engine.Domain.Cost.IProviderBalanceReader? objBalanceReader;
+    private string? objLastModelId;
     private readonly ICharacterBibleService? objBible;
     private readonly ILlmTokenTracker objTokenTracker;
     private readonly RagOptions objOptions;
@@ -40,8 +42,10 @@ public class TextGenerationService : ITextGenerationService
         RagOptions aOptions,
         ILogger<TextGenerationService> aLogger,
         ITextModelSource? aTextModels = null,
-        ICharacterBibleService? aBible = null)
+        ICharacterBibleService? aBible = null,
+        TrStudio.Engine.Domain.Cost.IProviderBalanceReader? aBalanceReader = null)
     {
+        objBalanceReader = aBalanceReader;
         objBible = aBible;
         objRag = aRag;
         objTextModels = aTextModels;
@@ -72,10 +76,15 @@ public class TextGenerationService : ITextGenerationService
         {
             try
             {
+                var vModelId = objLastModelId;
+                var vBefore = await BalanceAsync(vModelId, aCancellationToken).ConfigureAwait(false);
+                var vSent = DateTime.UtcNow;
                 var vResponse = await vLlm.CompleteAsync(vPrompt, null, aCancellationToken).ConfigureAwait(false);
-                await AccrueAsync(aUserId, vResponse.Usage?.ModelName ?? vLlm.ModelName,
+                var vReceived = DateTime.UtcNow;
+                var vAfter = vBefore is null ? null : await BalanceAsync(vModelId, aCancellationToken).ConfigureAwait(false);
+                await objTokenTracker.RecordCallAsync(aUserId, vResponse.Usage?.ModelName ?? vLlm.ModelName,
                     vResponse.Usage?.InputTokens ?? 0, vResponse.Usage?.OutputTokens ?? 0,
-                    vResponse.Usage?.EstimatedCostUsd ?? 0m, aCancellationToken).ConfigureAwait(false);
+                    vResponse.Usage?.EstimatedCostUsd ?? 0m, new LlmCallTiming(vSent, vReceived, null, vBefore, vAfter), aCancellationToken).ConfigureAwait(false);
 
                 return new ScriptGenerationResponse
                 {
@@ -117,10 +126,15 @@ public class TextGenerationService : ITextGenerationService
         {
             try
             {
+                var vModelId = objLastModelId;
+                var vBefore = await BalanceAsync(vModelId, aCancellationToken).ConfigureAwait(false);
+                var vSent = DateTime.UtcNow;
                 var vResponse = await vLlm.CompleteAsync(vPrompt, null, aCancellationToken).ConfigureAwait(false);
-                await AccrueAsync(aUserId, vResponse.Usage?.ModelName ?? vLlm.ModelName,
+                var vReceived = DateTime.UtcNow;
+                var vAfter = vBefore is null ? null : await BalanceAsync(vModelId, aCancellationToken).ConfigureAwait(false);
+                await objTokenTracker.RecordCallAsync(aUserId, vResponse.Usage?.ModelName ?? vLlm.ModelName,
                     vResponse.Usage?.InputTokens ?? 0, vResponse.Usage?.OutputTokens ?? 0,
-                    vResponse.Usage?.EstimatedCostUsd ?? 0m, aCancellationToken).ConfigureAwait(false);
+                    vResponse.Usage?.EstimatedCostUsd ?? 0m, new LlmCallTiming(vSent, vReceived, null, vBefore, vAfter), aCancellationToken).ConfigureAwait(false);
 
                 return new CaptionGenerationResponse
                 {
@@ -174,6 +188,7 @@ public class TextGenerationService : ITextGenerationService
             if (objTextModels is not null
                 && await objTextModels.GetAsync(aCancellationToken).ConfigureAwait(false) is { } vFromRegistry)
             {
+                objLastModelId = vFromRegistry.ModelId;
                 return vFromRegistry.Provider;
             }
 
@@ -242,6 +257,26 @@ public class TextGenerationService : ITextGenerationService
             Message = "Returned deterministic dev captions — " + RagOptions.LlmNotConfiguredMessage,
             Usage = objTokenTracker.GetUsage(aUserId)
         };
+    }
+
+    /// <summary>The Venice balance for a Venice chat row (its id starts "venice"), else null (BRD-272).</summary>
+    private async Task<decimal?> BalanceAsync(string? aModelId, CancellationToken aCancellationToken)
+    {
+        if (objBalanceReader is null || aModelId is null || !aModelId.StartsWith("venice", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            var vBalance = await objBalanceReader.ReadAsync(TrStudio.Models.Enums.ProviderKind.Venice, true, aCancellationToken).ConfigureAwait(false);
+            return vBalance.Given ? vBalance.AmountUsd : null;
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            objLogger.LogWarning("The balance could not be read: {Reason}", vException.Message);
+            return null;
+        }
     }
 
     private Task AccrueAsync(string aUserId, string aModel, int aInput, int aOutput, decimal aCost, CancellationToken aCancellationToken)

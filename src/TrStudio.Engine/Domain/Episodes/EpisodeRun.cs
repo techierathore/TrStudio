@@ -225,6 +225,12 @@ public interface IEpisodeRepository
     /// <summary>Stores or replaces a series character.</summary>
     Task SaveCharacterAsync(EpisodeCharacter aCharacter, CancellationToken aCancellationToken = default);
 
+    /// <summary>Lists one call of a run at the next place (owner brief of 30 Nov 2026, BRD-271).</summary>
+    Task AddCallAsync(EpisodeCall aCall, CancellationToken aCancellationToken = default);
+
+    /// <summary>The calls of a run, in order.</summary>
+    Task<IReadOnlyList<EpisodeCall>> ListCallsAsync(Guid aRunId, string aUserId, CancellationToken aCancellationToken = default);
+
     /// <summary>Marks every run left Running (the app was closed) as Stopped, so Make episode carries it on.</summary>
     Task StopUnfinishedAsync(string aMessage, CancellationToken aCancellationToken = default);
 }

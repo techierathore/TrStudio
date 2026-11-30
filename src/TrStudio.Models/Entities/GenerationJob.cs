@@ -61,4 +61,12 @@ public class GenerationJob
 
     /// <summary>The random seed actually used by the provider, for reproducibility.</summary>
     public long? SeedUsed { get; set; }
+
+    /// <summary>The provider's balance in US dollars read just before the request was sent, or null when the
+    /// provider gives none (owner brief of 30 Nov 2026, BRD-272).</summary>
+    public decimal? BalanceBeforeUsd { get; set; }
+
+    /// <summary>When the provider's answer came in this execution (not stored on the job row; written to the call's
+    /// log row, BRD-269).</summary>
+    public DateTime? AnswerReceivedUtc { get; set; }
 }

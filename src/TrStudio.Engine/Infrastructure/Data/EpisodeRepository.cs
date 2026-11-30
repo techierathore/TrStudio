@@ -132,6 +132,28 @@ public sealed class EpisodeRepository : IEpisodeRepository
     }
 
     /// <inheritdoc />
+    public async Task AddCallAsync(EpisodeCall aCall, CancellationToken aCancellationToken = default)
+    {
+        // The next place in the run; one run makes one call at a time, so no two calls race for a place.
+        const string vSql =
+            "INSERT INTO \"EpisodeCall\" (\"EpisodeRunId\", \"CallIndex\", \"UserId\", \"JobId\", \"Kind\", \"TakeIndex\", \"Attempt\", \"Label\", \"CreatedUtc\") " +
+            "VALUES (@EpisodeRunId, (SELECT COALESCE(MAX(\"CallIndex\"), 0) + 1 FROM \"EpisodeCall\" WHERE \"EpisodeRunId\" = @EpisodeRunId), " +
+            "@UserId, @JobId, @Kind, @TakeIndex, @Attempt, @Label, @CreatedUtc)";
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(vSql, aCall, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EpisodeCall>> ListCallsAsync(Guid aRunId, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        const string vSql =
+            "SELECT \"EpisodeRunId\", \"CallIndex\", \"UserId\", \"JobId\", \"Kind\", \"TakeIndex\", \"Attempt\", \"Label\", \"CreatedUtc\" " +
+            "FROM \"EpisodeCall\" WHERE \"EpisodeRunId\" = @aRunId AND \"UserId\" = @aUserId ORDER BY \"CallIndex\"";
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        return (await vConnection.QueryAsync<EpisodeCall>(new CommandDefinition(vSql, new { aRunId, aUserId }, cancellationToken: aCancellationToken)).ConfigureAwait(false)).ToList();
+    }
+
+    /// <inheritdoc />
     public async Task StopUnfinishedAsync(string aMessage, CancellationToken aCancellationToken = default)
     {
         const string vSql =

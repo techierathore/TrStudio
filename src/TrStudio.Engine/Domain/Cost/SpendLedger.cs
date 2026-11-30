@@ -18,6 +18,15 @@ public class SpendLedger : ISpendLedger
     private readonly ISpendRepository objSpendRepository;
     private readonly CostOptions objCostOptions;
     private readonly ILogger<SpendLedger> objLogger;
+    private readonly TrStudio.Engine.Infrastructure.Data.IAppSettingStore? objSettings;
+
+    /// <summary>
+    /// The setting that holds this month's limit set on Account (owner brief of 30 Nov 2026), e.g.
+    /// <c>Cost:MonthlyCapUsd:2026-11</c>; a new month falls back to the configured cap.
+    /// </summary>
+    /// <param name="aUtc">A moment in the month.</param>
+    /// <returns>The key.</returns>
+    public static string MonthKey(DateTime aUtc) => $"Cost:MonthlyCapUsd:{aUtc:yyyy-MM}";
 
     /// <summary>
     /// Initialises the ledger.
@@ -25,8 +34,10 @@ public class SpendLedger : ISpendLedger
     /// <param name="aSpendRepository">Spend-record persistence and aggregation.</param>
     /// <param name="aCostOptions">Cost guardrail options carrying the cap and warn threshold.</param>
     /// <param name="aLogger">Structured logger (records amounts, never secrets).</param>
-    public SpendLedger(ISpendRepository aSpendRepository, CostOptions aCostOptions, ILogger<SpendLedger> aLogger)
+    /// <param name="aSettings">The library's settings, holding a limit set on Account for this month (optional).</param>
+    public SpendLedger(ISpendRepository aSpendRepository, CostOptions aCostOptions, ILogger<SpendLedger> aLogger, TrStudio.Engine.Infrastructure.Data.IAppSettingStore? aSettings = null)
     {
+        objSettings = aSettings;
         objSpendRepository = aSpendRepository;
         objCostOptions = aCostOptions;
         objLogger = aLogger;
@@ -63,7 +74,7 @@ public class SpendLedger : ISpendLedger
         var vMonthStart = StartOfCurrentMonthUtc();
         var vByChannel = await objSpendRepository.GetTotalsByChannelSinceAsync(vMonthStart, aCancellationToken).ConfigureAwait(false);
         var vSpent = vByChannel.Values.Sum();
-        var vCap = objCostOptions.MonthlyCapUsd;
+        var vCap = await CapAsync(aCancellationToken).ConfigureAwait(false);
         var vRemaining = Math.Max(0m, vCap - vSpent);
 
         return new SpendSummaryResponse
@@ -83,7 +94,7 @@ public class SpendLedger : ISpendLedger
     {
         var vMonthStart = StartOfCurrentMonthUtc();
         var vSpent = await objSpendRepository.GetTotalSinceAsync(vMonthStart, aCancellationToken).ConfigureAwait(false);
-        var vCap = objCostOptions.MonthlyCapUsd;
+        var vCap = await CapAsync(aCancellationToken).ConfigureAwait(false);
         var vProjected = vSpent + aPendingEstimate;
 
         // Free/local jobs (zero estimate) are never blocked, even if the cap is already reached.
@@ -108,6 +119,41 @@ public class SpendLedger : ISpendLedger
         }
 
         return new SpendGuardResult(vSpent, vCap, vProjected, vWouldExceed, vShouldWarn, vMessage);
+    }
+
+    /// <summary>Sets this month's limit (owner brief of 30 Nov 2026: the limit is set in the app, for this month).</summary>
+    /// <param name="aCapUsd">The limit in US dollars, above 0.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The limit is not above 0.</exception>
+    /// <exception cref="InvalidOperationException">No settings store is available.</exception>
+    public async Task SetMonthCapAsync(decimal aCapUsd, CancellationToken aCancellationToken = default)
+    {
+        if (aCapUsd <= 0m || aCapUsd > 100_000m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(aCapUsd), "The monthly limit must be above 0 and at most 100,000 USD.");
+        }
+
+        if (objSettings is null)
+        {
+            throw new InvalidOperationException("The monthly limit cannot be saved here.");
+        }
+
+        await objSettings.SetAsync(MonthKey(DateTime.UtcNow), aCapUsd.ToString(System.Globalization.CultureInfo.InvariantCulture), aCancellationToken).ConfigureAwait(false);
+        objLogger.LogInformation("Monthly limit for {Month} set to {Cap} {Currency}", DateTime.UtcNow.ToString("yyyy-MM"), aCapUsd, objCostOptions.Currency);
+    }
+
+    /// <summary>This month's limit: the one set on Account for this month, else the configured cap.</summary>
+    private async Task<decimal> CapAsync(CancellationToken aCancellationToken)
+    {
+        if (objSettings is not null
+            && decimal.TryParse(await objSettings.GetAsync(MonthKey(DateTime.UtcNow), aCancellationToken).ConfigureAwait(false), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var vSet)
+            && vSet > 0m)
+        {
+            return vSet;
+        }
+
+        return objCostOptions.MonthlyCapUsd;
     }
 
     private string Money(decimal aAmount) => $"{objCostOptions.Currency} {aAmount:0.00}";

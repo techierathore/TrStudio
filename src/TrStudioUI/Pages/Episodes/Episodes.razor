@@ -128,11 +128,31 @@
 
                     <div>
                         <label class="param-label">Shape</label>
-                        <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Shape">
+                        <div class="avatar-seg avatar-seg-full ep-shape" role="radiogroup" aria-label="Shape">
                             <button type="button" role="radio" aria-checked="@(objOrientation == "horizontal" ? "true" : "false")" class="@(objOrientation == "horizontal" ? "is-on" : null)"
                                     disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "horizontal"))" data-testid="btn-horizontal">Horizontal 1920 × 1080</button>
                             <button type="button" role="radio" aria-checked="@(objOrientation == "vertical" ? "true" : "false")" class="@(objOrientation == "vertical" ? "is-on" : null)"
                                     disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "vertical"))" data-testid="btn-vertical">Vertical 1080 × 1920</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="param-label">Resolution</label>
+                        @* Owner brief of 30 Nov 2026 (REQ-FN-148): 480p, 720p or 1080p, each with its price. *@
+                        <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Resolution" data-testid="seg-episode-resolution">
+                            @foreach (var vResolution in Resolutions)
+                            {
+                                var vValue = vResolution;
+                                var vPrice = objQuote?.Resolutions.FirstOrDefault(aPrice => aPrice.Resolution == vValue)?.TotalUsd;
+                                <button type="button" role="radio" aria-checked="@(objResolution == vValue ? "true" : "false")" class="@(objResolution == vValue ? "is-on" : null)"
+                                        disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objResolution = vValue))" data-testid="@($"btn-resolution-{vValue}")">
+                                    <span>@vValue</span>
+                                    @if (vPrice is { } vAmount)
+                                    {
+                                        <span class="ep-res-price">@EpisodeScreenRules.Money(vAmount)</span>
+                                    }
+                                </button>
+                            }
                         </div>
                     </div>
 
@@ -155,6 +175,19 @@
                                 <span> · @objQuote.Note</span>
                             }
                         </p>
+                        @if (objQuote.Balance is { } vBalance)
+                        {
+                            @* REQ-UI-171 / REQ-UI-172: the balance beside the price, and what is missing. *@
+                            <p class="muted-sm" style="margin:0" data-testid="text-episode-balance" title="@vBalance.Parts">
+                                @vBalance.Label()@(vBalance.Parts is null ? string.Empty : $" ({vBalance.Parts})")
+                            </p>
+                            @if (objQuote.MissingUsd is { } vMissing)
+                            {
+                                <p class="muted-sm" role="alert" style="margin:0;color:var(--alert-warning);font-weight:600" data-testid="text-episode-missing">
+                                    @EpisodeScreenRules.Money(vMissing) is missing for the whole episode. It will make what the balance pays for, then pause before the first call it cannot pay; add money and press Make episode to carry on.
+                                </p>
+                            }
+                        }
                     }
 
                     <div class="flex-row" style="gap:8px">
@@ -199,7 +232,7 @@
                                 <strong>@vRun.Title — Part @vRun.PartNumber</strong>
                                 <Badge Variant="@(vRun.State == "Succeeded" ? BadgeVariant.Success : vRun.State is "Stopped" or "Failed" ? BadgeVariant.Warning : BadgeVariant.Outline)" data-testid="badge-run-state">@EpisodeScreenRules.RunWord(vRun.State)</Badge>
                             </div>
-                            <div class="muted-sm" data-testid="text-run-cost">Price so far: @EpisodeScreenRules.Money(vRun.CostUsd)@(vRun.StyleName is null ? string.Empty : $" · Look: {vRun.StyleName}") · @(vRun.Orientation == "vertical" ? "Vertical" : "Horizontal")@(vRun.Captions ? " · Captions" : string.Empty)</div>
+                            <div class="muted-sm" data-testid="text-run-cost">Price so far: @EpisodeScreenRules.Money(vRun.CostUsd)@(vRun.StyleName is null ? string.Empty : $" · Look: {vRun.StyleName}") · @(vRun.Orientation == "vertical" ? "Vertical" : "Horizontal")@(vRun.Resolution is null ? string.Empty : $" · {vRun.Resolution}")@(vRun.Captions ? " · Captions" : string.Empty)</div>
                             @if (vRun.Message is not null)
                             {
                                 <div class="muted-sm" role="alert" data-testid="text-run-message">@vRun.Message</div>
@@ -220,6 +253,48 @@
                                         }
                                     }
                                 </div>
+                            }
+                            @if (vRun.Calls.Count > 0)
+                            {
+                                @* Owner brief of 30 Nov 2026 (REQ-UI-169): every call with its record, then the totals. *@
+                                <div class="ep-calls" data-testid="table-episode-calls">
+                                    <table>
+                                        <thead>
+                                            <tr><th>#</th><th>What</th><th>Price shown</th><th>Price paid</th><th>Balance</th><th>Sent</th><th>Received</th><th>Taken</th><th>Result</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var vCall in vRun.Calls)
+                                            {
+                                                <tr data-testid="@($"call-{vCall.Index}")" title="@vCall.Note">
+                                                    <td>@vCall.Index</td>
+                                                    <td>@vCall.Label@(vCall.Attempt > 1 ? $" (try {vCall.Attempt})" : string.Empty)</td>
+                                                    <td>@CallRecordFormat.PriceShown(vCall.PriceShownUsd)</td>
+                                                    <td>@CallRecordFormat.Money(vCall.PricePaidUsd)</td>
+                                                    <td>@EpisodeScreenRules.BalanceCell(vCall.BalanceBeforeUsd, vCall.BalanceAfterUsd)</td>
+                                                    <td>@EpisodeScreenRules.Clock(vCall.RequestSentUtc)</td>
+                                                    <td>@EpisodeScreenRules.Clock(vCall.AnswerReceivedUtc)</td>
+                                                    <td>@CallRecordFormat.Taken(vCall.TimeTakenMs)</td>
+                                                    <td>@EpisodeScreenRules.OutcomeWord(vCall.Outcome)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                @if (vRun.Totals is { } vTotals)
+                                {
+                                    <div class="ep-facts" data-testid="episode-call-totals">
+                                        <span>Calls <strong>@vTotals.Calls</strong>@(vTotals.Failed > 0 ? $" ({vTotals.Failed} failed)" : string.Empty)</span>
+                                        <span>Price shown <strong>@CallRecordFormat.Money(vTotals.PriceShownUsd)</strong></span>
+                                        <span>Price paid <strong>@CallRecordFormat.Money(vTotals.PricePaidUsd)</strong></span>
+                                        <span>Balance <strong>@(vTotals.BalanceDropUsd is null ? CallRecordFormat.NotGiven : CallRecordFormat.Balance(vTotals.FirstBalanceUsd, vTotals.LastBalanceUsd))</strong></span>
+                                        <span>First request to finished file <strong>@(vTotals.FinishedFileUtc is null ? "not finished yet" : EpisodeScreenRules.Span(vTotals.FirstRequestUtc, vTotals.FinishedFileUtc))</strong></span>
+                                        <span>Longest call <strong>@CallRecordFormat.Taken(vTotals.LongestMs)</strong>@(vTotals.LongestLabel is null ? string.Empty : $" · {vTotals.LongestLabel}")</span>
+                                        @if (vRun.CsvPath is not null)
+                                        {
+                                            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => RevealAsync(vRun.CsvPath))" data-testid="btn-show-csv">Show the .csv in Finder</Button>
+                                        }
+                                    </div>
+                                }
                             }
                             @if (vRun.ResultAssetId is { } vAsset)
                             {
@@ -262,6 +337,8 @@
     private string? objStyle = NoStyle;
     private string objOrientation = "horizontal";
     private bool objCaptions;
+    private string objResolution = "720p";
+    private static readonly string[] Resolutions = { "480p", "720p", "1080p" };
     private QuoteView? objQuote;
     private string? objQuoteMessage;
     private List<RunView> objRuns = new();
@@ -362,7 +439,8 @@
         pictureModelId = objPictureModel,
         stylePresetId = Guid.TryParse(objStyle, out var vStyle) ? vStyle : (Guid?)null,
         orientation = objOrientation,
-        captions = objCaptions
+        captions = objCaptions,
+        resolution = objResolution
     };
 
     /// <summary>Asks the price whenever a choice changes; nothing is sent to the model.</summary>
@@ -549,8 +627,50 @@
         public List<string> Faults { get; set; } = new();
     }
 
+    private sealed class ResolutionPrice
+    {
+        public string Resolution { get; set; } = string.Empty;
+        public decimal TotalUsd { get; set; }
+    }
+
+    private sealed class CallView
+    {
+        public int Index { get; set; }
+        public string Kind { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public int Attempt { get; set; }
+        public decimal? PriceShownUsd { get; set; }
+        public decimal? PricePaidUsd { get; set; }
+        public decimal? BalanceBeforeUsd { get; set; }
+        public decimal? BalanceAfterUsd { get; set; }
+        public DateTime? RequestSentUtc { get; set; }
+        public DateTime? AnswerReceivedUtc { get; set; }
+        public long? TimeTakenMs { get; set; }
+        public string Outcome { get; set; } = string.Empty;
+        public string? Note { get; set; }
+    }
+
+    private sealed class TotalsView
+    {
+        public int Calls { get; set; }
+        public int Failed { get; set; }
+        public decimal PriceShownUsd { get; set; }
+        public decimal PricePaidUsd { get; set; }
+        public decimal? BalanceDropUsd { get; set; }
+        public decimal? FirstBalanceUsd { get; set; }
+        public decimal? LastBalanceUsd { get; set; }
+        public DateTime? FirstRequestUtc { get; set; }
+        public DateTime? FinishedFileUtc { get; set; }
+        public long? LongestMs { get; set; }
+        public string? LongestLabel { get; set; }
+    }
+
     private sealed class QuoteView
     {
+        public string Resolution { get; set; } = "720p";
+        public List<ResolutionPrice> Resolutions { get; set; } = new();
+        public ProviderBalanceResponse? Balance { get; set; }
+        public decimal? MissingUsd { get; set; }
         public decimal TotalUsd { get; set; }
         public int NewCharacters { get; set; }
         public int CallsToMake { get; set; }
@@ -587,6 +707,10 @@
         public double? DurationSeconds { get; set; }
         public long? FileBytes { get; set; }
         public List<TakeView> Takes { get; set; } = new();
+        public List<CallView> Calls { get; set; } = new();
+        public TotalsView? Totals { get; set; }
+        public string? Resolution { get; set; }
+        public string? CsvPath { get; set; }
     }
 
     private sealed class RunList

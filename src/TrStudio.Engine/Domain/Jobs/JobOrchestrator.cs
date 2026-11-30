@@ -22,6 +22,7 @@ namespace TrStudio.Engine.Domain.Jobs;
 /// </summary>
 public class JobOrchestrator : IJobOrchestrator
 {
+    private readonly IProviderBalanceReader? objBalanceReader;
     private readonly IJobRepository objJobRepository;
     private readonly IAssetRepository objAssetRepository;
     private readonly IGenerationLogRepository objLogRepository;
@@ -62,8 +63,10 @@ public class JobOrchestrator : IJobOrchestrator
         ISpendLedger aSpendLedger,
         ISafetyPipeline aSafetyPipeline,
         CostOptions aCostOptions,
-        ILogger<JobOrchestrator> aLogger)
+        ILogger<JobOrchestrator> aLogger,
+        IProviderBalanceReader? aBalanceReader = null)
     {
+        objBalanceReader = aBalanceReader;
         objJobRepository = aJobRepository;
         objAssetRepository = aAssetRepository;
         objLogRepository = aLogRepository;
@@ -184,6 +187,18 @@ public class JobOrchestrator : IJobOrchestrator
                 "Job for model {ModelId} by user {UserId} blocked at submit: over the monthly spend cap ({Projected}/{Cap})",
                 vModel.Id, aUserId, vGuard.Projected, vGuard.Cap);
             throw new SpendCapExceededException(vGuard.Message ?? "The monthly spend cap would be exceeded by this job.");
+        }
+
+        // Owner brief of 30 Nov 2026 (BRD-275): a call priced above the provider's balance is not sent; the message
+        // says how much is missing. It is a SpendCapExceededException, so every caller already shows it.
+        if (objBalanceReader is not null && vJob.CostEstimate is { } vPrice and > 0m)
+        {
+            var vBalance = await objBalanceReader.ReadForModelAsync(vModel, true, aCancellationToken).ConfigureAwait(false);
+            if (vBalance.Given && vBalance.AmountUsd is { } vAmount && vPrice > vAmount)
+            {
+                objLogger.LogWarning("Job for model {ModelId} not sent: price {Price} is above the {Provider} balance {Balance}", vModel.Id, vPrice, vBalance.Provider, vAmount);
+                throw new BalanceShortException(vBalance.Provider, vPrice, vAmount);
+            }
         }
 
         await objJobRepository.InsertAsync(vJob, aCancellationToken).ConfigureAwait(false);

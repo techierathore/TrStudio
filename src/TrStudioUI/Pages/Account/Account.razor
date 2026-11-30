@@ -172,6 +172,12 @@
                 <div class="muted-sm" style="margin:4px 0 8px">@Pct(objSpend.SpentToDateUsd, objSpend.MonthlyCapUsd)% of monthly cap</div>
                 <Progress Value="@PctValue(objSpend.SpentToDateUsd, objSpend.MonthlyCapUsd)" Class="acct-prog"
                           IndicatorClass="@(objSpend.OverCap ? "acct-ind-danger" : objSpend.NearCap ? "acct-ind-warn" : "acct-ind-ok")" data-testid="progress-3" />
+                @* Owner brief of 30 Nov 2026: this month's limit is set here. *@
+                <div class="flex-row" style="gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap" data-testid="row-monthly-limit">
+                    <label for="acct-limit" class="muted-sm">Monthly limit (USD, this month)</label>
+                    <Input Id="acct-limit" Class="w-[120px]" @bind-Value="objLimitText" Placeholder="300" aria-label="Monthly limit in US dollars" data-testid="field-monthly-limit" />
+                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="SaveLimitAsync" data-testid="btn-save-limit">Save limit</Button>
+                </div>
             }
             else
             {
@@ -356,6 +362,7 @@
             var vCap = await vClient.GetFromJsonAsync<SpendSummaryResponse>(ApiRoutes.Spend);
             if (vCap is { MonthlyCapUsd: > 0 })
             {
+                objLimitText = vCap.MonthlyCapUsd.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
                 var vOver = objSpend.SpentToDateUsd >= vCap.MonthlyCapUsd;
                 objSpend = objSpend with
                 {
@@ -588,4 +595,47 @@
             }
         }
     }
+
+    private string objLimitText = string.Empty;
+
+    /// <summary>Saves this month's limit (owner brief of 30 Nov 2026) and shows the new figures.</summary>
+    private async Task SaveLimitAsync()
+    {
+        if (!decimal.TryParse(objLimitText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var vLimit) || vLimit <= 0m)
+        {
+            ToastService.Error("Type the limit in US dollars, for example 300.", "Monthly limit");
+            return;
+        }
+
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Spend + "/limit", new { monthlyCapUsd = vLimit });
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                ToastService.Error("The limit was not saved.", "Monthly limit");
+                return;
+            }
+
+            var vCap = await vResponse.Content.ReadFromJsonAsync<SpendSummaryResponse>();
+            if (vCap is not null)
+            {
+                var vOver = objSpend.SpentToDateUsd >= vCap.MonthlyCapUsd;
+                objSpend = objSpend with
+                {
+                    MonthlyCapUsd = vCap.MonthlyCapUsd,
+                    RemainingUsd = Math.Max(0m, vCap.MonthlyCapUsd - objSpend.SpentToDateUsd),
+                    NearCap = !vOver && objSpend.SpentToDateUsd >= vCap.MonthlyCapUsd * 0.8m,
+                    OverCap = vOver,
+                };
+            }
+
+            ToastService.Success($"This month's limit is {Money(vLimit)}.", "Monthly limit");
+        }
+        catch
+        {
+            ToastService.Error("The limit was not saved. Try again.", "Monthly limit");
+        }
+    }
+
 }

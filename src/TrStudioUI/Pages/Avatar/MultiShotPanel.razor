@@ -88,6 +88,8 @@
         @if (objPrice is not null)
         {
             <div style="margin-top:8px;font-weight:600" data-testid="text-sequence-price">Venice's price for @objPricedShots shots at @objResolution: @MultiShotRules.Money(objPrice.Value)</div>
+            @* REQ-UI-171: the Venice balance beside the price. *@
+            <ProviderBalanceLine Provider="Venice" PriceUsd="@objPrice" />
         }
         else
         {

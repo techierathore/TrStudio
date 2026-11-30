@@ -29,6 +29,8 @@ public static class CostModule
         aServices.TryAddSingleton<ISpendRepository, SpendRepository>();
         aServices.TryAddSingleton<ICostEstimator, CostEstimator>();
         aServices.TryAddSingleton<ISpendLedger, SpendLedger>();
+        // Owner brief of 30 Nov 2026 (BRD-272 to BRD-275, ADR-036): the provider's balance, read before and after paid calls.
+        aServices.TryAddSingleton<IProviderBalanceReader, ProviderBalanceReader>();
         return aServices;
     }
 }

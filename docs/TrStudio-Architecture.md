@@ -234,7 +234,7 @@ sequenceDiagram
 
 ### Venice cloud provider (phase 2, planned)
 
-Venice (venice.ai), a second cloud provider for pictures and video, sits behind the same seam (ADR-014, BRD-93 to BRD-123). Facts are from Venice's API docs, read 2026-11-12 (https://docs.venice.ai).
+Venice, a second cloud provider for pictures and video, sits behind the same seam (ADR-014, BRD-93 to BRD-123); facts from its API docs (https://docs.venice.ai), read 2026-11-12.
 
 - **Seam.** New `ProviderKind.Venice` and `VeniceProvider : IGenerationProvider` in `src/TrStudio.Engine/Providers`: `TextToImage`, `ImageToImage`, `Upscale`, `TextToVideo` and `ImageToVideo`, only for Venice registry rows. `Inpaint`, `BackgroundRemove`, `LipSync`, `TextToSpeech` and `WorkflowRun` are never Venice: its edit endpoint has no mask, and its old `inpaint` field was disabled on 2025-05-19.
 - **Configuration, database only.** `ProviderKey` gains `BaseUrl` (DbUp migration); the key is encrypted by `AesGcmKeyStore`, masked on read. A named `HttpClient` reads address and `Authorization: Bearer <key>` from the database per call. Address: `https://api.venice.ai/api/v1`.
@@ -245,13 +245,13 @@ Venice (venice.ai), a second cloud provider for pictures and video, sits behind 
   - Upscale: `POST /image/upscale` with `scale` 2 or 4.
   - Video: `POST /video/quote` returns `{quote}` in US dollars; `POST /video/queue` returns `queue_id`; a Hangfire job polls `POST /video/retrieve` (`PROCESSING` with `average_execution_time` and `execution_duration`, shown as SignalR progress; then the mp4 or a `download_url`); `POST /video/complete` frees Venice's copy.
   - Image to video sends `image_url`; a fixed character sends its reference set as `reference_image_urls[]` or `elements[]` to a reference-to-video model; local pictures go as base64 data URLs.
-- **Price (owner decision 1A, 2026-11-12).** Venice returns no per-call cost, so TrStudio stores Venice's stated price: for video the `/video/quote` taken just before queueing; for pictures the `GET /models` list price (`model_spec.pricing`) for the chosen resolution, read at call time. It goes in `GenerationLog.ActualCost` with a new `PriceSource` column (`venice-quote` or `venice-list`).
+- **Price (owner decision 1A, 2026-11-12).** Venice returns no per-call cost; TrStudio stores its stated price: for video the `/video/quote` taken just before queueing; for pictures the `GET /models` list price (`model_spec.pricing`) for the chosen resolution, read at call time. It goes in `GenerationLog.ActualCost` with a new `PriceSource` column (`venice-quote` or `venice-list`).
 - **Errors.** Body `{"error": "..."}` or `{error: {message, type}}`; codes 401 `AUTHENTICATION_FAILED`, 402 `INSUFFICIENT_BALANCE`, 422 `CONTENT_POLICY_VIOLATION` (with `suggested_prompt`), 429 `RATE_LIMIT_EXCEEDED`, 503 `MODEL_AT_CAPACITY` and others. `FailureMessage` keeps "Venice: <its text>" verbatim; 429 honours `x-ratelimit-*`.
-- **Safety and spend.** `safe_mode` is true unless the owner's unrestricted mode is on; safety floors run before enqueue as for every provider; Venice spend counts toward the monthly cap.
-- **ComfyUI unchanged.** `ComfyUiProvider`, `ComfyUiOptions` (`ComfyUI:BaseUrl`) and `tests/unit/TrStudio.Tests.Unit/Comfy/*` are untouched: those tests pass unedited, and a new orchestrator test shows a ComfyUi row still resolves to `ComfyUiProvider` alongside Venice.
-- **Fill from Venice (owner decision 4B).** `POST /api/v1/admin/registry/venice/fill` with a Venice model id returns, from Venice's public model list, task, abilities, durations, sizes and aspect ratios for the admin to check; nothing saves until Save.
-- **Desktop settings (owner decision 5A).** API address, developer role and start page come from `appsettings.json` beside the app (section `Desktop`), never environment variables (BRD-123).
-- **Live tests (owner decision 6A).** `tests/integration/TrStudio.Tests.Integration/Venice/`: one `Category=Live` test per task type, outside the normal run (`dotnet test --filter Category=Live`), on the cheapest models, 480p, shortest clips. Settings as in Q6, in that folder (keys `Venice:BaseUrl`, `Venice:ApiKey`, `Venice:Models:<Task>`); with no key each skips with "Venice key not set in testsettings.Local.json".
+- **Safety and spend.** `safe_mode` is on unless the owner's unrestricted mode is; safety floors run before enqueue; Venice spend counts toward the monthly cap; a call above the balance is refused (ADR-036).
+- **ComfyUI unchanged.** `ComfyUiProvider`, `ComfyUiOptions` and the `Comfy` tests are untouched; an orchestrator test shows a ComfyUi row still resolves to `ComfyUiProvider`.
+- **Fill from Venice (owner decision 4B).** `POST /api/v1/admin/registry/venice/fill` returns a Venice model's task, abilities, durations, sizes and aspects from its public list; nothing saves until Save.
+- **Desktop settings (owner decision 5A).** API address, developer role and start page come from `appsettings.json` (section `Desktop`), never environment variables (BRD-123).
+- **Live tests (owner decision 6A).** `tests/integration/TrStudio.Tests.Integration/Venice/`: one `Category=Live` test per task type, outside the normal run (`dotnet test --filter Category=Live`), cheapest models, 480p, shortest clips; settings in that folder (`Venice:BaseUrl`, `Venice:ApiKey`, `Venice:Models:<Task>`); with no key each skips and says so.
 
 ### Desktop app with the engine inside (phase 3)
 
@@ -499,6 +499,7 @@ One row per decision; every added package has a row saying why. Dates before 202
 | 2026-11-23 | ADR-033: Registry rows gain `AddedByUser`; shipped rows are a catalogue to tick; only added rows reach studios and Registry. Both Wan 3.0 rows stay: features use them by id | Models appeared unasked | planned (BRD-211) |
 | 2026-11-23 | ADR-034: Package Floating UI 1.5.3 (MIT), shipped in `TrStudioUI`, wrapped to place menus under the Mac app's CSS zoom; no CDN | Menus left the window | planned (BRD-203) |
 | 2026-11-23 | ADR-035: A Debug Mac build accepts `--library test-<name>`, opening `TrStudio-test-libraries/<name>` in the app's data area, never the owner's; other values stop the app with a plain message | Protect the owner's library | planned (BRD-213) |
+| 2026-11-30 | ADR-036: Call record = `GenerationLog` / `LlmUsage` row plus sent, received, balance before/after (script 1790); Local pays 0. `IProviderBalanceReader`: Venice `rate_limits`, others "not given". `BalanceShortException` refuses unaffordable calls; `EpisodeCall` feeds the table and .csv | Compare providers call by call; never send unpayable calls | planned (BRD-269 to BRD-276) |
 
 
 ## 7. Module responsibilities
@@ -528,7 +529,7 @@ One row per decision; every added package has a row saying why. Dates before 202
 
 ### Build roadmap (phased target, July 2026)
 
-The July build ran in ten stages, spine to Prompt Studio, all built. November 2026 phases are in [TrStudio-Phases.md](TrStudio-Phases.md): phase 1 is everything above, phase 2 Venice, phase 3 the desktop app with the engine inside.
+The July build ran in ten stages, spine to Prompt Studio, all built. Later phases are in [TrStudio-Phases.md](TrStudio-Phases.md).
 
 
 ## 8. Open questions

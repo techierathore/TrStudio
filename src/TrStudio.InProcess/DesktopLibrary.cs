@@ -14,6 +14,13 @@ public sealed partial class DesktopLibrary
     /// <summary>The argument that names a test library.</summary>
     public const string Argument = "--library";
 
+    /// <summary>
+    /// With a test library, a Debug build started with this argument writes finished episodes to Movies/TrStudio instead of
+    /// the test library's Exports folder (owner brief of 30 Nov 2026: the paid trial runs on a test library and its MP4s
+    /// are left in Movies/TrStudio for the owner). Clip exports still go to the test library.
+    /// </summary>
+    public const string EpisodesToMoviesArgument = "--episodes-to-movies";
+
     /// <summary>The folder, beside the app's own, that holds the test libraries.</summary>
     public const string TestLibrariesFolder = "TrStudio-test-libraries";
 
@@ -32,6 +39,9 @@ public sealed partial class DesktopLibrary
 
     /// <summary>The test library's name, or null for the app's own library.</summary>
     public string? TestName { get; }
+
+    /// <summary>True when a test library was opened with <see cref="EpisodesToMoviesArgument"/>.</summary>
+    public bool EpisodesToMovies { get; private init; }
 
     /// <summary>Chooses the data folder from the start-up arguments.</summary>
     /// <param name="aAppDataArea">The app's data area (Mac: the container's Library folder).</param>
@@ -61,7 +71,10 @@ public sealed partial class DesktopLibrary
                 null);
         }
 
-        return new DesktopLibrary(Path.Combine(aAppDataArea, TestLibrariesFolder, vName), null, vName);
+        return new DesktopLibrary(Path.Combine(aAppDataArea, TestLibrariesFolder, vName), null, vName)
+        {
+            EpisodesToMovies = aArguments.Any(aArgument => string.Equals(aArgument, EpisodesToMoviesArgument, StringComparison.Ordinal))
+        };
     }
 
     private static string? NamedLibrary(IReadOnlyList<string> aArguments)

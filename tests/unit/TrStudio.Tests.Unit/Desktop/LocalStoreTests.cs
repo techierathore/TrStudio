@@ -29,7 +29,10 @@ public class SqliteMigrationTests
         // 1700_VeniceWan3Rows (the Wan 3.0 rows), 1710_DigitalTwin and 1720_ClipSequence (17 Nov 2026), 1730_AppSetting (19 Nov 2026)
         // 1740_ProviderOffWithoutKey (22 Nov 2026) 1750_AddedByUser (23 Nov 2026) and 1760_LlmUsage (27 Nov 2026, the month's chat tokens),
         // 1770_ModelComparison (27 Nov 2026, Compare pictures and Compare video), 1780_Episodes (29 Nov 2026, Make episode).
-        Assert.Equal(24 + 11, EmbeddedScriptCount());
+        // 30 Nov 2026 (ADR-036): 1790_CallRecord adds the record of every call and the episode's list of calls.
+        Assert.Equal(24 + 12, EmbeddedScriptCount());
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('GenerationLog') WHERE name = 'BalanceAfterUsd'"));
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'EpisodeCall'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('PromptChatSession') WHERE name = 'Tokens'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('GenerationJob') WHERE name = 'ProviderRef'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM \"RegistryModel\" WHERE \"RegistryModelId\" = 'stub-echo'"));

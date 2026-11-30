@@ -69,6 +69,14 @@ Phase 4 delivers the owner's findings of 24 and 26 Nov 2026: a character with a 
 | REQ-FN-146 | A stopped run carries on from the last finished shot when Make episode is pressed again; no finished shot is made or paid for twice | Verified | 100% | 2026-11-30 verify: PASS — test `REQ-FN-146 CarryOnSendsOnlyUnfinishedCalls`; Episodes renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-146) |
 | REQ-UI-165 | When done, the video plays on the screen with Show in Finder, its size, length and cost; a folder of parts is made one after another | Verified | 100% | 2026-11-30 verify: PASS — test `REQ-UI-165 EpisodeIsMadeJoinedAndWritten`; Episodes renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-165) |
 | REQ-UI-166 | "Local" uses the ComfyUI on this Mac when one is running; otherwise the paid service chosen | Verified | 100% | 2026-11-30 verify: PASS — test `REQ-UI-166 LocalWithoutComfyUiSaysSo`; Episodes renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-166) |
+| REQ-UI-167 | Every call to a model (picture, video, voice or chat; paid or Local) records the price shown before sending, the price paid (0 for Local), the moment the request was sent, the moment the answer came, and the time taken | Verified | 100% | 2026-11-30 verify: PASS — test `REQ-UI-167 ChatCallTimingGivesTimeTaken`; Projects renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-ui-167) |
+| REQ-UI-168 | Projects run details and Gallery details show those five, with the clip's length named "Clip length", not "Duration" | Needs re-verify | 75% | 2026-11-30 verify: ⚠ render — anchored control "card-18" is not on the page on Gallery @1280 (tests/.artifacts/verify/screens/gallery-1280.png); mockup-parity: 3 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-ui-168) |
+| REQ-UI-169 | Episodes shows the five for every call while it works, and at the end a table of every call with the totals (money, time from the first request to the finished file, the longest call); the same table is written beside the MP4 as a .csv, and the file names carry the resolution | Needs re-verify | 75% | 2026-11-30 verify: ⚠ mockup-parity — icon on page-episodes > div[1] > div[1] @1280: app carries an icon the mockup does not (tests/.artifacts/verify/parity.json) | [view](#d-req-ui-169) |
+| REQ-FN-147 | Where a provider gives its balance (Venice does), the balance is read before and after every paid call and kept in the call's record, with the difference beside the price paid | Verified | 100% | 2026-11-30 verify: PASS — test `REQ-FN-147 PaidCallKeepsTheBalanceBeforeAndAfter`; Projects renders and looks right @1280/390 in light and dark mode; matches its mockup | [view](#d-req-fn-147) |
+| REQ-UI-170 | Registry & Providers shows the provider's current balance on its tile, or "not given by the provider", never a zero | Verified | 100% | 2026-11-30 verify: PASS — test `REQ-UI-170 VeniceBalanceIsAddedUpAndOthersAreNotGiven`; Admin — Model & Provider Registry renders and looks right @1280/390 in light and dark mode; matches its mockup; mockup-parity: 1 sample box(es) not measured, the app drew no data there (a tests/verify/seed/ script puts it in the drawn state) | [view](#d-req-ui-170) |
+| REQ-UI-171 | Every screen that shows a price before sending also shows the provider's current balance, and the Episodes table and .csv carry the balance | Needs re-verify | 75% | 2026-11-30 verify: ⚠ mockup-parity — icon on page-episodes > div[1] > div[1] @1280: app carries an icon the mockup does not (tests/.artifacts/verify/parity.json) | [view](#d-req-ui-171) |
+| REQ-UI-172 | A call whose price is above the provider's balance is not sent; the screen says in plain words how much is missing; a long run pauses there and carries on when Make episode is pressed again | Needs re-verify | 75% | 2026-11-30 verify: ⚠ mockup-parity — icon on page-episodes > div[1] > div[1] @1280: app carries an icon the mockup does not (tests/.artifacts/verify/parity.json) | [view](#d-req-ui-172) |
+| REQ-FN-148 | Make episode offers 480p, 720p or 1080p with the price of each, before starting | Needs re-verify | 75% | 2026-11-30 verify: ⚠ mockup-parity — icon on page-episodes > div[1] > div[1] @1280: app carries an icon the mockup does not (tests/.artifacts/verify/parity.json) | [view](#d-req-fn-148) |
 
 **Status values:** `Not Started` · `In Progress` · `Implemented` · `Verified` · `Done (pre-existing)` · `Needs re-verify` · `PARTIAL` · `FAIL` · `Blocked` · `Owner-UAT` · `N/A`.
 
@@ -192,6 +200,10 @@ Phase 4 delivers the owner's findings of 24 and 26 Nov 2026: a character with a 
 - **REQ-UI-160** — The provider tile has a Manage models button, Disconnect, the chosen models under "Connected models", and no idle sub-line. *BRD:* BRD-252 · *Mockup:* mockups/admin-registry.html
   - *Acceptance:* When a creator looks at a connected provider's tile on Registry & Providers, then it shows Manage models, Disconnect and a "Connected models" list.
 
+<a id="d-req-ui-170"></a>
+- **REQ-UI-170** — Registry & Providers shows the provider's current balance on its tile, or "not given by the provider", never a zero. *BRD:* BRD-273 · *Mockup:* mockups/admin-registry.html
+  - *Acceptance:* When a creator opens the provider tiles on Registry & Providers, then Venice shows its balance with its parts, and others say "not given by the provider".
+
 ## Page: Image studio
 
 <a id="d-req-fn-130"></a>
@@ -270,6 +282,10 @@ Phase 4 delivers the owner's findings of 24 and 26 Nov 2026: a character with a 
 - **REQ-FN-136** — Characters, presets, Gallery items and saved comparisons can be deleted with one confirmation, files included. *BRD:* BRD-248 · *Mockup:* mockups/gallery.html
   - *Acceptance:* When a creator presses Delete and confirms on a character, preset, Gallery item or saved comparison, then it and its files are gone from the disk.
 
+<a id="d-req-ui-168"></a>
+- **REQ-UI-168** — Projects run details and Gallery details show those five, with the clip's length named "Clip length", not "Duration". *BRD:* BRD-270 · *Mockup:* mockups/gallery.html
+  - *Acceptance:* When a creator opens details on Gallery or Projects, then price shown, price paid, sent, received and time taken show, and the clip's length reads "Clip length".
+
 ## Page: Account
 
 <a id="d-req-ui-157"></a>
@@ -323,4 +339,30 @@ Phase 4 delivers the owner's findings of 24 and 26 Nov 2026: a character with a 
 <a id="d-req-ui-166"></a>
 - **REQ-UI-166** — "Local" uses the ComfyUI on this Mac when one is running; otherwise the paid service chosen. *BRD:* BRD-268 · *Mockup:* mockups/episodes.html
   - *Acceptance:* When a creator picks Local on Episodes and no ComfyUI answers, then the screen says so and offers the paid models instead.
+
+<a id="d-req-ui-169"></a>
+- **REQ-UI-169** — Episodes shows the five for every call while it works, and at the end a table of every call with the totals (money, time from the first request to the finished file, the longest call); the same table is written beside the MP4 as a .csv, and the file names carry the resolution. *BRD:* BRD-271 · *Mockup:* mockups/episodes.html
+  - *Acceptance:* When an episode finishes on Episodes, then a table of every call with totals shows, and a .csv of it sits beside the MP4; names carry the resolution.
+
+<a id="d-req-ui-171"></a>
+- **REQ-UI-171** — Every screen that shows a price before sending also shows the provider's current balance, and the Episodes table and .csv carry the balance. *BRD:* BRD-274 · *Mockup:* mockups/episodes.html
+  - *Acceptance:* When a creator sees a price before sending on a studio, Compare, Character library or Episodes, then the provider's balance is shown beside it.
+
+<a id="d-req-ui-172"></a>
+- **REQ-UI-172** — A call whose price is above the provider's balance is not sent; the screen says in plain words how much is missing; a long run pauses there and carries on when Make episode is pressed again. *BRD:* BRD-275 · *Mockup:* mockups/episodes.html
+  - *Acceptance:* When a call's price is above the balance on Episodes, then nothing is sent, the missing amount is shown, and the next press carries the run on.
+
+<a id="d-req-fn-148"></a>
+- **REQ-FN-148** — Make episode offers 480p, 720p or 1080p with the price of each, before starting. *BRD:* BRD-276 · *Mockup:* mockups/episodes.html
+  - *Acceptance:* When a creator opens Episodes with a file read, then 480p, 720p and 1080p are offered, each with its price, and the clips are asked at the chosen one.
+
+## Page: Projects
+
+<a id="d-req-ui-167"></a>
+- **REQ-UI-167** — Every call to a model (picture, video, voice or chat; paid or Local) records the price shown before sending, the price paid (0 for Local), the moment the request was sent, the moment the answer came, and the time taken. *BRD:* BRD-269 · *Mockup:* mockups/projects.html
+  - *Acceptance:* When any call to a model ends on Projects, then its record holds price shown, price paid (0 for Local), sent and received moments and time taken.
+
+<a id="d-req-fn-147"></a>
+- **REQ-FN-147** — Where a provider gives its balance (Venice does), the balance is read before and after every paid call and kept in the call's record, with the difference beside the price paid. *BRD:* BRD-272 · *Mockup:* mockups/projects.html
+  - *Acceptance:* When a paid call on Venice ends, then its record holds the balance before and after, and run details show the difference beside the price paid.
 

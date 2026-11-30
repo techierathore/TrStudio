@@ -23,6 +23,7 @@
 //   Test users come from tests/verify/testsettings*.json; nothing secret is printed.
 // Prints one line per screen and a summary; writes tests/.artifacts/verify/mac-text-zoom.json.
 // Exit 0 every screen passed, 1 a screen failed, 2 the app or Appium could not be reached.
+import { appiumPort, bootFile } from './mac-port.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
@@ -30,9 +31,9 @@ import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
 import { testSettings } from '../../.tfcore/utils/tf-testsettings.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
-const BOOT_FILE = 'tests/.artifacts/verify/boot-4723.json';
+const BOOT_FILE = bootFile();
 const BOOT = existsSync(BOOT_FILE) ? JSON.parse(readFileSync(BOOT_FILE, 'utf8')) : {};
-const URL = BOOT.url || 'http://localhost:4723';
+const URL = BOOT.url || `http://localhost:${appiumPort()}`;
 const BUNDLE = 'com.techierathore.trstudio';
 const APP = arg('app', BOOT.app_path || '/Applications/TrStudio.app');
 const USER = arg('user', '1');

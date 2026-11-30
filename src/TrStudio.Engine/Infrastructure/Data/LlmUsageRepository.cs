@@ -29,6 +29,28 @@ public class LlmUsageRepository : ILlmUsageRepository
     }
 
     /// <inheritdoc />
+    public async Task AddCallAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, DateTime aCreatedUtc, LlmCallTiming? aTiming, CancellationToken aCancellationToken = default)
+    {
+        const string Sql = """
+            INSERT INTO "LlmUsage" ("UsageId", "UserId", "ModelId", "InputTokens", "OutputTokens", "CostUsd", "CreatedUtc",
+                                    "PriceShownUsd", "RequestSentUtc", "AnswerReceivedUtc", "DurationMs", "BalanceBeforeUsd", "BalanceAfterUsd")
+            VALUES (@aUsageId, @aUserId, @aModelId, @aInputTokens, @aOutputTokens, @aCostUsd, @aCreatedUtc,
+                    @aPriceShown, @aSent, @aReceived, @aDurationMs, @aBefore, @aAfter)
+            """;
+
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(
+            Sql,
+            new
+            {
+                aUsageId = Guid.NewGuid().ToString("N"), aUserId, aModelId, aInputTokens, aOutputTokens, aCostUsd, aCreatedUtc,
+                aPriceShown = aTiming?.PriceShownUsd, aSent = aTiming?.RequestSentUtc, aReceived = aTiming?.AnswerReceivedUtc,
+                aDurationMs = aTiming?.DurationMs, aBefore = aTiming?.BalanceBeforeUsd, aAfter = aTiming?.BalanceAfterUsd
+            },
+            cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<LlmUsageResponse> SumSinceAsync(string aUserId, DateTime aSinceUtc, CancellationToken aCancellationToken = default)
     {
         const string Sql = """

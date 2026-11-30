@@ -30,6 +30,9 @@ public sealed class EpisodeRequest
 
     /// <summary>Whether spoken lines are drawn as captions (off by default).</summary>
     public bool Captions { get; set; }
+
+    /// <summary>480p, 720p (the default) or 1080p (BRD-276).</summary>
+    public string? Resolution { get; set; }
 }
 
 /// <summary>A part as read, for the screen.</summary>
@@ -75,7 +78,24 @@ public sealed class EpisodeQuoteView
 
     /// <summary>A plain note, e.g. "carries on from shot 7".</summary>
     public string? Note { get; set; }
+
+    /// <summary>The resolution the price is for.</summary>
+    public string Resolution { get; set; } = EpisodeService.DefaultResolution;
+
+    /// <summary>The whole price at each resolution, lowest first (BRD-276); empty for a model with one price.</summary>
+    public List<EpisodeResolutionPrice> Resolutions { get; set; } = new();
+
+    /// <summary>The provider's balance now (BRD-274).</summary>
+    public TrStudio.Models.Contracts.ProviderBalanceResponse? Balance { get; set; }
+
+    /// <summary>How much the balance is short of the whole price, or null when it covers it or is not given (BRD-275).</summary>
+    public decimal? MissingUsd { get; set; }
 }
+
+/// <summary>The whole price at one resolution.</summary>
+/// <param name="Resolution">480p, 720p or 1080p.</param>
+/// <param name="TotalUsd">The whole price.</param>
+public sealed record EpisodeResolutionPrice(string Resolution, decimal TotalUsd);
 
 /// <summary>A model offered on the Episodes screen.</summary>
 /// <param name="Id">The model id.</param>

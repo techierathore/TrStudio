@@ -49,6 +49,7 @@ public class PromptChatService : IPromptChatService
     private readonly IHttpClientFactory objHttpClientFactory;
     private readonly RagOptions objOptions;
     private readonly ILogger<PromptChatService> objLogger;
+    private readonly TrStudio.Engine.Domain.Cost.IProviderBalanceReader? objBalanceReader;
 
     /// <summary>
     /// Initialises the service.
@@ -65,8 +66,10 @@ public class PromptChatService : IPromptChatService
         ILlmTokenTracker aTokenTracker,
         IHttpClientFactory aHttpClientFactory,
         RagOptions aOptions,
-        ILogger<PromptChatService> aLogger)
+        ILogger<PromptChatService> aLogger,
+        TrStudio.Engine.Domain.Cost.IProviderBalanceReader? aBalanceReader = null)
     {
+        objBalanceReader = aBalanceReader;
         objRegistry = aRegistry;
         objKeyStore = aKeyStore;
         objTokenTracker = aTokenTracker;
@@ -123,12 +126,14 @@ public class PromptChatService : IPromptChatService
             return await DegradeAsync(aRequest, vModel, aUserId, aCancellationToken).ConfigureAwait(false);
         }
 
+        // Owner brief of 30 Nov 2026 (BRD-269, BRD-272): the balance before the call, for its record.
+        var vBalanceBefore = await ReadBalanceAsync(vModel, aCancellationToken).ConfigureAwait(false);
         try
         {
             // 5. Vision transmission (best-effort — TechieRag 1.0.5 had no image seam; kept on 1.1.5, TR-RAG-001).
             if (vHasImage)
             {
-                var vVision = await CompleteVisionAsync(aRequest, vModel, vEndpoint!, vKey!, vModelName!, aUserId, aCancellationToken).ConfigureAwait(false);
+                var vVision = await CompleteVisionAsync(aRequest, vModel, vEndpoint!, vKey!, vModelName!, aUserId, vBalanceBefore, aCancellationToken).ConfigureAwait(false);
                 if (vVision is not null)
                 {
                     return vVision;
@@ -142,6 +147,7 @@ public class PromptChatService : IPromptChatService
             // 4. Text chat via TechieRag direct chat-completion (no RAG).
             var vProvider = BuildLlmProvider(vEndpoint!, vKey!, vModelName!);
             var vMessages = BuildMessages(aRequest);
+            var vSent = DateTime.UtcNow;
             var vResponse = await vProvider
                 .ChatAsync(vMessages, new LlmCompletionOptions { Temperature = 0.7f }, aCancellationToken)
                 .ConfigureAwait(false);
@@ -149,7 +155,8 @@ public class PromptChatService : IPromptChatService
             var vInput = vResponse.Usage?.InputTokens ?? 0;
             var vOutput = vResponse.Usage?.OutputTokens ?? 0;
             var vCost = vResponse.Usage?.EstimatedCostUsd ?? 0m;
-            await AccrueAsync(aUserId, vResponse.Usage?.ModelName ?? vModelName ?? vModel.Id, vInput, vOutput, vCost, aCancellationToken).ConfigureAwait(false);
+            var vTiming = await TimingAsync(vModel, vSent, vBalanceBefore, aCancellationToken).ConfigureAwait(false);
+            await AccrueAsync(aUserId, vResponse.Usage?.ModelName ?? vModelName ?? vModel.Id, vInput, vOutput, vCost, aCancellationToken, vTiming).ConfigureAwait(false);
 
             return new PromptChatCompletionResult
             {
@@ -223,7 +230,7 @@ public class PromptChatService : IPromptChatService
     /// letting the caller degrade cleanly. Transport failures throw and are caught by the caller.
     /// </summary>
     private async Task<PromptChatCompletionResult?> CompleteVisionAsync(
-        PromptChatCompletionRequest aRequest, RegistryModel aModel, string aEndpoint, string aKey, string aModelName, string aUserId, CancellationToken aCancellationToken)
+        PromptChatCompletionRequest aRequest, RegistryModel aModel, string aEndpoint, string aKey, string aModelName, string aUserId, decimal? aBalanceBefore, CancellationToken aCancellationToken)
     {
         if (ResolveSource(aEndpoint) != LlmSource.OpenAICompatible)
         {
@@ -263,8 +270,10 @@ public class PromptChatService : IPromptChatService
         };
         vHttpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", aKey);
 
+        var vSent = DateTime.UtcNow;
         using var vHttpResponse = await vClient.SendAsync(vHttpRequest, aCancellationToken).ConfigureAwait(false);
         var vBody = await vHttpResponse.Content.ReadAsStringAsync(aCancellationToken).ConfigureAwait(false);
+        var vTiming = await TimingAsync(aModel, vSent, aBalanceBefore, aCancellationToken).ConfigureAwait(false);
         vHttpResponse.EnsureSuccessStatusCode();
 
         using var vDocument = JsonDocument.Parse(vBody);
@@ -279,7 +288,7 @@ public class PromptChatService : IPromptChatService
             if (vUsage.TryGetProperty("completion_tokens", out var vCompletion)) { vOutput = vCompletion.GetInt32(); }
         }
 
-        await AccrueAsync(aUserId, aModelName ?? aModel.Id, vInput, vOutput, 0m, aCancellationToken).ConfigureAwait(false);
+        await AccrueAsync(aUserId, aModelName ?? aModel.Id, vInput, vOutput, 0m, aCancellationToken, vTiming).ConfigureAwait(false);
 
         return new PromptChatCompletionResult
         {
@@ -324,8 +333,38 @@ public class PromptChatService : IPromptChatService
         };
     }
 
-    private Task AccrueAsync(string aUserId, string aModel, int aInput, int aOutput, decimal aCost, CancellationToken aCancellationToken)
-        => objTokenTracker.RecordUsageAsync(aUserId, aModel, aInput, aOutput, aCost, null, aCancellationToken);
+    private Task AccrueAsync(string aUserId, string aModel, int aInput, int aOutput, decimal aCost, CancellationToken aCancellationToken, LlmCallTiming? aTiming = null)
+        => aTiming is null
+            ? objTokenTracker.RecordUsageAsync(aUserId, aModel, aInput, aOutput, aCost, null, aCancellationToken)
+            : objTokenTracker.RecordCallAsync(aUserId, aModel, aInput, aOutput, aCost, aTiming, aCancellationToken);
+
+    /// <summary>The provider's balance now, or null when it gives none (BRD-272).</summary>
+    private async Task<decimal?> ReadBalanceAsync(RegistryModel aModel, CancellationToken aCancellationToken)
+    {
+        if (objBalanceReader is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var vBalance = await objBalanceReader.ReadForModelAsync(aModel, true, aCancellationToken).ConfigureAwait(false);
+            return vBalance.Given ? vBalance.AmountUsd : null;
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            objLogger.LogWarning("The balance could not be read: {Reason}", vException.Message);
+            return null;
+        }
+    }
+
+    /// <summary>The chat call's record: sent, received now, no price shown before sending, balance before and after (BRD-269).</summary>
+    private async Task<LlmCallTiming> TimingAsync(RegistryModel aModel, DateTime aSent, decimal? aBalanceBefore, CancellationToken aCancellationToken)
+    {
+        var vReceived = DateTime.UtcNow;
+        var vAfter = aBalanceBefore is null ? null : await ReadBalanceAsync(aModel, aCancellationToken).ConfigureAwait(false);
+        return new LlmCallTiming(aSent, vReceived, null, aBalanceBefore, vAfter);
+    }
 
     private (int Input, int Output, decimal Cost) EstimateUsage(string aInputText, string aOutputText)
     {

@@ -105,7 +105,24 @@ public static class EpisodeEndpoints
         }
 
         var vRuns = await aService.ListAsync(vUserId, aCancellationToken);
-        return Results.Ok(new { busy = aService.IsBusy(vUserId), runs = vRuns.Select(ToView).ToList() });
+        var vViews = new List<Dictionary<string, object?>>();
+        foreach (var (vRun, vIndex) in vRuns.Select((aRun, aIndex) => (aRun, aIndex)))
+        {
+            var vView = ToView(vRun);
+            if (vIndex < 6)
+            {
+                // BRD-271: every call with its record while it works, and the table's totals at the end.
+                var (vRows, vTotals) = await aService.CallTableAsync(vRun);
+                vView["calls"] = vRows;
+                vView["totals"] = vTotals;
+                vView["resolution"] = vRun.Resolution;
+                vView["csvPath"] = vRun.OutputPath is null ? null : Path.ChangeExtension(vRun.OutputPath, ".csv");
+            }
+
+            vViews.Add(vView);
+        }
+
+        return Results.Ok(new { busy = aService.IsBusy(vUserId), runs = vViews });
     }
 
     /// <summary>A run for the screen: the script stays in the library, only counts and states go out.</summary>

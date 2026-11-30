@@ -125,4 +125,7 @@ public static class ApiRoutes
 
     /// <summary>Make episode (BRD-259 to BRD-268): read Lekhak files, options, price, start or carry on, stop, runs.</summary>
     public const string Episodes = "/api/v1/episodes";
+
+    /// <summary>The provider's balance (owner brief of 30 Nov 2026, BRD-273 and BRD-274): <c>?modelId=</c> or <c>?provider=</c>.</summary>
+    public const string Balance = "/api/v1/balance";
 }

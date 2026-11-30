@@ -120,6 +120,46 @@ public static class EpisodeScreenRules
         return vMatch.Success ? "~/Movies" + vMatch.Groups[1].Value : aPath ?? string.Empty;
     }
 
+    /// <summary>A call's balance cell: "−$1.30" (how much it went down), or "not given" when the provider gives none (REQ-UI-169).</summary>
+    /// <param name="aBefore">The balance before.</param>
+    /// <param name="aAfter">The balance after.</param>
+    /// <returns>The words.</returns>
+    public static string BalanceCell(decimal? aBefore, decimal? aAfter)
+    {
+        if (aBefore is { } vBefore && aAfter is { } vAfter)
+        {
+            var vChange = vAfter - vBefore;
+            return (vChange <= 0m ? "−$" : "+$") + Math.Abs(vChange).ToString("0.00", CultureInfo.InvariantCulture) + $" (left ${vAfter.ToString("#,##0.00", CultureInfo.InvariantCulture)})";
+        }
+
+        return aBefore is null && aAfter is null ? "not given" : "—";
+    }
+
+    /// <summary>A moment as this Mac's clock, "14:05:09"; "—" for none.</summary>
+    /// <param name="aUtc">The moment in UTC.</param>
+    /// <returns>The words.</returns>
+    public static string Clock(DateTime? aUtc)
+        => aUtc is { } vUtc ? DateTime.SpecifyKind(vUtc, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) : "—";
+
+    /// <summary>From the first request to the finished file, e.g. "2 h 13 min 05 s".</summary>
+    /// <param name="aFirst">The first request.</param>
+    /// <param name="aDone">The finished file.</param>
+    /// <returns>The words.</returns>
+    public static string Span(DateTime? aFirst, DateTime? aDone)
+        => aFirst is { } vFirst && aDone is { } vDone ? TrStudioUI.Components.CallRecordFormat.Taken((long)(vDone - vFirst).TotalMilliseconds) : "—";
+
+    /// <summary>A call's result in plain words.</summary>
+    /// <param name="aOutcome">The outcome.</param>
+    /// <returns>The words.</returns>
+    public static string OutcomeWord(string? aOutcome) => aOutcome switch
+    {
+        "succeeded" => "Done",
+        "failed" => "Failed",
+        "blocked" => "Refused by a safety rule",
+        "cancelled" => "Stopped",
+        _ => "Working…"
+    };
+
     /// <summary>The largest file read (a series of 150 shots is far below this).</summary>
     public const long MaxFileBytes = 4 * 1024 * 1024;
 }

@@ -3981,7 +3981,19 @@ aside > .shell-sidefoot {
 .ep-player-v { aspect-ratio: 9 / 16; max-height: 70vh; width: auto; margin: 0 auto; }
 .ep-player .asset-media, .ep-player .asset-img { width: 100%; height: 100%; object-fit: contain; }
 .ep-facts { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 14px; }
+/* Owner brief of 30 Nov 2026 (REQ-UI-169): the table of every call of an episode, scrolled inside its card. */
+.ep-calls { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.ep-calls table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ep-calls th { position: sticky; top: 0; background: var(--surface, var(--card, #fff)); text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ep-calls td { padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ep-calls tr:last-child td { border-bottom: none; }
+.balance-line > span { flex: 1 1 0; min-width: 0; }
+.ep-cols .ep-shape button { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+@media (max-width: 480px) { .ep-cols .ep-shape button { font-size: 13px; letter-spacing: -0.01em; } }
+.ep-res-price { display: block; font-size: 13px; font-weight: 500; opacity: .8; }
+.call-record { border-top: 1px dashed var(--border); margin-top: 6px; padding-top: 6px; }
 .ep-cols > * { min-width: 0; }
 .ep-cols .avatar-seg button { white-space: normal; }
 .ep-cols .stack > * { min-width: 0; }
 .ep-folder { overflow-wrap: anywhere; }
+.asset-too-large { position: absolute; left: 12px; right: 12px; bottom: 12px; font-size: 13px; color: #fff; background: rgba(0, 0, 0, 0.6); padding: 6px 10px; border-radius: 6px; }

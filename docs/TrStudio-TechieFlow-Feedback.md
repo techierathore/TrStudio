@@ -206,3 +206,27 @@ Nothing is blocked. TF-013 (open, major, does not block): the Mac boot starts th
 - **Encountered in:** owner run of 29 Nov 2026 (night), `*triage-and-fix`, the final real-app screen check
 - **Workaround:** never pass `--bundle` or `--app-path` for this app; drive the real app only through the project's `tests/verify/mac-real-app.mjs`, which refuses any library but a test library
 - **Suggested fix:** the same launch-arguments setting TF-013 asks for, read by `tf-verify-native` too; and refuse to start an app the project marks as needing arguments
+
+### TF-015 — A stale shared compiler server fails every Razor file, and tf-build.sh reports it as real errors
+
+- **Status:** open
+- **Severity:** major
+- **Blocks:** no — building with `UseSharedCompilation=false` and `MSBUILDDISABLENODEREUSE=1` passed, and the run went on
+- **Repro:** on a Mac where another project's run builds at the same time, `bash .tfcore/utils/tf-build.sh` on TrStudio: 62 errors in 8 untouched `.razor` files (RZ1021 "Markup in a code block must start with a tag", CS0246 `CascadingParameter` not found); moving every changed file out did not change them; the same sources built with the two settings above passed
+- **Expected:** tf-build.sh builds without a shared compiler server (or retries once without it) before calling errors real
+- **Actual:** `FAIL real errors on macos via dotnet (rung 1)`, pointing the agent at code that is not at fault (about 20 minutes lost on 30 Nov 2026)
+- **Encountered in:** owner run of 30 Nov 2026, `*build-phase`, first UI build
+- **Workaround:** `export UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1` before every tf-build.sh call
+- **Suggested fix:** pass `-p:UseSharedCompilation=false -nodeReuse:false` on the Mac rung, or on a FAIL whose errors are all RZ1021/CS0246 in untouched files, rebuild once without the server and report which build was right
+
+### TF-016 — The guard blocks installing the built Mac app to /Applications, which the owner's flow needs
+
+- **Status:** open
+- **Severity:** minor
+- **Blocks:** no — the signed build in the project's own bin folder ran every check and the trial
+- **Repro:** `rm -rf /Applications/TrStudio.app` then `ditto <bin>/TrStudio.app /Applications/TrStudio.app` in a build run
+- **Expected:** a project setting naming the one install path the owner allows (TrStudio: /Applications/TrStudio.app), honoured by the guard
+- **Actual:** `BLOCKED by TechieFlow: this writes outside the project folder`
+- **Encountered in:** owner run of 30 Nov 2026, `*build-phase`, the Mac app install
+- **Workaround:** run the bin copy; the owner copies it to /Applications
+- **Suggested fix:** an `allowedInstallPaths:` list in core-config.yaml that guard-run.sh reads

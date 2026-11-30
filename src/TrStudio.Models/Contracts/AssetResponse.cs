@@ -50,6 +50,24 @@ public class AssetResponse
     /// <summary>Where the price came from ("venice-quote" / "venice-list"); null for estimate-priced or free runs.</summary>
     public string? PriceSource { get; set; }
 
+    /// <summary>The price shown before sending, from the generation log (BRD-269); null when none was shown.</summary>
+    public decimal? PriceShownUsd { get; set; }
+
+    /// <summary>When the request was sent (UTC), from the generation log (BRD-269).</summary>
+    public DateTime? RequestSentUtc { get; set; }
+
+    /// <summary>When the answer came (UTC), from the generation log (BRD-269).</summary>
+    public DateTime? AnswerReceivedUtc { get; set; }
+
+    /// <summary>The time taken in milliseconds, from the generation log (BRD-269).</summary>
+    public long? TimeTakenMs { get; set; }
+
+    /// <summary>The provider's balance before the call in US dollars; null when the provider gives none (BRD-272).</summary>
+    public decimal? BalanceBeforeUsd { get; set; }
+
+    /// <summary>The provider's balance after the call in US dollars; null when the provider gives none (BRD-272).</summary>
+    public decimal? BalanceAfterUsd { get; set; }
+
     /// <summary>The provider's own failure text for the run, when it failed (e.g. "Venice: ..."); null on success.</summary>
     public string? FailureMessage { get; set; }
 

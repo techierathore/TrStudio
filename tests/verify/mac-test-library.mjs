@@ -46,7 +46,9 @@ export function assertTestLibrary(app) {
 export async function ensureTestLibrary(app) {
   const name = testLibraryName();
   if (!appProcess(app)) {
-    execFileSync('open', ['-n', '-a', app, '--args', '--library', name]);
+    // --episodes-to-movies (Verify.Mac.EpisodesToMovies, owner brief of 30 Nov 2026): the trial's MP4s go to Movies/TrStudio.
+    const extra = testSettings()?.Verify?.Mac?.EpisodesToMovies === true ? ['--episodes-to-movies'] : [];
+    execFileSync('open', ['-n', '-a', app, '--args', '--library', name, ...extra]);
     const until = Date.now() + 30000;
     while (Date.now() < until && !appProcess(app)) await new Promise((ok) => setTimeout(ok, 500));
   }

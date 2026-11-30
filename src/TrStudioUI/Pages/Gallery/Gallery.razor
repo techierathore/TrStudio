@@ -203,7 +203,18 @@ else
                         <div class="kv"><span class="muted">Venice price</span><b data-testid="venice-price">@VeniceRunDetailsFormat.PriceLabel(objDetail.ActualCost)</b></div>
                     </div>
                 }
+                @if (objDetail.Record is { } vRecord)
+                {
+                    @* Owner brief of 30 Nov 2026 (REQ-UI-168): the record of the call that made it. *@
+                    <CallRecordLines PriceShownUsd="vRecord.PriceShownUsd" PricePaidUsd="vRecord.ActualCost"
+                                     RequestSentUtc="vRecord.RequestSentUtc" AnswerReceivedUtc="vRecord.AnswerReceivedUtc"
+                                     TimeTakenMs="vRecord.TimeTakenMs" BalanceBeforeUsd="vRecord.BalanceBeforeUsd" BalanceAfterUsd="vRecord.BalanceAfterUsd" />
+                }
                 <div class="kv"><span class="muted">Type</span><b>@objDetail.TypeChip</b></div>
+                @if (objDetail.Duration is not null)
+                {
+                    <div class="kv"><span class="muted">Clip length</span><b data-testid="detail-clip-length">@objDetail.Duration</b></div>
+                }
                 <div class="kv"><span class="muted">Provenance</span><b>@objDetail.Provenance</b></div>
                 @if (objDetail.Prompt is not null)
                 {
@@ -610,7 +621,7 @@ else
     private sealed record GalleryAsset(
         Guid AssetId, Guid JobId, string Kind, string Title, string? Prompt, string ModelDisplay, string Provenance,
         string? BadgeTone, long? Seed, string Dimensions, string? ProjectName, string Created,
-        string TypeChip, string? Duration, string Art, string? ProviderKind = null, decimal? ActualCost = null, string? StoragePath = null, string? StyleName = null)
+        string TypeChip, string? Duration, string Art, string? ProviderKind = null, decimal? ActualCost = null, string? StoragePath = null, string? StyleName = null, AssetResponse? Record = null)
     {
         /// <summary>
         /// Projects an owner-scoped API asset into a tile. The title is the run's own title, else its
@@ -653,7 +664,7 @@ else
                 };
             }
 
-            var vSeconds = Number(vParams, "durationSeconds") ?? Number(vParams, "DurationSeconds");
+            var vSeconds = Number(vParams, "durationSeconds") ?? Number(vParams, "DurationSeconds") ?? aAsset.DurationSeconds;
             var vAspect = Aspect(aAsset.Width, aAsset.Height);
             var vTypeChip = vKind == "audio" || vAspect is null ? vKind.ToUpperInvariant() : $"{vKind.ToUpperInvariant()} {vAspect}";
             var vDims = aAsset is { Width: not null, Height: not null } ? $"{aAsset.Width}×{aAsset.Height}" : "—";
@@ -671,7 +682,7 @@ else
                 vKind is "video" or "audio" && vSeconds is > 0 ? TimeSpan.FromSeconds(Math.Round(vSeconds.Value)).ToString(@"m\:ss") : null,
                 aArt, aAsset.ProviderKind, aAsset.ActualCost,
                 string.IsNullOrWhiteSpace(aAsset.StoragePath) ? null : aAsset.StoragePath,
-                TrStudioUI.Navigation.StudioPresets.ReadStyleName(aAsset.ParamsJson));
+                TrStudioUI.Navigation.StudioPresets.ReadStyleName(aAsset.ParamsJson), aAsset);
         }
 
         private static Dictionary<string, JsonElement> ReadParams(string? aJson)

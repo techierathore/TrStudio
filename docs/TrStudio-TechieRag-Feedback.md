@@ -4,11 +4,11 @@
 |---|---|
 | App | TrStudio |
 | Upstream | TechieRag |
-| Updated | 2026-11-15 |
+| Updated | 2026-11-30 |
 
 ## Summary
 
-6 entries: 0 blocking now, 5 filed and not blocking, 1 fixed upstream (TR-RAG-001).
+7 entries: 0 blocking now, 6 filed and not blocking, 1 fixed upstream (TR-RAG-001). TR-RAG-007 (30 Nov 2026) asks for the provider's balance before and after every call.
 
 Nothing is blocked. On 15 Nov 2026 TrStudio moved from 1.0.5 to TechieRag 1.1.5, the newest on nuget.org (the only source this Mac's settings list); 1.1.5 already carries TR-RAG-001's fix, `ChatMessage.UserWithImages`, though Prompt studio still posts pictures directly. TR-RAG-005 and TR-RAG-006 were checked again on 1.1.5: both are still there and are rewritten against it, each with the smallest program that shows it. TR-RAG-002 to TR-RAG-004 were not part of this check and keep their July text.
 
@@ -90,3 +90,13 @@ Rewritten 2026-11-15 against 1.1.5: unchanged.
 - **Workaround:** none needed; the app is larger than it has to be
 - **Suggested fix:** move the stores and clients into `TechieRag.PgVector`, `TechieRag.Qdrant` and `TechieRag.Azure`, as `TechieRag.Embedded` and `TechieRag.Local` already are
 
+### TR-RAG-007 — The usage record has no provider balance, and nothing refuses a call the balance cannot pay
+
+- **Severity:** major
+- **Blocks:** no — TrStudio reads Venice's balance itself (`GET /api_keys/rate_limits`) around its chat calls, and the work carried on
+- **Repro:** make a chat call through `ILlmProvider.ChatAsync` or `CompleteAsync` on a paid provider (Venice, OpenAI, Anthropic, Gemini) and read `LlmResponse.Usage`: it carries tokens, model name and an estimated cost, but no balance before or after the call, no moment the request went or the answer came, and no way to stop a call the account cannot pay
+- **Expected:** for every provider TechieRag talks to, the usage record carries the provider's balance just before and just after the call (with its unit and where it came from), the sent and received moments, and the time taken; where a provider gives no balance, the record says "not given by the provider", never zero. Before sending, a call whose expected price is above the balance is refused with a plain message saying how much is missing
+- **Actual:** only token counts and an estimated cost; a short balance shows up only as the provider's own error (Venice: 402 `INSUFFICIENT_BALANCE`) after the request has gone
+- **Encountered in:** REQ-FN-147 and REQ-UI-172 (owner brief of 30 Nov 2026, BRD-272 and BRD-275)
+- **Workaround:** TrStudio wraps each chat call: it reads Venice's balance before and after, times the call, and stores both in its own `LlmUsage` row; other chat providers record no balance
+- **Suggested fix:** an optional `IProviderBalanceSource` per provider (Venice `GET /api_keys/rate_limits` → `USD`, `DIEM`, `BUNDLED_CREDITS`, each one dollar a unit; OpenAI, Anthropic and Gemini → "not given" until they publish one), `Usage.BalanceBefore`, `Usage.BalanceAfter`, `Usage.RequestSentUtc`, `Usage.AnswerReceivedUtc`, and an `LlmCompletionOptions.RefuseAbove` (or a `BalanceShortException`) checked before sending

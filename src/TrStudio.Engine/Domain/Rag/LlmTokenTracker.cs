@@ -35,7 +35,14 @@ public class LlmTokenTracker : ILlmTokenTracker
     }
 
     /// <inheritdoc />
-    public async Task RecordUsageAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, Guid? aJobId, CancellationToken aCancellationToken = default)
+    public Task RecordUsageAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, Guid? aJobId, CancellationToken aCancellationToken = default)
+        => RecordCoreAsync(aUserId, aModelId, aInputTokens, aOutputTokens, aCostUsd, aJobId, null, aCancellationToken);
+
+    /// <inheritdoc />
+    public Task RecordCallAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, LlmCallTiming? aTiming, CancellationToken aCancellationToken = default)
+        => RecordCoreAsync(aUserId, aModelId, aInputTokens, aOutputTokens, aCostUsd, null, aTiming, aCancellationToken);
+
+    private async Task RecordCoreAsync(string aUserId, string aModelId, int aInputTokens, int aOutputTokens, decimal aCostUsd, Guid? aJobId, LlmCallTiming? aTiming, CancellationToken aCancellationToken)
     {
         var vUserId = string.IsNullOrWhiteSpace(aUserId) ? "unknown" : aUserId;
         var vUsage = objUsageByUser.GetOrAdd(vUserId, _ => new UserUsage());
@@ -51,7 +58,7 @@ public class LlmTokenTracker : ILlmTokenTracker
         // REQ-UI-140: keep the call in the database so the month's total survives a restart.
         if (objUsageRepository is not null)
         {
-            await objUsageRepository.AddAsync(vUserId, aModelId, Math.Max(0, aInputTokens), Math.Max(0, aOutputTokens), aCostUsd > 0m ? aCostUsd : 0m, DateTime.UtcNow, aCancellationToken).ConfigureAwait(false);
+            await objUsageRepository.AddCallAsync(vUserId, aModelId, Math.Max(0, aInputTokens), Math.Max(0, aOutputTokens), aCostUsd > 0m ? aCostUsd : 0m, DateTime.UtcNow, aTiming, aCancellationToken).ConfigureAwait(false);
         }
 
         // Feed the spend rollup — the ledger ignores zero/negative amounts, so free usage accrues

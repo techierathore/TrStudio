@@ -9,5 +9,8 @@
 # Idempotent: running it again adds nothing new. Reads only TF_BASE (default http://localhost:5099).
 set -euo pipefail
 BASE="${1:-${TF_BASE:-http://localhost:5099}}"
+# 30 Nov 2026: the Wan 2.x clips the mockup draws come from the Video studio sample; seed it first so a verify that
+# lists Gallery without Video studio still opens the grid as drawn (idempotent).
+bash "$(dirname "$0")/video-studio.sh" "$BASE" >/dev/null
 curl -sf -X POST "$BASE/test/seed/gallery" -o /dev/null
 echo "seeded gallery on $BASE"

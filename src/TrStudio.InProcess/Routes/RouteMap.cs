@@ -29,6 +29,7 @@ public static class RouteMap
         aApp.MapAvatarEndpoints();
         aApp.MapSequenceEndpoints();
         aApp.MapEpisodeEndpoints();
+        aApp.MapBalanceEndpoints();
         aApp.MapTwinEndpoints();
         aApp.MapVideoEndpoints();
         aApp.MapSafetyEndpoints();

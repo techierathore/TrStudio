@@ -62,6 +62,51 @@ public class VeniceClient
         using var vResponse = await SendAsync(vRequest, aCancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Reads the key's balances (<c>GET /api_keys/rate_limits</c>, free, any key): <c>data.balances</c> holds
+    /// <c>USD</c>, <c>DIEM</c> and <c>BUNDLED_CREDITS</c>, each worth one US dollar a unit (Venice's documents, read
+    /// 30 Nov 2026). Earned credits are only on <c>/billing/balance</c>, which needs an admin key, so they are not
+    /// read here. A refusal throws <see cref="VeniceApiException"/>.
+    /// </summary>
+    /// <param name="aConnection">Address and key from the database.</param>
+    /// <param name="aCancellationToken">Token to cancel the call.</param>
+    /// <returns>The balances by Venice's name, in dollars.</returns>
+    public async Task<IReadOnlyDictionary<string, decimal>> ReadBalancesAsync(VeniceConnection aConnection, CancellationToken aCancellationToken)
+    {
+        using var vRequest = new HttpRequestMessage(HttpMethod.Get, BuildUri(aConnection.BaseUrl, "api_keys/rate_limits"));
+        vRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", aConnection.ApiKey);
+        using var vResponse = await SendAsync(vRequest, aCancellationToken).ConfigureAwait(false);
+        var vBody = await vResponse.Content.ReadAsStringAsync(aCancellationToken).ConfigureAwait(false);
+        return ParseBalances(vBody);
+    }
+
+    /// <summary>Reads <c>data.balances</c> (or <c>balances</c>) of a rate-limits answer; numbers only.</summary>
+    /// <param name="aBody">The answer's JSON.</param>
+    /// <returns>The balances by name.</returns>
+    public static IReadOnlyDictionary<string, decimal> ParseBalances(string aBody)
+    {
+        var vResult = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        using var vDocument = JsonDocument.Parse(aBody);
+        var vRoot = vDocument.RootElement;
+        if (vRoot.TryGetProperty("data", out var vData) && vData.ValueKind == JsonValueKind.Object)
+        {
+            vRoot = vData;
+        }
+
+        if (vRoot.TryGetProperty("balances", out var vBalances) && vBalances.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var vProperty in vBalances.EnumerateObject())
+            {
+                if (vProperty.Value.ValueKind == JsonValueKind.Number && vProperty.Value.TryGetDecimal(out var vAmount))
+                {
+                    vResult[vProperty.Name] = vAmount;
+                }
+            }
+        }
+
+        return vResult;
+    }
+
     /// <summary>Text to image: <c>POST /image/generate</c>; returns the first picture's bytes.</summary>
     /// <param name="aConnection">Address and key from the database.</param>
     /// <param name="aBody">The JSON body (see <see cref="VeniceRequestBuilder"/>).</param>

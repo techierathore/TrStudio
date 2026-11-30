@@ -73,6 +73,8 @@
                         Total price: <b>@Money(objQuote.TotalUsd)</b> — @string.Join(" · ", objQuote.Lines.Select(aLine => $"{aLine.Name} {Money(aLine.PriceUsd)}")).
                         Nothing is sent until you press the button.
                     </p>
+                    @* REQ-UI-171: the provider's balance beside the price. *@
+                    <ProviderBalanceLine ModelId="@objChosen.FirstOrDefault()" PriceUsd="@objQuote.TotalUsd" />
                 }
                 <div>
                     <Button OnClick="StartAsync" Disabled="@(!CanStart)" data-testid="btn-start">@StartLabel</Button>

@@ -392,7 +392,7 @@ public class EpisodeRunTests
         Assert.DoesNotContain(vComposition.Overlays, aOverlay => aOverlay.Kind == "caption");
         var vOutput = vRun.GetProperty("outputPath").GetString()!;
         Assert.True(File.Exists(vOutput), vOutput);
-        Assert.Equal("The Tea Stall - Part 1.mp4", Path.GetFileName(vOutput));
+        Assert.Equal("The Tea Stall - Part 1 - 720p.mp4", Path.GetFileName(vOutput));
         Assert.StartsWith(vKit.Engine.Folder, vOutput);
         Assert.Contains("The Tea Stall — Part 1", File.ReadAllText(Path.ChangeExtension(vOutput, ".txt")));
         Assert.Equal(1920, vRun.GetProperty("width").GetInt32());

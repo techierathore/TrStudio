@@ -35,6 +35,7 @@ public class GenerationJobWorker
     private readonly IProvenanceStamper objProvenanceStamper;
     private readonly ILogger<GenerationJobWorker> objLogger;
     private readonly JobQueueStore? objQueueStore;
+    private readonly IProviderBalanceReader? objBalanceReader;
 
     /// <summary>
     /// Initialises the worker.
@@ -49,6 +50,8 @@ public class GenerationJobWorker
     /// <param name="aSafetyPipeline">Non-disableable safety post-check run on the OUTPUT (SAFE-01..06 / FN-056..063).</param>
     /// <param name="aProvenanceStamper">C2PA-style provenance stamper applied to every released output (SAFE-04 / FN-059).</param>
     /// <param name="aLogger">Structured logger.</param>
+    /// <param name="aQueueStore">The provider-queue tickets (resume after a restart).</param>
+    /// <param name="aBalanceReader">The provider's balance, read before and after every call (BRD-272).</param>
     public GenerationJobWorker(
         IJobRepository aJobRepository,
         IRegistryRepository aRegistryRepository,
@@ -60,7 +63,8 @@ public class GenerationJobWorker
         ISafetyPipeline aSafetyPipeline,
         IProvenanceStamper aProvenanceStamper,
         ILogger<GenerationJobWorker> aLogger,
-        JobQueueStore? aQueueStore = null)
+        JobQueueStore? aQueueStore = null,
+        IProviderBalanceReader? aBalanceReader = null)
     {
         objJobRepository = aJobRepository;
         objRegistryRepository = aRegistryRepository;
@@ -73,6 +77,7 @@ public class GenerationJobWorker
         objProvenanceStamper = aProvenanceStamper;
         objLogger = aLogger;
         objQueueStore = aQueueStore;
+        objBalanceReader = aBalanceReader;
     }
 
     /// <summary>
@@ -154,6 +159,9 @@ public class GenerationJobWorker
             }
         }
 
+        // BRD-272: the provider's balance just before the request; BRD-269: the moment it is sent.
+        vJob.BalanceBeforeUsd = await ReadBalanceAsync(vModel, aCancellationToken).ConfigureAwait(false);
+        vJob.AnswerReceivedUtc = null;
         vJob.State = JobState.Running;
         vJob.StartedUtc = DateTime.UtcNow;
         vJob.CompletedUtc = null;
@@ -214,7 +222,8 @@ public class GenerationJobWorker
 
             if (vStatus.State is JobState.Failed or JobState.Blocked)
             {
-                await FailAsync(vJob, vStatus.FailureMessage ?? "The provider reported an unspecified failure.", aCancellationToken).ConfigureAwait(false);
+                vJob.AnswerReceivedUtc = DateTime.UtcNow;
+                await FailAsync(vJob, vStatus.FailureMessage ?? "The provider reported an unspecified failure.", aCancellationToken, vModel).ConfigureAwait(false);
                 return;
             }
 
@@ -226,6 +235,7 @@ public class GenerationJobWorker
     private async Task CompleteAsync(GenerationJob aJob, TrStudio.Models.Providers.IGenerationProvider aProvider, RegistryModel aModel, CancellationToken aCancellationToken)
     {
         var vResult = await aProvider.GetResultAsync(aJob.JobId, aCancellationToken).ConfigureAwait(false);
+        aJob.AnswerReceivedUtc = DateTime.UtcNow;
 
         // FN-056..063 / SAFE-01..06: the non-disableable safety POST-CHECK runs on the OUTPUT of EVERY
         // provider before the asset is released. A blocked output is quarantined (deleted) and the job
@@ -261,7 +271,7 @@ public class GenerationJobWorker
                 await objAssetRepository.DeleteAsync(vAsset.AssetId, aJob.UserId, aCancellationToken).ConfigureAwait(false);
             }
 
-            await BlockAsync(aJob, vPostCheck.Message, aCancellationToken).ConfigureAwait(false);
+            await BlockAsync(aJob, vPostCheck.Message, aCancellationToken, aModel).ConfigureAwait(false);
             return;
         }
 
@@ -276,9 +286,10 @@ public class GenerationJobWorker
         aJob.Progress = 100;
         aJob.Eta = TimeSpan.Zero;
         aJob.CompletedUtc = DateTime.UtcNow;
-        aJob.ActualCost = aJob.CostEstimate;
+        // BRD-269: the price paid; a Local or unpriced call is recorded as 0, never left blank.
+        aJob.ActualCost = aJob.CostEstimate ?? 0m;
         await objJobRepository.UpdateAsync(aJob, aJob.UserId, aCancellationToken).ConfigureAwait(false);
-        await WriteLogAsync(aJob, "succeeded", null, aCancellationToken, VenicePriceSources.For(aModel.ProviderKind, aJob.Task)).ConfigureAwait(false);
+        await WriteLogAsync(aJob, "succeeded", null, aCancellationToken, VenicePriceSources.For(aModel.ProviderKind, aJob.Task), aModel).ConfigureAwait(false);
         await NotifyAsync(aJob, aCancellationToken).ConfigureAwait(false);
 
         // REQ-FN-029/NFR-007: record the actual cost against the billing channel so month-to-date
@@ -295,7 +306,7 @@ public class GenerationJobWorker
         objLogger.LogInformation("Job {JobId} succeeded; asset {AssetId} persisted", aJob.JobId, vResult.AssetId);
     }
 
-    private async Task FailAsync(GenerationJob aJob, string aFailureMessage, CancellationToken aCancellationToken)
+    private async Task FailAsync(GenerationJob aJob, string aFailureMessage, CancellationToken aCancellationToken, RegistryModel? aModel = null)
     {
         var vHint = RemediationHints.ForFailure(aFailureMessage);
 
@@ -304,7 +315,7 @@ public class GenerationJobWorker
         aJob.FailureMessage = aFailureMessage;
         aJob.RemediationHint = vHint;
         await objJobRepository.UpdateAsync(aJob, aJob.UserId, aCancellationToken).ConfigureAwait(false);
-        await WriteLogAsync(aJob, "failed", aFailureMessage, aCancellationToken).ConfigureAwait(false);
+        await WriteLogAsync(aJob, "failed", aFailureMessage, aCancellationToken, null, aModel).ConfigureAwait(false);
         await NotifyAsync(aJob, aCancellationToken).ConfigureAwait(false);
         objLogger.LogWarning("Job {JobId} failed: {FailureMessage}", aJob.JobId, aFailureMessage);
 
@@ -317,7 +328,7 @@ public class GenerationJobWorker
     /// and does NOT rethrow — a safety block must never be retried. The safety audit entry
     /// is written by the pipeline; a "blocked" generation-log row is written here for full traceability.
     /// </summary>
-    private async Task BlockAsync(GenerationJob aJob, string aBlockMessage, CancellationToken aCancellationToken)
+    private async Task BlockAsync(GenerationJob aJob, string aBlockMessage, CancellationToken aCancellationToken, RegistryModel? aModel = null)
     {
         aJob.State = JobState.Blocked;
         aJob.Progress = 0;
@@ -325,22 +336,29 @@ public class GenerationJobWorker
         aJob.FailureMessage = aBlockMessage;
         aJob.RemediationHint = "This output was refused by a non-disableable safety floor and cannot be retried as-is.";
         await objJobRepository.UpdateAsync(aJob, aJob.UserId, aCancellationToken).ConfigureAwait(false);
-        await WriteLogAsync(aJob, "blocked", aBlockMessage, aCancellationToken).ConfigureAwait(false);
+        await WriteLogAsync(aJob, "blocked", aBlockMessage, aCancellationToken, null, aModel).ConfigureAwait(false);
         await NotifyAsync(aJob, aCancellationToken).ConfigureAwait(false);
         objLogger.LogWarning("Job {JobId} BLOCKED at output post-check: {BlockMessage}", aJob.JobId, aBlockMessage);
     }
 
-    private Task WriteLogAsync(GenerationJob aJob, string aOutcome, string? aFailureMessage, CancellationToken aCancellationToken, string? aPriceSource = null)
+    private async Task WriteLogAsync(GenerationJob aJob, string aOutcome, string? aFailureMessage, CancellationToken aCancellationToken, string? aPriceSource = null, RegistryModel? aModel = null)
     {
-        var vDurationMs = aJob.StartedUtc.HasValue && aJob.CompletedUtc.HasValue
-            ? (long?)(aJob.CompletedUtc.Value - aJob.StartedUtc.Value).TotalMilliseconds
+        // BRD-269: time taken = from the request sent to the answer received (the end of the job when no answer came).
+        var vReceived = aJob.AnswerReceivedUtc ?? aJob.CompletedUtc;
+        var vDurationMs = aJob.StartedUtc.HasValue && vReceived.HasValue
+            ? (long?)(vReceived.Value - aJob.StartedUtc.Value).TotalMilliseconds
+            : null;
+
+        // BRD-272: the balance just after the answer, only for a call that read one before.
+        var vBalanceAfter = aJob.BalanceBeforeUsd is not null && aModel is not null && aJob.StartedUtc is not null
+            ? await ReadBalanceAsync(aModel, CancellationToken.None).ConfigureAwait(false)
             : null;
 
         // NFR-008: emit the latency histogram + completion counter tagged with the terminal outcome
         // so error/blocked rates are queryable alongside latency.
         TrStudioTelemetry.RecordJobCompletion(aOutcome, vDurationMs);
 
-        return objLogRepository.InsertAsync(new GenerationLogEntry
+        await objLogRepository.InsertAsync(new GenerationLogEntry
         {
             LogId = Guid.NewGuid(),
             JobId = aJob.JobId,
@@ -354,8 +372,32 @@ public class GenerationJobWorker
             Outcome = aOutcome,
             FailureMessage = aFailureMessage,
             PriceSource = aJob.ActualCost is null ? null : aPriceSource,
+            RequestSentUtc = aJob.StartedUtc,
+            AnswerReceivedUtc = aJob.StartedUtc is null ? null : vReceived,
+            BalanceBeforeUsd = aJob.StartedUtc is null ? null : aJob.BalanceBeforeUsd,
+            BalanceAfterUsd = vBalanceAfter,
             CreatedUtc = DateTime.UtcNow
-        }, aCancellationToken);
+        }, aCancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The provider's balance now, in US dollars, or null when it gives none or cannot be read (BRD-272).</summary>
+    private async Task<decimal?> ReadBalanceAsync(RegistryModel aModel, CancellationToken aCancellationToken)
+    {
+        if (objBalanceReader is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var vBalance = await objBalanceReader.ReadForModelAsync(aModel, true, aCancellationToken).ConfigureAwait(false);
+            return vBalance.Given ? vBalance.AmountUsd : null;
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            objLogger.LogWarning("The balance could not be read: {Reason}", vException.Message);
+            return null;
+        }
     }
 
     private Task NotifyAsync(GenerationJob aJob, CancellationToken aCancellationToken)

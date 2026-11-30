@@ -212,7 +212,7 @@
                             <div class="kv"><span class="muted">Resolution</span><b>@objRun.Resolution</b></div>
                             @if (objRun.Duration is not null)
                             {
-                                <div class="kv"><span class="muted">Duration</span><b>@objRun.Duration</b></div>
+                                <div class="kv"><span class="muted">Clip length</span><b>@objRun.Duration</b></div>
                             }
                             @if (objRun.Voice is not null)
                             {
@@ -220,6 +220,13 @@
                             }
                             <div class="kv"><span class="muted">Guidance / steps</span><b>@objRun.GuidanceSteps</b></div>
                             <div class="kv"><span class="muted">Cost</span><b>@objRun.Cost</b></div>
+                            @if (objRun.Record is { } vRecord)
+                            {
+                                @* Owner brief of 30 Nov 2026 (REQ-UI-168): the record of the call. *@
+                                <CallRecordLines PriceShownUsd="vRecord.PriceShownUsd" PricePaidUsd="vRecord.ActualCost"
+                                                 RequestSentUtc="vRecord.RequestSentUtc" AnswerReceivedUtc="vRecord.AnswerReceivedUtc"
+                                                 TimeTakenMs="vRecord.TimeTakenMs" BalanceBeforeUsd="vRecord.BalanceBeforeUsd" BalanceAfterUsd="vRecord.BalanceAfterUsd" />
+                            }
                             @if (VeniceRunDetailsFormat.IsVenice(objRun.ProviderKind))
                             {
                                 <div data-testid="venice-run-details" style="border-top:1px dashed var(--border);margin-top:6px;padding-top:6px">
@@ -572,7 +579,7 @@
         long? Seed, string DateLabel, string WhenLabel, string RunRef, string? Prompt, string? Character,
         string Resolution, string? Duration, string? Voice, string GuidanceSteps, string Cost, bool IsFreeLocal,
         bool ProvenanceSigned, string ParamsJson, string? ProviderKind = null, decimal? ActualCost = null,
-        string? FailureMessage = null, Guid AssetId = default)
+        string? FailureMessage = null, Guid AssetId = default, AssetResponse? Record = null)
     {
         /// <summary>The seed as a display label, or an em dash when the run used no seed.</summary>
         public string SeedLabel => Seed?.ToString() ?? "—";
@@ -607,7 +614,7 @@
 
             var vMini = vKind switch { "video" => "▶", "audio" => "VO", _ => "IMG" };
             var vTitle = Text(vParams, "title") ?? $"{char.ToUpperInvariant(vKind[0])}{vKind[1..]} · {aAsset.CreatedUtc:d MMM}";
-            var vSeconds = Number(vParams, "durationSeconds") ?? Number(vParams, "DurationSeconds");
+            var vSeconds = Number(vParams, "durationSeconds") ?? Number(vParams, "DurationSeconds") ?? aAsset.DurationSeconds;
             var vFps = Number(vParams, "fps");
             var vDims = aAsset is { Width: > 1, Height: > 1 } ? $"{aAsset.Width} × {aAsset.Height}" : "—";
             if (vDims != "—" && vFps is > 0)
@@ -644,7 +651,7 @@
                 vDims,
                 vKind is "video" or "audio" && vSeconds is > 0 ? TimeSpan.FromSeconds(Math.Round(vSeconds.Value)).ToString(@"m\:ss") : null,
                 vVoice, vGuidance, vCost, vFree, aAsset.ProvenanceSigned, aAsset.ParamsJson,
-                aAsset.ProviderKind, aAsset.ActualCost, aAsset.FailureMessage, aAsset.AssetId);
+                aAsset.ProviderKind, aAsset.ActualCost, aAsset.FailureMessage, aAsset.AssetId, aAsset);
         }
 
         private static Dictionary<string, JsonElement> ReadParams(string? aJson)

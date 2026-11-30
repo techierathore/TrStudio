@@ -16,7 +16,7 @@ public class JobRepository : IJobRepository
         "\"GenerationJobId\" AS \"JobId\", \"UserId\", \"ModelId\", \"Task\", \"Tier\", " +
         "\"ParamsJson\", \"State\", \"Progress\", \"EtaSeconds\", \"CostEstimate\", \"ActualCost\", " +
         "\"FailureMessage\", \"RemediationHint\", \"CreatedUtc\", \"StartedUtc\", \"CompletedUtc\", " +
-        "\"ProjectId\", \"SeedUsed\"";
+        "\"ProjectId\", \"SeedUsed\", \"BalanceBeforeUsd\"";
 
     private readonly IDbConnectionFactory objConnectionFactory;
 
@@ -35,10 +35,10 @@ public class JobRepository : IJobRepository
         const string vSql =
             "INSERT INTO \"GenerationJob\" (\"GenerationJobId\", \"UserId\", \"ModelId\", \"Task\", \"Tier\", " +
             "\"ParamsJson\", \"State\", \"Progress\", \"EtaSeconds\", \"CostEstimate\", \"ActualCost\", " +
-            "\"FailureMessage\", \"RemediationHint\", \"CreatedUtc\", \"StartedUtc\", \"CompletedUtc\", \"ProjectId\", \"SeedUsed\") " +
+            "\"FailureMessage\", \"RemediationHint\", \"CreatedUtc\", \"StartedUtc\", \"CompletedUtc\", \"ProjectId\", \"SeedUsed\", \"BalanceBeforeUsd\") " +
             "VALUES (@JobId, @UserId, @ModelId, @Task, @Tier, @ParamsJson, @State, @Progress, " +
             "@EtaSeconds, @CostEstimate, @ActualCost, @FailureMessage, @RemediationHint, @CreatedUtc, @StartedUtc, " +
-            "@CompletedUtc, @ProjectId, @SeedUsed)";
+            "@CompletedUtc, @ProjectId, @SeedUsed, @BalanceBeforeUsd)";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         await vConnection.ExecuteAsync(new CommandDefinition(vSql, ToParams(aJob), cancellationToken: aCancellationToken)).ConfigureAwait(false);
@@ -83,7 +83,7 @@ public class JobRepository : IJobRepository
             "UPDATE \"GenerationJob\" SET \"State\" = @State, \"Progress\" = @Progress, \"EtaSeconds\" = @EtaSeconds, " +
             "\"CostEstimate\" = @CostEstimate, \"ActualCost\" = @ActualCost, \"FailureMessage\" = @FailureMessage, " +
             "\"RemediationHint\" = @RemediationHint, \"StartedUtc\" = @StartedUtc, \"CompletedUtc\" = @CompletedUtc, " +
-            "\"SeedUsed\" = @SeedUsed WHERE \"GenerationJobId\" = @JobId AND \"UserId\" = @OwnerUserId";
+            "\"SeedUsed\" = @SeedUsed, \"BalanceBeforeUsd\" = @BalanceBeforeUsd WHERE \"GenerationJobId\" = @JobId AND \"UserId\" = @OwnerUserId";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         var vParams = ToParams(aJob);
@@ -127,6 +127,7 @@ public class JobRepository : IJobRepository
         vParams.Add("CompletedUtc", aJob.CompletedUtc);
         vParams.Add("ProjectId", aJob.ProjectId);
         vParams.Add("SeedUsed", aJob.SeedUsed);
+        vParams.Add("BalanceBeforeUsd", aJob.BalanceBeforeUsd);
         return vParams;
     }
 
@@ -154,6 +155,7 @@ public class JobRepository : IJobRepository
         public DateTime? CompletedUtc { get; set; }
         public Guid? ProjectId { get; set; }
         public long? SeedUsed { get; set; }
+        public decimal? BalanceBeforeUsd { get; set; }
 
         public GenerationJob ToEntity() => new()
         {
@@ -174,7 +176,8 @@ public class JobRepository : IJobRepository
             StartedUtc = StartedUtc,
             CompletedUtc = CompletedUtc,
             ProjectId = ProjectId,
-            SeedUsed = SeedUsed
+            SeedUsed = SeedUsed,
+            BalanceBeforeUsd = BalanceBeforeUsd
         };
     }
 }

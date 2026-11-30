@@ -345,6 +345,21 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Expected:** it carries on from the first unfinished call. Finished calls are never made or paid for twice. The button reads "Carry on — $x". Local uses a ComfyUI running on this Mac when one answers and has a video model. If not, the screen says so and you pick a paid model. Local makes no sound
 - **Covers:** REQ-FN-144 to REQ-FN-146, REQ-UI-165, REQ-UI-166, BRD-266 to BRD-268
 
+### Episodes: resolution, the record of every call, and the balance
+- **Sign in as:** user 1, with Venice connected
+- **Steps:** 1) pick a file 2) under Resolution, choose 480p, 720p or 1080p (each shows its price) 3) read the Venice balance under the price 4) press Make episode 5) scroll the episode's card down to the table of calls
+- **Expected:** every call (each character's picture, every try of every shot group) is one row: what it made, price shown, price paid, the balance change (and what is left), sent, received, time taken, result. When it finishes, the totals show under the table: calls and failures, money shown and paid, the balance before and after, the time from the first request to the finished file, and the longest call. Beside the MP4 in Movies/TrStudio are the .txt and a .csv of the same table. Each file name ends with the resolution, e.g. "The Tea Stall - Part 1 - 720p.mp4"
+- **While a call works:** its row already shows the price shown, the balance before and when it was sent; price paid, the balance after, received and time taken fill in when the answer comes
+- **Playing a long episode:** a clip over 64 MB (an 8-minute episode is about 600 MB) opens in the Mac's own player over the app, read from the file as it plays; shorter clips play on the card. In the browser test host, which has no Mac player, it says to use Show in Finder
+- **When the balance is short:** a call priced above the Venice balance is not sent. The screen says how much is missing, the run stops with "Paused before a call", and the next press of Make episode carries on from that call; finished calls are kept
+- **Covers:** REQ-UI-169, REQ-UI-171, REQ-UI-172, REQ-FN-148, BRD-271, BRD-274 to BRD-276
+
+### The record of a call, and the provider's balance
+- **Where:** Projects › a run › run details, and Gallery › an item › details
+- **Expected:** price shown (before sending; "none shown" when the screen showed none), price paid (0 for Local) with how much the balance went down, request sent, answer received, time taken, and the balance before → after. "Clip length" is the clip's length; it is not the time the call took
+- **Which balance:** TrStudio reads Venice's `rate_limits` with your key: USD, DIEM and bundled credits, each one US dollar a unit. It adds them up (126.14 USD on 30 Nov 2026 = USD 5.00 + bundled credits 121.14 + DIEM 0). Earned credits are only on Venice's admin balance call, which an ordinary key may not read, so they are not counted. A provider that gives no balance shows "not given by the provider", never a zero. The Registry tile shows the balance with its parts
+- **Covers:** REQ-UI-167, REQ-UI-168, REQ-FN-147, REQ-UI-170, BRD-269, BRD-270, BRD-272, BRD-273
+
 ### Gallery (`/gallery`)
 - **Sign in as:** user 2, then user 4
 - **Steps:** 1) filter the grid 2) open an asset's details and Reproduce 3) as user 4, open user 2's asset address
@@ -374,6 +389,7 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) open Account 2) compare the spend cards with recent jobs
 - **Expected:** spend by channel against the cap; licence state from AppManager
 - **Covers:** REQ-UI-060, BRD-52, BRD-58
+- **Good to know (monthly limit):** an Owner sets this month's money limit under Total vs cap: type it in US dollars and press Save limit. It holds for this month only; next month the app's default (100 USD) comes back. A paid call that would pass the limit is not sent.
 - **Good to know (Delete):** Characters, presets, Gallery items and saved comparisons each have a Delete button with one confirmation. The files leave the disk too. Account shows how much disk your library uses.
 
 ### Registry & Providers: the provider tile, and why Venice was slow

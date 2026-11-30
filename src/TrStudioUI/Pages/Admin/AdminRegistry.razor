@@ -61,6 +61,8 @@
                             </div>
                         </div>
                         <CardDescription data-testid="@($"provider-summary-{vKey}")">@Summary(vProvider)</CardDescription>
+                        @* Owner brief of 30 Nov 2026 (REQ-UI-170): the provider's balance, or "not given by the provider". *@
+                        <ProviderBalanceLine Provider="@vKey" ShowParts="true" TestId="@($"provider-balance-{vKey}")" />
                     </CardHeader>
                     <CardContent>
                         @if (objConfirmKey == vKey)

@@ -171,8 +171,10 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
 </header>
 <div class="content" data-testid="content">
   <div data-testid="page-episodes">
+  <div>
   <h1 class="h">Episodes</h1>
   <p class="sub">A Lekhak episode script in, a finished video out. Each shot's spoken line becomes the voice in the video.</p>
+  </div>
 
   <div class="ep-cols">
     <div class="card stack" data-testid="card-episode-setup">
@@ -220,8 +222,18 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
       <div>
         <label class="param-label">Shape</label>
         <div class="seg ep-seg" role="radiogroup" aria-label="Shape">
-          <button type="button" class="active" data-testid="btn-horizontal">Horizontal 1920 × 1080</button>
-          <button type="button" data-testid="btn-vertical">Vertical 1080 × 1920</button>
+          <button type="button" class="active" data-testid="btn-horizontal" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')">Horizontal 1920 × 1080</button>
+          <button type="button" data-testid="btn-vertical" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')">Vertical 1080 × 1920</button>
+        </div>
+      </div>
+
+      <!-- Owner brief of 30 Nov 2026 (REQ-FN-148): 480p, 720p or 1080p, each with its price. -->
+      <div>
+        <label class="param-label">Resolution</label>
+        <div class="seg ep-seg" role="radiogroup" aria-label="Resolution" data-testid="seg-episode-resolution">
+          <button type="button" data-testid="btn-resolution-480p" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')"><span>480p</span><span style="display:block;font-size:13px;font-weight:500;opacity:.8">$1.07</span></button>
+          <button type="button" class="active" data-testid="btn-resolution-720p" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')"><span>720p</span><span style="display:block;font-size:13px;font-weight:500;opacity:.8">$2.05</span></button>
+          <button type="button" data-testid="btn-resolution-1080p" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')"><span>1080p</span><span style="display:block;font-size:13px;font-weight:500;opacity:.8">$4.01</span></button>
         </div>
       </div>
 
@@ -231,10 +243,13 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
       </div>
 
       <p class="muted-sm" style="margin:0" data-testid="text-episode-price" data-tf-state="file-read">Price before anything is sent: <strong>$2.05</strong> · 2 call(s) to make · 2 character picture(s)</p>
+      <!-- REQ-UI-171 / REQ-UI-172: the balance beside the price, and what is missing when it does not cover it. -->
+      <p class="muted-sm" style="margin:0" data-testid="text-episode-balance" data-tf-state="file-read">Venice balance: 126.14 USD (USD 5.00 · bundled credits 121.14 · DIEM 0.00)</p>
+      <p class="muted-sm" role="alert" style="margin:0;color:var(--warn,#b45309);font-weight:600" data-tf-state="balance-short" data-testid="text-episode-missing">$3.86 is missing for the whole episode. It will make what the balance pays for, then pause before the first call it cannot pay; add money and press Make episode to carry on.</p>
 
       <div class="flexrow">
-        <button class="btn brand" type="button" style="flex:1;justify-content:center" data-testid="btn-make-episode"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg> Make episode — $2.05</button>
-        <button class="btn outline" type="button" data-testid="btn-stop-episode" data-tf-state="making"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg> Stop</button>
+        <button class="btn brand" type="button" style="flex:1;justify-content:center" data-testid="btn-make-episode" onclick="alert('Mockup: this button works in the app')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg> Make episode — $2.05</button>
+        <button class="btn outline" type="button" data-testid="btn-stop-episode" data-tf-state="making" onclick="alert('Mockup: this button works in the app')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg> Stop</button>
       </div>
       <p class="muted-sm" style="margin:0">Finished videos go to Movies/TrStudio, with a title and description text file beside each.</p>
     </div>
@@ -257,7 +272,28 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
           <strong>The Tea Stall — Part 1</strong>
           <span class="badge ok" data-testid="badge-run-state">Done</span>
         </div>
-        <div class="muted-sm">Price so far: $2.05 · Horizontal</div>
+        <div class="muted-sm">Price so far: $2.05 · Horizontal · 720p</div>
+        <!-- Owner brief of 30 Nov 2026 (REQ-UI-169): every call with its record, then the totals. -->
+        <div class="ep-calls" data-testid="table-episode-calls" style="max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead><tr><th>#</th><th>What</th><th>Price shown</th><th>Price paid</th><th>Balance</th><th>Sent</th><th>Received</th><th>Taken</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr data-testid="call-1"><td>1</td><td>Meera's picture</td><td>$0.01</td><td>$0.01</td><td>−$0.01 (left $126.13)</td><td>14:01:02</td><td>14:01:09</td><td>7.0 s</td><td>Done</td></tr>
+              <tr data-testid="call-2"><td>2</td><td>Ravi's picture</td><td>$0.01</td><td>$0.01</td><td>−$0.01 (left $126.12)</td><td>14:01:10</td><td>14:01:16</td><td>6.4 s</td><td>Done</td></tr>
+              <tr data-testid="call-3"><td>3</td><td>shots 1, 2, 3</td><td>$1.95</td><td>$1.95</td><td>−$1.95 (left $124.17)</td><td>14:01:17</td><td>14:04:52</td><td>3 min 35 s</td><td>Done</td></tr>
+              <tr data-testid="call-4"><td>4</td><td>shots 4</td><td>$0.08</td><td>$0.08</td><td>−$0.08 (left $124.09)</td><td>14:04:53</td><td>14:06:31</td><td>1 min 38 s</td><td>Done</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ep-facts" data-testid="episode-call-totals">
+          <span>Calls <strong>4</strong></span>
+          <span>Price shown <strong>$2.05</strong></span>
+          <span>Price paid <strong>$2.05</strong></span>
+          <span>Balance <strong>$126.14 → $124.09 (went down $2.05)</strong></span>
+          <span>First request to finished file <strong>5 min 49 s</strong></span>
+          <span>Longest call <strong>3 min 35 s</strong> · call 3 (shots 1, 2, 3)</span>
+          <button class="btn outline" type="button" style="padding:5px 10px;font-size:13px" onclick="alert('Opens the .csv in Finder')" data-testid="btn-show-csv">Show the .csv in Finder</button>
+        </div>
         <div class="ep-player" data-testid="episode-player"><div class="playbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
         <div class="ep-facts" data-testid="episode-facts">
           <span>Size <strong>1920×1080</strong></span>
