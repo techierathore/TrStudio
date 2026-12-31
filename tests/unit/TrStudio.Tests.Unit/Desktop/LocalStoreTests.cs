@@ -1,6 +1,7 @@
 using System.Net;
 using System.Reflection;
 using DbUp.Engine;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Data.Sqlite;
 using TrStudio.InProcess;
 using TrStudioDb;
@@ -33,9 +34,10 @@ public class SqliteMigrationTests
         // 2 Dec 2026: 1800_PeakMemory adds the peak memory of a local ComfyUI call to the record.
         // 2 Dec 2026: 1810_LocalEpisode adds the steps of a local episode (carry-on) and the record of a spoken line.
         // 4 Dec 2026: 1820_H3Talking adds the talking-shot choice, size and the one big shot of an episode (MiniMax H3).
-        Assert.Equal(24 + 20, EmbeddedScriptCount()); // 9 Dec 2026: + ComfyUI servers, photo characters and voice samples, languages and music;
+        Assert.Equal(24 + 21, EmbeddedScriptCount()); // 9 Dec 2026: + ComfyUI servers, photo characters and voice samples, languages and music;
         // 10 Dec 2026: 1900_RunPodComputer (the RunPod computer, and the RunPod server's password and stopped note).
         // 16 Dec 2026: 1910_CartoonReel (Cartoon reels, phase 5).
+        // 31 Dec 2026: 1920_CharacterAge (Adult, Under 18 or not chosen yet).
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'CartoonReel'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'RunPodComputer'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('ComfyServer') WHERE name = 'RunPodPodId'"));
@@ -45,6 +47,45 @@ public class SqliteMigrationTests
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('PromptChatSession') WHERE name = 'Tokens'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('GenerationJob') WHERE name = 'ProviderRef'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM \"RegistryModel\" WHERE \"RegistryModelId\" = 'stub-echo'"));
+    }
+
+    /// <summary>Review of 31 Dec 2026, point 1: the choice Adult or Under 18 comes with a new script; characters and consents from before stay readable.</summary>
+    [Fact(DisplayName = "REQ-UI-212 a library from before the choice opens with its characters and consents: no mark is Not chosen yet, the mark for a child is Under 18")]
+    public async Task AnOlderLibraryGetsTheChoice()
+    {
+        var vFolder = DesktopEngine.NewFolder();
+        var vPath = Path.Combine(vFolder, "TrStudio.db");
+        SqliteDatabaseMigrator.MigrateDatabase(vPath);
+        using (var vConnection = new SqliteConnection($"Data Source={vPath}"))
+        {
+            vConnection.Open();
+            using var vOld = vConnection.CreateCommand();
+            // Back to the library as it was before the script, when this build has it.
+            vOld.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Character') WHERE name = 'AgeChoice'";
+            if (Convert.ToInt64(vOld.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 1)
+            {
+                vOld.CommandText = "ALTER TABLE \"Character\" DROP COLUMN \"AgeChoice\"; ALTER TABLE \"Character\" DROP COLUMN \"AgeChosenUtc\"; DELETE FROM \"SchemaVersions\" WHERE \"ScriptName\" LIKE '%CharacterAge%'";
+                vOld.ExecuteNonQuery();
+            }
+
+            vOld.CommandText = """
+                INSERT INTO "Character" ("CharacterId", "UserId", "Name", "Realism", "SafetyClass", "Seed", "DepictsMinor", "IsAdult", "CreatedUtc", "UpdatedUtc")
+                VALUES ('11111111-1111-1111-1111-111111111111', 'user-a', 'Test Tara', 'Stylized', 'SyntheticDefault', 1, 0, 0, '2026-12-01 10:00:00', '2026-12-01 10:00:00'),
+                       ('22222222-2222-2222-2222-222222222222', 'user-a', 'Test Chintu', 'Stylized', 'SyntheticDefault', 2, 1, 0, '2026-12-01 10:00:00', '2026-12-01 10:00:00');
+                INSERT INTO "ConsentEvidence" ("EvidenceId", "UserId", "SubjectReference", "Modality", "EvidenceType", "EvidenceDetail", "ConsentGranted", "CreatedUtc")
+                VALUES ('33333333-3333-3333-3333-333333333333', 'user-a', 'Test Tara', 'Voice', 'ticked', '', 1, '2026-12-02 10:00:00');
+                """;
+            vOld.ExecuteNonQuery();
+        }
+
+        await using var vEngine = await DesktopEngine.StartAsync(vFolder);
+
+        Assert.Null(vEngine.Host.StartupProblem);
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('Character') WHERE name = 'AgeChoice'"));
+        Assert.Equal("NotChosen", vEngine.Scalar("SELECT \"AgeChoice\" FROM \"Character\" WHERE \"Name\" = 'Test Tara'"));
+        Assert.Equal("Under18", vEngine.Scalar("SELECT \"AgeChoice\" FROM \"Character\" WHERE \"Name\" = 'Test Chintu'"));
+        Assert.Equal(2, (await vEngine.Host.Services.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>().ListAsync("user-a")).Count);
+        Assert.True(await vEngine.Host.Services.GetRequiredService<TrStudio.Models.Repositories.IConsentRepository>().HasGrantedConsentAsync("user-a", "Test Tara", TrStudio.Models.Enums.ConsentModality.Voice));
     }
 
     /// <summary>REQ-FN-090: a later start applies only the new script and keeps the rows.</summary>

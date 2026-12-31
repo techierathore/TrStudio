@@ -1,0 +1,32 @@
+<Project>
+  <!--
+    ADR-079, BRD-373 (owner, 31 Dec 2026): the TechieRag version for the whole project stands here, once.
+
+    Published (the default): every project takes TechieRag $(TechieRagPublishedVersion) from the package feed, as before.
+    Local: when the git-ignored file techierag-local.switch stands beside this file, every project takes the newest
+    version TechieRag made on this Mac in ../TechieRag/nupkg/local whose TechieRag and TechieRag.Media packages are both
+    there (a reserved number without them is passed over; .10 is newer than .9). That folder is added to the restore
+    sources; nuget.config is not touched.
+
+    Put the switch there or take it away with: bash tools/techierag-source.sh local | published  (no word: says which).
+    A build on GitHub (CI or GITHUB_ACTIONS set) always takes the published packages, switch or not, and the
+    pre-commit check (tools/techierag-commit-check.sh) refuses a commit that carries a local version or the switch.
+  -->
+  <PropertyGroup>
+    <TechieRagPublishedVersion>1.2.3</TechieRagPublishedVersion>
+    <TechieRagSwitchFile>$(MSBuildThisFileDirectory)techierag-local.switch</TechieRagSwitchFile>
+    <TechieRagLocalFeed>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'TechieRag', 'nupkg', 'local'))</TechieRagLocalFeed>
+    <TechieRagSource>published</TechieRagSource>
+    <TechieRagSource Condition="Exists('$(TechieRagSwitchFile)') And '$(CI)' != 'true' And '$(GITHUB_ACTIONS)' != 'true'">local</TechieRagSource>
+  </PropertyGroup>
+
+  <!-- Local: the restore sources get the local folder here; the version itself is worked out at the start of each build
+       by Directory.Build.targets (target TechieRagResolve), with the same rule as tools/techierag-source.sh. -->
+  <PropertyGroup Condition="'$(TechieRagSource)' == 'local'">
+    <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(TechieRagLocalFeed)</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TechieRagVersion>$(TechieRagPublishedVersion)</TechieRagVersion>
+  </PropertyGroup>
+</Project>

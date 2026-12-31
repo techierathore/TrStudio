@@ -16,6 +16,12 @@ src/TrStudio/appsettings.json
 src/TrStudio/appmanager.local.json
 # Live-test settings with the real Venice key (REQ-NFR-012..014) -> testsettings.json is the template
 tests/integration/TrStudio.Tests.Integration/testsettings.Local.json
+# TechieRag switch (ADR-079, BRD-373): when there, the build takes the local TechieRag packages of ../TechieRag.
+# Put it there or take it away with: bash tools/techierag-source.sh local | published
+/techierag-local.switch
+# What a Mac build writes about its TechieRag; it belongs in obj/, never in a commit.
+techierag-bundled.txt
+techierag-version.txt
 # Generic secret carriers
 .env
 .env.*

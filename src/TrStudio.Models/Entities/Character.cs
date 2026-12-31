@@ -49,7 +49,13 @@ public class Character
     public bool PhotorealOfRealPerson { get; set; }
 
     /// <summary>Whether the persona depicts a minor (never permitted in a sexual context, SAFE-01).</summary>
-    public bool DepictsMinor { get; set; }
+    public bool DepictsMinor => AgeChoice == CharacterAge.Under18;
+
+    /// <summary>Adult, under 18, or not chosen yet: the owner's own choice, which decides whose words a voice consent has (REQ-UI-212).</summary>
+    public CharacterAge AgeChoice { get; set; }
+
+    /// <summary>When the choice last changed, or null for one from before this was kept. A voice consent from before it no longer counts.</summary>
+    public DateTime? AgeChosenUtc { get; set; }
 
     /// <summary>Whether the persona is an adult (18+); required for the owner-only NSFW scope (BRD-80).</summary>
     public bool IsAdult { get; set; } = true;

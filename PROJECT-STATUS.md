@@ -1,7 +1,7 @@
 ---
 project: TrStudio
 last_updated: 2026-12-31
-current_phase: Phase 5 of 6 (Cartoon reels) · Build — 1 not built, 16 to fix, 21 of 39 verified
+current_phase: Phase 5 of 6 (Cartoon reels) · Build — 1 not built, 16 to fix, 21 of 40 verified
 last_verified_build: PASS
 last_verified_date: 2026-12-31
 ---
@@ -10,7 +10,7 @@ last_verified_date: 2026-12-31
 
 ## Where I am
 
-Phase 5 of 6 (Cartoon reels): 21 of 39 rows verified. The 31 Dec gaps in consent, words, names, numbers, marks and cut-off WAVs are repaired with tests, private names are out of the project's files, voice consent is given on Character library's Voice sample card, the unit suite passes (1,302 passed, 17 skipped) and the Release Mac app builds. The ten TechieRag rows still wait for a verify: five screens lack TechieRag states and REQ-NFR-037's talking-shot test skips.
+Phase 5 of 6 (Cartoon reels): 21 of 40 rows verified. The four faults of 31 Dec and the consent gaps from their three reviews are repaired; a voice consent now counts for one person and one recording. The unit suite passes (1,361 passed, 17 skipped), and the consent screens pass in the test host. A signed Release Mac app with TechieRag 1.2.3 is built, newer than the installed one; not started. The ten TechieRag rows wait for a verify.
 
 ## Next command to run
 
@@ -29,11 +29,12 @@ OpenCode:
 |---|---|
 | Not Started | 0 |
 | In Progress | 0 |
-| Implemented | 0 |
+| Implemented | 1 |
 | Needs re-verify | 17 |
 | Blocked | 0 |
 | PARTIAL | 1 |
 
+- [ ] REQ-NFR-038 — build with the local TechieRag (Implemented; verify left open: this run may not start the app)
 - [ ] REQ-RAG-015 — Avatar studio: the talking avatar through TechieRag (PARTIAL: the 40-second avatar not made)
 - [ ] REQ-RAG-009, REQ-RAG-010, REQ-RAG-012, REQ-RAG-014, REQ-UI-212, REQ-FN-189 — render check failed: TechieRag states not drawn on the test host
 - [ ] REQ-RAG-011, REQ-RAG-013, REQ-FN-183 — misses still open on the row
@@ -43,15 +44,17 @@ OpenCode:
 
 ## Known blockers
 
-- The 31 Dec repairs (consent, words, numbers, marks, cut-off WAV) are not yet checked in the app; each existing character with a recorded voice asks once for voice consent in its Voice sample card.
+- The new Release app has not been started: its start check opens a window.
+- No `*verify` ran after the 31 Dec repairs: its unit run cannot leave out the four media tests.
 - Screen check signs in before seeds run; the test host must be switched to the stand-in first (TF-029).
 - Model Library, Image studio and Video studio mockups draw TechieRag states the test host cannot show yet.
 - The unit-test build lacks TechieRag's h3_shaders.metal, so the finished talking-shot test skips.
 - Three Live tests fail on a malformed git-ignored integration settings file (owner's file, untouched).
 - REQ-RAG-015: the joined 40-second avatar was not made; the row stays open.
-- TR-RAG-008 to TR-RAG-013: TechieRag gaps; not blocking.
+- TR-RAG-008 to TR-RAG-013: not blocking.
 - REQ-UI-206 to REQ-UI-209 (rented card): parked.
-- Phase 4: REQ-UI-171 waits for a fix; REQ-FN-163 and REQ-NFR-028 wait for a verify.
+- Phase 4: REQ-UI-171 waits for a fix; REQ-FN-163, REQ-NFR-028, REQ-UI-178 wait for a verify.
+- Phase 1: REQ-UI-030, REQ-FN-032, REQ-FN-058 wait for a verify.
 
 ## Verification log
 
@@ -59,11 +62,11 @@ Last five passes; older passes live in `docs/metrics/gates.jsonl`.
 
 | Date | Phase | Result | Status table |
 |---|---|---|---|
-| 2026-12-25 | devguide | 22/29 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
-| 2026-12-25 | amend-docs | 22/39 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
-| 2026-12-30 | *owner-findings | 22/39 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
 | 2026-12-31 | status | 23/39 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
 | 2026-12-31 | status | 21/39 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
+| 2026-12-31 | owner-findings | 21/40 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
+| 2026-12-31 | *owner-findings | 21/40 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
+| 2026-12-31 | status | 21/40 Verified | docs/TrStudio-P5-Checklist.md#requirements-status |
 
 ## Library feedback summary
 
@@ -79,10 +82,12 @@ Last five passes; older passes live in `docs/metrics/gates.jsonl`.
 ## Deferred / future
 
 - Rented card (RunPod): parked 24 Dec.
-- Windows desktop app (REQ-FN-102): compiles on the laptop, not run.
-- Frame interpolation and video upscale (REQ-FN-053): waits for a model.
-- Character-bible search by meaning (REQ-RAG-008, decision 9).
-- Webhooks and the MCP server (REQ-FN-070, 071, decision 14A).
-- Episodes: several calls at once to shorten a 150-shot run; a player for very long videos.
-- Cartoon reels: one look through a whole reel, a job of its own (causes and remedy under TR-RAG-008).
-- Family reels: posting to Instagram and YouTube (by hand for now).
+- Windows app (REQ-FN-102): compiles, not run.
+- Frame interpolation, upscale (REQ-FN-053): need a model.
+- Character search by meaning (REQ-RAG-008, decision 9).
+- Webhooks, MCP server (REQ-FN-070, 071, decision 14A).
+- Episodes: parallel calls for 150 shots; player for long videos.
+- Cartoon reels: one look per reel (TR-RAG-008).
+- Family reels: Instagram, YouTube posting.
+- 31 Dec 2026: Voice studio has no Withdraw button, also for someone who is not a character.
+- 31 Dec 2026: before a voice is trained or spoken, check the hash against the bytes really processed.

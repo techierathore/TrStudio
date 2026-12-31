@@ -336,6 +336,25 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Expected:** the card appears only on success and persists for this user; the bible loads its entries; the realism flag feeds the safety floor
 - **Covers:** REQ-UI-011, REQ-RAG-004, BRD-27, BRD-55
 
+### Character library: does this voice need an agreement
+- **Sign in as:** user 1
+- **Steps:** 1) open a character's Bible, Voice sample 2) choose Adult or Under 18 3) tick the sentence below it, then Save
+- **Expected:** the card and the check before a film use this one rule:
+  - A voice TrStudio made needs no agreement, also for a real person. A recording, or a sample of unknown origin, needs one.
+  - Every character starts at "Not chosen yet": the card takes no agreement and no film uses the recording.
+  - Adult: the person agrees. Under 18: the parent or guardian agrees.
+  - A changed choice ends an earlier agreement; the card asks again.
+  - The face is a separate agreement.
+- **Covers:** REQ-UI-212, BRD-370
+
+### Character library: taking a voice agreement back
+- **Sign in as:** user 1
+- **Steps:** 1) open a character's Bible, Voice sample 2) Withdraw 3) close TrStudio and open the card again
+- **Expected:** the card asks for the agreement again, and a film with this voice is refused. The card, the film check and Voice studio's Create clone read one history:
+  - An agreement given on this card counts for this character and this recording, in films. A file name or a name gives none.
+  - One taken back ends every older voice agreement of this character, for clones too. A newer one counts for its own recording only.
+- **Covers:** REQ-UI-212, BRD-370
+
 ### Image studio (`/image`)
 - **Sign in as:** user 2
 - **Steps:** 1) pick a model and type a prompt 2) Generate 3) generate again with the same seed
@@ -344,8 +363,8 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 
 ### Voice studio (`/voice`)
 - **Sign in as:** user 2
-- **Steps:** 1) pick language and voice, type text, Generate voice 2) Clone a voice with a sample, without ticking "synthetic"
-- **Expected:** English and Hindi behind one control; the real-person clone is blocked (403) until consent is recorded; real audio needs a voice model
+- **Steps:** 1) pick language and voice, type text, Generate voice 2) Clone a voice: add a sample, choose whose voice it is, tick the agreement, Create clone
+- **Expected:** English and Hindi behind one control; the real-person clone is blocked (403) until consent is recorded for this person and this recording, and again after it was taken back on the character's card. A character at "Not chosen yet" cannot be cloned; under 18 the parent or guardian agrees. Another recording clears the person and both ticks; while a clone is sent, nothing can be changed; real audio needs a voice model
 - **Covers:** REQ-UI-030, REQ-FN-031 to REQ-FN-034, BRD-22 to BRD-26, BRD-62
 
 ### Video studio (`/video`)

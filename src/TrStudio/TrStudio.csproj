@@ -126,13 +126,51 @@
 
     <!-- ADR-076, BRD-370: TechieRag.Media's native engines (stable-diffusion.cpp, H3) and H3's shader source, once,
          into Contents/MonoBundle beside the managed code, where MediaGenerator looks for them (AppContext.BaseDirectory). -->
-    <PropertyGroup>
-        <TechieRagVersion>1.2.3</TechieRagVersion>
-        <TechieRagMediaNative>$(NuGetPackageRoot)techierag.media/$(TechieRagVersion)/runtimes/osx-arm64/native/</TechieRagMediaNative>
-    </PropertyGroup>
-    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
-        <None Include="$(TechieRagMediaNative)libtechierag_sd.dylib;$(TechieRagMediaNative)libtechierag_h3.dylib;$(TechieRagMediaNative)h3_shaders.metal" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" PublishFolderType="Assembly" />
-    </ItemGroup>
+    <!-- ADR-079, BRD-373: the TechieRag names of the app, worked out inside the build, after TechieRagResolve
+         (Directory.Build.targets) has chosen the version, published or local: the native files of that version, the line
+         the app says it holds, and the stamp in obj/ for this configuration and target framework
+         ($(IntermediateOutputPath) is still empty at the top of the project, so the stamp first landed in src/TrStudio/). -->
+    <Target Name="TechieRagAppNames" DependsOnTargets="TechieRagResolve" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+        <PropertyGroup>
+            <TechieRagMediaNative>$(NuGetPackageRoot)techierag.media/$(TechieRagVersion.ToLowerInvariant())/runtimes/osx-arm64/native/</TechieRagMediaNative>
+            <_TechieRagNow>TechieRag $(TechieRagVersion) ($(TechieRagSource))</_TechieRagNow>
+            <_TechieRagBundledStamp>$(IntermediateOutputPath)techierag-bundled.txt</_TechieRagBundledStamp>
+        </PropertyGroup>
+    </Target>
+
+    <!-- The native files, once, into Contents/MonoBundle, and Contents/MonoBundle/techierag-version.txt, which
+         tools/mac-install.sh reads before it installs. -->
+    <Target Name="TechieRagVersionFile" BeforeTargets="AssignTargetPaths" DependsOnTargets="TechieRagAppNames" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+        <WriteLinesToFile File="$(IntermediateOutputPath)techierag-version.txt" Lines="$(_TechieRagNow)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <_TechieRagNative Include="$(TechieRagMediaNative)libtechierag_sd.dylib;$(TechieRagMediaNative)libtechierag_h3.dylib;$(TechieRagMediaNative)h3_shaders.metal" />
+            <None Include="@(_TechieRagNative)" CopyToOutputDirectory="PreserveNewest" Link="%(_TechieRagNative.Filename)%(_TechieRagNative.Extension)" Visible="false" PublishFolderType="Assembly" />
+            <None Include="$(IntermediateOutputPath)techierag-version.txt" CopyToOutputDirectory="PreserveNewest" Link="techierag-version.txt" Visible="false" PublishFolderType="Assembly" />
+            <FileWrites Include="$(IntermediateOutputPath)techierag-version.txt" />
+        </ItemGroup>
+    </Target>
+
+    <!-- ADR-079: the app folder's copy step replaces a file only with a newer one, so going from a local TechieRag back to an
+         older published one kept the local files inside the app (found 31 Dec 2026). The stamp, written only after a build
+         that finished, names the TechieRag the app folder was made with; when it is missing or names another, the app folder
+         is cleared first and made again whole, in either direction. -p:TechieRagFreshBundle=false turns this off, only so
+         tests/verify/techierag-in-app.sh can show the fault it prevents. -->
+    <Target Name="TechieRagFreshBundle" BeforeTargets="BeforeBuild" DependsOnTargets="TechieRagAppNames" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' And '$(TechieRagFreshBundle)' != 'false'">
+        <PropertyGroup>
+            <_TechieRagBundle>$(AppBundleDir)</_TechieRagBundle>
+            <_TechieRagBundle Condition="'$(_TechieRagBundle)' == ''">$(OutDir)$(ApplicationTitle).app</_TechieRagBundle>
+            <_TechieRagBundledWith />
+        </PropertyGroup>
+        <ReadLinesFromFile File="$(_TechieRagBundledStamp)" Condition="Exists('$(_TechieRagBundledStamp)')">
+            <Output TaskParameter="Lines" PropertyName="_TechieRagBundledWith" />
+        </ReadLinesFromFile>
+        <Message Importance="high" Text="TechieRag for the app changed ('$(_TechieRagBundledWith)' to '$(_TechieRagNow)'): the app folder is made again." Condition="Exists('$(_TechieRagBundle)') And '$(_TechieRagBundledWith)' != '$(_TechieRagNow)'" />
+        <RemoveDir Directories="$(_TechieRagBundle)" Condition="Exists('$(_TechieRagBundle)') And '$(_TechieRagBundledWith)' != '$(_TechieRagNow)'" />
+        <Delete Files="$(_TechieRagBundledStamp)" Condition="'$(_TechieRagBundledWith)' != '$(_TechieRagNow)'" />
+    </Target>
+    <Target Name="TechieRagBundledStamp" AfterTargets="Build" DependsOnTargets="TechieRagAppNames" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' And '$(TechieRagFreshBundle)' != 'false'">
+        <WriteLinesToFile File="$(_TechieRagBundledStamp)" Lines="$(_TechieRagNow)" Overwrite="true" />
+    </Target>
 
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
         <ReferenceNativeSymbol Include="RegisterCustomOps" SymbolType="Function" SymbolMode="Ignore" />

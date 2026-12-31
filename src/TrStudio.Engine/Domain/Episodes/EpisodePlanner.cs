@@ -67,7 +67,16 @@ public sealed class EpisodeTakePlan
 /// <param name="EndSeconds">When it goes.</param>
 /// <param name="Text">The words.</param>
 /// <param name="Kind">caption (a spoken line), onscreen (the script's on-screen text), or card (hook or closing line on black).</param>
-public sealed record EpisodeOverlay(double StartSeconds, double EndSeconds, string Text, string Kind);
+public sealed record EpisodeOverlay(double StartSeconds, double EndSeconds, string Text, string Kind)
+{
+    /// <summary>
+    /// Whether the text is on the picture of this moment. The picture at the end no longer has it, so at a change of scene, where one text
+    /// ends as the next one starts, no picture carries both. Every joiner follows this rule.
+    /// </summary>
+    /// <param name="aSeconds">The picture's moment, from the start of the finished video.</param>
+    /// <returns>True while the text shows.</returns>
+    public bool ShowsAt(double aSeconds) => aSeconds >= StartSeconds && aSeconds < EndSeconds;
+}
 
 /// <summary>
 /// Turns a part into calls to the video model (BRD-261): shots in a row are packed into one call of at
@@ -90,6 +99,29 @@ public static class EpisodePlanner
 
     /// <summary>How long the closing card shows at the end.</summary>
     public const double ClosingSeconds = 3.5;
+
+    /// <summary>How long at least the picture has no title between the hook and the closing line (owner findings of 31 Dec 2026, point 4).</summary>
+    public const double TitleGapSeconds = 0.2;
+
+    /// <summary>
+    /// When the hook goes and when the closing line comes. A video too short for both in full gives each its share of the time, so the hook
+    /// is gone before the closing line comes; a five-second video had both on the picture for a second.
+    /// </summary>
+    /// <param name="aTotal">The seconds of the finished video.</param>
+    /// <param name="aHook">Whether there is a hook.</param>
+    /// <param name="aClosing">Whether there is a closing line.</param>
+    /// <returns>The hook's end and the closing line's start.</returns>
+    public static (double HookEnd, double ClosingStart) TitleTimes(double aTotal, bool aHook, bool aClosing)
+    {
+        if (!aHook || !aClosing || aTotal >= HookSeconds + TitleGapSeconds + ClosingSeconds)
+        {
+            return (Math.Min(HookSeconds, aTotal), Math.Max(0, aTotal - ClosingSeconds));
+        }
+
+        var vGap = Math.Min(TitleGapSeconds, aTotal / 10);
+        var vHookEnd = (aTotal - vGap) * HookSeconds / (HookSeconds + ClosingSeconds);
+        return (vHookEnd, vHookEnd + vGap);
+    }
 
     /// <summary>The shortest model length at least as long as the seconds asked (the longest when none is).</summary>
     /// <param name="aSeconds">The seconds needed.</param>
@@ -240,14 +272,15 @@ public static class EpisodePlanner
             return vOverlays;
         }
 
+        var (vHookEnd, vClosingStart) = TitleTimes(vAt, aPart.Hook.Length > 0, aPart.ClosingLine.Length > 0);
         if (aPart.Hook.Length > 0)
         {
-            vOverlays.Insert(0, new EpisodeOverlay(0, Math.Min(HookSeconds, vAt), aPart.Hook, TitleKind));
+            vOverlays.Insert(0, new EpisodeOverlay(0, vHookEnd, aPart.Hook, TitleKind));
         }
 
         if (aPart.ClosingLine.Length > 0)
         {
-            vOverlays.Add(new EpisodeOverlay(Math.Max(0, vAt - ClosingSeconds), vAt, aPart.ClosingLine, TitleKind));
+            vOverlays.Add(new EpisodeOverlay(vClosingStart, vAt, aPart.ClosingLine, TitleKind));
         }
 
         return vOverlays;

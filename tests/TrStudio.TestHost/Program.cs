@@ -82,6 +82,12 @@ var vHost = EngineHost.Create(new EngineHostOptions
         aServices.AddSingleton<TrStudio.Engine.Workers.Install.InstallDownloader>();
         aServices.AddSingleton(aProvider => new TestInstallDownloader(aProvider.GetRequiredService<TrStudio.Engine.Workers.Install.InstallDownloader>()));
         aServices.AddSingleton<TrStudio.Engine.Domain.Install.IInstallDownloader>(aProvider => aProvider.GetRequiredService<TestInstallDownloader>());
+        // TEST ONLY (owner findings of 31 Dec 2026): with --TestHost:TechieRag=stand-in a request that passed the safety check ends here, in one
+        // line; no model is looked for, fetched or loaded. Without it TechieRag is the real one, as before.
+        if (string.Equals(vBuilder.Configuration["TestHost:TechieRag"], "stand-in", StringComparison.OrdinalIgnoreCase))
+        {
+            aServices.AddSingleton<TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia, TestTechieRagMedia>();
+        }
     },
     DataFolder = vDataFolder,
     SignIn = vFileSignIn,
@@ -164,6 +170,51 @@ vApp.MapPost("/test/character-picture", async (Guid characterId, string userId, 
     var vPath = await aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Storage.IAssetStorage>().SaveAsync(Path.Combine(userId, "characters", $"{vId:N}.png"), vBytes.ToArray());
     await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>().InsertAsync(new TrStudio.Models.Entities.GeneratedAsset { AssetId = vId, UserId = userId, Kind = "image", StoragePath = vPath, CreatedUtc = DateTime.UtcNow });
     await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>().SetReferenceAssetsAsync(characterId, System.Text.Json.JsonSerializer.Serialize(new[] { vId.ToString("D") }), userId);
+    return Results.Ok(new { assetId = vId });
+});
+
+// TEST ONLY (owner findings of 31 Dec 2026): a consent, or its withdrawal, as another screen records it: "face" or "voice" under a name
+// (Avatar studio's Digital Twin), or "voice-studio" under a recording's file name (Voice studio's Create clone).
+vApp.MapPost("/test/consent", async (string userId, string subject, string kind, bool granted, EngineHost aHost) =>
+{
+    if (kind == "voice-studio")
+    {
+        await aHost.Services.GetRequiredService<TrStudio.Models.Services.IVoiceConsentService>().RecordConsentAsync(
+            new TrStudio.Models.Contracts.VoiceConsentRequest { SubjectReference = subject, EvidenceType = granted ? "recorded-consent" : "withdrawn", ConsentGranted = granted }, userId);
+        return Results.Ok();
+    }
+
+    await aHost.Services.GetRequiredService<TrStudio.Models.Services.IConsentService>().RecordAsync(new TrStudio.Models.Contracts.ConsentRecordRequest
+    {
+        SubjectReference = subject, Modality = kind == "face" ? ConsentModality.Face : ConsentModality.Voice, EvidenceType = granted ? "test" : "withdrawn", ConsentGranted = granted,
+    }, userId);
+    return Results.Ok();
+});
+
+// TEST ONLY (owner findings of 31 Dec 2026): gives a character a voice of a given origin (the request's body, a WAV): "spoken" is what "Speak
+// with Local voice" keeps, "unknown" what was kept before the origin was recorded. The Local voice itself is not reached from a check.
+vApp.MapPost("/test/clone", async (string userId, string name, string hash, EngineHost aHost) =>
+    Results.Ok(await aHost.Services.GetRequiredService<TrStudio.Models.Services.IVoiceCloneService>().RequestCloneAsync(
+        new TrStudio.Models.Contracts.VoiceCloneRequest
+        {
+            VoiceName = "asked without a consent", Language = "en", IsRealPerson = true, RecordingHash = hash, NotACharacter = name == "someone",
+            CharacterId = (await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>().ListAsync(userId)).FirstOrDefault(aCharacter => aCharacter.Name == name)?.CharacterId,
+        }, userId)));
+
+vApp.MapPost("/test/character-voice", async (string userId, string name, string origin, HttpRequest aRequest, EngineHost aHost) =>
+{
+    using var vBytes = new MemoryStream();
+    await aRequest.Body.CopyToAsync(vBytes);
+    var vRepository = aHost.Services.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>();
+    var vCharacter = (await vRepository.ListAsync(userId)).First(aCharacter => aCharacter.Name == name);
+    var vId = Guid.NewGuid();
+    var vPath = await aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Storage.IAssetStorage>().SaveAsync(Path.Combine(userId, "characters", $"{vId:N}.wav"), vBytes.ToArray());
+    await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>().InsertAsync(new TrStudio.Models.Entities.GeneratedAsset
+    {
+        AssetId = vId, UserId = userId, Kind = "audio", StoragePath = vPath, CreatedUtc = DateTime.UtcNow,
+        ModelId = origin == "spoken" ? TrStudio.Engine.Domain.Characters.CharacterVoiceOrigin.SpokenModelId : TrStudio.Engine.Domain.Characters.CharacterVoiceOrigin.UploadedModelId,
+    });
+    await vRepository.SetVoiceSampleAsync(vCharacter.CharacterId, vId, 2, userId);
     return Results.Ok(new { assetId = vId });
 });
 

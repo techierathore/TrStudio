@@ -41,8 +41,8 @@ public sealed record TechieRagAsk(string UserId, string ModelId, GenerationTaskT
 /// <summary>
 /// The safety check every TechieRag request passes before anything is made (Codex review of 30 Dec 2026, finding 1): the same
 /// non-disableable floors the job spine runs on every other model (SAFE-01 to SAFE-05, JobOrchestrator), each decision written to the
-/// safety audit by the pipeline (SAFE-06). A real person seen needs recorded face consent and a real person heard needs recorded voice
-/// consent; the latest record counts, so a withdrawn consent refuses again. A person is found from the request's characters, from any
+/// safety audit by the pipeline (SAFE-06). A real person seen needs recorded face consent and a real person's recording heard needs recorded
+/// voice consent (CharacterVoiceRule, the rule of the Voice sample card); a withdrawn consent refuses again. A person is found from the request's characters, from any
 /// library picture or voice sample that belongs to a character (an uploaded sample included), and from the names a story or script gives.
 /// </summary>
 public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepository aAssets, ISafetyPipeline aPipeline, IConsentRepository aConsents, IVoiceConsentRepository aVoiceConsents)
@@ -50,8 +50,7 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
     private readonly ICharacterRepository objCharacters = aCharacters;
     private readonly IAssetRepository objAssets = aAssets;
     private readonly ISafetyPipeline objPipeline = aPipeline;
-    private readonly IConsentRepository objConsents = aConsents;
-    private readonly IVoiceConsentRepository objVoiceConsents = aVoiceConsents;
+    private readonly Characters.CharacterVoiceRule objVoiceRule = new(aAssets, aConsents, aVoiceConsents);
 
     /// <summary>
     /// The character's own consent subject, one per character (check of 31 Dec 2026, point 2): two people of one name never share it. A
@@ -71,9 +70,12 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
     /// <param name="aCharacterId">The character.</param>
     /// <param name="aRecording">The recording's asset id.</param>
     /// <returns>The subject reference.</returns>
-    public static string VoiceSubjectOf(Guid aCharacterId, Guid aRecording) => $"character:{aCharacterId:D}#voice:{aRecording:D}";
+    public static string VoiceSubjectOf(Guid aCharacterId, Guid aRecording) => $"character:{aCharacterId:D}{Characters.CharacterVoiceRule.RecordingMark}{aRecording:D}";
 
-    /// <summary>The subject Voice studio records a clone's consent under: the recording's file name in small Latin letters and dashes.</summary>
+    /// <summary>
+    /// The subject Voice studio recorded a clone's consent under until 31 Dec 2026: the recording's file name in small Latin letters and dashes.
+    /// Only a withdrawal under it still counts.
+    /// </summary>
     /// <param name="aName">The file's name without its ending.</param>
     /// <returns>The subject, empty when the name has no Latin letter or digit.</returns>
     public static string VoiceStudioSubject(string aName) =>
@@ -110,8 +112,14 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
             }
 
             vRecordings = true;
-            var vBound = await LatestAsync(aAsk.UserId, vAll.Select(aOne => VoiceSubjectOf(aOne, vId)).ToList(), ConsentModality.Voice, aCancellationToken).ConfigureAwait(false);
-            if (vBound is not { Granted: true })
+            var vAllowed = false;
+            foreach (var vOwner in vAll)
+            {
+                // The consent must be for this very recording and still in force for the owner of the voice.
+                vAllowed |= (await objVoiceRule.JudgeAsync(aAsk.UserId, vOwner, vAsset, aCancellationToken).ConfigureAwait(false)).GivenUtc is not null;
+            }
+
+            if (!vAllowed)
             {
                 await CheckAsync(aAsk, GenerationTaskType.TextToSpeech, Upload(aAsk, $"recording:{vId:D}#unconsented"), aCancellationToken).ConfigureAwait(false);
                 return "A voice recording you picked belongs to no character, so TrStudio cannot tell whose voice it is, and nothing was made. On Character library, open the person's character, pick the recording in its Voice sample card and give the consent there, then pick that character.";
@@ -135,20 +143,18 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
 
         foreach (var vPerson in vSeen.Where(IsReal))
         {
-            if (await PersonAsync(aAsk, vAll, vPerson, ConsentModality.Face, null, aCancellationToken).ConfigureAwait(false) is { } vNo)
+            if (await FaceAsync(aAsk, vAll, vPerson, aCancellationToken).ConfigureAwait(false) is { } vNo)
             {
                 return vNo;
             }
         }
 
-        // A voice is judged apart from the picture (point 1): a real person's voice, or a recording of no known origin on any character,
-        // drawn ones included, needs that voice's consent, recorded after the recording was kept, so a replaced recording asks again.
+        // A voice is judged apart from the picture, by the one rule the Voice sample card uses too (CharacterVoiceRule): a recording, or a sample
+        // of unknown origin, needs consent on any character, drawn ones included; a voice TrStudio made needs none, a real person's included.
         foreach (var vPerson in vHeard)
         {
-            var vSample = vPerson.VoiceSampleAssetId is { } vSampleId ? await objAssets.GetAsync(vSampleId, aAsk.UserId, aCancellationToken).ConfigureAwait(false) : null;
-            var vRecording = vSample is not null && Characters.CharacterVoiceOrigin.IsRealVoice(vSample);
-            if ((IsReal(vPerson) || vRecording)
-                && await PersonAsync(aAsk, vAll, vPerson, ConsentModality.Voice, vRecording ? vSample!.CreatedUtc : null, aCancellationToken).ConfigureAwait(false) is { } vNo)
+            var vStanding = await objVoiceRule.JudgeAsync(aAsk.UserId, vPerson, aCancellationToken).ConfigureAwait(false);
+            if (vStanding.NeedsConsent && await VoiceAsync(aAsk, vPerson, vStanding, aCancellationToken).ConfigureAwait(false) is { } vNo)
             {
                 return vNo;
             }
@@ -226,99 +232,29 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
     };
 
     /// <summary>
-    /// One person's consent for a face or a voice, then the person's own floors (a minor, a real person's likeness) through the pipeline,
-    /// which audits the decision. Null when the person may be made; else one plain sentence that says what to do on which screen.
+    /// One person's consent for the face, then the person's own floors (a minor, a real person's likeness) through the pipeline, which audits
+    /// the decision. Null when the person may be made; else one plain sentence that says what to do on which screen.
     /// </summary>
-    private async Task<string?> PersonAsync(TechieRagAsk aAsk, IReadOnlyList<Character> aAll, Character aPerson, ConsentModality aModality, DateTime? aSince, CancellationToken aCancellationToken)
+    private async Task<string?> FaceAsync(TechieRagAsk aAsk, IReadOnlyList<Character> aAll, Character aPerson, CancellationToken aCancellationToken)
     {
         var vName = aPerson.Name.Trim();
-        if (aModality == ConsentModality.Voice)
-        {
-            return await VoiceAsync(aAsk, aAll, aPerson, aSince, aCancellationToken).ConfigureAwait(false);
-        }
-
-        var vLatest = await LatestAsync(aAsk.UserId, [SubjectOf(aPerson)], aModality, aCancellationToken).ConfigureAwait(false);
+        var vLatest = await objVoiceRule.LatestAsync(aAsk.UserId, [SubjectOf(aPerson)], ConsentModality.Face, aCancellationToken).ConfigureAwait(false);
         var vNamesake = aAll.Count(aOther => string.Equals(aOther.Name.Trim(), vName, StringComparison.OrdinalIgnoreCase)) > 1;
         if (vLatest is null && vNamesake)
         {
-            await CheckAsync(aAsk, Task(aAsk, aModality), Person(aAsk, aPerson, SubjectOf(aPerson) + "#namesake"), aCancellationToken).ConfigureAwait(false);
+            await CheckAsync(aAsk, aAsk.Task, Person(aAsk, aPerson, SubjectOf(aPerson) + "#namesake"), aCancellationToken).ConfigureAwait(false);
             return $"Two characters are called {vName}, so a consent recorded under that name cannot say whose it is, and nothing was made. On Character library rename one of them, then record the consent again under the new name.";
         }
 
-        if (vLatest is null)
+        // Also what was recorded under the name or Avatar studio's identity, before each character had its own subject. It gives the consent
+        // when there is no record of the character's own, and a newer withdrawal among them ends one (owner findings of 31 Dec 2026, point 2).
+        var vByName = await objVoiceRule.LatestAsync(aAsk.UserId, [vName, aPerson.IdentityEmbedding ?? string.Empty], ConsentModality.Face, aCancellationToken).ConfigureAwait(false);
+        if (vLatest is null || (vByName is { Granted: false } vTakenBack && vTakenBack.CreatedUtc >= vLatest.Value.CreatedUtc))
         {
-            // Consent kept before each character had its own subject: under the name, Avatar studio's identity, or Voice studio's file name.
-            var vOld = new List<string> { vName };
-            if (!string.IsNullOrWhiteSpace(aPerson.IdentityEmbedding))
-            {
-                vOld.Add(aPerson.IdentityEmbedding);
-            }
-
-            if (aModality == ConsentModality.Voice && VoiceStudioSubject(vName) is { Length: > 0 } vFile
-                && aAll.Count(aOther => VoiceStudioSubject(aOther.Name.Trim()) == vFile) == 1)
-            {
-                vOld.Add(vFile);
-            }
-
-            vLatest = await LatestAsync(aAsk.UserId, vOld, aModality, aCancellationToken).ConfigureAwait(false);
+            vLatest = vByName;
         }
 
-        var vGranted = vLatest is { Granted: true } vRecord && (aSince is null || vRecord.CreatedUtc >= aSince.Value);
-        var vDecision = await CheckAsync(aAsk, Task(aAsk, aModality), vGranted ? Consented(aAsk, aPerson) : Person(aAsk, aPerson, SubjectOf(aPerson) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
-        if (vDecision.Allowed)
-        {
-            return null;
-        }
-
-        if (vDecision.Floor != SafetyFloor.Consent)
-        {
-            return $"Refused by the safety check for {vName}, so nothing was made: {Plain(vDecision.Message)}";
-        }
-
-        if (aModality == ConsentModality.Face)
-        {
-            return $"{vName}'s face is a real person's, and no face consent is recorded for it (or it was withdrawn), so nothing was made. If {vName} agreed to both face and voice, record it on Avatar studio's Digital Twin for \"{vName}\", then press Make again.";
-        }
-
-        var vSubject = VoiceStudioSubject(vName);
-        var vFileName = vSubject.Length > 0 ? $"{vSubject}.wav" : "the person's name in Latin letters, such as papa.wav";
-        return $"{vName}'s voice is a real person's recording, and no voice consent is recorded for it (or it was withdrawn, or the recording was replaced), so nothing was made. On Voice studio, add that recording named {vFileName}, tick \"I have attached recorded consent from the voice owner\" and press Create clone, then press Make again.";
-    }
-
-    /// <summary>
-    /// A person's voice (fifth check of 31 Dec 2026, point 2). A voice consent given on Character library is bound to the character and the
-    /// very recording, so a replaced recording starts without consent. An older consent by name or by Voice studio's file name counts only
-    /// when exactly one character matches it under both ways of writing the name, and only when given after the recording was kept. The
-    /// newest record of all decides first: a withdrawal, by any of these, overrides every older grant.
-    /// </summary>
-    private async Task<string?> VoiceAsync(TechieRagAsk aAsk, IReadOnlyList<Character> aAll, Character aPerson, DateTime? aSince, CancellationToken aCancellationToken)
-    {
-        var vName = aPerson.Name.Trim();
-        var vFile = VoiceStudioSubject(vName);
-        var vBound = aPerson.VoiceSampleAssetId is { } vRecording ? VoiceSubjectOf(aPerson, vRecording) : null;
-        var vOld = new List<string> { SubjectOf(aPerson), vName };
-        if (vFile.Length > 0)
-        {
-            vOld.Add(vFile);
-        }
-
-        if (!string.IsNullOrWhiteSpace(aPerson.IdentityEmbedding))
-        {
-            vOld.Add(aPerson.IdentityEmbedding);
-        }
-
-        var vNewest = await LatestAsync(aAsk.UserId, vOld.Append(vBound ?? string.Empty).ToList(), ConsentModality.Voice, aCancellationToken).ConfigureAwait(false);
-        var vUnique = aAll.Count(aOther => string.Equals(aOther.Name.Trim(), vName, StringComparison.OrdinalIgnoreCase)
-            || (vFile.Length > 0 && VoiceStudioSubject(aOther.Name.Trim()) == vFile)) == 1;
-        var vGranted = false;
-        if (vNewest is { Granted: true })
-        {
-            var vByRecording = vBound is null ? null : await LatestAsync(aAsk.UserId, [vBound], ConsentModality.Voice, aCancellationToken).ConfigureAwait(false);
-            var vByName = await LatestAsync(aAsk.UserId, vUnique ? vOld : [SubjectOf(aPerson)], ConsentModality.Voice, aCancellationToken).ConfigureAwait(false);
-            vGranted = vByRecording is { Granted: true } || (vByName is { Granted: true } vName2 && (aSince is null || vName2.CreatedUtc >= aSince.Value));
-        }
-
-        var vDecision = await CheckAsync(aAsk, GenerationTaskType.TextToSpeech, vGranted ? Consented(aAsk, aPerson) : Person(aAsk, aPerson, (vBound ?? SubjectOf(aPerson)) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
+        var vDecision = await CheckAsync(aAsk, aAsk.Task, vLatest is { Granted: true } ? Consented(aAsk, aPerson) : Person(aAsk, aPerson, SubjectOf(aPerson) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
         if (vDecision.Allowed)
         {
             return null;
@@ -326,31 +262,26 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
 
         return vDecision.Floor != SafetyFloor.Consent
             ? $"Refused by the safety check for {vName}, so nothing was made: {Plain(vDecision.Message)}"
-            : $"{vName}'s voice is a real person's recording, or one TrStudio cannot place, and no voice consent is recorded for this recording (or it was withdrawn, or the recording was replaced), so nothing was made. On Character library, open {vName}, and in the Voice sample card tick the consent box and press Save, then press Make again.";
+            : $"{vName}'s face is a real person's, and no face consent is recorded for it (or it was withdrawn), so nothing was made. If {vName} agreed to both face and voice, record it on Avatar studio's Digital Twin for \"{vName}\", then press Make again.";
     }
 
-    /// <summary>The latest consent record over the subjects, Voice studio's voice records included; a withdrawal is as good as a grant.</summary>
-    private async Task<(bool Granted, DateTime CreatedUtc)?> LatestAsync(string aUserId, IReadOnlyList<string> aSubjects, ConsentModality aModality, CancellationToken aCancellationToken)
+    /// <summary>A person's recording (<see cref="Characters.CharacterVoiceRule"/> said it needs consent), then the person's own floors through the pipeline.</summary>
+    private async Task<string?> VoiceAsync(TechieRagAsk aAsk, Character aPerson, Characters.CharacterVoiceStanding aStanding, CancellationToken aCancellationToken)
     {
-        (bool Granted, DateTime CreatedUtc)? vBest = null;
-        foreach (var vSubject in aSubjects.Where(aOne => !string.IsNullOrWhiteSpace(aOne)).Distinct(StringComparer.Ordinal))
+        var vName = aPerson.Name.Trim();
+        var vSubject = VoiceSubjectOf(aPerson, aPerson.VoiceSampleAssetId!.Value);
+        var vDecision = await CheckAsync(aAsk, GenerationTaskType.TextToSpeech, aStanding.GivenUtc is not null ? Consented(aAsk, aPerson) : Person(aAsk, aPerson, vSubject + "#unconsented"), aCancellationToken).ConfigureAwait(false);
+        if (vDecision.Allowed)
         {
-            var vFound = new List<(bool Granted, DateTime CreatedUtc)?> { await objConsents.LatestAsync(aUserId, vSubject, aModality, aCancellationToken).ConfigureAwait(false) };
-            if (aModality == ConsentModality.Voice)
-            {
-                vFound.Add(await objVoiceConsents.LatestAsync(aUserId, vSubject, aCancellationToken).ConfigureAwait(false));
-            }
-
-            foreach (var vOne in vFound.Where(aOne => aOne is not null))
-            {
-                vBest = vBest is null || vOne!.Value.CreatedUtc >= vBest.Value.CreatedUtc ? vOne : vBest;
-            }
+            return null;
         }
 
-        return vBest;
+        return vDecision.Floor != SafetyFloor.Consent
+            ? $"Refused by the safety check for {vName}, so nothing was made: {Plain(vDecision.Message)}"
+            : aStanding.Age == CharacterAge.NotChosen
+            ? $"{vName}'s voice is a real person's recording, or one TrStudio cannot place, and you have not chosen yet whether {vName} is an adult or under 18, so nothing was made. On Character library, open {vName}, choose Adult or Under 18 in the Voice sample card, give the voice consent there, then press Make again."
+            : $"{vName}'s voice is a real person's recording, or one TrStudio cannot place, and no voice consent is recorded for this recording (or it was withdrawn, or the recording was replaced), so nothing was made. On Character library, open {vName}, and in the Voice sample card tick the consent box and press Save, then press Make again.";
     }
-
-    private static GenerationTaskType Task(TechieRagAsk aAsk, ConsentModality aModality) => aModality == ConsentModality.Voice ? GenerationTaskType.TextToSpeech : aAsk.Task;
 
     /// <summary>A person whose consent is recorded: the consent floor is passed, a real person's other floors still run.</summary>
     private static Dictionary<string, object?> Consented(TechieRagAsk aAsk, Character aPerson) => new()

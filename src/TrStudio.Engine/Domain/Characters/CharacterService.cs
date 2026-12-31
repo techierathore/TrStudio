@@ -40,6 +40,7 @@ public class CharacterService : ICharacterService
         }
 
         var vNow = DateTime.UtcNow;
+        var vAge = aRequest.AgeChoice ?? (aRequest.DepictsMinor ? CharacterAge.Under18 : CharacterAge.NotChosen);
         var vCharacter = new Character
         {
             CharacterId = Guid.NewGuid(),
@@ -55,7 +56,8 @@ public class CharacterService : ICharacterService
             ReferenceAssetsJson = JsonSerializer.Serialize(aRequest.ReferenceAssets ?? new List<string>()),
             IsRealPerson = aRequest.IsRealPerson,
             PhotorealOfRealPerson = aRequest.PhotorealOfRealPerson,
-            DepictsMinor = aRequest.DepictsMinor,
+            AgeChoice = vAge,
+            AgeChosenUtc = vAge == CharacterAge.NotChosen ? null : vNow,
             IsAdult = aRequest.IsAdult,
             CreatedUtc = vNow,
             UpdatedUtc = vNow
@@ -103,7 +105,13 @@ public class CharacterService : ICharacterService
         vExisting.Realism = aRequest.Realism;
         vExisting.IsRealPerson = aRequest.IsRealPerson;
         vExisting.PhotorealOfRealPerson = aRequest.PhotorealOfRealPerson;
-        vExisting.DepictsMinor = aRequest.DepictsMinor;
+        var vAge = aRequest.AgeChoice ?? (aRequest.DepictsMinor ? CharacterAge.Under18 : vExisting.AgeChoice);
+        if (vAge != vExisting.AgeChoice)
+        {
+            // From here on an earlier voice consent no longer counts: its words were the other ones, or nobody had said which are right.
+            (vExisting.AgeChoice, vExisting.AgeChosenUtc) = (vAge, DateTime.UtcNow);
+        }
+
         vExisting.IsAdult = aRequest.IsAdult;
         vExisting.LoraRef = aRequest.LoraRef;
         vExisting.IdentityEmbedding = aRequest.IdentityEmbedding ?? vExisting.IdentityEmbedding;
@@ -159,6 +167,7 @@ public class CharacterService : ICharacterService
         IsRealPerson = aCharacter.IsRealPerson,
         PhotorealOfRealPerson = aCharacter.PhotorealOfRealPerson,
         DepictsMinor = aCharacter.DepictsMinor,
+        AgeChoice = aCharacter.AgeChoice,
         IsAdult = aCharacter.IsAdult,
         FromPhoto = aCharacter.PhotoAssetId is not null,
         PhotoAssetId = aCharacter.PhotoAssetId,

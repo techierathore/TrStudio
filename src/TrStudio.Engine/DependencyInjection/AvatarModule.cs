@@ -41,6 +41,7 @@ public static class AvatarModule
         aServices.TryAddSingleton<ICharacterBibleService, CharacterBibleService>();
         aServices.TryAddSingleton<CharacterPictureService>();
         aServices.TryAddSingleton<CharacterPhotoService>();
+        aServices.TryAddSingleton<CharacterVoiceRule>();
         aServices.TryAddSingleton<CharacterVoiceConsentService>();
         aServices.TryAddSingleton<PhotoCharacterGuard>();
         aServices.TryAddSingleton<TrStudio.Engine.Domain.Avatar.AvatarPriceService>();

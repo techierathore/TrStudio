@@ -80,6 +80,34 @@ public class ConsentRepository : IConsentRepository
         return vRow is null ? null : (vRow.Granted, vRow.CreatedUtc);
     }
 
+    /// <inheritdoc />
+    public async Task<DateTime?> LatestWithdrawalAsync(string aUserId, string aSubjectReference, ConsentModality aModality, CancellationToken aCancellationToken = default)
+    {
+        const string Sql = """
+            SELECT "ConsentGranted" AS Granted, "CreatedUtc" AS CreatedUtc FROM "ConsentEvidence"
+            WHERE "UserId" = @aUserId AND "SubjectReference" = @aSubjectReference AND "Modality" = @aModality AND "ConsentGranted" = FALSE
+            ORDER BY "CreatedUtc" DESC, rowid DESC LIMIT 1
+            """;
+
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        return (await vConnection.QueryFirstOrDefaultAsync<LatestRow>(new CommandDefinition(
+            Sql, new { aUserId, aSubjectReference, aModality = aModality.ToString() }, cancellationToken: aCancellationToken)).ConfigureAwait(false))?.CreatedUtc;
+    }
+
+    /// <inheritdoc />
+    public async Task<DateTime?> LatestWithdrawalForAnyRecordingAsync(string aUserId, string aCharacterSubject, CancellationToken aCancellationToken = default)
+    {
+        const string Sql = """
+            SELECT "ConsentGranted" AS Granted, "CreatedUtc" AS CreatedUtc FROM "ConsentEvidence"
+            WHERE "UserId" = @aUserId AND "SubjectReference" LIKE @aRecordings AND "Modality" = 'Voice' AND "ConsentGranted" = FALSE
+            ORDER BY "CreatedUtc" DESC, rowid DESC LIMIT 1
+            """;
+
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        return (await vConnection.QueryFirstOrDefaultAsync<LatestRow>(new CommandDefinition(
+            Sql, new { aUserId, aRecordings = aCharacterSubject + "#%" }, cancellationToken: aCancellationToken)).ConfigureAwait(false))?.CreatedUtc;
+    }
+
     private sealed class LatestRow
     {
         public bool Granted { get; set; }

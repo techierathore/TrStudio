@@ -3,16 +3,28 @@
 | | |
 |---|---|
 | App | TrStudio |
-| Count | 419 logged: 49 open, 370 fixed, 0 will not fix |
+| Count | 432 logged: 61 open, 371 fixed, 0 will not fix |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-12-30 |
+| Updated | 2026-12-31 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (49)
+## Open (61)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TrStudio-20261231-13 (REQ-UI-030) | 2026-12-31 by agent-review | the check was too weak | Create clone read the file name and the synthetic tick only after the consent request had come back, so a change made meanwhile went into the clone |
+| MISS-TrStudio-20261231-12 (REQ-FN-058) | 2026-12-31 by agent-review | the check was too weak | A voice consent written by hand on a general consent path counted as consent from the character's card |
+| MISS-TrStudio-20261231-11 (REQ-FN-032) | 2026-12-31 by agent-review | the check was too weak | A voice consent was bound to a file name, so a clone passed for a character at Not chosen yet, and a consent for another recording of the same file name brought a withdrawn one back. |
+| MISS-TrStudio-20261231-10 (REQ-NFR-038) | 2026-12-31 by agent-review | the check was too weak | The check for the TechieRag inside the Mac app failed on a signed Release app although its engines were the right ones: it compared bytes, which a Release build changes. |
+| MISS-TrStudio-20261231-09 (REQ-UI-030) | 2026-12-31 by agent-review | the check was too weak | In Voice studio the consent tick stayed on when another recording took the first one's place, so a clone could be made on the first one's consent. |
+| MISS-TrStudio-20261231-08 (REQ-FN-032) | 2026-12-31 by agent-review | the check was too weak | Create clone in Voice studio did not see a consent taken back on the character's card, because the two screens kept two histories. |
+| MISS-TrStudio-20261231-07 (REQ-UI-212) | 2026-12-31 by agent-review | the app's spec | A character without a mark was treated as an adult, so a child's card could show the adult's words; whether a character is an adult or under 18 was never asked. |
+| MISS-TrStudio-20261231-06 (REQ-UI-212) | 2026-12-31 by owner | the check was too weak | After a consent was taken back, the card could still show an older one found by the recording's file name. |
+| MISS-TrStudio-20261231-05 (REQ-UI-178) | 2026-12-31 by owner | the check was too weak | In a five-second film of one shot the opening and the closing title lay over each other for a second, and two scenes' texts shared one picture at the change. |
+| MISS-TrStudio-20261231-04 (REQ-UI-212) | 2026-12-31 by self-smoke | the app's spec | No screen could mark a character as a child, and Save look took the mark away. |
+| MISS-TrStudio-20261231-03 (REQ-UI-212) | 2026-12-31 by owner | the app's spec | A real person's character whose voice TrStudio made was asked for a consent although its card shows no box for it: the card and the film check used two rules. |
+| MISS-TrStudio-20261231-02 (REQ-UI-212) | 2026-12-31 by owner | the check was too weak | The words a parent agrees to could show on an adult character's voice consent; the character's own mark for a child now decides. |
 | MISS-TrStudio-20261230-20 (REQ-FN-189) | 2026-12-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261230-19 (REQ-UI-212) | 2026-12-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
 | MISS-TrStudio-20261230-18 (REQ-RAG-010) | 2026-12-30 by gate | not sorted | no sentence recorded (partial-implementation, src) |
@@ -63,10 +75,11 @@
 | MISS-TrStudio-20261115-09 (REQ-FN-047) | 2026-11-15 by owner | the check was too weak | ComfyUI import: every model file a graph names is reported missing, because the dependency scan never asks ComfyUI what it holds; so a freshly imported real graph (one naming a checkpoint) never reads known-good and Save as model stays disabled. Needs a real ComfyUI to fix and prove. |
 | MISS-TrStudio-20261115-08 (REQ-FN-046) | 2026-11-15 by owner | the check was too weak | ComfyUI import: Run drew a made-up per-node progression ('Completed 5 of 5 nodes · live WebSocket preview') when the debug service could not be reached; it now says the service was not reached and shows no results |
 
-## Fixed (370)
+## Fixed (371)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TrStudio-20261231-01 (REQ-NFR-038) | 2026-12-31 by self-smoke | 2026-12-31 by log-miss | the app's spec | After switching back from the local TechieRag to the published one, the built Mac app said 1.2.3 but still held the 1.3.1-local.1 files inside. |
 | MISS-TrStudio-20261230-16 (REQ-UI-212) | 2026-12-30 by self-smoke | 2026-12-30 by log-miss | the check was too weak | Owner run 31 Dec, installed app: Episodes hid TechieRag without the ComfyUI talking node, then the run itself stopped on that node, and a thinking writing model stopped the run with a raw JSON error |
 | MISS-TrStudio-20261230-08 (REQ-FN-189) | 2026-12-30 by agent-review | 2026-12-30 by log-miss | the check was too weak | Codex review 30 Dec 2026, finding 8: Hardware and Setup said Nothing is connected yet while TechieRag worked on this Mac. |
 | MISS-TrStudio-20261230-07 (REQ-RAG-013) | 2026-12-30 by agent-review | 2026-12-30 by log-miss | the check was too weak | Codex review 30 Dec 2026, finding 7: when both TechieRag tries of a scene failed the speech check, the better one was kept and the cartoon called Ready. |

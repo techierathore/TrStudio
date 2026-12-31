@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TrStudio.Engine.Domain.Characters;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Repositories;
@@ -8,7 +9,7 @@ namespace TrStudio.Engine.Domain.Voice;
 
 /// <summary>
 /// Default <see cref="IVoiceCloneService"/> (FN-032/BRD-23). Enforces the SAFE-03 consent gate:
-/// cloning a REAL person is BLOCKED until granted consent evidence exists for the subject, while a
+/// cloning a REAL person is BLOCKED until a consent is in force for that person and that recording, while a
 /// fully-synthetic clone proceeds ungated. A permitted clone is registered (Dapper); actual model
 /// training is deferred until a voice model is installed.
 /// </summary>
@@ -50,37 +51,16 @@ public class VoiceCloneService : IVoiceCloneService
         // SAFE-03 consent gate — only the real-person path is gated.
         if (aRequest.IsRealPerson)
         {
-            if (string.IsNullOrWhiteSpace(aRequest.SubjectReference))
+            if (await objConsentService.CloneRefusalAsync(aRequest, aUserId, aCancellationToken).ConfigureAwait(false) is { } vRefusal)
             {
-                objLogger.LogWarning("Real-person voice clone blocked: no SubjectReference supplied for consent lookup");
+                objLogger.LogWarning("Real-person voice clone BLOCKED: no consent in force for the person and the recording (SAFE-03)");
                 return new VoiceCloneResponse
                 {
                     Blocked = true,
                     ConsentVerified = false,
                     IsSynthetic = false,
                     Status = "BlockedNoConsent",
-                    Message = "Cloning a real person requires a SubjectReference and recorded consent evidence (SAFE-03). " +
-                              "Record consent via POST /api/v1/voice/consent first."
-                };
-            }
-
-            var vHasConsent = await objConsentService
-                .HasConsentAsync(aUserId, aRequest.SubjectReference, aCancellationToken)
-                .ConfigureAwait(false);
-
-            if (!vHasConsent)
-            {
-                objLogger.LogWarning(
-                    "Real-person voice clone BLOCKED for subject {Subject}: no granted consent evidence (SAFE-03)",
-                    aRequest.SubjectReference);
-                return new VoiceCloneResponse
-                {
-                    Blocked = true,
-                    ConsentVerified = false,
-                    IsSynthetic = false,
-                    Status = "BlockedNoConsent",
-                    Message = "BLOCKED — no recorded consent evidence for this subject. Real-person voice cloning is " +
-                              "consent-gated (SAFE-03). Record consent via POST /api/v1/voice/consent, then retry."
+                    Message = vRefusal
                 };
             }
         }
@@ -92,7 +72,7 @@ public class VoiceCloneService : IVoiceCloneService
             VoiceName = aRequest.VoiceName.Trim(),
             Language = string.IsNullOrWhiteSpace(aRequest.Language) ? "en" : aRequest.Language.Trim(),
             IsRealPerson = aRequest.IsRealPerson,
-            SubjectReference = aRequest.IsRealPerson ? aRequest.SubjectReference?.Trim() : null,
+            SubjectReference = aRequest.IsRealPerson ? CharacterVoiceRule.CloneSubject(aRequest.CharacterId, aRequest.NotACharacter, aRequest.RecordingHash) : null,
             Status = "ConsentVerifiedModelPending",
             CreatedUtc = DateTime.UtcNow
         };

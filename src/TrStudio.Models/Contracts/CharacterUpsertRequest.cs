@@ -39,6 +39,9 @@ public class CharacterUpsertRequest
     /// <summary>Whether the persona depicts a minor (SAFE-01).</summary>
     public bool DepictsMinor { get; set; }
 
+    /// <summary>Adult, under 18, or not chosen yet (REQ-UI-212). Null leaves the choice as it is; with <see cref="DepictsMinor"/> it is under 18.</summary>
+    public CharacterAge? AgeChoice { get; set; }
+
     /// <summary>Whether the persona is an adult (18+); required for the owner-only NSFW scope (BRD-80).</summary>
     public bool IsAdult { get; set; } = true;
 }

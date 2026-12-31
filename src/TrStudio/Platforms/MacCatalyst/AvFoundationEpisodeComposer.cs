@@ -190,14 +190,14 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
             // The words are drawn in a second pass (Core Image over each frame): Core Animation text layers in the
             // export drew nothing on this Mac (run of 29 Nov). Cards in the middle of the black, on-screen text
             // near the top, captions near the bottom.
-            var vTexts = new List<(double Start, double End, CoreImage.CIImage Image)>();
+            var vTexts = new List<(EpisodeOverlay When, CoreImage.CIImage Image)>();
             var vShort = (nfloat)Math.Min(vRender.Width, vRender.Height);
             // UIKit draws only on the main thread (a worker thread stopped the run with UIKit's consistency error).
             UIApplication.SharedApplication.InvokeOnMainThread(() =>
             {
             foreach (var vCard in vCards.Where(aCard => aCard.Text.Length > 0))
             {
-                vTexts.Add((vCard.Start, vCard.End, TextImage(vCard.Text, vRender, vShort / 14, new CGRect(vRender.Width * 0.08, vRender.Height * 0.25, vRender.Width * 0.84, vRender.Height * 0.5), false)));
+                vTexts.Add((new EpisodeOverlay(vCard.Start, vCard.End, vCard.Text, "card"), TextImage(vCard.Text, vRender, vShort / 14, new CGRect(vRender.Width * 0.08, vRender.Height * 0.25, vRender.Width * 0.84, vRender.Height * 0.5), false)));
             }
 
             foreach (var vOverlay in aComposition.Overlays.Where(aOverlay => aOverlay.Kind != "card"))
@@ -209,7 +209,7 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
                     : vTitle
                         ? new CGRect(vRender.Width * 0.08, vRender.Height * 0.36, vRender.Width * 0.84, vRender.Height * 0.28)
                         : new CGRect(vRender.Width * 0.07, vRender.Height * 0.05, vRender.Width * 0.86, vRender.Height * 0.18);
-                vTexts.Add((vOverlay.StartSeconds, vOverlay.EndSeconds, TextImage(vOverlay.Text, vRender, vShort / (vTitle ? 14 : 22), vBox, true)));
+                vTexts.Add((vOverlay, TextImage(vOverlay.Text, vRender, vShort / (vTitle ? 14 : 22), vBox, true)));
             }
 
             });
@@ -232,7 +232,7 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
                         var vImage = aRequest.SourceImage;
                         foreach (var vText in vTexts)
                         {
-                            if (vAt >= vText.Start && vAt < vText.End)
+                            if (vText.When.ShowsAt(vAt))
                             {
                                 vImage = vText.Image.CreateByCompositingOverImage(vImage);
                             }

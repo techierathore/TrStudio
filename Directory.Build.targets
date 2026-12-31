@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    ADR-079, BRD-373: with the switch techierag-local.switch there (Directory.Build.props), this works out the local TechieRag
+    version at the start of each restore and build: the newest version in ../TechieRag/nupkg/local whose TechieRag and
+    TechieRag.Media packages are both there. It asks tools/techierag-source.sh, so the command and the build use one rule.
+    Then the TechieRag package references and $(TechieRagVersion) carry that version for the rest of the build.
+    Published (no switch): nothing changes; $(TechieRagVersion) is TechieRagPublishedVersion.
+  -->
+  <Target Name="TechieRagResolve" BeforeTargets="CollectPackageReferences;_GenerateRestoreProjectSpec;ResolvePackageAssets;BeforeBuild">
+    <Exec Condition="'$(TechieRagSource)' == 'local'" Command="bash &quot;$(MSBuildThisFileDirectory)tools/techierag-source.sh&quot; --version" ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true" EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="TechieRagLocalVersion" />
+      <Output TaskParameter="ExitCode" PropertyName="_TechieRagResolveExit" />
+    </Exec>
+    <Error Condition="'$(TechieRagSource)' == 'local' And ('$(_TechieRagResolveExit)' != '0' Or '$(TechieRagLocalVersion)' == '')" Text="TechieRag: the switch techierag-local.switch is there, but $(TechieRagLocalFeed) has no version with both its TechieRag and TechieRag.Media packages. Make the local packages in TechieRag, or run: bash tools/techierag-source.sh published" />
+    <PropertyGroup Condition="'$(TechieRagSource)' == 'local'">
+      <TechieRagVersion>$(TechieRagLocalVersion)</TechieRagVersion>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(TechieRagSource)' == 'local'">
+      <PackageReference Condition="'%(Identity)' == 'TechieRag' Or '%(Identity)' == 'TechieRag.Media'">
+        <Version>$(TechieRagVersion)</Version>
+      </PackageReference>
+    </ItemGroup>
+    <Message Importance="high" Text="TechieRag in use: $(TechieRagVersion) (local, from $(TechieRagLocalFeed))" Condition="'$(TechieRagSource)' == 'local' And '$(MSBuildProjectName)' == 'TrStudio.Engine'" />
+  </Target>
+</Project>

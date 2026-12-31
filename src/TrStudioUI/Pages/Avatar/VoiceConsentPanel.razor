@@ -1,5 +1,6 @@
 @using System.Net.Http.Json
 @using TrStudio.Models.Contracts
+@using TrStudio.Models.Enums
 @inject IHttpClientFactory HttpClientFactory
 @*
     Fifth check of 31 Dec 2026, point 3: inside Character library's Voice sample card, the place to give voice consent for exactly this
@@ -31,12 +32,22 @@
                     ? "We cannot tell whether this is a real person's voice. If it is, TrStudio uses it only with that person's agreement."
                     : "This recording is a real person's voice. TrStudio uses it only with that person's agreement.")
             </div>
+            @if (objState.Age == CharacterAge.NotChosen)
+            {
+                <div style="margin-top:6px;font-size:14px" data-testid="text-voice-choose-first">First choose Adult or Under 18 above. Then the consent can be given here, in the right words.</div>
+            }
+            else
+            {
             <label class="flex-row" style="gap:6px;align-items:center;margin-top:6px;font-size:14px">
                 <input type="checkbox" @bind="objAgreed" data-testid="check-voice-consent" />
-                <span>@(objState.Child ? "I am the parent or guardian and agree" : "This person agreed that I use their voice")</span>
+                <span>@(objState.Age == CharacterAge.Under18 ? "I am the parent or guardian and agree" : "This person agreed that I use their voice")</span>
             </label>
+            }
             <div class="flex-row" style="gap:8px;margin-top:6px">
-                <Button Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="@(objBusy || !objAgreed)" data-testid="btn-save-voice-consent">Save</Button>
+                @if (objState.Age != CharacterAge.NotChosen)
+                {
+                    <Button Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="@(objBusy || !objAgreed)" data-testid="btn-save-voice-consent">Save</Button>
+                }
                 @if (objState.Origin == "unknown")
                 {
                     <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="MadeHereAsync" Disabled="@objBusy" data-testid="btn-voice-made-here">TrStudio made this voice</Button>

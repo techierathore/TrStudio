@@ -22,7 +22,7 @@ public interface IVoiceConsentRepository
     /// <param name="aUserId">The owning AppManager user id (owner filter, BRD-81).</param>
     /// <param name="aSubjectReference">The subject reference to check.</param>
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
-    /// <returns><c>true</c> when at least one granted-consent row exists; otherwise <c>false</c>.</returns>
+    /// <returns><c>true</c> when the latest row for the subject grants; a consent taken back later is <c>false</c>.</returns>
     Task<bool> HasGrantedConsentAsync(string aUserId, string aSubjectReference, CancellationToken aCancellationToken = default);
 
     /// <summary>The latest record (granted or refused) for a subject, or null when there is none.</summary>
@@ -31,4 +31,18 @@ public interface IVoiceConsentRepository
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <returns>Whether it grants, and when it was recorded; or null.</returns>
     Task<(bool Granted, DateTime CreatedUtc)?> LatestAsync(string aUserId, string aSubjectReference, CancellationToken aCancellationToken = default);
+
+    /// <summary>When a consent for a subject was last taken back, whatever was recorded after it; null when it never was.</summary>
+    /// <param name="aUserId">Owning user.</param>
+    /// <param name="aSubjectReference">The subject.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The moment, or null.</returns>
+    Task<DateTime?> LatestWithdrawalAsync(string aUserId, string aSubjectReference, CancellationToken aCancellationToken = default);
+
+    /// <summary>When a voice consent of a character was last taken back in this table, for whichever recording.</summary>
+    /// <param name="aUserId">The signed-in user.</param>
+    /// <param name="aCharacterSubject">The character's own subject ("character:{id}").</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The moment, or null when none was.</returns>
+    Task<DateTime?> LatestWithdrawalForAnyRecordingAsync(string aUserId, string aCharacterSubject, CancellationToken aCancellationToken = default);
 }

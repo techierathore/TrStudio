@@ -144,6 +144,7 @@ Jarvis's word of 23 Dec 2026, after the run "reels on the rented card" ended wit
 | BRD-346 | Privacy and cost | Nothing is sent to a paid service from Cartoon reels, and Episodes shares the local film steps. Cartoon reels makes its pictures, shots and tune on the Mac the creator sits at, whatever ComfyUI server is the default on Hardware & Setup; a rented computer is used only when the creator picks Rented computer (BRD-356); then the shots' first pictures, prompts and lines go to that computer of the creator's own, and to nothing else (changed 23 Dec 2026) | When a creator makes a cartoon on Cartoon reels with This Mac, then no request goes to a paid provider or a rented computer; with Rented computer, only the creator's own RunPod computer is called; the Episodes tests still pass. |
 | BRD-354 | Film privacy | Only local text and picture models on this computer | When a model address leads elsewhere, then the film stops before sending the story or pictures. |
 | BRD-372 | Privacy through TechieRag | A picture or shot made through TechieRag never leaves the Mac that makes it; the only thing TechieRag sends out is the model fetch from Hugging Face, with the saved key if there is one | When a creator makes a talking shot on Video studio through TechieRag, then nothing is sent anywhere but Hugging Face. |
+| BRD-373 | Build with the TechieRag made on this Mac | The owner's words of 31 Dec 2026: "use the TechieRag in our application local code ... so that the development doesn't stop." One git-ignored switch file chooses the TechieRag packages made on this Mac in ../TechieRag instead of the published ones; one command puts it there or takes it away and says which is in use; the version stands in one place; a local version never reaches git; the installer says which TechieRag is in the app | When a developer runs `bash tools/techierag-source.sh local` and builds, then TrStudio is built and its tests run on the newest local TechieRag, with no wait for GitHub; `published` puts it back. |
 
 ## 5. Development status
 
@@ -154,7 +155,7 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
 | Cartoon reels | 21 | 17 | 4 | Partial |
-| Non-functional | 3 | 2 | 1 | Partial |
+| Non-functional | 4 | 2 | 2 | Partial |
 | Episodes — film steps | 1 | 0 | 1 | In progress |
 | Hardware & Setup | 1 | 1 | 0 | Done |
 | RunPod & Ops | 2 | 0 | 2 | In progress |

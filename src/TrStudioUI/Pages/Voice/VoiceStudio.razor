@@ -14,8 +14,9 @@
     and speed slider disable themselves when the selected voice doesn't support them. The player reopens
     the creator's newest narration (its voice, language, emotion, speed and text go back on the
     controls) and plays it over the clip's real length; Export WAV hands over the clip's own bytes.
-    Cloning is inline: a real-person clone stays blocked until the creator confirms recorded consent
-    from the voice owner (SAFE-02/03), while a synthetic/character voice skips the gate. Everything is
+    Cloning is inline: the creator says whose voice the recording is (one of the characters, or someone who
+    is not one), then confirms the consent in that person's words; the consent is bound to the person and the
+    recording's own bytes, never to a file name (SAFE-02/03). A synthetic voice skips the gate. Everything is
     live from the API — no representative seed; an empty catalog renders the honest "no voices
     installed" state and an unreachable API raises a warning Alert.
 *@
@@ -238,13 +239,13 @@
             <Alert Variant="AlertVariant.Warning" AccentBorder="true" Class="mb-3" data-testid="alert-warn">
                 <AlertDescription>
                     <strong>Consent required.</strong> A real person's voice can be cloned only with recorded consent
-                    from the voice owner (SAFE-02 / SAFE-03). Upload a voice sample, then confirm the consent below.
+                    from the voice owner (SAFE-02 / SAFE-03). Upload a voice sample, say whose voice it is, then confirm the consent below.
                 </AlertDescription>
             </Alert>
 
             <label class="param-label">Voice sample (30s+)</label>
             <div data-testid="voice-clone-upload">
-                <FileUpload Accept="audio/*" FilesChanged="OnSampleSelected" />
+                <FileUpload Accept="audio/*" FilesChanged="OnSampleSelected" Disabled="@objCloning" />
             </div>
             @if (!string.IsNullOrEmpty(objSampleName))
             {
@@ -252,12 +253,32 @@
             }
 
             <label class="voice-consent-check">
-                <Checkbox Checked="objCloneSynthetic" CheckedChanged="OnSyntheticChanged" Id="clone-synthetic" data-testid="field-4" />
-                <span>This is a synthetic / character voice (no real person)</span>
+                <Checkbox Checked="objCloneSynthetic" CheckedChanged="OnSyntheticChanged" Disabled="@objCloning" Id="clone-synthetic" data-testid="field-4" />
+                <span>This is a synthetic voice (no real person)</span>
             </label>
+            @if (!string.IsNullOrEmpty(objSampleName) && !objCloneSynthetic)
+            {
+                <label class="param-label" for="clone-voice-of" style="margin-top:8px">Whose voice is this recording?</label>
+                <select id="clone-voice-of" class="cartoon-select" @key="objSampleTurn" value="@objOwner" @onchange="OnOwnerChosen" disabled="@(objSampleHash is null || objCloning)" data-testid="select-clone-voice-of">
+                    <option value="">@(objSampleHash is null && !objSampleUnread ? "Reading the recording…" : "Choose…")</option>
+                    @foreach (var vPerson in objPeople)
+                    {
+                        <option value="@vPerson.CharacterId.ToString("D")">@PersonLabel(vPerson)</option>
+                    }
+                    <option value="@Someone">Someone who is not a character</option>
+                </select>
+                @if (objSampleUnread)
+                {
+                    <p class="muted-sm" style="margin-top:6px" data-testid="text-clone-unread">This recording could not be read. Add it again.</p>
+                }
+                @if (OwnerNeedsChoice)
+                {
+                    <p class="muted-sm" style="margin-top:6px" data-testid="text-clone-choose-age">First choose Adult or Under 18 for @OwnerPerson!.Name: on Characters, press Bible and go to Voice sample. Then come back here.</p>
+                }
+            }
             <label class="voice-consent-check @(CanConfirmConsent ? "" : "is-disabled")" style="margin-bottom:12px">
-                <Checkbox @bind-Checked="objConsentConfirmed" Disabled="@(!CanConfirmConsent)" Id="clone-consent" data-testid="field-this-is-a-synthetic-char" />
-                <span>I have attached recorded consent from the voice owner</span>
+                <Checkbox @bind-Checked="objConsentConfirmed" Disabled="@(!CanConfirmConsent || objCloning)" Id="clone-consent" data-testid="field-this-is-a-synthetic-char" />
+                <span data-testid="text-clone-consent">@(OwnerIsChild ? "I am the parent or guardian and agree" : "I have attached recorded consent from the voice owner")</span>
             </label>
 
             <Button Class="w-full" OnClick="CreateCloneAsync" Disabled="@(!CanCreateClone || objCloning)" data-testid="btn-create-clone-blocked-until-c">
@@ -325,6 +346,32 @@
     private bool objCloning;
     private string? objSampleName;
 
+    /// <summary>The recording itself, as the SHA-256 of its bytes; null while it is read, or when it could not be.</summary>
+    private string? objSampleHash;
+    private bool objSampleUnread;
+
+    /// <summary>Counts the recordings put in, so an answer for an earlier one is never used for the one now shown.</summary>
+    private int objSampleTurn;
+
+    /// <summary>Whose voice the recording is: a character's id, <see cref="Someone"/>, or empty while nobody is chosen.</summary>
+    private string objOwner = string.Empty;
+    private List<CharacterResponse> objPeople = new();
+
+    /// <summary>The choice "Someone who is not a character".</summary>
+    private const string Someone = "someone";
+
+    private CharacterResponse? OwnerPerson => objPeople.FirstOrDefault(aPerson => aPerson.CharacterId.ToString("D") == objOwner);
+
+    private bool OwnerNeedsChoice => OwnerPerson?.AgeChoice == CharacterAge.NotChosen;
+
+    private bool OwnerIsChild => OwnerPerson?.AgeChoice == CharacterAge.Under18;
+
+    /// <summary>The character's name, with the day it was added when another one has the same name.</summary>
+    private string PersonLabel(CharacterResponse aPerson)
+        => objPeople.Count(aOther => string.Equals(aOther.Name.Trim(), aPerson.Name.Trim(), StringComparison.OrdinalIgnoreCase)) > 1
+            ? $"{aPerson.Name} (added {aPerson.CreatedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)})"
+            : aPerson.Name;
+
     /// <summary>The currently selected voice, or null before selection.</summary>
     private VoiceRow? SelectedVoice =>
         objVoices.FirstOrDefault(aVoice => aVoice.Id == objSelectedVoiceId);
@@ -346,8 +393,8 @@
     /// <summary>How many waveform bars are already played.</summary>
     private int PlayedBars => (int)Math.Round(PlayPercent / 100d * objWaveHeights.Length);
 
-    /// <summary>The consent box can be ticked once a sample is attached for a real person's voice.</summary>
-    private bool CanConfirmConsent => !string.IsNullOrEmpty(objSampleName) && !objCloneSynthetic;
+    /// <summary>The consent box can be ticked once the recording is read and it is said whose voice it is; a character needs Adult or Under 18 first.</summary>
+    private bool CanConfirmConsent => objSampleHash is not null && !objCloneSynthetic && (objOwner == Someone || OwnerPerson is not null) && !OwnerNeedsChoice;
 
     /// <summary>A clone can be created with a sample and either a synthetic voice or confirmed consent.</summary>
     private bool CanCreateClone => !string.IsNullOrEmpty(objSampleName) && (objCloneSynthetic || objConsentConfirmed);
@@ -781,15 +828,51 @@
         objPlayback = null;
     }
 
-    /// <summary>Records the chosen clone sample file name.</summary>
+    /// <summary>
+    /// Takes the chosen recording and reads its fingerprint. The ticks and the person belong to one recording: another one in its place, also with
+    /// the same name, starts without the consent, without "synthetic" and without a person (reviews of 31 Dec 2026).
+    /// </summary>
     /// <param name="aFiles">The files chosen in the FileUpload control.</param>
-    private void OnSampleSelected(IReadOnlyList<FileUploadItem> aFiles)
+    private async Task OnSampleSelected(IReadOnlyList<FileUploadItem> aFiles)
     {
-        objSampleName = aFiles.Count > 0 ? aFiles[0].Name : null;
-        if (!CanConfirmConsent)
+        if (objSampleName is not null)
         {
-            objConsentConfirmed = false;
+            objCloneSynthetic = false;
         }
+
+        var vTurn = ++objSampleTurn;
+        objSampleName = aFiles.Count > 0 ? aFiles[0].Name : null;
+        (objSampleHash, objSampleUnread, objOwner, objConsentConfirmed) = (null, false, string.Empty, false);
+        if (aFiles.Count == 0)
+        {
+            return;
+        }
+
+        string? vHash = null;
+        List<CharacterResponse>? vPeople = null;
+        try
+        {
+            await using var vRecording = aFiles[0].File.OpenReadStream(aFiles[0].File.Size);
+            vHash = Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(vRecording));
+            vPeople = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<CharacterResponse>>("/api/v1/characters");
+        }
+        catch
+        {
+            // The line under the choice says so; without the fingerprint and the characters no consent can be given.
+            vHash = null;
+        }
+
+        if (vTurn == objSampleTurn)
+        {
+            (objSampleHash, objSampleUnread, objPeople) = (vHash, vHash is null, vPeople ?? new List<CharacterResponse>());
+        }
+    }
+
+    /// <summary>Says whose voice the recording is. A tick given for another person does not count for this one.</summary>
+    private void OnOwnerChosen(ChangeEventArgs aArgs)
+    {
+        objOwner = aArgs.Value?.ToString() ?? string.Empty;
+        objConsentConfirmed = false;
     }
 
     /// <summary>A synthetic voice needs no consent; un-ticking it asks for consent again.</summary>
@@ -811,42 +894,50 @@
             return;
         }
 
+        // Everything the two requests need, as it stands at the click; the choices are locked until the answer is there (third review of 31 Dec 2026).
         objCloning = true;
-        var vName = Path.GetFileNameWithoutExtension(objSampleName);
-        var vSubject = System.Text.RegularExpressions.Regex.Replace(vName.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        var (vTurn, vFile, vSynthetic, vHash, vPerson, vLanguage) = (objSampleTurn, objSampleName, objCloneSynthetic, objSampleHash, OwnerPerson, objLanguage);
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            if (!objCloneSynthetic)
+            if (!vSynthetic)
             {
                 var vConsent = await vClient.PostAsJsonAsync($"{VoiceApiRoute}/consent", new VoiceConsentRequest
                 {
-                    SubjectReference = vSubject,
-                    EvidenceType = "recorded-consent",
-                    EvidenceDetail = $"Creator confirmed recorded consent from the voice owner, attached with sample {objSampleName}.",
+                    CharacterId = vPerson?.CharacterId,
+                    NotACharacter = vPerson is null,
+                    RecordingHash = vHash,
+                    ParentAgreed = vPerson?.AgeChoice == CharacterAge.Under18,
+                    EvidenceDetail = $"Creator confirmed recorded consent from the voice owner, attached with sample {vFile}.",
                     ConsentGranted = true,
                 });
                 if (!vConsent.IsSuccessStatusCode)
                 {
-                    ToastService.Error("The consent record wasn't accepted — the clone wasn't queued.", "Clone");
+                    var vWhy = (await vConsent.Content.ReadFromJsonAsync<VoiceConsentResponse>())?.Message;
+                    ToastService.Error(string.IsNullOrWhiteSpace(vWhy) ? "The consent record wasn't accepted — the clone wasn't queued." : vWhy, "Clone");
                     return;
                 }
             }
 
             var vResponse = await vClient.PostAsJsonAsync($"{VoiceApiRoute}/clone", new VoiceCloneRequest
             {
-                VoiceName = vName,
-                Language = objLanguage,
-                IsRealPerson = !objCloneSynthetic,
-                SubjectReference = objCloneSynthetic ? null : vSubject,
-                SampleReference = objSampleName,
+                VoiceName = Path.GetFileNameWithoutExtension(vFile),
+                Language = vLanguage,
+                IsRealPerson = !vSynthetic,
+                CharacterId = vSynthetic ? null : vPerson?.CharacterId,
+                NotACharacter = !vSynthetic && vPerson is null,
+                RecordingHash = vSynthetic ? null : vHash,
+                SampleReference = vFile,
             });
             var vBody = await vResponse.Content.ReadFromJsonAsync<VoiceCloneResponse>();
             if (vResponse.IsSuccessStatusCode && vBody is { Blocked: false })
             {
                 ToastService.Success(vBody.Message, "Clone");
-                objSampleName = null;
-                objConsentConfirmed = false;
+                if (vTurn == objSampleTurn)
+                {
+                    (objSampleName, objSampleHash, objOwner, objConsentConfirmed, objCloneSynthetic) = (null, null, string.Empty, false, false);
+                }
+
                 await TryLoadClonesAsync();
                 return;
             }

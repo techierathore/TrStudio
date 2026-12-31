@@ -356,6 +356,16 @@ tr.sel td{background:var(--sel)}
       <button class="btn outline" style="padding:4px 10px" onclick="alert('Opens a voice clip from the Mac: done in the built app')" data-testid="btn-pick-voice-sample">Pick a clip…</button>
       <button class="btn outline" style="padding:4px 10px" onclick="alert('Speaks a sample with the Local voice: done in the built app')" data-testid="btn-speak-voice-sample">Speak with Local voice</button>
     </div>
+    <!-- Added 31 Dec 2026 (owner findings and their review, point 1): the owner's own choice. "Not chosen yet": the card asks for the choice and takes no consent. "Under 18": the sentence below reads "I am the parent or guardian and agree" -->
+    <div style="margin-top:10px;font-size:14px" role="radiogroup" aria-label="Adult or under 18" data-testid="choice-age">
+      <div>Is this character an adult or under 18?</div>
+      <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-top:4px">
+        <label class="row" style="gap:6px;align-items:center"><input type="radio" name="character-age" checked data-testid="age-adult"> <span>Adult</span></label>
+        <label class="row" style="gap:6px;align-items:center"><input type="radio" name="character-age" data-testid="age-under-18"> <span>Under 18</span></label>
+        <label class="row" style="gap:6px;align-items:center"><input type="radio" name="character-age" data-testid="age-not-chosen"> <span>Not chosen yet</span></label>
+      </div>
+      <div class="muted-sm" style="margin-top:4px">If you change it, a voice consent given before no longer counts and is asked for again.</div>
+    </div>
     <div style="margin-top:8px" data-testid="voice-consent">
       <div class="muted-sm" data-testid="text-voice-consent-needed">This recording is a real person's voice. TrStudio uses it only with that person's agreement.</div>
       <label class="row" style="gap:6px;align-items:center;margin-top:6px;font-size:14px"><input type="checkbox" data-testid="check-voice-consent"> <span>This person agreed that I use their voice</span></label>

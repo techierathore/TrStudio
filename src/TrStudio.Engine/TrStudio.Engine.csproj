@@ -19,7 +19,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
     <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="2.1.7" />
-    <!-- ADR-076: the TechieRag packages share one version. TechieRag.Media's buildTransitive copy of its native
+    <!-- ADR-076, ADR-079: the TechieRag packages share one version, $(TechieRagVersion), set once in Directory.Build.props. TechieRag.Media's buildTransitive copy of its native
          files is left out here: through the project references it reached the Mac app twice and the bundling of the
          same dylib twice failed (29 Dec 2026). The Mac app takes the three files once (TrStudio.csproj). -->
     <PackageReference Include="TechieRag" Version="$(TechieRagVersion)" />
@@ -27,7 +27,6 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <TechieRagVersion>1.2.3</TechieRagVersion>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

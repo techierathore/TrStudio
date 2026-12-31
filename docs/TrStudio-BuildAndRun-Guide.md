@@ -39,6 +39,34 @@ The csproj sets `ValidateXcodeVersion=false` itself: this Mac has Xcode 27.2 whi
 
 Every Mac build, Debug and Release, is signed with the owner's Personal Team and carries the Keychain access group (decision 15, changed 10 Dec 2026, ADR-060). An ad hoc signed app cannot keep a provider key or "Remember me".
 
+## 2a. Build with the TechieRag made on this Mac (no wait for GitHub)
+
+TrStudio builds with the published TechieRag by default. When TechieRag has a change that is not published yet, build TrStudio with the packages TechieRag made on this Mac instead (ADR-079, BRD-373). TechieRag must sit beside TrStudio, as `../TechieRag`, and have made its local packages into `../TechieRag/nupkg/local`.
+
+1. Choose the local TechieRag:
+   ```bash
+   bash tools/techierag-source.sh local
+   ```
+   You should see: `TechieRag in use: 1.3.1-local.1 (local, from …/TechieRag/nupkg/local)`, with the newest local number. It puts the git-ignored file `techierag-local.switch` in the TrStudio folder, and the commit check into this copy's pre-commit hook.
+   If not: `NOT CHANGED: no local TechieRag packages` means TechieRag has not made them yet. Make them in TechieRag first.
+2. Build and test as usual (`dotnet build`, `bash .tfcore/utils/tf-build.sh test …`). Each build takes the newest local version whose TechieRag and TechieRag.Media packages are both in the folder, so a new one needs no new command. A number TechieRag reserved without making both packages is passed over. The build prints `TechieRag in use: … (local …)`.
+3. See which TechieRag is in use at any time:
+   ```bash
+   bash tools/techierag-source.sh
+   ```
+4. Go back to the published TechieRag:
+   ```bash
+   bash tools/techierag-source.sh published
+   ```
+   You should see: `TechieRag in use: 1.2.3 (published)`. The next Mac build makes its app folder again, so none of the local files stay inside.
+5. See which TechieRag is inside a built Mac app: `bash tools/mac-install.sh --which-techierag`, or every file compared with its package: `bash tests/verify/techierag-in-app.sh` (byte for byte; an engine that a Release build changed is compared by its identity number, LC_UUID). `tools/mac-install.sh` says it before it installs.
+
+Rules that hold either way:
+
+- The version stands in one place: `TechieRagPublishedVersion` in `Directory.Build.props`. To move to a new published TechieRag, change it there only.
+- A local version can never be committed. The pre-commit check refuses a staged `techierag-local.switch` or a `-local.N` version in any build file. A build on GitHub's build machines always takes the published packages, even if a switch file were there.
+- Every unit test run, the document checks included, keeps "Category!=Live" and leaves out the four tests that make or can make real media: AFinishedPictureWentOnlyToHuggingFace, AFinishedTalkingShotWentOnlyToHuggingFace, LiveOnePictureFromATestPhotoOnTheRealComfyUi, APictureSendsOutOnlyTheModelListAsk. TheFetchGoesOnlyToHuggingFace still runs. This is the default filter in `tests/unit/TrStudio.Tests.Unit/TrStudio.Tests.Unit.csproj`; run one of the four only by naming it in your own `--filter`.
+
 ## 3. Settings and keys
 
 - No setting comes from an environment variable anywhere.
@@ -71,7 +99,7 @@ No database server is needed: the app creates its own SQLite files. The Mac is t
 
 1. Open `TrStudio.app` → the app creates `TrStudio.db` in your app data folder → sign in through AppManager (tick "Remember me" if you want the next opens to skip it). With setup incomplete you land in the **setup-required gate** (BRD-85), which routes admins into guided setup.
 2. Complete: hardware readiness → guided setup → Model sources → install at least one model (admin screens under `/admin/*`).
-3. Back in the creator screens: generate a test image (Fast tier, local MPS) → check it appears in the Gallery with provenance.
+3. Back in the creator screens: generate a test image (Fast tier, local MPS) → check it appears in the Gallery with where it came from.
 
 Headless checks do not need the app window: `tests/TrStudio.TestHost` is a test-only web host (never shipped) serving the same screens and engine on a temporary SQLite folder. Boot it with `bash .tfcore/utils/tf-verify-boot.sh start --head web --project tests/TrStudio.TestHost/TrStudio.TestHost.csproj --port 5099`, then run `npx playwright test` (specs in `tests/verify/`).
 

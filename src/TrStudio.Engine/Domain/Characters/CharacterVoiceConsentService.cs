@@ -10,9 +10,11 @@ namespace TrStudio.Engine.Domain.Characters;
 /// <summary>
 /// Voice consent given on Character library's Voice sample card (fifth check of 31 Dec 2026, point 3): for exactly this character and this
 /// recording, checked to be still the character's and the user's on every action. It records a voice consent only: no clone, no job, no face
-/// consent. For an old sample of unknown origin the owner may instead say that TrStudio made it; that is never decided by itself.
+/// consent. For an old sample of unknown origin the owner may instead say that TrStudio made it; that is never decided by itself. Where the voice comes
+/// from and whether a consent is in force is <see cref="CharacterVoiceRule"/>'s answer, the one the check before a film gets too. The words are
+/// the parent's for a character the owner chose as under 18 and the person's for an adult; while nothing is chosen, no consent is taken.
 /// </summary>
-public sealed class CharacterVoiceConsentService(ICharacterRepository aCharacters, IAssetRepository aAssets, IConsentService aConsent, IConsentRepository aConsents)
+public sealed class CharacterVoiceConsentService(ICharacterRepository aCharacters, IAssetRepository aAssets, IConsentService aConsent, CharacterVoiceRule aRule)
 {
     /// <summary>The card's state for the character's recording now.</summary>
     /// <param name="aCharacterId">The character.</param>
@@ -23,15 +25,9 @@ public sealed class CharacterVoiceConsentService(ICharacterRepository aCharacter
     public async Task<VoiceConsentState> GetAsync(Guid aCharacterId, string aUserId, CancellationToken aCancellationToken = default)
     {
         var vCharacter = await aCharacters.GetAsync(aCharacterId, aUserId, aCancellationToken).ConfigureAwait(false) ?? throw new KeyNotFoundException("That character was not found.");
-        var vState = new VoiceConsentState { CharacterId = aCharacterId, RecordingId = vCharacter.VoiceSampleAssetId, Child = !vCharacter.IsAdult, Name = vCharacter.Name.Trim() };
-        if (vCharacter.VoiceSampleAssetId is not { } vRecording || await aAssets.GetAsync(vRecording, aUserId, aCancellationToken).ConfigureAwait(false) is not { } vAsset)
-        {
-            return vState;
-        }
-
-        vState.Origin = !CharacterVoiceOrigin.IsRealVoice(vAsset) ? "made" : CharacterVoiceOrigin.UnknownOrigin(vAsset) ? "unknown" : "recording";
-        var vLatest = await aConsents.LatestAsync(aUserId, TechieRagSafety.VoiceSubjectOf(aCharacterId, vRecording), ConsentModality.Voice, aCancellationToken).ConfigureAwait(false);
-        vState.GivenUtc = vLatest is { Granted: true } vGiven ? vGiven.CreatedUtc : null;
+        var vState = new VoiceConsentState { CharacterId = aCharacterId, RecordingId = vCharacter.VoiceSampleAssetId, Age = vCharacter.AgeChoice, Name = vCharacter.Name.Trim() };
+        var vStanding = await aRule.JudgeAsync(aUserId, vCharacter, aCancellationToken).ConfigureAwait(false);
+        (vState.Origin, vState.GivenUtc) = (vStanding.Origin, vStanding.GivenUtc);
         return vState;
     }
 
@@ -41,6 +37,7 @@ public sealed class CharacterVoiceConsentService(ICharacterRepository aCharacter
     /// <param name="aUserId">The signed-in user.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <returns>The state after.</returns>
+    /// <exception cref="ArgumentException">The owner has not chosen Adult or Under 18 yet.</exception>
     public Task<VoiceConsentState> GiveAsync(Guid aCharacterId, Guid aRecordingId, string aUserId, CancellationToken aCancellationToken = default)
         => RecordAsync(aCharacterId, aRecordingId, aUserId, true, aCancellationToken);
 
@@ -79,11 +76,16 @@ public sealed class CharacterVoiceConsentService(ICharacterRepository aCharacter
     private async Task<VoiceConsentState> RecordAsync(Guid aCharacterId, Guid aRecordingId, string aUserId, bool aGranted, CancellationToken aCancellationToken)
     {
         var vState = await StillTheirsAsync(aCharacterId, aRecordingId, aUserId, aCancellationToken).ConfigureAwait(false);
+        if (aGranted && vState.Age == CharacterAge.NotChosen)
+        {
+            throw new ArgumentException("Choose Adult or Under 18 for this character first.");
+        }
+
         await aConsent.RecordAsync(new ConsentRecordRequest
         {
             SubjectReference = TechieRagSafety.VoiceSubjectOf(aCharacterId, aRecordingId),
             Modality = ConsentModality.Voice,
-            EvidenceType = aGranted ? (vState.Child ? "parent or guardian agreed, ticked on Character library" : "person agreed, ticked on Character library") : "withdrawn on Character library",
+            EvidenceType = aGranted ? (vState.Age == CharacterAge.Under18 ? "parent or guardian agreed, ticked on Character library" : "person agreed, ticked on Character library") : "withdrawn on Character library",
             EvidenceDetail = $"Voice sample of {vState.Name}",
             ConsentGranted = aGranted,
         }, aUserId, aCancellationToken).ConfigureAwait(false);

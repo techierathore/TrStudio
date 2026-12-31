@@ -412,9 +412,23 @@ else
                     {
                         <div style="margin-top:8px" data-testid="voice-sample-player"><AssetMedia @key="objBibleChar.VoiceSampleAssetId" AssetId="objBibleChar.VoiceSampleAssetId.Value" Kind="audio" Playable="true" Alt="@($"{objBibleChar.Name}'s voice sample")" /></div>
                     }
+                    @* Review of 31 Dec 2026, point 1: adult or under 18 is the owner's own choice; it decides whose words the consent below has. *@
+                    <div style="margin-top:10px;font-size:14px" role="radiogroup" aria-label="Adult or under 18" data-testid="choice-age">
+                        <div>Is this character an adult or under 18?</div>
+                        <div class="flex-row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-top:4px" @key="objAgeKey">
+                            @foreach (var (vAge, vLabel, vTestId) in AgeChoices)
+                            {
+                                <label class="flex-row" style="gap:6px;align-items:center">
+                                    <input type="radio" name="character-age" checked="@(objBibleChar.Age == vAge)" @onchange="@(() => SetAgeAsync(vAge))" disabled="@objAgeBusy" data-testid="@vTestId" />
+                                    <span>@vLabel</span>
+                                </label>
+                            }
+                        </div>
+                        <div class="muted-sm" style="margin-top:4px">If you change it, a voice consent given before no longer counts and is asked for again.</div>
+                    </div>
                     @if (objBibleChar.VoiceSampleAssetId is not null)
                     {
-                        <VoiceConsentPanel @key="objBibleChar.VoiceSampleAssetId" CharacterId="@Guid.Parse(objBibleChar.Id)" RecordingId="objBibleChar.VoiceSampleAssetId" />
+                        <VoiceConsentPanel @key="(objBibleChar.VoiceSampleAssetId, objBibleChar.Age)" CharacterId="@Guid.Parse(objBibleChar.Id)" RecordingId="objBibleChar.VoiceSampleAssetId" />
                     }
                 </Card>
                 @if (objBibleLoading)
@@ -655,6 +669,7 @@ else
             FaceClass = vFaces[aIndex % vFaces.Length],
             Look = aChar.Description ?? string.Empty,
             FromPhoto = aChar.FromPhoto,
+            Age = aChar.AgeChoice,
             VoiceSampleAssetId = aChar.VoiceSampleAssetId,
             VoiceSampleSeconds = aChar.VoiceSampleSeconds,
             // A reference that is a saved picture's id draws as the card's picture (REQ-UI-123); a path or no reference leaves the initials.
@@ -1040,18 +1055,9 @@ else
             var vNow = await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{objBibleChar.Id}");
             if (vNow is not null)
             {
-                var vResponse = await vClient.PutAsJsonAsync($"{CharactersApiRoute}/{objBibleChar.Id}", new CharacterUpsertRequest
-                {
-                    Name = vNow.Name,
-                    Description = objLookText.Trim(),
-                    Realism = vNow.Realism,
-                    Seed = vNow.Seed,
-                    IdentityEmbedding = vNow.IdentityEmbedding,
-                    LoraRef = vNow.LoraRef,
-                    ReferenceAssets = vNow.ReferenceAssets,
-                    IsRealPerson = vNow.IsRealPerson,
-                    IsAdult = vNow.IsAdult
-                });
+                var vChange = AsRequest(vNow);
+                vChange.Description = objLookText.Trim();
+                var vResponse = await vClient.PutAsJsonAsync($"{CharactersApiRoute}/{objBibleChar.Id}", vChange);
                 if (vResponse.IsSuccessStatusCode)
                 {
                     objBibleChar.Look = objLookText.Trim();
@@ -1071,6 +1077,74 @@ else
 
         ToastService.Error("The look was not saved. Try again.", "Look");
     }
+
+    /// <summary>
+    /// The character as it is now, to save with one thing changed. Every mark goes with it: a save that left one out took it away, so a child
+    /// was no longer known as a child after its look was saved (owner findings of 31 Dec 2026, point 1).
+    /// </summary>
+    private static CharacterUpsertRequest AsRequest(CharacterResponse aNow) => new()
+    {
+        Name = aNow.Name,
+        Description = aNow.Description,
+        Realism = aNow.Realism,
+        Seed = aNow.Seed,
+        IdentityEmbedding = aNow.IdentityEmbedding,
+        LoraRef = aNow.LoraRef,
+        ReferenceAssets = aNow.ReferenceAssets,
+        IsRealPerson = aNow.IsRealPerson,
+        PhotorealOfRealPerson = aNow.PhotorealOfRealPerson,
+        AgeChoice = aNow.AgeChoice,
+        IsAdult = aNow.IsAdult
+    };
+
+    private static readonly (CharacterAge Age, string Label, string TestId)[] AgeChoices =
+    [
+        (CharacterAge.Adult, "Adult", "age-adult"),
+        (CharacterAge.Under18, "Under 18", "age-under-18"),
+        (CharacterAge.NotChosen, "Not chosen yet", "age-not-chosen"),
+    ];
+
+    private bool objAgeBusy;
+
+    /// <summary>Saves the owner's choice for the open character: adult, under 18 or not chosen yet. It decides whose agreement its voice needs.</summary>
+    private async Task SetAgeAsync(CharacterAge aAge)
+    {
+        if (objBibleChar is not { } vCard || objAgeBusy)
+        {
+            return;
+        }
+
+        objAgeBusy = true;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            if (await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{vCard.Id}") is { } vNow)
+            {
+                var vChange = AsRequest(vNow);
+                vChange.AgeChoice = aAge;
+                var vResponse = await vClient.PutAsJsonAsync($"{CharactersApiRoute}/{vCard.Id}", vChange);
+                if (vResponse.IsSuccessStatusCode)
+                {
+                    vCard.Age = aAge;
+                    return;
+                }
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // Said below.
+        }
+        finally
+        {
+            objAgeBusy = false;
+            objAgeKey++;
+        }
+
+        ToastService.Error("The choice was not saved. Try again.", vCard.Name);
+    }
+
+    /// <summary>Draws the choice again after each save, so it always shows what is saved.</summary>
+    private int objAgeKey;
 
     private const long MaxPickBytes = 30L * 1024 * 1024;
 
@@ -1533,6 +1607,7 @@ else
         public Guid? PictureAssetId { get; set; }
         public string Look { get; set; } = string.Empty;
         public bool FromPhoto { get; set; }
+        public CharacterAge Age { get; set; }
         public Guid? VoiceSampleAssetId { get; set; }
         public double? VoiceSampleSeconds { get; set; }
     }

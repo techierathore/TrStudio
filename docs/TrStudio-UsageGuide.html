@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout">
   <nav class="side">
     <h1>TrStudio — Usage Guide</h1>
-    <div class="sub">Last rendered: 2026-12-23</div>
+    <div class="sub">Last rendered: 2026-12-31</div>
     <div class="group">Contents</div>
     <ol>
         <li><a href="#owner-s-test-macbook-and-mini">Owner&#x27;s test (MacBook and mini)</a></li>
@@ -140,6 +140,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#admin-content-policy-nsfw-admin-policy">Admin — Content policy (NSFW) (/admin/policy)</a></li>
         <li class="h3"><a href="#avatar-studio-avatar">Avatar studio (/avatar)</a></li>
         <li class="h3"><a href="#character-library-avatar-characters">Character library (/avatar/characters)</a></li>
+        <li class="h3"><a href="#character-library-does-this-voice-need-an-agreement">Character library: does this voice need an agreement</a></li>
+        <li class="h3"><a href="#character-library-taking-a-voice-agreement-back">Character library: taking a voice agreement back</a></li>
         <li class="h3"><a href="#image-studio-image">Image studio (/image)</a></li>
         <li class="h3"><a href="#voice-studio-voice">Voice studio (/voice)</a></li>
         <li class="h3"><a href="#video-studio-video">Video studio (/video)</a></li>
@@ -177,7 +179,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   </nav>
   <main>
     <h1>TrStudio — Usage Guide</h1>
-    <div class="subtitle">Rendered 2026-12-23 &middot; source <code>TrStudio-UsageGuide.md</code></div>
+    <div class="subtitle">Rendered 2026-12-31 &middot; source <code>TrStudio-UsageGuide.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -213,6 +215,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#admin-content-policy-nsfw-admin-policy">Admin — Content policy (NSFW) (/admin/policy)</a></li>
         <li class="h3"><a href="#avatar-studio-avatar">Avatar studio (/avatar)</a></li>
         <li class="h3"><a href="#character-library-avatar-characters">Character library (/avatar/characters)</a></li>
+        <li class="h3"><a href="#character-library-does-this-voice-need-an-agreement">Character library: does this voice need an agreement</a></li>
+        <li class="h3"><a href="#character-library-taking-a-voice-agreement-back">Character library: taking a voice agreement back</a></li>
         <li class="h3"><a href="#image-studio-image">Image studio (/image)</a></li>
         <li class="h3"><a href="#voice-studio-voice">Voice studio (/voice)</a></li>
         <li class="h3"><a href="#video-studio-video">Video studio (/video)</a></li>
@@ -692,6 +696,46 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <li><strong>Covers:</strong> REQ-UI-011, REQ-RAG-004, BRD-27, BRD-55
 </li>
 </ul>
+<h3 id="character-library-does-this-voice-need-an-agreement">Character library: does this voice need an agreement<a class="anchor-link" href="#character-library-does-this-voice-need-an-agreement">#</a></h3>
+<ul>
+<li><strong>Sign in as:</strong> user 1
+</li>
+<li><strong>Steps:</strong> 1) open a character's Bible, Voice sample 2) choose Adult or Under 18 3) tick the sentence below it, then Save
+</li>
+<li><strong>Expected:</strong> the card and the check before a film use this one rule:
+<ul>
+<li>A voice TrStudio made needs no agreement, also for a real person. A recording, or a sample of unknown origin, needs one.
+</li>
+<li>Every character starts at "Not chosen yet": the card takes no agreement and no film uses the recording.
+</li>
+<li>Adult: the person agrees. Under 18: the parent or guardian agrees.
+</li>
+<li>A changed choice ends an earlier agreement; the card asks again.
+</li>
+<li>The face is a separate agreement.
+</li>
+</ul>
+</li>
+<li><strong>Covers:</strong> REQ-UI-212, BRD-370
+</li>
+</ul>
+<h3 id="character-library-taking-a-voice-agreement-back">Character library: taking a voice agreement back<a class="anchor-link" href="#character-library-taking-a-voice-agreement-back">#</a></h3>
+<ul>
+<li><strong>Sign in as:</strong> user 1
+</li>
+<li><strong>Steps:</strong> 1) open a character's Bible, Voice sample 2) Withdraw 3) close TrStudio and open the card again
+</li>
+<li><strong>Expected:</strong> the card asks for the agreement again, and a film with this voice is refused. The card, the film check and Voice studio's Create clone read one history:
+<ul>
+<li>An agreement given on this card counts for this character and this recording, in films. A file name or a name gives none.
+</li>
+<li>One taken back ends every older voice agreement of this character, for clones too. A newer one counts for its own recording only.
+</li>
+</ul>
+</li>
+<li><strong>Covers:</strong> REQ-UI-212, BRD-370
+</li>
+</ul>
 <h3 id="image-studio-image">Image studio (<code>/image</code>)<a class="anchor-link" href="#image-studio-image">#</a></h3>
 <ul>
 <li><strong>Sign in as:</strong> user 2
@@ -707,9 +751,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <ul>
 <li><strong>Sign in as:</strong> user 2
 </li>
-<li><strong>Steps:</strong> 1) pick language and voice, type text, Generate voice 2) Clone a voice with a sample, without ticking "synthetic"
+<li><strong>Steps:</strong> 1) pick language and voice, type text, Generate voice 2) Clone a voice: add a sample, choose whose voice it is, tick the agreement, Create clone
 </li>
-<li><strong>Expected:</strong> English and Hindi behind one control; the real-person clone is blocked (403) until consent is recorded; real audio needs a voice model
+<li><strong>Expected:</strong> English and Hindi behind one control; the real-person clone is blocked (403) until consent is recorded for this person and this recording, and again after it was taken back on the character's card. A character at "Not chosen yet" cannot be cloned; under 18 the parent or guardian agrees. Another recording clears the person and both ticks; while a clone is sent, nothing can be changed; real audio needs a voice model
 </li>
 <li><strong>Covers:</strong> REQ-UI-030, REQ-FN-031 to REQ-FN-034, BRD-22 to BRD-26, BRD-62
 </li>

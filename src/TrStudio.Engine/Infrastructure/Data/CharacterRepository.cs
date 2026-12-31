@@ -17,7 +17,7 @@ public class CharacterRepository : ICharacterRepository
     private const string SelectColumns =
         "\"CharacterId\", \"UserId\", \"Name\", \"Description\", \"Realism\", \"SafetyClass\", \"Seed\", " +
         "\"IdentityEmbedding\", \"LoraRef\", \"ReferenceAssetsJson\", \"IsRealPerson\", \"PhotorealOfRealPerson\", " +
-        "\"DepictsMinor\", \"IsAdult\", \"PhotoAssetId\", \"VoiceSampleAssetId\", \"VoiceSampleSeconds\", \"CreatedUtc\", \"UpdatedUtc\"";
+        "\"DepictsMinor\", \"AgeChoice\", \"AgeChosenUtc\", \"IsAdult\", \"PhotoAssetId\", \"VoiceSampleAssetId\", \"VoiceSampleSeconds\", \"CreatedUtc\", \"UpdatedUtc\"";
 
     /// <summary>Owner-filtered single-character read SQL (BRD-81).</summary>
     internal const string GetSql =
@@ -31,16 +31,16 @@ public class CharacterRepository : ICharacterRepository
     internal const string InsertSql =
         "INSERT INTO \"Character\" (\"CharacterId\", \"UserId\", \"Name\", \"Description\", \"Realism\", \"SafetyClass\", " +
         "\"Seed\", \"IdentityEmbedding\", \"LoraRef\", \"ReferenceAssetsJson\", \"IsRealPerson\", \"PhotorealOfRealPerson\", " +
-        "\"DepictsMinor\", \"IsAdult\", \"PhotoAssetId\", \"VoiceSampleAssetId\", \"VoiceSampleSeconds\", \"CreatedUtc\", \"UpdatedUtc\") " +
+        "\"DepictsMinor\", \"AgeChoice\", \"AgeChosenUtc\", \"IsAdult\", \"PhotoAssetId\", \"VoiceSampleAssetId\", \"VoiceSampleSeconds\", \"CreatedUtc\", \"UpdatedUtc\") " +
         "VALUES (@CharacterId, @UserId, @Name, @Description, @Realism, @SafetyClass, @Seed, @IdentityEmbedding, @LoraRef, " +
-        "@ReferenceAssetsJson, @IsRealPerson, @PhotorealOfRealPerson, @DepictsMinor, @IsAdult, @PhotoAssetId, @VoiceSampleAssetId, @VoiceSampleSeconds, @CreatedUtc, @UpdatedUtc)";
+        "@ReferenceAssetsJson, @IsRealPerson, @PhotorealOfRealPerson, @DepictsMinor, @AgeChoice, @AgeChosenUtc, @IsAdult, @PhotoAssetId, @VoiceSampleAssetId, @VoiceSampleSeconds, @CreatedUtc, @UpdatedUtc)";
 
     /// <summary>Owner-filtered update SQL (BRD-81); the locked identity (seed/references) is not touched.</summary>
     internal const string UpdateSql =
         "UPDATE \"Character\" SET \"Name\" = @Name, \"Description\" = @Description, \"Realism\" = @Realism, " +
         "\"SafetyClass\" = @SafetyClass, \"IdentityEmbedding\" = @IdentityEmbedding, \"LoraRef\" = @LoraRef, " +
         "\"IsRealPerson\" = @IsRealPerson, \"PhotorealOfRealPerson\" = @PhotorealOfRealPerson, " +
-        "\"DepictsMinor\" = @DepictsMinor, \"IsAdult\" = @IsAdult, \"UpdatedUtc\" = @UpdatedUtc " +
+        "\"DepictsMinor\" = @DepictsMinor, \"AgeChoice\" = @AgeChoice, \"AgeChosenUtc\" = @AgeChosenUtc, \"IsAdult\" = @IsAdult, \"UpdatedUtc\" = @UpdatedUtc " +
         "WHERE \"CharacterId\" = @CharacterId AND \"UserId\" = @aUserId";
 
     /// <summary>Owner-filtered delete SQL (BRD-81).</summary>
@@ -77,6 +77,8 @@ public class CharacterRepository : ICharacterRepository
             aCharacter.IsRealPerson,
             aCharacter.PhotorealOfRealPerson,
             aCharacter.DepictsMinor,
+            AgeChoice = aCharacter.AgeChoice.ToString(),
+            aCharacter.AgeChosenUtc,
             aCharacter.IsAdult,
             aCharacter.PhotoAssetId,
             aCharacter.VoiceSampleAssetId,
@@ -120,6 +122,8 @@ public class CharacterRepository : ICharacterRepository
             aCharacter.IsRealPerson,
             aCharacter.PhotorealOfRealPerson,
             aCharacter.DepictsMinor,
+            AgeChoice = aCharacter.AgeChoice.ToString(),
+            aCharacter.AgeChosenUtc,
             aCharacter.IsAdult,
             aCharacter.UpdatedUtc,
             aUserId
@@ -180,6 +184,8 @@ public class CharacterRepository : ICharacterRepository
         public bool IsRealPerson { get; set; }
         public bool PhotorealOfRealPerson { get; set; }
         public bool DepictsMinor { get; set; }
+        public string AgeChoice { get; set; } = string.Empty;
+        public DateTime? AgeChosenUtc { get; set; }
         public bool IsAdult { get; set; }
         public Guid? PhotoAssetId { get; set; }
         public Guid? VoiceSampleAssetId { get; set; }
@@ -201,7 +207,8 @@ public class CharacterRepository : ICharacterRepository
             ReferenceAssetsJson = ReferenceAssetsJson,
             IsRealPerson = IsRealPerson,
             PhotorealOfRealPerson = PhotorealOfRealPerson,
-            DepictsMinor = DepictsMinor,
+            AgeChoice = DepictsMinor ? CharacterAge.Under18 : Enum.TryParse<CharacterAge>(AgeChoice, out var vAge) ? vAge : CharacterAge.NotChosen,
+            AgeChosenUtc = AgeChosenUtc,
             IsAdult = IsAdult,
             PhotoAssetId = PhotoAssetId,
             VoiceSampleAssetId = VoiceSampleAssetId,

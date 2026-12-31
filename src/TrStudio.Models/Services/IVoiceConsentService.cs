@@ -18,11 +18,12 @@ public interface IVoiceConsentService
     Task<VoiceConsentResponse> RecordConsentAsync(VoiceConsentRequest aRequest, string aUserId, CancellationToken aCancellationToken = default);
 
     /// <summary>
-    /// Determines whether granted consent evidence exists for a subject owned by the given user.
+    /// Why a real person's clone may not be made: nobody or no recording named, a character nobody chose Adult or Under 18 for, or no consent in
+    /// force for this person and this very recording.
     /// </summary>
+    /// <param name="aRequest">The clone asked for.</param>
     /// <param name="aUserId">The owning AppManager user id.</param>
-    /// <param name="aSubjectReference">The subject reference to check.</param>
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
-    /// <returns><c>true</c> when granted consent evidence exists; otherwise <c>false</c>.</returns>
-    Task<bool> HasConsentAsync(string aUserId, string aSubjectReference, CancellationToken aCancellationToken = default);
+    /// <returns>The plain refusal, or null when the consent is in force.</returns>
+    Task<string?> CloneRefusalAsync(VoiceCloneRequest aRequest, string aUserId, CancellationToken aCancellationToken = default);
 }

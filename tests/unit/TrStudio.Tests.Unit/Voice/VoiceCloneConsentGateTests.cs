@@ -15,6 +15,7 @@ namespace TrStudio.Tests.Unit.Voice;
 /// </summary>
 public class VoiceCloneConsentGateTests
 {
+    private static readonly string Recording = new('a', 64);
     private readonly IVoiceConsentService objConsentService = Substitute.For<IVoiceConsentService>();
     private readonly IVoiceCloneRepository objRepository = Substitute.For<IVoiceCloneRepository>();
 
@@ -25,10 +26,10 @@ public class VoiceCloneConsentGateTests
     [Fact]
     public async Task RealPersonWithoutConsentIsBlocked()
     {
-        objConsentService.HasConsentAsync("user-1", "actor-jai", Arg.Any<CancellationToken>()).Returns(false);
+        objConsentService.CloneRefusalAsync(Arg.Any<VoiceCloneRequest>(), "user-1", Arg.Any<CancellationToken>()).Returns("no consent in force");
 
         var vResult = await CreateService().RequestCloneAsync(
-            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, SubjectReference = "actor-jai" }, "user-1");
+            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = Recording }, "user-1");
 
         Assert.True(vResult.Blocked);
         Assert.False(vResult.ConsentVerified);
@@ -37,10 +38,11 @@ public class VoiceCloneConsentGateTests
         await objRepository.DidNotReceive().InsertAsync(Arg.Any<VoiceClone>(), Arg.Any<CancellationToken>());
     }
 
-    /// <summary>A real-person clone missing a subject reference is blocked before any consent lookup.</summary>
+    /// <summary>A real-person clone the consent service refuses for want of a person and a recording is blocked and never registered.</summary>
     [Fact]
     public async Task RealPersonWithoutSubjectReferenceIsBlocked()
     {
+        objConsentService.CloneRefusalAsync(Arg.Any<VoiceCloneRequest>(), "user-1", Arg.Any<CancellationToken>()).Returns("Choose whose voice this recording is.");
         var vResult = await CreateService().RequestCloneAsync(
             new VoiceCloneRequest { VoiceName = "No subject", IsRealPerson = true, SubjectReference = null }, "user-1");
 
@@ -53,16 +55,16 @@ public class VoiceCloneConsentGateTests
     [Fact]
     public async Task RealPersonWithConsentIsRegistered()
     {
-        objConsentService.HasConsentAsync("user-1", "actor-jai", Arg.Any<CancellationToken>()).Returns(true);
+        objConsentService.CloneRefusalAsync(Arg.Any<VoiceCloneRequest>(), "user-1", Arg.Any<CancellationToken>()).Returns((string?)null);
 
         var vResult = await CreateService().RequestCloneAsync(
-            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, SubjectReference = "actor-jai" }, "user-1");
+            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = Recording }, "user-1");
 
         Assert.False(vResult.Blocked);
         Assert.True(vResult.ConsentVerified);
         Assert.NotNull(vResult.CloneId);
         await objRepository.Received(1).InsertAsync(
-            Arg.Is<VoiceClone>(aClone => aClone.IsRealPerson && aClone.SubjectReference == "actor-jai"),
+            Arg.Is<VoiceClone>(aClone => aClone.IsRealPerson && aClone.SubjectReference == "someone#sound:" + Recording),
             Arg.Any<CancellationToken>());
     }
 
@@ -76,7 +78,7 @@ public class VoiceCloneConsentGateTests
         Assert.False(vResult.Blocked);
         Assert.True(vResult.IsSynthetic);
         Assert.NotNull(vResult.CloneId);
-        await objConsentService.DidNotReceive().HasConsentAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await objConsentService.DidNotReceive().CloneRefusalAsync(Arg.Any<VoiceCloneRequest>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await objRepository.Received(1).InsertAsync(Arg.Any<VoiceClone>(), Arg.Any<CancellationToken>());
     }
 }

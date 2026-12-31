@@ -283,7 +283,7 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Gallery | 2 | 2 | 0 | Done |
 | Account & spend | 1 | 1 | 0 | Done |
 | Admin — Model sources | 1 | 1 | 0 | Done |
-| Episodes | 38 | 36 | 2 | Partial |
+| Episodes | 38 | 35 | 3 | Partial |
 | Projects | 2 | 2 | 0 | Done |
 | Admin — ComfyUI import & debug | 1 | 1 | 0 | Done |
 | Other | 2 | 2 | 0 | Done |

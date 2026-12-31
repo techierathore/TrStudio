@@ -16,9 +16,18 @@ public class VoiceCloneRequest
     /// <summary>Whether the clone reproduces a real person's voice (triggers the consent gate).</summary>
     public bool IsRealPerson { get; set; }
 
-    /// <summary>Stable reference identifying the real subject, used to look up consent evidence.</summary>
+    /// <summary>A name for the real subject. It opens nothing: the consent is looked up by the person and the recording below.</summary>
     public string? SubjectReference { get; set; }
 
     /// <summary>Optional reference to the uploaded voice sample (not processed here; model training is deferred).</summary>
     public string? SampleReference { get; set; }
+
+    /// <summary>Whose voice the recording is: one of the user's own characters. Null when it is nobody's, or not said.</summary>
+    public Guid? CharacterId { get; set; }
+
+    /// <summary>The recording is the voice of someone who is not a character.</summary>
+    public bool NotACharacter { get; set; }
+
+    /// <summary>The recording itself: the SHA-256 of its bytes in hex. A file name cannot say which recording it is.</summary>
+    public string? RecordingHash { get; set; }
 }

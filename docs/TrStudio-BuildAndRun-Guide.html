@@ -103,16 +103,32 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </head>
 <body>
 <button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
-<div class="layout no-toc">
+<div class="layout">
+  <nav class="side">
+    <h1>TrStudio — Build &amp; Run Guide (Mac first)</h1>
+    <div class="sub">Last rendered: 2026-12-31</div>
+    <div class="group">Contents</div>
+    <ol>
+        <li><a href="#what-trstudio-ships-as">1. What TrStudio ships as</a></li>
+        <li><a href="#build-run-on-the-mac">2. Build &amp;amp; run on the Mac</a></li>
+        <li><a href="#a-build-with-the-techierag-made-on-this-mac-no-wait-for-github">2a. Build with the TechieRag made on this Mac (no wait for GitHub)</a></li>
+        <li><a href="#settings-and-keys">3. Settings and keys</a></li>
+        <li class="h3"><a href="#windows-later-version">Windows (later version)</a></li>
+        <li><a href="#mac-runtime-prerequisites-what-trstudio-needs-to-actually-generate">4. Mac runtime prerequisites (what TrStudio needs to actually generate)</a></li>
+        <li><a href="#first-run-on-the-mac">5. First run on the Mac</a></li>
+        <li><a href="#where-trsetup-takes-over">6. Where TrSetup takes over</a></li>
+    </ol>
+  </nav>
   <main>
     <h1>TrStudio — Build &amp; Run Guide (Mac first)</h1>
-    <div class="subtitle">Rendered 2026-12-10 &middot; source <code>TrStudio-BuildAndRun-Guide.md</code></div>
+    <div class="subtitle">Rendered 2026-12-31 &middot; source <code>TrStudio-BuildAndRun-Guide.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
       <ol>
         <li><a href="#what-trstudio-ships-as">1. What TrStudio ships as</a></li>
         <li><a href="#build-run-on-the-mac">2. Build &amp;amp; run on the Mac</a></li>
+        <li><a href="#a-build-with-the-techierag-made-on-this-mac-no-wait-for-github">2a. Build with the TechieRag made on this Mac (no wait for GitHub)</a></li>
         <li><a href="#settings-and-keys">3. Settings and keys</a></li>
         <li class="h3"><a href="#windows-later-version">Windows (later version)</a></li>
         <li><a href="#mac-runtime-prerequisites-what-trstudio-needs-to-actually-generate">4. Mac runtime prerequisites (what TrStudio needs to actually generate)</a></li>
@@ -159,6 +175,41 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ol>
 <p>The csproj sets <code>ValidateXcodeVersion=false</code> itself: this Mac has Xcode 27.2 while the Mac Catalyst workload names 26.5. A <code>sudo dotnet workload update</code> that catches the workload up lets that line be removed.</p>
 <p>Every Mac build, Debug and Release, is signed with the owner's Personal Team and carries the Keychain access group (decision 15, changed 10 Dec 2026, ADR-060). An ad hoc signed app cannot keep a provider key or "Remember me".</p>
+<h2 id="a-build-with-the-techierag-made-on-this-mac-no-wait-for-github"><a id="2a-build-with-the-techierag-made-on-this-mac-no-wait-for-github"></a>2a. Build with the TechieRag made on this Mac (no wait for GitHub)<a class="anchor-link" href="#a-build-with-the-techierag-made-on-this-mac-no-wait-for-github">#</a></h2>
+<p>TrStudio builds with the published TechieRag by default. When TechieRag has a change that is not published yet, build TrStudio with the packages TechieRag made on this Mac instead (ADR-079, BRD-373). TechieRag must sit beside TrStudio, as <code>../TechieRag</code>, and have made its local packages into <code>../TechieRag/nupkg/local</code>.</p>
+<ol>
+<li>Choose the local TechieRag:
+</li>
+</ol>
+<pre><code class="language-bash">   bash tools/techierag-source.sh local</code></pre>
+<p>You should see: <code>TechieRag in use: 1.3.1-local.1 (local, from …/TechieRag/nupkg/local)</code>, with the newest local number. It puts the git-ignored file <code>techierag-local.switch</code> in the TrStudio folder, and the commit check into this copy's pre-commit hook.
+   If not: <code>NOT CHANGED: no local TechieRag packages</code> means TechieRag has not made them yet. Make them in TechieRag first.</p>
+<ol>
+<li>Build and test as usual (<code>dotnet build</code>, <code>bash .tfcore/utils/tf-build.sh test …</code>). Each build takes the newest local version whose TechieRag and TechieRag.Media packages are both in the folder, so a new one needs no new command. A number TechieRag reserved without making both packages is passed over. The build prints <code>TechieRag in use: … (local …)</code>.
+</li>
+<li>See which TechieRag is in use at any time:
+</li>
+</ol>
+<pre><code class="language-bash">   bash tools/techierag-source.sh</code></pre>
+<ol>
+<li>Go back to the published TechieRag:
+</li>
+</ol>
+<pre><code class="language-bash">   bash tools/techierag-source.sh published</code></pre>
+<p>You should see: <code>TechieRag in use: 1.2.3 (published)</code>. The next Mac build makes its app folder again, so none of the local files stay inside.</p>
+<ol>
+<li>See which TechieRag is inside a built Mac app: <code>bash tools/mac-install.sh --which-techierag</code>, or every file compared with its package: <code>bash tests/verify/techierag-in-app.sh</code> (byte for byte; an engine that a Release build changed is compared by its identity number, LC_UUID). <code>tools/mac-install.sh</code> says it before it installs.
+</li>
+</ol>
+<p>Rules that hold either way:</p>
+<ul>
+<li>The version stands in one place: <code>TechieRagPublishedVersion</code> in <code>Directory.Build.props</code>. To move to a new published TechieRag, change it there only.
+</li>
+<li>A local version can never be committed. The pre-commit check refuses a staged <code>techierag-local.switch</code> or a <code>-local.N</code> version in any build file. A build on GitHub's build machines always takes the published packages, even if a switch file were there.
+</li>
+<li>Every unit test run, the document checks included, keeps "Category!=Live" and leaves out the four tests that make or can make real media: AFinishedPictureWentOnlyToHuggingFace, AFinishedTalkingShotWentOnlyToHuggingFace, LiveOnePictureFromATestPhotoOnTheRealComfyUi, APictureSendsOutOnlyTheModelListAsk. TheFetchGoesOnlyToHuggingFace still runs. This is the default filter in <code>tests/unit/TrStudio.Tests.Unit/TrStudio.Tests.Unit.csproj</code>; run one of the four only by naming it in your own <code>--filter</code>.
+</li>
+</ul>
 <h2 id="settings-and-keys"><a id="3-settings-and-keys"></a>3. Settings and keys<a class="anchor-link" href="#settings-and-keys">#</a></h2>
 <ul>
 <li>No setting comes from an environment variable anywhere.
@@ -191,7 +242,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 <li>Complete: hardware readiness → guided setup → Model sources → install at least one model (admin screens under <code>/admin/*</code>).
 </li>
-<li>Back in the creator screens: generate a test image (Fast tier, local MPS) → check it appears in the Gallery with provenance.
+<li>Back in the creator screens: generate a test image (Fast tier, local MPS) → check it appears in the Gallery with where it came from.
 </li>
 </ol>
 <p>Headless checks do not need the app window: <code>tests/TrStudio.TestHost</code> is a test-only web host (never shipped) serving the same screens and engine on a temporary SQLite folder. Boot it with <code>bash .tfcore/utils/tf-verify-boot.sh start --head web --project tests/TrStudio.TestHost/TrStudio.TestHost.csproj --port 5099</code>, then run <code>npx playwright test</code> (specs in <code>tests/verify/</code>).</p>

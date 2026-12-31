@@ -263,8 +263,11 @@ tr.sel td{background:var(--sel)}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 5 17 10"/><line x1="12" y1="5" x2="12" y2="15"/></svg>
               Drop sample.wav or click to upload
             </div>
-            <label class="row" style="margin:12px 0;gap:8px;cursor:pointer"><input type="checkbox" data-testid="field-4"> <span style="font-size:15px">This is a synthetic / character voice (no real person)</span></label>
-            <label class="row" style="margin-bottom:12px;gap:8px"><input type="checkbox" disabled data-testid="field-this-is-a-synthetic-char"> <span class="muted" style="font-size:15px">I have attached recorded consent from the voice owner</span></label>
+            <label class="row" style="margin:12px 0;gap:8px;cursor:pointer"><input type="checkbox" data-testid="field-4"> <span style="font-size:15px">This is a synthetic voice (no real person)</span></label>
+            <!-- Added 31 Dec 2026 (second review of the owner findings): whose voice it is comes before the tick; a character at "Not chosen yet" shows a line and no tick, one under 18 reads "I am the parent or guardian and agree" -->
+            <label class="label" for="clone-voice-of">Whose voice is this recording?</label>
+            <select id="clone-voice-of" class="input" style="width:100%;margin-bottom:12px" data-testid="select-clone-voice-of"><option>Choose…</option><option>Aanya</option><option>Someone who is not a character</option></select>
+            <label class="row" style="margin-bottom:12px;gap:8px"><input type="checkbox" disabled data-testid="field-this-is-a-synthetic-char"> <span class="muted" style="font-size:15px" data-testid="text-clone-consent">I have attached recorded consent from the voice owner</span></label>
             <button class="btn brand" disabled style="opacity:.5;width:100%;justify-content:center" onclick="alert('Create clone (blocked until consent): done in the built app')" data-testid="btn-create-clone-blocked-until-c">Create clone (blocked until consent)</button>
           </div>
         </div>

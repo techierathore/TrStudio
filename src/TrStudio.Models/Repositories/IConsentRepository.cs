@@ -34,4 +34,19 @@ public interface IConsentRepository
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <returns>Whether it grants, and when it was recorded; or null.</returns>
     Task<(bool Granted, DateTime CreatedUtc)?> LatestAsync(string aUserId, string aSubjectReference, ConsentModality aModality, CancellationToken aCancellationToken = default);
+
+    /// <summary>When a consent for a subject and modality was last taken back, whatever was recorded after it; null when it never was.</summary>
+    /// <param name="aUserId">Owning user.</param>
+    /// <param name="aSubjectReference">The subject.</param>
+    /// <param name="aModality">Face or voice.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The moment, or null.</returns>
+    Task<DateTime?> LatestWithdrawalAsync(string aUserId, string aSubjectReference, ConsentModality aModality, CancellationToken aCancellationToken = default);
+
+    /// <summary>When a voice consent of a character was last taken back in this table, for whichever recording, now or before.</summary>
+    /// <param name="aUserId">The signed-in user.</param>
+    /// <param name="aCharacterSubject">The character's own subject ("character:{id}").</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The moment, or null when none was.</returns>
+    Task<DateTime?> LatestWithdrawalForAnyRecordingAsync(string aUserId, string aCharacterSubject, CancellationToken aCancellationToken = default);
 }

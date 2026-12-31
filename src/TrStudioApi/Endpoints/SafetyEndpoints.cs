@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using TrStudio.Engine.DependencyInjection;
+using TrStudio.Engine.Domain.Characters;
 using TrStudio.Models;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Repositories;
@@ -74,6 +75,11 @@ public static class SafetyEndpoints
         if (vUserId is null)
         {
             return Results.Unauthorized();
+        }
+
+        if (CharacterVoiceRule.IsReserved(aRequest.SubjectReference))
+        {
+            return Results.BadRequest(new ConsentRecordResponse { Recorded = false, Message = "A consent for a recording is given on the character's card or in Voice studio, not here." });
         }
 
         var vResponse = await aConsentService.RecordAsync(aRequest, vUserId, aCancellationToken);

@@ -148,7 +148,7 @@ public sealed class FfmpegEpisodeComposer : IEpisodeComposer
                 var vY = vOverlay.Kind == "caption" ? "h-text_h-h/12" : vTitle ? "(h-text_h)/2" : "h/12";
                 var vSize = vTitle ? Math.Min(vWidth, vHeight) / 14 : vHeight / 20;
                 vFilter.Append(CultureInfo.InvariantCulture,
-                    $";[{vLast}]drawtext=text='{Escape(vOverlay.Text)}':fontcolor=white:fontsize={vSize}:box=1:boxcolor=black@0.55:boxborderw=12:x=(w-text_w)/2:y={vY}:enable='between(t,{vOverlay.StartSeconds.ToString("0.###", CultureInfo.InvariantCulture)},{vOverlay.EndSeconds.ToString("0.###", CultureInfo.InvariantCulture)})'[t{vStep}]");
+                    $";[{vLast}]drawtext=text='{Escape(vOverlay.Text)}':fontcolor=white:fontsize={vSize}:box=1:boxcolor=black@0.55:boxborderw=12:x=(w-text_w)/2:y={vY}:enable='{Shows(vOverlay)}'[t{vStep}]");
                 vLast = $"t{vStep++}";
             }
         }
@@ -169,7 +169,7 @@ public sealed class FfmpegEpisodeComposer : IEpisodeComposer
                 vArgs.Append(CultureInfo.InvariantCulture, $"-i \"{vPicture}\" ");
                 var vWords = vInput++;
                 vFilter.Append(CultureInfo.InvariantCulture,
-                    $";[{vLast}][{vWords}:v]overlay=0:0:enable='between(t,{vOverlay.StartSeconds.ToString("0.###", CultureInfo.InvariantCulture)},{vOverlay.EndSeconds.ToString("0.###", CultureInfo.InvariantCulture)})'[w{vStep}]");
+                    $";[{vLast}][{vWords}:v]overlay=0:0:enable='{Shows(vOverlay)}'[w{vStep}]");
                 vLast = $"w{vStep++}";
             }
         }
@@ -197,6 +197,10 @@ public sealed class FfmpegEpisodeComposer : IEpisodeComposer
         var vRun = await objFfmpeg.RunAsync($"-hide_banner -i \"{aPath}\"", aCancellationToken).ConfigureAwait(false);
         return vRun.StdErr.Contains("Audio:", StringComparison.Ordinal);
     }
+
+    /// <summary>The seconds an overlay shows, for ffmpeg: <see cref="EpisodeOverlay.ShowsAt"/> in its words. "between" also counted the picture at the end, so two texts shared the picture of a change of scene.</summary>
+    private static string Shows(EpisodeOverlay aOverlay)
+        => string.Create(CultureInfo.InvariantCulture, $"gte(t,{aOverlay.StartSeconds:0.###})*lt(t,{aOverlay.EndSeconds:0.###})");
 
     private static string Escape(string aText)
         => aText.Replace("\\", "\\\\", StringComparison.Ordinal)

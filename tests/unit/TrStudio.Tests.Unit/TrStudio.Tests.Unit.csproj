@@ -5,8 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <!-- Paid Venice runs (Category Live) never run by default; ask for them with an explicit filter. -->
-    <VSTestTestCaseFilter Condition="'$(VSTestTestCaseFilter)' == ''">Category!=Live</VSTestTestCaseFilter>
+    <!-- Paid Venice runs (Category Live) never run by default; ask for them with an explicit filter. BRD-373 (owner, 31 Dec
+         2026): every run, the document checks included, also leaves out the four tests that make or can make real media.
+         TheFetchGoesOnlyToHuggingFace stays in. -->
+    <VSTestTestCaseFilter Condition="'$(VSTestTestCaseFilter)' == ''">Category!=Live&amp;FullyQualifiedName!~AFinishedPictureWentOnlyToHuggingFace&amp;FullyQualifiedName!~AFinishedTalkingShotWentOnlyToHuggingFace&amp;FullyQualifiedName!~LiveOnePictureFromATestPhotoOnTheRealComfyUi&amp;FullyQualifiedName!~APictureSendsOutOnlyTheModelListAsk</VSTestTestCaseFilter>
   </PropertyGroup>
 
   <ItemGroup>

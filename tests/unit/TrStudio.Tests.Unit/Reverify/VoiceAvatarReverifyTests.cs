@@ -75,7 +75,8 @@ public class VoiceAvatarReverifyTests
         {
             VoiceName = "Jai clone",
             IsRealPerson = true,
-            SubjectReference = "actor-jai",
+            NotACharacter = true,
+            RecordingHash = new string('a', 64),
             SampleReference = "sample.wav"
         });
         Assert.Equal(HttpStatusCode.Forbidden, vRefused.StatusCode);
@@ -90,15 +91,15 @@ public class VoiceAvatarReverifyTests
 
         var vConsent = await PostAsync<VoiceConsentResponse>(vClient, "/api/v1/voice/consent", new VoiceConsentRequest
         {
-            SubjectReference = "actor-jai",
-            EvidenceType = "signed-release",
+            NotACharacter = true,
+            RecordingHash = new string('a', 64),
             EvidenceDetail = "Signed release form on file.",
             ConsentGranted = true
         });
         Assert.True(vConsent.Recorded);
 
         var vAllowed = await PostAsync<VoiceCloneResponse>(vClient, "/api/v1/voice/clone",
-            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, SubjectReference = "actor-jai", SampleReference = "sample.wav" });
+            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = new string('a', 64), SampleReference = "sample.wav" });
         Assert.False(vAllowed.Blocked);
         Assert.True(vAllowed.ConsentVerified);
     }

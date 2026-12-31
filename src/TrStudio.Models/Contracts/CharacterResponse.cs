@@ -45,6 +45,9 @@ public class CharacterResponse
     /// <summary>Whether the persona depicts a minor.</summary>
     public bool DepictsMinor { get; set; }
 
+    /// <summary>Adult, under 18, or not chosen yet (REQ-UI-212).</summary>
+    public CharacterAge AgeChoice { get; set; }
+
     /// <summary>Whether the persona is an adult (18+).</summary>
     public bool IsAdult { get; set; }
 

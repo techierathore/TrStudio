@@ -1,3 +1,5 @@
+using TrStudio.Models.Enums;
+
 namespace TrStudio.Models.Contracts;
 
 /// <summary>
@@ -18,8 +20,8 @@ public sealed class VoiceConsentState
     /// <summary>When the consent for this recording was given, if it is in force.</summary>
     public DateTime? GivenUtc { get; set; }
 
-    /// <summary>Whether the character is a child, so the parent or guardian agrees.</summary>
-    public bool Child { get; set; }
+    /// <summary>The owner's choice for the character. Not chosen yet: no consent is taken. Under 18: the parent or guardian agrees. Adult: the person does.</summary>
+    public CharacterAge Age { get; set; }
 
     /// <summary>The character's name.</summary>
     public string Name { get; set; } = string.Empty;
