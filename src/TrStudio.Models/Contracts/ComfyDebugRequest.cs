@@ -12,4 +12,13 @@ public class ComfyDebugRequest
 
     /// <summary>Optional parameter values keyed by <c>{NodeId}.{InputName}</c> to substitute into the graph.</summary>
     public string? ParamsJson { get; set; }
+
+    /// <summary>
+    /// The inputs the Operator matched to controls (with their default values). When given, the exact JSON is the graph with those values
+    /// filled in, as the provider would send it.
+    /// </summary>
+    public List<ComfyParamMapping> Mappings { get; set; } = new();
+
+    /// <summary>The seed the test uses, so the JSON shown is the JSON sent; null lets the engine pick one.</summary>
+    public long? Seed { get; set; }
 }

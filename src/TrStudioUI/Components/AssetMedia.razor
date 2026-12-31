@@ -5,8 +5,8 @@
 @*
     AssetMedia (REQ-UI-120, REQ-UI-121): draws the real saved file of an asset instead of a gradient.
     A picture is its small preview (GET /api/v1/assets/{id}/thumbnail); a clip is a <video> whose poster
-    is a frame taken from the stored clip, and with Playable it loads the clip itself on the first press
-    and starts it, with controls (REQ-UI-122); audio is an <audio controls> player. The bearer token travels in the
+    is a frame taken from the stored clip, and with Playable one press plays it (REQ-UI-122): in the Mac app in the
+    app's own player, whatever its size (BRD-343); in a browser, which has none, here with controls; audio is an <audio controls> player. The bearer token travels in the
     API call (an <img src> cannot carry it), so the bytes come back as a data URL. A gradient tile with
     one plain line is drawn ONLY when the file cannot be read.
 *@
@@ -145,22 +145,24 @@ else
         StateHasChanged();
     }
 
-    /// <summary>A clip larger than this is not handed to the web view whole: it opens in the app's own player.</summary>
+    /// <summary>Where there is no player of the app's own (the browser test host), a clip larger than this is not handed to the page whole.</summary>
     public const long LargeClipBytes = 64L * 1024 * 1024;
 
     private async Task LoadForPlayAsync()
     {
-        // Owner brief of 30 Nov 2026: an 8-minute episode (610 MB) as one data URL stopped the screen with
-        // "An unhandled error has occurred". A large clip plays in the app's own player, read from its file.
-        var vLarge = await LargeClipPathAsync();
-        if (vLarge is not null)
+        // Owner's word of 17 Dec 2026: in the Mac app every clip, of any size, plays in the app's own player, read from its file. As a data
+        // URL a clip of about 50 to 64 MB did nothing: the Mac's web view refuses a data URL longer than 64 MB of text (a third more than the file).
+        var vAsset = await AssetAsync();
+        if (vAsset is { StoragePath.Length: > 0 }
+            && Services.GetService(typeof(TrStudioUI.Services.IFileReveal)) is TrStudioUI.Services.IFileReveal vReveal
+            && await vReveal.PlayAsync(vAsset.StoragePath, Alt))
         {
-            var vReveal = Services.GetService(typeof(TrStudioUI.Services.IFileReveal)) as TrStudioUI.Services.IFileReveal;
-            if (vReveal is null || !await vReveal.PlayAsync(vLarge, Alt))
-            {
-                objTooLarge = true;
-            }
+            return;
+        }
 
+        if (vAsset is { FileSizeBytes: > LargeClipBytes })
+        {
+            objTooLarge = true;
             return;
         }
 
@@ -174,13 +176,11 @@ else
         objPlayPending = true;
     }
 
-    private async Task<string?> LargeClipPathAsync()
+    private async Task<AssetResponse?> AssetAsync()
     {
         try
         {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vAsset = await vClient.GetFromJsonAsync<AssetResponse>($"{ApiRoutes.Assets}/{AssetId}");
-            return vAsset is { FileSizeBytes: > LargeClipBytes } && !string.IsNullOrEmpty(vAsset.StoragePath) ? vAsset.StoragePath : null;
+            return await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<AssetResponse>($"{ApiRoutes.Assets}/{AssetId}");
         }
         catch (Exception aError) when (aError is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
         {

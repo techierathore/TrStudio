@@ -1,0 +1,432 @@
+@using System.Net.Http.Json
+@using TrStudio.Models
+@using TrStudio.Models.Contracts
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject ToastService ToastService
+
+@*
+    BRD-321 to BRD-329: a RunPod computer running ComfyUI, started and stopped here. The cards, their prices, availability and the
+    balance are read from RunPod; where the key may not read RunPod's lists the cards come from the app's settings file, and nothing
+    is asked for but the key. Only TrStudio can use the computer: its ComfyUI asks for a password TrStudio makes and keeps sealed.
+    RunPod & Ops shows this card only while RunPod is connected, and takes the computer's state from it.
+*@
+<Card data-testid="card-runpod-computer">
+    <CardContent Class="pt-6">
+        <div class="flex-between" style="gap:12px;flex-wrap:wrap">
+            <h3 class="card-h3" style="margin:0">ComfyUI computer on RunPod</h3>
+            @if (objOverview?.Balance is { } vBalance)
+            {
+                <span class="kpi-lbl" data-testid="text-runpod-balance">Balance @AccountMoney(vBalance) · @SpendRate(objOverview.SpendRatePerHour)</span>
+            }
+        </div>
+        <div class="flex-row" style="gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center" data-testid="row-runpod-key">
+            <Badge Variant="BadgeVariant.Outline" Class="badge-ok" data-testid="badge-runpod-key"><span class="dot ok"></span> Connected</Badge>
+            <Input Type="InputType.Password" @bind-Value="objNewKey" Placeholder="Key saved — paste a new one to change it" AriaLabel="RunPod key" Class="rp-key" data-testid="input-runpod-key-saved" />
+            <Button Variant="ButtonVariant.Outline" OnClick="ConnectAsync" Disabled="@(objBusy || Connecting)" data-testid="btn-runpod-key-save">Connect</Button>
+            <Button Variant="ButtonVariant.Outline" OnClick="CheckAccountAsync" Disabled="@(objBusy || Connecting || objChecking)" data-testid="btn-runpod-check-account">@(objChecking ? "Checking…" : "Check account")</Button>
+        </div>
+        @* Owner, 23 Dec 2026: the Hugging Face key, kept like the RunPod key (never shown again). With it the video models download signed in. *@
+        <div class="flex-row" style="gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center" data-testid="row-huggingface-key">
+            <Input Type="InputType.Password" @bind-Value="objHfKey" Placeholder="@(objHfSaved ? "Hugging Face key saved — paste a new one to change it" : "Hugging Face key (optional) — faster video model downloads")" AriaLabel="Hugging Face key" Class="rp-key" data-testid="input-huggingface-key" />
+            <Button Variant="ButtonVariant.Outline" OnClick="SaveHfKeyAsync" Disabled="@objHfSaving" data-testid="btn-huggingface-key-save">@(objHfSaving ? "Checking…" : "Save")</Button>
+        </div>
+        @if (objHfMessage.Length > 0)
+        {
+            <p role="status" class="kpi-lbl" style="margin:6px 0 0" data-testid="text-huggingface-key">@objHfMessage</p>
+        }
+        @if (objAccount is { Read: true } vCheck)
+        {
+            <p role="status" class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-account">
+                Checked @vCheck.CheckedUtc.ToLocalTime().ToString("HH:mm:ss") · Balance @AccountMoney(vCheck.Balance) · Pods: @vCheck.Pods.Count · Volumes: @(vCheck.Volumes?.ToString() ?? "unreadable") · @SpendRate(vCheck.SpendRatePerHour)
+            </p>
+        }
+        else if (objAccount is not null)
+        {
+            <p role="alert" data-testid="text-runpod-account">Could not check the RunPod account. Try again.</p>
+        }
+        <p class="kpi-lbl" style="margin:6px 0 10px">Rents a computer with a graphics card that runs ComfyUI. It joins the ComfyUI servers while it runs. Only TrStudio can use it: its ComfyUI asks for a password TrStudio keeps.</p>
+
+        @if (objOverview is null)
+        {
+            <Skeleton Class="h-8 w-full" />
+        }
+        else if (!objOverview.Configured)
+        {
+            <Alert Variant="AlertVariant.Default" data-testid="alert-runpod-computer-setup">
+                <AlertDescription>@objOverview.Message</AlertDescription>
+            </Alert>
+        }
+        else
+        {
+            @if (objOverview.Computer is { State: not "Stopped" } vComputer)
+            {
+                <div class="flex-row" style="gap:10px;flex-wrap:wrap;align-items:center">
+                    <Badge Variant="BadgeVariant.Outline" Class="@(vComputer.ComfyAnswers ? "badge-ok" : "badge-warn")" data-testid="text-runpod-state">
+                        <span class="dot @(vComputer.ComfyAnswers ? "ok" : "warn")"></span> @vComputer.State@(vComputer.ComfyAnswers ? " · ComfyUI answers" : " · waiting for ComfyUI") · @vComputer.CardName
+                    </Badge>
+                    <span class="grow"></span>
+                    <span class="kpi-lbl" data-testid="text-runpod-cost">@Money(vComputer.PricePerHour) an hour · ran @Ran(vComputer.RanSeconds) · @Money(vComputer.CostSoFar) so far</span>
+                    <Button Variant="ButtonVariant.Outline" OnClick="StopAsync" Disabled="objBusy" data-testid="btn-runpod-stop">Stop</Button>
+                </div>
+                @if (RentedLines.ShowsReadyToInstall(vComputer, objOverview.VideoFilesIn, objOverview.VideoFilesTotal, objOverview.VideoFilesComing))
+                {
+                    @* Jarvis, 23 Dec 2026: one fixed line to wait on before Install video models. *@
+                    <p class="kpi-lbl" role="status" style="margin:8px 0 0;font-weight:600" data-testid="ready-to-install">@RentedLines.ReadyToInstall</p>
+                }
+                else if (objOverview.VideoFilesTotal > 0 && objOverview.VideoFilesIn >= objOverview.VideoFilesTotal)
+                {
+                    <p class="kpi-lbl" role="status" style="margin:8px 0 0;font-weight:600" data-testid="all-files-in">@RentedLines.AllFilesIn(objOverview.VideoFilesTotal)</p>
+                }
+                <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-idle">Stop removes this computer and its temporary disk. It stops after @objOverview.IdleMinutes idle minutes@(vComputer.StopsAtUtc is { } vAt ? $"; RunPod stops it by itself at {vAt.ToLocalTime():HH:mm} if TrStudio is closed" : string.Empty).</p>
+            }
+            else
+            {
+                <div class="rp-grid">
+                    <div>
+                        <Label For="rp-card">Graphics card</Label>
+                        <Select @bind-Value="objCardId" TValue="string" AriaLabel="Graphics card">
+                            <SelectTrigger data-testid="select-runpod-card"><SelectValue Placeholder="Pick a card" /></SelectTrigger>
+                            <SelectContent>
+                                @foreach (var vCard in objOverview.Cards)
+                                {
+                                    <SelectItem Value="@vCard.Id" Text="@vCard.Label" TValue="string">@vCard.Label</SelectItem>
+                                }
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div>
+                        <Label For="rp-idle">Stop when idle for (minutes)</Label>
+                        <Input @bind-Value="objIdleText" AriaLabel="Idle minutes" data-testid="input-runpod-idle-minutes" />
+                    </div>
+                    <Button OnClick="StartAsync" Disabled="@(objBusy || string.IsNullOrEmpty(objCardId) || PlanOverLimit)" data-testid="btn-runpod-start">Start</Button>
+                </div>
+                @if (objStartProblem is not null)
+                {
+                    <p style="margin:8px 0 0;color:var(--warning, #d97706)" role="alert" data-testid="text-runpod-start-problem">@objStartProblem</p>
+                }
+                @if (SelectedCard is { PricePerHour: > 0 } vCard)
+                {
+                    <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-price">@Money(vCard.PricePerHour) an hour while it runs (balance @AccountMoney(objOverview.Balance)); stopped after @objOverview.IdleMinutes idle minutes, by RunPod too if TrStudio is closed. This month: @Money(objOverview.MonthSpent) of the @Money(objOverview.MonthCap) cap.</p>
+                }
+                else if (objOverview.CardsFromSettings)
+                {
+                    <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-price">The price shows once the computer starts. It is stopped after @objOverview.IdleMinutes idle minutes, by RunPod too if TrStudio is closed.</p>
+                }
+                @* Jarvis, 24 Dec 2026: minutes and dollars for one shot before Start, counted with the slowest download seen; over the limit, Start stays off. *@
+                <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-plan">@RentedPlan.Line(objOverview.VideoGbToCome, objOverview.SlowestMbps, PlanPrice)</p>
+                @if (PlanOverLimit)
+                {
+                    <p role="alert" style="margin:8px 0 0;font-weight:600;color:var(--destructive, #b3261e)" data-testid="text-runpod-plan-over-limit">@RentedPlan.OverLimitLine(objOverview.MoneyLimit, PlanCost)</p>
+                }
+                <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-money-limit">@(objOverview.MoneyLimit > 0 ? $"Money limit: ${objOverview.MoneyLimit:0.00}. TrStudio stops the computer by itself when it has cost this much." : "Money limit: off.")</p>
+                @if (objOverview.Computer is { State: "Stopped" } vLast)
+                {
+                    @if (RentedLines.IsMoneyLimit(vLast.Note))
+                    {
+                        <p role="alert" style="margin:8px 0 0;font-weight:600;color:var(--destructive, #b3261e)" data-testid="money-limit">@vLast.Note</p>
+                    }
+                    <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-last">Last computer: @vLast.CardName, stopped. @vLast.Note Ran @Ran(vLast.RanSeconds), cost @Money(vLast.CostSoFar).</p>
+                }
+            }
+
+            @if (objStopProblem is not null)
+            {
+                <p role="alert" data-testid="text-runpod-stop-problem">@objStopProblem</p>
+            }
+            @if (!string.IsNullOrEmpty(objOverview.Message))
+            {
+                <p class="kpi-lbl" style="margin:8px 0 0" data-testid="text-runpod-message">@objOverview.Message</p>
+            }
+        }
+    </CardContent>
+</Card>
+
+<style>
+    .rp-key { max-width: 420px; }
+    .rp-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+    @@media (max-width: 640px) { .rp-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+@code {
+    /// <summary>True while a key is being saved and tested.</summary>
+    [Parameter]
+    public bool Connecting { get; set; }
+
+    /// <summary>Saves and tests the key typed here (empty tests the saved one again).</summary>
+    [Parameter]
+    public EventCallback<string> OnConnect { get; set; }
+
+    /// <summary>Raised after every read, so the rest of the screen says the same about the computer.</summary>
+    [Parameter]
+    public EventCallback<RunPodComputerOverview> OnOverview { get; set; }
+
+    private RunPodComputerOverview? objOverview;
+    private RunPodAccountCheck? objAccount;
+    private bool objChecking;
+    private int objAccountVersion;
+    private string objCardId = string.Empty;
+    private string objIdleText = string.Empty;
+    private string objNewKey = string.Empty;
+    private bool objBusy;
+    private string? objStartProblem;
+    private string? objStopProblem;
+    private Timer? objTimer;
+
+    private RunPodCardView? SelectedCard => objOverview?.Cards.FirstOrDefault(aCard => aCard.Id == objCardId);
+
+    /// <summary>The price the plan counts with: the picked card's, else the last computer's.</summary>
+    private decimal PlanPrice => SelectedCard is { PricePerHour: > 0 } vCard ? vCard.PricePerHour : objOverview?.Computer?.PricePerHour ?? 0m;
+
+    private decimal PlanCost => objOverview is null ? 0m : RentedPlan.Cost(RentedPlan.Minutes(objOverview.VideoGbToCome, objOverview.SlowestMbps), PlanPrice);
+
+    private bool PlanOverLimit => objOverview is not null && PlanPrice > 0 && RentedPlan.OverLimit(objOverview.MoneyLimit, PlanCost);
+
+    private void ClearAccount()
+    {
+        objAccountVersion++;
+        objAccount = null;
+    }
+
+    private async Task CheckAccountAsync()
+    {
+        objChecking = true;
+        ClearAccount();
+        var vVersion = objAccountVersion;
+        RunPodAccountCheck? vCheck = null;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            vCheck = await vClient.GetFromJsonAsync<RunPodAccountCheck>(ApiRoutes.RunPodComputer + "/account");
+        }
+        catch (Exception vException) when (vException is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Show a failed check rather than the previous account snapshot or zero counts.
+        }
+        finally
+        {
+            objChecking = false;
+        }
+
+        // Stop stays available during a check. Discard a response that predates a rental or connection change.
+        if (vVersion == objAccountVersion)
+        {
+            objAccount = vCheck ?? new RunPodAccountCheck();
+            if (objAccount.Read && objOverview is not null)
+            {
+                objOverview.Balance = objAccount.Balance;
+                objOverview.SpendRatePerHour = objAccount.SpendRatePerHour;
+            }
+        }
+    }
+
+    /// <summary>Reads RunPod again (after the key changed).</summary>
+    /// <returns>A task.</returns>
+    public Task ReloadAsync() => LoadAsync(ApiRoutes.RunPodComputer, true);
+
+    private string objHfKey = string.Empty;
+    private bool objHfSaved;
+    private bool objHfSaving;
+    private string objHfMessage = string.Empty;
+
+    /// <summary>Whether a Hugging Face key is saved; the key itself never comes back to the screen.</summary>
+    private async Task LoadHfKeyAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objHfSaved = (await vClient.GetFromJsonAsync<ProviderConnectResponse>(ApiRoutes.RunPodComputer + "/huggingface-key"))?.Connected == true;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            objHfSaved = false;
+        }
+    }
+
+    /// <summary>Saves the Hugging Face key typed here once Hugging Face knows it; the box is emptied either way.</summary>
+    private async Task SaveHfKeyAsync()
+    {
+        var vKey = objHfKey;
+        objHfKey = string.Empty;
+        objHfSaving = true;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.RunPodComputer + "/huggingface-key", new ProviderConnectRequest { ApiKey = vKey.Trim() });
+            var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<ProviderConnectResponse>() : null;
+            objHfMessage = vResult?.Message ?? "The key could not be saved just now. Try again.";
+            if (vResult is { Connected: true })
+            {
+                objHfSaved = true;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            objHfMessage = "TrStudio's engine did not answer. Try again.";
+        }
+        finally
+        {
+            objHfSaving = false;
+        }
+    }
+
+    private async Task ConnectAsync()
+    {
+        ClearAccount();
+        var vKey = objNewKey;
+        objNewKey = string.Empty;
+        await OnConnect.InvokeAsync(vKey);
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        await LoadAsync(ApiRoutes.RunPodComputer, true);
+        await LoadHfKeyAsync();
+        StateHasChanged();
+        // While a computer starts or runs, its state and cost are read again every 15 seconds.
+        objTimer = new Timer(_ => InvokeAsync(async () =>
+        {
+            if (objOverview?.Computer is { State: not "Stopped" } && !objBusy)
+            {
+                await LoadAsync(ApiRoutes.RunPodComputer + "/refresh", false);
+            }
+        }), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    private async Task LoadAsync(string aRoute, bool aFillForm)
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = aRoute.EndsWith("/refresh", StringComparison.Ordinal) ? await vClient.PostAsync(aRoute, content: null) : await vClient.GetAsync(aRoute);
+            if (vResponse.IsSuccessStatusCode)
+            {
+                var vNext = await vResponse.Content.ReadFromJsonAsync<RunPodComputerOverview>();
+                if (objOverview?.Computer is { State: not "Stopped" } && vNext?.Computer is null or { State: "Stopped" })
+                {
+                    ClearAccount();
+                    objStopProblem = null;
+                }
+                objOverview = vNext;
+                if (aFillForm && objOverview is not null)
+                {
+                    objIdleText = objOverview.IdleMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    objCardId = objOverview.Cards.FirstOrDefault()?.Id ?? string.Empty;
+                }
+            }
+        }
+        catch (HttpRequestException)
+        {
+            objOverview ??= new RunPodComputerOverview { Configured = true, Message = "TrStudio's engine did not answer." };
+        }
+
+        StateHasChanged();
+        if (objOverview is not null)
+        {
+            await OnOverview.InvokeAsync(objOverview);
+        }
+    }
+
+    private async Task<bool> SaveSettingsAsync()
+    {
+        if (!int.TryParse(objIdleText, out var vMinutes))
+        {
+            ToastService.Info("Type the idle minutes as a number.", "RunPod");
+            return false;
+        }
+
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.RunPodComputer + "/settings", new RunPodComputerSettingsRequest { IdleMinutes = vMinutes });
+        var vResult = await vResponse.Content.ReadFromJsonAsync<RunPodComputerActionResult>();
+        if (vResult is not { Done: true })
+        {
+            ToastService.Info(vResult?.Message ?? "Not saved.", "RunPod");
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task StartAsync()
+    {
+        ClearAccount();
+        objBusy = true;
+        objStartProblem = null;
+        StateHasChanged();
+        try
+        {
+            if (!await SaveSettingsAsync())
+            {
+                return;
+            }
+
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.RunPodComputer + "/start", new RunPodStartRequest { CardId = objCardId });
+            var vResult = await vResponse.Content.ReadFromJsonAsync<RunPodComputerActionResult>();
+            ToastService.Info(vResult?.Message ?? "RunPod did not answer.", "RunPod");
+            objStartProblem = vResult is { Done: true } ? null : vResult?.Message ?? "RunPod did not answer.";
+            await LoadAsync(ApiRoutes.RunPodComputer, false);
+        }
+        finally
+        {
+            objBusy = false;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Stops the computer (also used by RunPod control's Stop).</summary>
+    /// <returns>A task.</returns>
+    public async Task StopAsync()
+    {
+        if (objBusy)
+        {
+            return;
+        }
+
+        ClearAccount();
+        objStopProblem = null;
+        objBusy = true;
+        StateHasChanged();
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsync(ApiRoutes.RunPodComputer + "/stop", content: null);
+            var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<RunPodComputerActionResult>() : null;
+            if (vResult is { Done: true })
+            {
+                ToastService.Info(vResult.Message, "RunPod");
+            }
+            else
+            {
+                objStopProblem = vResult?.Message ?? "Removal was not confirmed. Check account and try Stop again.";
+            }
+            await LoadAsync(ApiRoutes.RunPodComputer, true);
+        }
+        catch (Exception vException) when (vException is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            objStopProblem = "Could not confirm the computer's state. Check account before trying again.";
+        }
+        finally
+        {
+            objBusy = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string Money(decimal aAmount) => "$" + aAmount.ToString(aAmount < 1m && aAmount != 0m ? "0.000" : "0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string AccountMoney(decimal? aAmount) => aAmount is { } vValue ? "$" + vValue.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture) : "unreadable";
+
+    private static string SpendRate(decimal? aRate) => aRate is null ? "Spend rate unreadable with this key" : $"Spend rate: {AccountMoney(aRate)} an hour";
+
+    private static string Ran(long aSeconds) => $"{aSeconds / 3600}:{aSeconds / 60 % 60:00}";
+
+    /// <inheritdoc />
+    public void Dispose() => objTimer?.Dispose();
+}

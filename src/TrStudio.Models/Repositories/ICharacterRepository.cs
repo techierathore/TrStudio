@@ -63,4 +63,21 @@ public interface ICharacterRepository
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
     /// <returns>A task completing when the row is removed.</returns>
     Task DeleteAsync(Guid aCharacterId, string aUserId, CancellationToken aCancellationToken = default);
+
+    /// <summary>Keeps the photo a character was made from (REQ-UI-183); owner-filtered.</summary>
+    /// <param name="aCharacterId">The character.</param>
+    /// <param name="aPhotoAssetId">The photo's asset.</param>
+    /// <param name="aUserId">The owner (BRD-81).</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>A task.</returns>
+    Task SetPhotoAsync(Guid aCharacterId, Guid aPhotoAssetId, string aUserId, CancellationToken aCancellationToken = default);
+
+    /// <summary>Keeps (or, with null, clears) the character's voice sample (REQ-UI-184); owner-filtered.</summary>
+    /// <param name="aCharacterId">The character.</param>
+    /// <param name="aAssetId">The sample's asset, or null.</param>
+    /// <param name="aSeconds">The sample's length in seconds, or null.</param>
+    /// <param name="aUserId">The owner (BRD-81).</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>A task.</returns>
+    Task SetVoiceSampleAsync(Guid aCharacterId, Guid? aAssetId, double? aSeconds, string aUserId, CancellationToken aCancellationToken = default);
 }

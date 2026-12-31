@@ -394,6 +394,7 @@ public static class WorkspaceEndpoints
                 vAsset.PriceShownUsd = vLog.CostEstimate;
                 vAsset.RequestSentUtc = vLog.RequestSentUtc;
                 vAsset.AnswerReceivedUtc = vLog.AnswerReceivedUtc;
+                vAsset.PeakMemoryGb = vLog.PeakMemoryGb;
                 vAsset.TimeTakenMs = vLog.DurationMs;
                 vAsset.BalanceBeforeUsd = vLog.BalanceBeforeUsd;
                 vAsset.BalanceAfterUsd = vLog.BalanceAfterUsd;
@@ -403,24 +404,32 @@ public static class WorkspaceEndpoints
         return aAssets;
     }
 
-    private static AssetResponse ToAssetResponse(GeneratedAsset aAsset) => new()
+    internal static AssetResponse ToAssetResponse(GeneratedAsset aAsset)
     {
+        // Codex check D (30 Dec 2026): a clip's shape and length come from the clip itself; what was saved with it is used only when the file
+        // cannot be read here.
+        var vClip = aAsset.Kind == "video";
+        var vSize = vClip ? TrStudio.Engine.Infrastructure.Storage.Mp4Facts.Size(aAsset.StoragePath) : null;
+        var vSeconds = vClip ? TrStudio.Engine.Infrastructure.Storage.Mp4Facts.Seconds(aAsset.StoragePath) : null;
+        return new AssetResponse
+        {
         AssetId = aAsset.AssetId,
         JobId = aAsset.JobId,
         Kind = aAsset.Kind,
         StoragePath = aAsset.StoragePath,
         ThumbnailPath = aAsset.ThumbnailPath,
-        Width = aAsset.Width,
-        Height = aAsset.Height,
+        Width = vSize?.Width ?? aAsset.Width,
+        Height = vSize?.Height ?? aAsset.Height,
         ModelId = aAsset.ModelId,
         ProjectId = aAsset.ProjectId,
         SeedUsed = aAsset.SeedUsed,
         ParamsJson = aAsset.ParamsJson,
         ProvenanceSigned = AssetResponse.IsSignedManifest(aAsset.ProvenanceJson),
-        DurationSeconds = AssetResponse.ReadDurationSeconds(aAsset.ProvenanceJson),
+        DurationSeconds = vSeconds ?? AssetResponse.ReadDurationSeconds(aAsset.ProvenanceJson),
         FileSizeBytes = FileSizeOrNull(aAsset.StoragePath),
         CreatedUtc = aAsset.CreatedUtc
-    };
+        };
+    }
 
     /// <summary>The stored file's size in bytes, or null when it is not on this computer (REQ-UI-154).</summary>
     /// <param name="aPath">The stored file path.</param>

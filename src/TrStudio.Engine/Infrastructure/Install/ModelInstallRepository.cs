@@ -14,7 +14,8 @@ public class ModelInstallRepository : IModelInstallRepository
     private const string SelectColumns = """
         SELECT "ModelInstallId" AS "InstallId", "ModelName", "ModelSourceId" AS "SourceId",
                "DownloadUrl", "TotalBytes", "DownloadedBytes", "State", "Destination",
-               "SpeedBytesPerSec", "LicenseName", "MinVramGb", "ErrorMessage", "CreatedUtc"
+               "SpeedBytesPerSec", "LicenseName", "MinVramGb", "ErrorMessage", "CreatedUtc",
+               "ServerId", "ServerName", "Folder", "FileName", "HelperJobId"
         FROM "ModelInstall"
         """;
 
@@ -36,10 +37,12 @@ public class ModelInstallRepository : IModelInstallRepository
             INSERT INTO "ModelInstall"
                 ("ModelInstallId", "ModelName", "ModelSourceId", "DownloadUrl", "TotalBytes", "DownloadedBytes",
                  "State", "Destination", "SpeedBytesPerSec", "LicenseName", "MinVramGb", "ErrorMessage",
+                 "ServerId", "ServerName", "Folder", "FileName", "HelperJobId",
                  "CreatedUtc", "UpdatedUtc")
             VALUES
                 (@aInstallId, @aModelName, @aSourceId, @aDownloadUrl, @aTotalBytes, @aDownloadedBytes,
                  @aState, @aDestination, @aSpeedBytesPerSec, @aLicenseName, @aMinVramGb, @aErrorMessage,
+                 @aServerId, @aServerName, @aFolder, @aFileName, @aHelperJobId,
                  now(), now())
             """;
 
@@ -79,6 +82,7 @@ public class ModelInstallRepository : IModelInstallRepository
                 "LicenseName" = @aLicenseName,
                 "MinVramGb" = @aMinVramGb,
                 "ErrorMessage" = @aErrorMessage,
+                "HelperJobId" = @aHelperJobId,
                 "UpdatedUtc" = now()
             WHERE "ModelInstallId" = @aInstallId
             """;
@@ -108,6 +112,11 @@ public class ModelInstallRepository : IModelInstallRepository
         aSpeedBytesPerSec = aInstall.SpeedBytesPerSec,
         aLicenseName = aInstall.LicenseName,
         aMinVramGb = aInstall.MinVramGb,
-        aErrorMessage = aInstall.ErrorMessage
+        aErrorMessage = aInstall.ErrorMessage,
+        aServerId = aInstall.ServerId,
+        aServerName = aInstall.ServerName,
+        aFolder = aInstall.Folder,
+        aFileName = aInstall.FileName,
+        aHelperJobId = aInstall.HelperJobId
     };
 }

@@ -49,6 +49,11 @@ public class ComfyWorkflowParser
                 vRoot = vPrompt;
             }
 
+            if (vRoot.ValueKind == JsonValueKind.Object && vRoot.TryGetProperty("nodes", out var vUiNodes) && vUiNodes.ValueKind == JsonValueKind.Array)
+            {
+                return Fail("This is a workflow saved from ComfyUI's editor, not the API format. Convert it first (the import screen does this when you press Parse).");
+            }
+
             if (vRoot.ValueKind != JsonValueKind.Object)
             {
                 return Fail("Workflow JSON must be an object of nodes (ComfyUI API format), not an array or scalar.");

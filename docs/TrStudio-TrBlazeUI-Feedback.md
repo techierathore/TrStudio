@@ -4,11 +4,11 @@
 |---|---|
 | App | TrStudio |
 | Upstream | TrBlazeUI |
-| Updated | 2026-11-23 |
+| Updated | 2026-12-11 |
 
 ## Summary
 
-18 entries: 0 blocking now, 4 open (TR-015 to TR-018), 14 closed (TR-001 to TR-014). TR-017 and TR-018 were filed on 23 Nov 2026 (owner run of 22 Nov 2026); each has a workaround in TrStudio.
+19 entries: 0 blocking now, 5 open (TR-015 to TR-019), 14 closed (TR-001 to TR-014). TR-019 was filed on 11 Dec 2026; each open one has a workaround in TrStudio.
 
 Nothing is blocked. TR-016 was read on the real Mac app on 20 Nov 2026 as TrBlazeUI asked: with the `@key` workaround the badge turns from orange "Not connected" to green "Connected" without a reload; the class name itself cannot be read on Mac Catalyst (see the entry).
 
@@ -310,3 +310,14 @@ Closed 2026-11-15: fixed by TrBlazeUI 2.2.5. Proof: on the test host, opening Ad
 - **Workaround:** `src/TrStudioUI/wwwroot/js/zoom-aware-popups.js` sets `window.FloatingUIDOM` to the bundled Floating UI 1.5.3 with positions and sizes divided by the page's zoom, keeping popups inside the window; remove when the library changes
 - **Suggested fix:** divide Floating UI's result by `getComputedStyle(document.documentElement).zoom` (or use Floating UI's platform hooks), and ship Floating UI with the package instead of loading it from a CDN at run time
 
+
+### TR-019 — A `Badge` puts no space between its children
+
+- **Severity:** minor
+- **Blocks:** no — TrStudio gives its status dot a 6 px gap in its own stylesheet
+- **Repro:** `<Badge Variant="BadgeVariant.Outline"><span class="dot ok"></span> Connected</Badge>`
+- **Expected:** a space between the dot and the word
+- **Actual:** the badge is laid out as flex with no gap, so the typed space is dropped and the dot touches the word (owner's screenshots of 11 Dec 2026, Model Sources and Model Library)
+- **Encountered in:** owner test of 11 Dec 2026 (REQ-UI-198)
+- **Workaround:** `.dot` has a 6 px right margin in `base.css`
+- **Suggested fix:** give `Badge` a small default `gap`

@@ -25,6 +25,9 @@ public class AppSettingStore : IAppSettingStore
     /// <summary>Key of the address of the ComfyUI that runs on its own (ADR-029).</summary>
     public const string ComfyUiBaseUrlKey = "ComfyUI:BaseUrl";
 
+    /// <summary>Key of the address of the local voice server (tools/local-voice; no default, BRD-320).</summary>
+    public const string LocalVoiceBaseUrlKey = "LocalVoice:BaseUrl";
+
     /// <summary>Key of the days log rows are kept (ADR-030).</summary>
     public const string LogRetentionDaysKey = "Retention:LogDays";
 

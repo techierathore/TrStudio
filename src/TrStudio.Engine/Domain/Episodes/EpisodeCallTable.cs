@@ -19,7 +19,7 @@ public sealed class EpisodeCall
     /// <summary>The job the call ran as; its record is that job's generation-log row.</summary>
     public Guid JobId { get; set; }
 
-    /// <summary><c>picture</c> or <c>video</c>.</summary>
+    /// <summary><c>picture</c>, <c>video</c> or <c>voice</c>.</summary>
     public string Kind { get; set; } = "video";
 
     /// <summary>The take, for a video call.</summary>
@@ -33,6 +33,36 @@ public sealed class EpisodeCall
 
     /// <summary>When the call was listed.</summary>
     public DateTime CreatedUtc { get; set; }
+
+    /// <summary>The step of a local episode this call made, e.g. <c>char:Meera</c>, <c>voice:3</c>, <c>shotpic:3</c>, <c>clip:3:1</c>; null for a paid call.</summary>
+    public string? StepKey { get; set; }
+
+    /// <summary>The file the call made (a picture, a clip part or a voice line), or null while it has none: a step with a file is finished.</summary>
+    public Guid? AssetId { get; set; }
+
+    /// <summary>The model, for a call that is not a job (a spoken line keeps its own record here).</summary>
+    public string? ModelId { get; set; }
+
+    /// <summary>When the request went (a spoken line).</summary>
+    public DateTime? SentUtc { get; set; }
+
+    /// <summary>When the answer came (a spoken line).</summary>
+    public DateTime? ReceivedUtc { get; set; }
+
+    /// <summary>The time taken in milliseconds (a spoken line).</summary>
+    public long? DurationMs { get; set; }
+
+    /// <summary>The most memory the Mac used while the call ran, in gigabytes (a spoken line).</summary>
+    public decimal? PeakMemoryGb { get; set; }
+
+    /// <summary>The outcome of a call that is not a job: <c>succeeded</c>, <c>failed</c>, <c>cancelled</c>.</summary>
+    public string? Outcome { get; set; }
+
+    /// <summary>The plain reason a call failed (a spoken line).</summary>
+    public string? Note { get; set; }
+
+    /// <summary>The seconds of speech a spoken line came to; the shot is at least that long.</summary>
+    public decimal? AudioSeconds { get; set; }
 }
 
 /// <summary>One row of the table of calls: the call and its record (BRD-269, BRD-271, BRD-272).</summary>
@@ -41,11 +71,14 @@ public sealed class EpisodeCallRow
     /// <summary>The call's place, from 1.</summary>
     public int Index { get; set; }
 
-    /// <summary><c>picture</c> or <c>video</c>.</summary>
+    /// <summary><c>picture</c>, <c>video</c> or <c>voice</c>.</summary>
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>What the call made.</summary>
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>The step of a local episode the call made (<c>voice:3</c>, <c>clip:3:1</c>), or null; the run card finds a shot's speech check by it.</summary>
+    public string? StepKey { get; set; }
 
     /// <summary>The attempt.</summary>
     public int Attempt { get; set; }
@@ -76,6 +109,9 @@ public sealed class EpisodeCallRow
 
     /// <summary>The time taken in milliseconds.</summary>
     public long? TimeTakenMs { get; set; }
+
+    /// <summary>The most memory the Mac used while a local ComfyUI call ran, in gigabytes; null for any other call.</summary>
+    public decimal? PeakMemoryGb { get; set; }
 
     /// <summary><c>succeeded</c>, <c>failed</c>, <c>blocked</c>, <c>cancelled</c>, or <c>working</c> while it runs.</summary>
     public string Outcome { get; set; } = "working";
@@ -150,8 +186,22 @@ public static class EpisodeCallTable
         var vRows = new List<EpisodeCallRow>();
         foreach (var vCall in aCalls.OrderBy(aCall => aCall.CallIndex))
         {
-            var vRow = new EpisodeCallRow { Index = vCall.CallIndex, Kind = vCall.Kind, Label = vCall.Label, Attempt = vCall.Attempt };
-            if (vByJob.TryGetValue(vCall.JobId, out var vRecord))
+            var vRow = new EpisodeCallRow { Index = vCall.CallIndex, Kind = vCall.Kind, Label = vCall.Label, StepKey = vCall.StepKey, Attempt = vCall.Attempt };
+            if (vCall.JobId == Guid.Empty)
+            {
+                // A call that is not a job keeps its own record on its row (price 0, memory of the Mac): a spoken line from the
+                // Local voice, or a film shot (BRD-287), which keeps its own record here.
+                vRow.ModelId = vCall.ModelId ?? string.Empty;
+                vRow.PriceShownUsd = 0m;
+                vRow.PricePaidUsd = vCall.Outcome == "succeeded" ? 0m : null;
+                vRow.RequestSentUtc = vCall.SentUtc;
+                vRow.AnswerReceivedUtc = vCall.ReceivedUtc;
+                vRow.TimeTakenMs = vCall.DurationMs;
+                vRow.PeakMemoryGb = vCall.PeakMemoryGb;
+                vRow.Outcome = vCall.Outcome ?? "working";
+                vRow.Note = vCall.Note;
+            }
+            else if (vByJob.TryGetValue(vCall.JobId, out var vRecord))
             {
                 vRow.ModelId = vRecord.ModelId;
                 vRow.PriceShownUsd = vRecord.CostEstimate;
@@ -161,6 +211,7 @@ public static class EpisodeCallTable
                 vRow.RequestSentUtc = vRecord.RequestSentUtc;
                 vRow.AnswerReceivedUtc = vRecord.AnswerReceivedUtc;
                 vRow.TimeTakenMs = vRecord.DurationMs;
+                vRow.PeakMemoryGb = vRecord.PeakMemoryGb;
                 vRow.Outcome = vRecord.Outcome;
                 vRow.Note = vRecord.FailureMessage;
             }
@@ -216,7 +267,7 @@ public static class EpisodeCallTable
         var vText = new StringBuilder();
         vText.AppendLine(string.Join(',', "Call", "Kind", "What", "Attempt", "Model", "Price shown USD", "Price paid USD",
             $"{aProvider} balance before USD", $"{aProvider} balance after USD", "Balance change USD",
-            "Request sent", "Answer received", "Time taken s", "Outcome", "Note"));
+            "Request sent", "Answer received", "Time taken s", "Outcome", "Note", "Peak memory GB"));
         foreach (var vRow in aRows)
         {
             vText.AppendLine(string.Join(',',
@@ -234,12 +285,14 @@ public static class EpisodeCallTable
                 When(vRow.AnswerReceivedUtc),
                 vRow.TimeTakenMs is { } vMs ? (vMs / 1000d).ToString("0.0", CultureInfo.InvariantCulture) : string.Empty,
                 vRow.Outcome,
-                Cell(vRow.Note)));
+                Cell(vRow.Note),
+                vRow.PeakMemoryGb is { } vPeak ? vPeak.ToString("0.0", CultureInfo.InvariantCulture) : string.Empty));
         }
 
         vText.AppendLine();
         vText.AppendLine($"Episode,{Cell(aRun.Title)} - Part {aRun.PartNumber}");
         vText.AppendLine($"Resolution,{aRun.Resolution}");
+        vText.AppendLine($"{EpisodeOutput.RunIdLabel}{aRun.EpisodeRunId:D}");
         vText.AppendLine($"Calls,{aTotals.Calls}");
         vText.AppendLine($"Calls failed,{aTotals.Failed}");
         vText.AppendLine($"Total price shown USD,{Money(aTotals.PriceShownUsd)}");

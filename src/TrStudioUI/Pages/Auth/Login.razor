@@ -5,6 +5,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject IAuthSession AuthSession
 @inject ToastService ToastService
+@implements IDisposable
 
 @*
     Sign-in screen (REQ-UI-001) — centered brand card on the bare EmptyLayout.
@@ -50,6 +51,11 @@
                 <LucideIcon Name="wifi-off" Size="16" />
                 <AlertTitle>Sign-in service unreachable</AlertTitle>
                 <AlertDescription>@objUnreachable</AlertDescription>
+                @if (objRetrying)
+                {
+                    @* A kept sign-in is tried again by itself (owner run 29 Dec 2026: after a power cut the network came up after the app). *@
+                    <AlertDescription data-testid="text-sign-in-retrying">TrStudio tries again by itself every 15 seconds and opens when the service answers.</AlertDescription>
+                }
             </Alert>
         </div>
     }
@@ -109,10 +115,10 @@
         </Field>
     </div>
 
-    @* Owner decision 6B (REQ-FN-099): ticked keeps this sign-in on this computer for 30 days. *@
+    @* Owner decision 6B (REQ-FN-099): ticked keeps this sign-in on this computer for 30 days (the app's own limit; the label is just "Remember me", owner run 10 Dec 2026). *@
     <div class="auth-remember" data-testid="remember-me-row">
         <Checkbox @bind-Checked="objRememberMe" Id="remember-me" data-testid="remember-me" />
-        <Label For="remember-me">Remember me on this computer for 30 days</Label>
+        <Label For="remember-me">Remember me</Label>
     </div>
 
     @* The mockup's `sign-in` is the button itself (a wrapper here measured as the card's colour). *@
@@ -183,6 +189,45 @@
             return;
         }
 
+        // Unreachable at start (the network comes up after the app, as after a power cut): the kept
+        // sign-in is tried again by itself for ten minutes instead of only once (owner run 29 Dec 2026).
+        var vStop = objRetryStop.Token;
+        for (var vTry = 0; vTry < RetryTries && !vStop.IsCancellationRequested; vTry++)
+        {
+            if (vTry > 0)
+            {
+                try
+                {
+                    await Task.Delay(RetryMilliseconds, vStop);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+
+            if (!await ResumeOnceAsync())
+            {
+                break;
+            }
+        }
+
+        if (objRetrying)
+        {
+            objRetrying = false;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>How long between two tries of the kept sign-in while the service cannot be reached; component tests use a shorter time.</summary>
+    [Parameter] public int RetryMilliseconds { get; set; } = 15000;
+    private const int RetryTries = 41;
+    private readonly CancellationTokenSource objRetryStop = new();
+    private bool objRetrying;
+
+    /// <summary>Asks once for the kept sign-in. True when the service could not be reached, so it is worth asking again.</summary>
+    private async Task<bool> ResumeOnceAsync()
+    {
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
@@ -192,30 +237,53 @@
                 var vResumed = await vResume.Content.ReadFromJsonAsync<ResumedLike>();
                 if (vResumed?.Session is not null)
                 {
+                    objRetryStop.Cancel();
                     await AuthSession.SetAsync(vResumed.Session, vResumed.Email);
                     Navigation.NavigateTo(await ResolveLandingAsync(vResumed.Session));
-                    return;
-                }
-            }
-            else if (vResume.StatusCode != System.Net.HttpStatusCode.NoContent)
-            {
-                var (vTitle, vMessage) = await ReadErrorAsync(vResume);
-                if (vTitle == "SIGN_IN_ENDED")
-                {
-                    objKeptEnded = vMessage;
-                }
-                else if (vTitle == "SIGN_IN_UNREACHABLE")
-                {
-                    objUnreachable = vMessage;
                 }
 
-                StateHasChanged();
+                return false;
             }
+
+            if (vResume.StatusCode == System.Net.HttpStatusCode.NoContent)
+            {
+                objUnreachable = null;
+                return false;
+            }
+
+            var (vTitle, vMessage) = await ReadErrorAsync(vResume);
+            if (vTitle == "SIGN_IN_ENDED")
+            {
+                objKeptEnded = vMessage;
+                objUnreachable = null;
+                objRetrying = false;
+                StateHasChanged();
+                return false;
+            }
+
+            if (vTitle == "SIGN_IN_UNREACHABLE")
+            {
+                objUnreachable = vMessage;
+                objRetrying = true;
+                StateHasChanged();
+                return true;
+            }
+
+            StateHasChanged();
+            return false;
         }
         catch
         {
             // A host without the route keeps the plain sign-in form.
+            return false;
         }
+    }
+
+    /// <summary>Stops trying again when the page closes.</summary>
+    public void Dispose()
+    {
+        objRetryStop.Cancel();
+        objRetryStop.Dispose();
     }
 
     /// <summary>Whether the email field holds a syntactically valid address.</summary>
@@ -237,6 +305,8 @@
         objError = null;
         objUnreachable = null;
         objKeptEnded = null;
+        objRetrying = false;
+        objRetryStop.Cancel();
         if (!IsFormValid)
         {
             return;

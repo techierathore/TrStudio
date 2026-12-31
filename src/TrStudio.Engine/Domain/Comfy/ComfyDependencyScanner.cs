@@ -51,14 +51,16 @@ public class ComfyDependencyScanner
 
         foreach (var vNode in vParsed.Nodes)
         {
-            if (!ComfyBuiltinNodes.IsBuiltin(vNode.ClassType) && vSeenNodes.Add(vNode.ClassType))
+            var vBuiltin = ComfyBuiltinNodes.IsBuiltin(vNode.ClassType);
+            if (!vBuiltin && vSeenNodes.Add(vNode.ClassType))
             {
                 vReport.RequiredCustomNodes.Add(vNode.ClassType);
             }
 
-            if (!ComfyBuiltinNodes.IsBuiltin(vNode.ClassType) && vReport.RequiredCustomNodes.Contains(vNode.ClassType)
-                && aInventory?.HasNode(vNode.ClassType) != true
-                && !vReport.MissingCustomNodes.Any(aMissing => aMissing.Name == vNode.ClassType))
+            // With ComfyUI's own list (/object_info) a node is missing only when ComfyUI does not list it; the fixed list of
+            // stock nodes is only the fallback when ComfyUI could not be asked.
+            var vNodeMissing = aInventory is null ? !vBuiltin : !aInventory.HasNode(vNode.ClassType);
+            if (vNodeMissing && !vReport.MissingCustomNodes.Any(aMissing => aMissing.Name == vNode.ClassType))
             {
                 vReport.MissingCustomNodes.Add(new ComfyMissingDependency
                 {
@@ -79,7 +81,13 @@ public class ComfyDependencyScanner
                 }
 
                 vReport.RequiredModelFiles.Add(vInput.Value!);
-                if (aInventory?.HasFile(vNode.ClassType, vInput.Name, vInput.Value!) == true)
+
+                // A model file is missing only when ComfyUI lists no such file among that input's choices. When ComfyUI does not
+                // list choices for the input (or the node itself is missing, which is reported above), nothing more can be said.
+                var vFileMissing = aInventory is null
+                    || (aInventory.HasNode(vNode.ClassType) && aInventory.HasChoices(vNode.ClassType, vInput.Name)
+                        && !aInventory.HasFile(vNode.ClassType, vInput.Name, vInput.Value!));
+                if (!vFileMissing)
                 {
                     continue;
                 }

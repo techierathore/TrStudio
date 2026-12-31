@@ -83,17 +83,56 @@
     <!-- Phase 3: the engine (and with it ONNX Runtime's managed assembly) runs inside the app. That
          assembly declares the ONNX Runtime Extensions entry point RegisterCustomOps, which no Mac Catalyst
          build ships, so the linker is told not to require it (the extensions are never called). -->
-    <!-- Decision 15 (option A, 17 Nov 2026): every Mac Debug build is signed with the owner's free
-         Personal Team and the Mac Catalyst team profile Xcode's tools made for this app id and this Mac.
-         The Debug entitlements add the Keychain access group MAUI SecureStorage needs on Mac Catalyst
-         (Apple TN3137); Release keeps the plain Entitlements.plist until a paid team signs it (option B).
+    <!-- Decision 15 (17 Nov 2026, changed by the owner 10 Dec 2026): every Mac build, Debug and Release, is signed
+         with the owner's free Personal Team and the Mac Catalyst team profile Xcode's tools made for this app id
+         (it lists the owner's two Macs). Both carry the Keychain access group MAUI SecureStorage needs on Mac
+         Catalyst (Apple TN3137): without it the installed Release app could not keep a provider key or
+         "Remember me" (owner fault of 10 Dec 2026). Debug and the test-library Release build use
+         Entitlements.Debug.plist (it adds the test-library folder); the installed Release app uses Entitlements.plist.
          The profile is found by name, so a renewed profile (new UUID) needs no change here. -->
-    <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' And '$(Configuration)' == 'Debug'">
+    <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
         <EnableCodeSigning>true</EnableCodeSigning>
         <CodesignKey>Apple Development: S Ravi Kumar (8QKUY63E2Z)</CodesignKey>
         <CodesignProvision>Mac Catalyst Team Provisioning Profile: com.techierathore.trstudio</CodesignProvision>
+        <CodesignEntitlements>Platforms\MacCatalyst\Entitlements.plist</CodesignEntitlements>
+    </PropertyGroup>
+    <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' And ('$(Configuration)' == 'Debug' Or '$(TrStudioTestLibraries)' == 'true')">
         <CodesignEntitlements>Platforms\MacCatalyst\Entitlements.Debug.plist</CodesignEntitlements>
     </PropertyGroup>
+
+    <!-- Owner fault of 10 Dec 2026: the Release Mac app stopped at start (PlatformNotSupported_ReflectionEmit).
+         A Mac Catalyst Release build on Apple silicon is compiled ahead of time and cannot generate code while
+         running, and Dapper generates the code of every database call. -all keeps every assembly compiled
+         ahead of time and adds .NET's interpreter, which runs that generated code. Debug builds already have
+         it, which is why they started. tests/verify/mac-release-start.sh starts the Release app and checks. -->
+    <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' And '$(Configuration)' == 'Release'">
+        <UseInterpreter>true</UseInterpreter>
+        <MtouchInterpreter>-all</MtouchInterpreter>
+    </PropertyGroup>
+
+    <!-- A Debug build knows where the repository is, so the library-root launch argument can keep a test library
+         inside the project (the app refuses any folder outside tests/.artifacts). Release carries no such path. -->
+    <!-- A Release build for the screen checks only: dotnet build -c Release -p:TrStudioTestLibraries=true. It is compiled
+         like the installed app and can open a test library, so the checks never need the owner's. Never install it. -->
+    <PropertyGroup Condition="'$(TrStudioTestLibraries)' == 'true'">
+        <DefineConstants>$(DefineConstants);TRSTUDIO_TEST_LIBRARIES</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Configuration)' == 'Debug' Or '$(TrStudioTestLibraries)' == 'true'">
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>TrStudioRepoRoot</_Parameter1>
+            <_Parameter2>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..'))</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <!-- ADR-076, BRD-370: TechieRag.Media's native engines (stable-diffusion.cpp, H3) and H3's shader source, once,
+         into Contents/MonoBundle beside the managed code, where MediaGenerator looks for them (AppContext.BaseDirectory). -->
+    <PropertyGroup>
+        <TechieRagVersion>1.2.3</TechieRagVersion>
+        <TechieRagMediaNative>$(NuGetPackageRoot)techierag.media/$(TechieRagVersion)/runtimes/osx-arm64/native/</TechieRagMediaNative>
+    </PropertyGroup>
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+        <None Include="$(TechieRagMediaNative)libtechierag_sd.dylib;$(TechieRagMediaNative)libtechierag_h3.dylib;$(TechieRagMediaNative)h3_shaders.metal" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" PublishFolderType="Assembly" />
+    </ItemGroup>
 
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
         <ReferenceNativeSymbol Include="RegisterCustomOps" SymbolType="Function" SymbolMode="Ignore" />

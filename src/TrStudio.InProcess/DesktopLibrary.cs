@@ -21,6 +21,16 @@ public sealed partial class DesktopLibrary
     /// </summary>
     public const string EpisodesToMoviesArgument = "--episodes-to-movies";
 
+    /// <summary>
+    /// With a test library, a Debug build started with <c>--library-root &lt;folder&gt;</c> keeps the library in that folder
+    /// instead of under the app's data area. A relative folder is taken from the repository root baked into the Debug build,
+    /// and the folder must lie under <c>tests/.artifacts</c> of that repository.
+    /// </summary>
+    public const string LibraryRootArgument = "--library-root";
+
+    /// <summary>The only place, under the repository root, a <see cref="LibraryRootArgument"/> folder may be.</summary>
+    public static readonly string[] AllowedRootUnderRepo = ["tests", ".artifacts"];
+
     /// <summary>The folder, beside the app's own, that holds the test libraries.</summary>
     public const string TestLibrariesFolder = "TrStudio-test-libraries";
 
@@ -47,8 +57,9 @@ public sealed partial class DesktopLibrary
     /// <param name="aAppDataArea">The app's data area (Mac: the container's Library folder).</param>
     /// <param name="aArguments">The process's arguments.</param>
     /// <param name="aTestLibrariesAllowed">True in a Debug build; a released copy always opens its own library.</param>
+    /// <param name="aRepoRoot">The repository root baked into a Debug build, or null; needed for <see cref="LibraryRootArgument"/>.</param>
     /// <returns>The choice.</returns>
-    public static DesktopLibrary Choose(string aAppDataArea, IReadOnlyList<string> aArguments, bool aTestLibrariesAllowed)
+    public static DesktopLibrary Choose(string aAppDataArea, IReadOnlyList<string> aArguments, bool aTestLibrariesAllowed, string? aRepoRoot = null)
     {
         var vOwn = Path.Combine(aAppDataArea, "TrStudio");
         var vName = NamedLibrary(aArguments);
@@ -71,29 +82,65 @@ public sealed partial class DesktopLibrary
                 null);
         }
 
-        return new DesktopLibrary(Path.Combine(aAppDataArea, TestLibrariesFolder, vName), null, vName)
+        var vBase = Path.Combine(aAppDataArea, TestLibrariesFolder);
+        var vRootArgument = ValueOf(aArguments, LibraryRootArgument);
+        if (vRootArgument is not null)
+        {
+            var vRoot = ResolveRoot(vRootArgument, aRepoRoot);
+            if (vRoot is null)
+            {
+                return new DesktopLibrary(
+                    Path.Combine(aAppDataArea, TestLibrariesFolder, "refused"),
+                    $"This copy was started with a library folder it does not accept (\"{vRootArgument}\"). A test library folder must be inside the project's tests/.artifacts folder, and only a Debug build made from the project knows where that is. No library was opened.",
+                    null);
+            }
+
+            vBase = vRoot;
+        }
+
+        return new DesktopLibrary(Path.Combine(vBase, vName), null, vName)
         {
             EpisodesToMovies = aArguments.Any(aArgument => string.Equals(aArgument, EpisodesToMoviesArgument, StringComparison.Ordinal))
         };
     }
 
-    private static string? NamedLibrary(IReadOnlyList<string> aArguments)
+    private static string? NamedLibrary(IReadOnlyList<string> aArguments) => ValueOf(aArguments, Argument);
+
+    private static string? ValueOf(IReadOnlyList<string> aArguments, string aName)
     {
         for (var vIndex = 0; vIndex < aArguments.Count; vIndex++)
         {
             var vArgument = aArguments[vIndex];
-            if (string.Equals(vArgument, Argument, StringComparison.Ordinal))
+            if (string.Equals(vArgument, aName, StringComparison.Ordinal))
             {
                 return vIndex + 1 < aArguments.Count ? aArguments[vIndex + 1] : string.Empty;
             }
 
-            if (vArgument.StartsWith(Argument + "=", StringComparison.Ordinal))
+            if (vArgument.StartsWith(aName + "=", StringComparison.Ordinal))
             {
-                return vArgument[(Argument.Length + 1)..];
+                return vArgument[(aName.Length + 1)..];
             }
         }
 
         return null;
+    }
+
+    /// <summary>The full folder, or null when it is not inside tests/.artifacts of the repository.</summary>
+    private static string? ResolveRoot(string aFolder, string? aRepoRoot)
+    {
+        if (string.IsNullOrWhiteSpace(aRepoRoot) || string.IsNullOrWhiteSpace(aFolder))
+        {
+            return null;
+        }
+
+        var vRepo = Path.GetFullPath(aRepoRoot);
+        var vFolder = Path.GetFullPath(aFolder, vRepo);
+        var vAllowed = Path.GetFullPath(Path.Combine([vRepo, .. AllowedRootUnderRepo]))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var vWithSeparator = vFolder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return vWithSeparator.Length > vAllowed.Length && vWithSeparator.StartsWith(vAllowed, StringComparison.Ordinal)
+            ? vFolder
+            : null;
     }
 
     [GeneratedRegex("^test-[a-z0-9-]{1,40}$")]

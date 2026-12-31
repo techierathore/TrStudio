@@ -2,9 +2,12 @@ using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
+using TrStudio.Engine.Domain.Comfy;
 using TrStudio.Engine.Domain.Install;
 using TrStudio.Engine.Domain.ModelSources;
+using TrStudio.Engine.Domain.RunPod.Pods;
 using TrStudio.Engine.Workers.Install;
+using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Repositories;
@@ -27,7 +30,13 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
     private readonly InstallDestinationPlanner objDestinationPlanner;
     private readonly IHttpClientFactory objHttpClientFactory;
     private readonly ILogger<ModelInstallService> objLogger;
+    private readonly ServerModelInstaller? objServerInstaller;
+    private readonly IComfyServerResolver? objServers;
+    private readonly HuggingFaceKey? objHuggingFace;
+    private readonly AllFailedStop? objAllFailedStop;
     private readonly ConcurrentDictionary<Guid, InstallRuntime> objActiveInstalls = new();
+    private readonly SemaphoreSlim objVideoQueue = new(1, 1);
+    private readonly SemaphoreSlim objVideoTransfer = new(1, 1);
 
     /// <summary>
     /// Initialises the service.
@@ -39,6 +48,10 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
     /// <param name="aDestinationPlanner">Destination default-rule planner.</param>
     /// <param name="aHttpClientFactory">Factory for the licence-probe HTTP client.</param>
     /// <param name="aLogger">Logger for install diagnostics.</param>
+    /// <param name="aServerInstaller">Installs onto a ComfyUI server through its helper (REQ-FN-166).</param>
+    /// <param name="aServers">Finds a ComfyUI server by id.</param>
+    /// <param name="aHuggingFace">The owner's Hugging Face key, used for the video models when one is saved.</param>
+    /// <param name="aAllFailedStop">Stops the rented computer by itself when every video model file failed.</param>
     public ModelInstallService(
         IModelInstallRepository aInstallRepository,
         IModelSourceRepository aSourceRepository,
@@ -46,8 +59,16 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
         IInstallDownloader aDownloader,
         InstallDestinationPlanner aDestinationPlanner,
         IHttpClientFactory aHttpClientFactory,
-        ILogger<ModelInstallService> aLogger)
+        ILogger<ModelInstallService> aLogger,
+        ServerModelInstaller? aServerInstaller = null,
+        IComfyServerResolver? aServers = null,
+        HuggingFaceKey? aHuggingFace = null,
+        AllFailedStop? aAllFailedStop = null)
     {
+        objHuggingFace = aHuggingFace;
+        objAllFailedStop = aAllFailedStop;
+        objServerInstaller = aServerInstaller;
+        objServers = aServers;
         objInstallRepository = aInstallRepository;
         objSourceRepository = aSourceRepository;
         objTokenStore = aTokenStore;
@@ -67,7 +88,7 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
         }
 
         var vUrl = ResolveDownloadUrl(vSource.BaseUrl, aModelName);
-        var vToken = await objTokenStore.GetTokenAsync(aSourceId, aCancellationToken).ConfigureAwait(false);
+        var vToken = await TokenForAsync(vSource, vUrl, aCancellationToken).ConfigureAwait(false);
         var vProbe = await TryProbeAsync(vUrl, vToken, aCancellationToken).ConfigureAwait(false);
 
         var vItem = new ModelInstallItem
@@ -85,6 +106,132 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
         await objInstallRepository.InsertAsync(vItem, aCancellationToken).ConfigureAwait(false);
         LaunchDownload(vItem.InstallId);
         return vItem;
+    }
+
+    /// <inheritdoc />
+    public async Task<ModelInstallItem> StartServerInstallAsync(string aModelName, Guid aSourceId, Guid? aServerId, string? aFolder, string? aFileName, CancellationToken aCancellationToken = default)
+    {
+        var vSource = await RequireSourceAsync(aSourceId, aCancellationToken).ConfigureAwait(false);
+        if (!vSource.IsEnabled)
+        {
+            throw new InvalidOperationException($"Model source '{vSource.Name}' is disabled — enable it before installing models from it.");
+        }
+
+        var vServer = objServers is null ? null : await objServers.ResolveAsync(aServerId, aCancellationToken).ConfigureAwait(false);
+        if (vServer is null || objServerInstaller is null || (aServerId.HasValue && vServer.ServerId != aServerId))
+        {
+            throw new InvalidOperationException("No ComfyUI server is saved. Add one on Hardware & Setup, then install again. Nothing was downloaded.");
+        }
+
+        var vFolder = string.IsNullOrWhiteSpace(aFolder) ? "checkpoints" : aFolder.Trim();
+        var vReason = await objServerInstaller.NoDownloadReasonAsync(vServer, vFolder, aCancellationToken).ConfigureAwait(false);
+        if (vReason is not null)
+        {
+            // Nothing is queued and nothing is downloaded, never onto this Mac.
+            throw new InvalidOperationException(vReason);
+        }
+
+        var vUrl = ResolveDownloadUrl(vSource.BaseUrl, aModelName);
+        var vToken = await TokenForAsync(vSource, vUrl, aCancellationToken).ConfigureAwait(false);
+        var vProbe = await TryProbeAsync(vUrl, vToken, aCancellationToken).ConfigureAwait(false);
+        var vItem = new ModelInstallItem
+        {
+            InstallId = Guid.NewGuid(),
+            ModelName = aModelName,
+            SourceId = aSourceId,
+            DownloadUrl = vUrl,
+            TotalBytes = vProbe?.ContentLength,
+            State = InstallStates.Queued,
+            Destination = $"{vServer.Name} · ComfyUI models/{vFolder}",
+            ServerId = vServer.ServerId,
+            ServerName = vServer.Name,
+            Folder = vFolder,
+            FileName = string.IsNullOrWhiteSpace(aFileName) ? ServerModelInstaller.FileNameOf(vUrl) : aFileName.Trim(),
+            CreatedUtc = DateTime.UtcNow
+        };
+        await objInstallRepository.InsertAsync(vItem, aCancellationToken).ConfigureAwait(false);
+        LaunchDownload(vItem.InstallId);
+        return vItem;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ModelInstallItem>> StartVideoModelsAsync(Guid aServerId, CancellationToken aCancellationToken = default, string aModel = "h3")
+    {
+        await objVideoQueue.WaitAsync(aCancellationToken).ConfigureAwait(false);
+        try
+        {
+            var vServer = objServers is null ? null : await objServers.ResolveAsync(aServerId, aCancellationToken).ConfigureAwait(false);
+            if (aServerId == Guid.Empty || vServer is not { IsRunPod: true } || vServer.ServerId != aServerId || objServerInstaller is null)
+            {
+                throw new InvalidOperationException("Select a running RunPod computer to install video models.");
+            }
+
+            // REQ-UI-208: only the files of the model the shots ask for, the biggest first; the H3 node is checked only for H3.
+            var vPublicSet = aModel == "all";
+            var vFiles = vPublicSet ? RentedVideoModels.Files : RentedVideoModels.For(aModel);
+            var vJob = vPublicSet ? ServerModelInstaller.PublicJob(vServer.RunPodPodId) : null;
+            var vReason = await objServerInstaller.NoDownloadReasonAsync(vServer, vFiles[0].Folder, aCancellationToken).ConfigureAwait(false)
+                ?? (aModel == "wan" ? null : await objServerInstaller.NoH3NodeReasonAsync(vServer, aCancellationToken).ConfigureAwait(false));
+            if (vReason is not null)
+            {
+                throw new InvalidOperationException(vReason);
+            }
+
+            // ModelInstall requires a source FK. This disabled internal row never participates in search or authentication.
+            if (await objSourceRepository.GetAsync(Guid.Empty, aCancellationToken).ConfigureAwait(false) is null)
+            {
+                await objSourceRepository.UpsertAsync(new ModelSource
+                {
+                    SourceId = Guid.Empty,
+                    Name = "TrStudio · public RunPod video models",
+                    Kind = ModelSourceKind.CustomUrl,
+                    BaseUrl = new Uri(RentedVideoModels.Files[0].DownloadUrl).GetLeftPart(UriPartial.Authority),
+                    IsEnabled = false
+                }, aCancellationToken).ConfigureAwait(false);
+            }
+
+            objAllFailedStop?.Reset();
+            var vExisting = await objInstallRepository.ListAsync(aCancellationToken).ConfigureAwait(false);
+            var vItems = new List<ModelInstallItem>();
+            foreach (var vFile in vFiles)
+            {
+                var vItem = vExisting.FirstOrDefault(aRow => aRow.SourceId == Guid.Empty && aRow.ServerId == aServerId &&
+                    aRow.Folder == vFile.Folder && aRow.FileName == vFile.FileName && aRow.DownloadUrl == vFile.DownloadUrl);
+                if (vItem is null)
+                {
+                    vItem = new ModelInstallItem
+                    {
+                        InstallId = Guid.NewGuid(), ModelName = vFile.FileName, SourceId = Guid.Empty,
+                        DownloadUrl = vFile.DownloadUrl, Folder = vFile.Folder, FileName = vFile.FileName,
+                        Destination = $"{vServer.Name} · ComfyUI models/{vFile.Folder}",
+                        ServerId = aServerId, ServerName = vServer.Name, CreatedUtc = DateTime.UtcNow,
+                        State = InstallStates.Queued, HelperJobId = vJob
+                    };
+                    await objInstallRepository.InsertAsync(vItem, aCancellationToken).ConfigureAwait(false);
+                }
+                else if (!objActiveInstalls.ContainsKey(vItem.InstallId))
+                {
+                    // A previously confirmed file may have been removed. The pod skips existing files and confirms again.
+                    // A new start shows nothing of the last one (a waiting file once showed "1.2 / 1.2 GB · 100%"): its size is asked again.
+                    vItem.DownloadedBytes = 0;
+                    vItem.TotalBytes = null;
+                    vItem.SpeedBytesPerSec = null;
+                    vItem.HelperJobId = vJob;
+                    vItem.Destination = $"{vServer.Name} · ComfyUI models/{vFile.Folder}";
+                    vItem.ServerName = vServer.Name;
+                    await PersistStateAsync(vItem, InstallStates.Queued, null, aCancellationToken).ConfigureAwait(false);
+                }
+
+                vItems.Add(vItem);
+                LaunchDownload(vItem.InstallId);
+            }
+
+            return vItems;
+        }
+        finally
+        {
+            objVideoQueue.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -118,6 +265,12 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
             throw new InvalidOperationException($"Install '{vItem.ModelName}' is {vItem.State} and cannot be resumed.");
         }
 
+        if (vItem.SourceId == Guid.Empty)
+        {
+            objAllFailedStop?.Reset();
+        }
+
+        await PersistStateAsync(vItem, InstallStates.Queued, null, aCancellationToken).ConfigureAwait(false);
         LaunchDownload(aInstallId);
     }
 
@@ -153,7 +306,7 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
     {
         var vSource = await RequireSourceAsync(aSourceId, aCancellationToken).ConfigureAwait(false);
         var vUrl = ResolveDownloadUrl(vSource.BaseUrl, aModelName);
-        var vToken = await objTokenStore.GetTokenAsync(aSourceId, aCancellationToken).ConfigureAwait(false);
+        var vToken = await TokenForAsync(vSource, vUrl, aCancellationToken).ConfigureAwait(false);
         var vProbe = await TryProbeAsync(vUrl, vToken, aCancellationToken).ConfigureAwait(false);
         var vLicense = vSource.Kind == ModelSourceKind.HuggingFace
             ? await TryProbeHuggingFaceLicenseAsync(vSource.BaseUrl, aModelName, vToken, aCancellationToken).ConfigureAwait(false)
@@ -191,6 +344,18 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
         return $"{aBaseUrl.TrimEnd('/')}/{aModelName.TrimStart('/')}";
     }
 
+    /// <summary>
+    /// The source's token, only for an address on the source's own website: a pasted address elsewhere (REQ-UI-199)
+    /// is downloaded without it.
+    /// </summary>
+    private async Task<string?> TokenForAsync(ModelSource aSource, string aUrl, CancellationToken aCancellationToken)
+    {
+        var vSameHost = Uri.TryCreate(aSource.BaseUrl, UriKind.Absolute, out var vBase)
+            && Uri.TryCreate(aUrl, UriKind.Absolute, out var vTarget)
+            && string.Equals(vBase.Authority, vTarget.Authority, StringComparison.OrdinalIgnoreCase);
+        return vSameHost ? await objTokenStore.GetTokenAsync(aSource.SourceId, aCancellationToken).ConfigureAwait(false) : null;
+    }
+
     private void LaunchDownload(Guid aInstallId)
     {
         var vRuntime = new InstallRuntime();
@@ -213,8 +378,39 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
                 return;
             }
 
+            if (vItem.SourceId == Guid.Empty)
+            {
+                // Keep the set queued while one transfer at a time uses the pod's command endpoint.
+                await objVideoTransfer.WaitAsync(aRuntime.Cts.Token).ConfigureAwait(false);
+                try
+                {
+                    // The size first, so the queue shows how much of the file is still to come.
+                    vItem.TotalBytes ??= (await TryProbeAsync(vItem.DownloadUrl, null, aRuntime.Cts.Token).ConfigureAwait(false))?.ContentLength;
+                    vItem.DownloadedBytes = 0;
+                    vItem.SpeedBytesPerSec = null;
+                    await PersistStateAsync(vItem, InstallStates.Downloading, null, CancellationToken.None).ConfigureAwait(false);
+                    // Signed in when the owner saved a Hugging Face key; as before without one.
+                    var vKey = objHuggingFace is null || ServerModelInstaller.IsPublicJob(vItem)
+                        ? null : await objHuggingFace.ForAsync(vItem.DownloadUrl, aRuntime.Cts.Token).ConfigureAwait(false);
+                    await RunServerDownloadAsync(vItem, vKey, aRuntime).ConfigureAwait(false);
+                }
+                finally
+                {
+                    objVideoTransfer.Release();
+                }
+
+                return;
+            }
+
             await PersistStateAsync(vItem, InstallStates.Downloading, null, CancellationToken.None).ConfigureAwait(false);
-            var vToken = await objTokenStore.GetTokenAsync(vItem.SourceId, CancellationToken.None).ConfigureAwait(false);
+            var vSource = await objSourceRepository.GetAsync(vItem.SourceId, CancellationToken.None).ConfigureAwait(false);
+            var vToken = vSource is null ? null : await TokenForAsync(vSource, vItem.DownloadUrl, CancellationToken.None).ConfigureAwait(false);
+            if (vItem.ServerId is not null)
+            {
+                await RunServerDownloadAsync(vItem, vToken, aRuntime).ConfigureAwait(false);
+                return;
+            }
+
             Directory.CreateDirectory(vItem.Destination);
 
             var vTargetPath = ResolveTargetFilePath(vItem);
@@ -247,8 +443,67 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
         {
             objActiveInstalls.TryRemove(aInstallId, out _);
             aRuntime.Cts.Dispose();
+            if (vItem is { SourceId: var vSource } && vSource == Guid.Empty)
+            {
+                await CheckAllFailedAsync(vItem.ServerId).ConfigureAwait(false);
+            }
         }
     }
+
+    /// <summary>
+    /// When every video model file of the rented computer has failed, the computer is stopped by itself after the seconds of the settings
+    /// file, unless the owner presses Keep running (Jarvis, 23 Dec 2026).
+    /// </summary>
+    private async Task CheckAllFailedAsync(Guid? aServerId)
+    {
+        if (objAllFailedStop is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var vSet = (await objInstallRepository.ListAsync(CancellationToken.None).ConfigureAwait(false))
+                .Where(aRow => aRow.SourceId == Guid.Empty && aRow.ServerId == aServerId && aRow.State != InstallStates.Cancelled)
+                .ToList();
+            if (vSet.Count > 0 && vSet.All(aRow => aRow.State == InstallStates.Failed && !objActiveInstalls.ContainsKey(aRow.InstallId)))
+            {
+                objLogger.LogWarning("Every video model file failed on server {Server}; the rented computer stops in {Seconds} s unless kept", aServerId, objAllFailedStop.Seconds);
+                objAllFailedStop.AllFailed();
+            }
+        }
+        catch (Exception vException)
+        {
+            objLogger.LogWarning(vException, "Could not check whether every video model file failed");
+        }
+    }
+
+    /// <summary>The install runs on the server's helper (REQ-FN-166): nothing is written on this machine.</summary>
+    private async Task RunServerDownloadAsync(ModelInstallItem aItem, string? aToken, InstallRuntime aRuntime)
+    {
+        var vServer = objServers is null ? null : await objServers.ResolveAsync(aItem.ServerId, CancellationToken.None).ConfigureAwait(false);
+        if (vServer is null || objServerInstaller is null || vServer.ServerId != aItem.ServerId ||
+            (aItem.SourceId == Guid.Empty && !vServer.IsRunPod) ||
+            (ServerModelInstaller.IsPublicJob(aItem) && aItem.HelperJobId != ServerModelInstaller.PublicJob(vServer.RunPodPodId)))
+        {
+            await HandleFailureAsync(aItem, "That ComfyUI server is no longer in the list, so nothing was downloaded. Add it again on Hardware & Setup, then resume.").ConfigureAwait(false);
+            return;
+        }
+
+        var vProblem = await objServerInstaller.RunAsync(aItem, vServer, aToken, aChanged => PersistProgressAsync(aChanged), aRuntime.Cts.Token).ConfigureAwait(false);
+        if (vProblem is null)
+        {
+            aItem.SpeedBytesPerSec = null;
+            await PersistStateAsync(aItem, InstallStates.Completed, null, CancellationToken.None).ConfigureAwait(false);
+            objLogger.LogInformation("Model install {InstallId} completed on {Server}: {Folder}/{File}", aItem.InstallId, vServer.Name, aItem.Folder, aItem.FileName);
+            return;
+        }
+
+        aItem.SpeedBytesPerSec = null;
+        await PersistStateAsync(aItem, InstallStates.Failed, vProblem, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private Task PersistProgressAsync(ModelInstallItem aItem) => objInstallRepository.UpdateAsync(aItem, CancellationToken.None);
 
     private async Task HandleCancellationAsync(ModelInstallItem? aItem, InstallRuntime aRuntime)
     {
@@ -306,7 +561,8 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
 
     private async Task NormalizeOrphanAsync(ModelInstallItem aItem, CancellationToken aCancellationToken)
     {
-        var vIsOrphan = aItem.State == InstallStates.Downloading && !objActiveInstalls.ContainsKey(aItem.InstallId);
+        var vIsOrphan = (aItem.State == InstallStates.Downloading || (aItem.SourceId == Guid.Empty && aItem.State == InstallStates.Queued))
+            && !objActiveInstalls.ContainsKey(aItem.InstallId);
         if (vIsOrphan)
         {
             aItem.DownloadedBytes = GetPartialLength(aItem);
@@ -401,12 +657,23 @@ public class ModelInstallService : IModelInstallService, IInstallPreviewService
 
     private static long GetPartialLength(ModelInstallItem aItem)
     {
+        if (aItem.ServerId is not null)
+        {
+            return aItem.DownloadedBytes;
+        }
+
         var vPartialPath = ResolveTargetFilePath(aItem) + ".partial";
         return File.Exists(vPartialPath) ? new FileInfo(vPartialPath).Length : aItem.DownloadedBytes;
     }
 
     private void DeletePartialFile(ModelInstallItem aItem)
     {
+        if (aItem.ServerId is not null)
+        {
+            // The part lives on the server, where its helper keeps it for a resume; nothing is on this machine.
+            return;
+        }
+
         var vPartialPath = ResolveTargetFilePath(aItem) + ".partial";
         try
         {

@@ -36,3 +36,12 @@
     }
   };
 })();
+
+/* BRD-329: "Connect RunPod" brings the key box on the same screen into view and puts the cursor in it. */
+window.trStudioFocus = function (id) {
+  var element = document.getElementById(id);
+  if (element) {
+    element.scrollIntoView({ block: "center" });
+    element.focus();
+  }
+};

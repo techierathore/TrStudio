@@ -39,4 +39,14 @@ public class ComfySaveAsModelRequest
 
     /// <summary>The input-to-param mappings defining the exposed params.</summary>
     public List<ComfyParamMapping> Mappings { get; set; } = new();
+
+    /// <summary>
+    /// What the model is for: <c>character-picture</c> (text to image), <c>keep-face-picture</c> (image edit with a
+    /// reference picture) or <c>local-video</c> (image to video); null for a free-form workflow. When the mappings do
+    /// not name the standard controls, the engine suggests them for this purpose.
+    /// </summary>
+    public string? Purpose { get; set; }
+
+    /// <summary>The id of a real test run (<c>POST .../test-run</c>) of this same workflow that succeeded; the saved version is then marked tested.</summary>
+    public Guid? TestRunId { get; set; }
 }

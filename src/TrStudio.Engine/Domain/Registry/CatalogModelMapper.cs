@@ -24,6 +24,7 @@ public static class CatalogModelMapper
         WorkflowRef = aModel.WorkflowRef,
         HardwareRequirements = aModel.HardwareRequirements,
         Params = aModel.Params,
+        ServerIds = aModel.ServerIds,
         Languages = aModel.Languages,
         License = aModel.License,
         SafetyClass = aModel.SafetyClass,

@@ -137,7 +137,8 @@ body{margin:0;font-family:var(--sans);background:var(--wash),var(--bg);color:var
   <!-- Toolbar: search + type tabs + save -->
   <div class="toolbar">
     <input class="input" placeholder="Search prompts, scripts, presets…" data-testid="field-search-prompts-scripts-p">
-    <div class="seg">
+    <!-- anchored 10 Dec 2026 (amend-docs): the type tabs are matched to the app's own tab group, not to the whole toolbar -->
+    <div class="seg" data-testid="seg-preset-type">
       <button class="active" onclick="/* selects this option: page script */" data-testid="btn-all">All</button><button onclick="/* selects this option: page script */" data-testid="btn-prompts">Prompts</button><button onclick="/* selects this option: page script */" data-testid="btn-scripts">Scripts</button><button onclick="/* selects this option: page script */" data-testid="btn-style-presets">Style presets</button><button onclick="/* selects this option: page script */" data-testid="btn-voice-presets">Voice presets</button>
     </div>
     <span class="spacer"></span>
@@ -205,6 +206,13 @@ body{margin:0;font-family:var(--sans);background:var(--wash),var(--bg);color:var
     <h3 style="margin:0 0 4px">No presets yet</h3>
     <div class="muted" style="margin-bottom:14px">Save a prompt from any studio composer, a script from the Avatar studio, or a voice/style setup — it lands here for reuse.</div>
     <a class="btn brand" href="image-studio.html" style="text-decoration:none" data-testid="link-go-to-image-studio">Go to Image Studio</a>
+  </div>
+
+  <!-- Added 9 Dec 2026: fields the built page has that this mockup did not draw (tf-mockup-check source) -->
+  <div class="card" data-tf-state="more-fields" data-testid="card-more-fields">
+    <h3 style="margin:0">More settings</h3>
+      <div style="margin-top:8px"><label class="param-label">Name</label><input class="input" aria-label="Name" value="Warm film look" data-testid="field-extra-name"></div>
+      <div style="margin-top:8px"><label class="param-label">Type</label><select class="select" aria-label="Type" data-testid="field-extra-type"><option selected>Prompt</option></select></div>
   </div>
 </div>
 </div>

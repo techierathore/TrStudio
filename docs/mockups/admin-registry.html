@@ -151,7 +151,7 @@ tr.sel td{background:var(--sel)}
        keys, models and settings are on each provider's own screen (admin-provider.html). -->
   <div>
     <h1 class="h">Registry &amp; Providers</h1>
-    <p class="sub" style="margin-bottom:0">The providers you have connected, and the models you chose from each. Creators can use only these.</p>
+    <p class="sub" style="margin-bottom:0">The online services you have connected with a key, and the models you chose from each.</p>
   </div>
 
   <!-- REQ-UI-104 (changed 27 Nov 2026): no sentence about where keys are kept; the usage guide says it. -->
@@ -159,7 +159,7 @@ tr.sel td{background:var(--sel)}
     <div class="row" style="flex-wrap:wrap;gap:10px">
       <div class="col" style="gap:2px;flex:1;min-width:220px"><h3 style="margin:0">Text model for scripts and captions</h3><span class="muted" style="font-size:15px;line-height:1.43" data-testid="text-model-help">Avatar studio's Script-assist and captions use this model. The list shows the text models you added from a connected provider.</span>
         <!-- REQ-UI-148 with no text model yet: "Connect Venice and tick a text model, such as Llama 3.3 70B." and an Open Venice link. --></div>
-      <div class="selw" style="max-width:320px" data-testid="field-text-model"><select class="select" aria-label="Text model for scripts and captions"><option data-tf-sample>Venice · Llama 3.3 70B</option><option data-tf-sample>Venice · Qwen 3 235B</option></select></div>
+      <div class="selw" style="max-width:320px" data-testid="field-text-model" data-tf-state="text-model-chosen"><select class="select" aria-label="Text model for scripts and captions"><option data-tf-sample>Venice · Llama 3.3 70B</option><option data-tf-sample>Venice · Qwen 3 235B</option></select></div>
     </div>
   </div>
 
@@ -177,8 +177,8 @@ tr.sel td{background:var(--sel)}
       <div class="muted" style="font-size:13px;margin-top:4px" data-testid="provider-balance-venice">Venice balance: 126.14 USD (USD 5.00 · bundled credits 121.14 · DIEM 0.00)</div>
       <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-venice">Connected models</div>
       <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-venice">
-          <li data-testid="model-venice-kling-4-0-i2v"><span class="registry-model-name"><b>Kling 4.0 image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
           <li data-testid="model-venice-chat-llama-3-3-70b"><span class="registry-model-name"><b>Llama 3.3 70B</b></span> <span class="muted" style="font-size:13px">text</span></li>
+          <li data-testid="model-venice-kling-4-0-i2v"><span class="registry-model-name"><b>Kling 4.0 image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
           <li data-testid="model-venice-veo-3-1-fast-i2v"><span class="registry-model-name"><b>Veo 3.1 Fast image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
           <li data-testid="model-venice-wan-3-0-i2v"><span class="registry-model-name"><b>Wan 3.0 image to video</b></span> <span class="muted" style="font-size:13px">clips</span></li>
           <li data-testid="model-venice-z-image-turbo"><span class="registry-model-name"><b>Z-Image Turbo</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
@@ -201,36 +201,25 @@ tr.sel td{background:var(--sel)}
           <li data-testid="model-flux-pro-fal"><span class="registry-model-name"><b>FLUX.1 Pro (fal)</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
       </ul>
     </div>
-    <div class="card" data-tf-sample data-testid="provider-card-runpod">
-      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-runpod">RunPod</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-runpod">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-runpod">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-runpod">Disconnect</button></div>
-      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-runpod">2 models connected · key saved on this Mac</p>
-      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-runpod">Connected models</div>
-      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-runpod">
-          <li data-testid="model-hunyuan-avatar"><span class="registry-model-name"><b>Hunyuan-Avatar</b></span> <span class="muted" style="font-size:13px">talking avatars</span></li>
-          <li data-testid="model-wan-2-x-runpod"><span class="registry-model-name"><b>Wan 2.x (RunPod)</b></span> <span class="muted" style="font-size:13px">clips</span></li>
+    
+    
+  </div>
+  <!-- Added 11 Dec 2026 (BRD-328): the models installed on your ComfyUI servers and RunPod computer, to look at only. No add, tick or Disconnect. -->
+  <div class="card" data-testid="card-computer-models">
+    <h3 style="margin:0 0 4px">On your computers</h3>
+    <p class="muted" style="font-size:14px;margin:0 0 10px;max-width:640px" data-testid="text-computer-models-help">TrStudio reads these from each ComfyUI server and RunPod computer by itself. Add a server on <a href="admin-hardware.html" style="color:var(--muted)" data-testid="link-computers-hardware">Hardware &amp; Setup</a>, or start a computer on <a href="admin-ops.html" style="color:var(--muted)" data-testid="link-computers-ops">RunPod &amp; Ops</a>.</p>
+    <div data-tf-sample data-testid="computer-mini" style="border-top:1px solid var(--border);padding:10px 0">
+      <div class="row"><b>Mini</b><span class="badge ok" style="margin-left:6px" data-testid="computer-state-mini">Connected</span></div>
+      <ul style="margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px" data-testid="computer-models-mini">
+        <li><b>FLUX.2 klein</b> <span class="muted" style="font-size:13px">pictures</span></li>
+        <li><b>Juggernaut XL v9</b> <span class="muted" style="font-size:13px">pictures</span></li>
+        <li><b>ACE-Step</b> <span class="muted" style="font-size:13px">music</span></li>
+        <li><b>MiniMax H3</b> <span class="muted" style="font-size:13px">talking clips, through its helper</span></li>
       </ul>
-    </div>
-    <div class="card" data-tf-sample data-testid="provider-card-comfyui">
-      <div class="row" style="flex-wrap:wrap"><a class="registry-provider-name" style="font-weight:650;font-size:16px;color:var(--ink);text-decoration:none" href="admin-provider.html" data-testid="open-provider-comfyui">ComfyUI</a><span class="badge ok" style="margin-left:6px" data-testid="provider-state-comfyui">Connected</span><span class="spacer"></span><a class="btn outline" style="padding:4px 10px" href="admin-provider.html" data-testid="btn-manage-comfyui">Manage models</a><button class="btn outline" style="padding:4px 10px;margin-left:6px" data-testid="btn-disconnect-comfyui">Disconnect</button></div>
-      <p class="muted reg-sum" style="font-size:13px;margin:4px 0 0" data-testid="provider-summary-comfyui">13 models connected</p>
-      <div class="muted" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:10px" data-testid="connected-models-label-comfyui">Connected models</div>
-      <ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px" data-testid="provider-models-comfyui">
-          <li data-testid="model-flux-1-dev-gguf"><span class="registry-model-name"><b>FLUX.1-dev GGUF</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-sdxl-1-0-base"><span class="registry-model-name"><b>SDXL 1.0 Base</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-sdxl-turbo"><span class="registry-model-name"><b>SDXL Turbo</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-playground-v2-5"><span class="registry-model-name"><b>Playground v2.5</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-musetalk"><span class="registry-model-name"><b>MuseTalk</b></span> <span class="muted" style="font-size:13px">talking avatars</span></li>
-          <li data-testid="model-compare-pictures-1"><span class="registry-model-name"><b>Compare pictures 1</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-compare-pictures-2"><span class="registry-model-name"><b>Compare pictures 2</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-compare-pictures-3"><span class="registry-model-name"><b>Compare pictures 3</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-compare-pictures-4"><span class="registry-model-name"><b>Compare pictures 4</b></span> <span class="muted" style="font-size:13px">pictures</span></li>
-          <li data-testid="model-compare-video-1"><span class="registry-model-name"><b>Compare video 1</b></span> <span class="muted" style="font-size:13px">clips</span></li>
-          <li data-testid="model-compare-video-2"><span class="registry-model-name"><b>Compare video 2</b></span> <span class="muted" style="font-size:13px">clips</span></li>
-          <li data-testid="model-compare-video-3"><span class="registry-model-name"><b>Compare video 3</b></span> <span class="muted" style="font-size:13px">clips</span></li>
-          <li data-testid="model-compare-video-4"><span class="registry-model-name"><b>Compare video 4</b></span> <span class="muted" style="font-size:13px">clips</span></li>
-      </ul>
+      <p class="muted" style="font-size:13px;margin:6px 0 0" data-testid="computer-parts-mini">Also installed, used by the models above or by your own workflows: 17 files (loras, vae, text_encoders, upscale_models).</p>
     </div>
   </div>
+
 </div>
 </div>
 </div>

@@ -40,6 +40,11 @@ public static class SqliteDapperSetup
         SqlMapper.RemoveTypeMap(typeof(decimal));
         SqlMapper.RemoveTypeMap(typeof(decimal?));
         SqlMapper.AddTypeHandler(new DecimalHandler());
+
+        // The same for a double column (a run's length: 22 is stored INTEGER, 15.29 REAL).
+        SqlMapper.RemoveTypeMap(typeof(double));
+        SqlMapper.RemoveTypeMap(typeof(double?));
+        SqlMapper.AddTypeHandler(new DoubleHandler());
     }
 
     /// <summary>
@@ -117,6 +122,24 @@ public static class SqliteDapperSetup
             double vDouble => Convert.ToDecimal(vDouble, CultureInfo.InvariantCulture),
             string vText => decimal.Parse(vText, NumberStyles.Float, CultureInfo.InvariantCulture),
             _ => Convert.ToDecimal(aValue, CultureInfo.InvariantCulture)
+        };
+    }
+
+    /// <summary>Double values read from whichever storage class SQLite kept the row in (INTEGER, REAL or TEXT).</summary>
+    private sealed class DoubleHandler : SqlMapper.TypeHandler<double>
+    {
+        public override void SetValue(IDbDataParameter aParameter, double aValue)
+        {
+            aParameter.DbType = DbType.Double;
+            aParameter.Value = aValue;
+        }
+
+        public override double Parse(object aValue) => aValue switch
+        {
+            double vDouble => vDouble,
+            long vLong => vLong,
+            string vText => double.Parse(vText, NumberStyles.Float, CultureInfo.InvariantCulture),
+            _ => Convert.ToDouble(aValue, CultureInfo.InvariantCulture)
         };
     }
 

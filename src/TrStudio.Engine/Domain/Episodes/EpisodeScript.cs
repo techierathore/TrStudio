@@ -10,8 +10,13 @@ namespace TrStudio.Engine.Domain.Episodes;
 /// <param name="Look">The fixed look, in English.</param>
 public sealed record EpisodeCharacterInfo(string Name, string Look);
 
+/// <summary>One line of a shot: who says it ("voice-over" for the narrator) and the words (BRD-303).</summary>
+/// <param name="By">The speaker's name, or "voice-over".</param>
+/// <param name="Words">The words.</param>
+public sealed record ShotLine(string By, string Words);
+
 /// <summary>One shot of a Lekhak part (BRD-259).</summary>
-public sealed class EpisodeShotInfo
+public sealed partial class EpisodeShotInfo
 {
     /// <summary>The shot's place in the part, from 1.</summary>
     public int ShotNumber { get; init; }
@@ -25,8 +30,20 @@ public sealed class EpisodeShotInfo
     /// <summary>The spoken line or voice-over; empty for a silent shot.</summary>
     public string Spoken { get; init; } = string.Empty;
 
-    /// <summary>A character's name, or "voice-over"; null when nobody speaks.</summary>
+    /// <summary>A character's name, or "voice-over"; null when nobody speaks. With several lines, the first line's speaker.</summary>
     public string? SpokenBy { get; init; }
+
+    /// <summary>The shot's lines in order when it carries more than one (a talk between people, BRD-303); null when it carries the one in <see cref="Spoken"/>.</summary>
+    public IReadOnlyList<ShotLine>? SpokenLines { get; init; }
+
+    /// <summary>True when this shot opens a place: with film shots it is a slow wide shot of everyone there with no speech (BRD-293).</summary>
+    public bool OpensPlace { get; init; }
+
+    /// <summary>Every line of the shot in order, each with who says it (one line when the shot carries one).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<ShotLine> Lines => SpokenLines is { Count: > 0 } vLines
+        ? vLines
+        : Spoken.Trim().Length == 0 ? Array.Empty<ShotLine>() : new[] { new ShotLine(string.IsNullOrWhiteSpace(SpokenBy) ? "voice-over" : SpokenBy.Trim(), Spoken.Trim()) };
 
     /// <summary>Text drawn over the picture; null when there is none.</summary>
     public string? OnScreenText { get; init; }
@@ -57,6 +74,9 @@ public sealed class EpisodePartInfo
 /// <summary>A Lekhak episode file as read: the series, its characters and the parts in it (BRD-259).</summary>
 public sealed class EpisodeScriptFile
 {
+    /// <summary>Kept with the run; older episodes continue using their original pictures.</summary>
+    public bool? Cartoon { get; init; }
+
     /// <summary>The series title (the file name when the file has none).</summary>
     public string Title { get; init; } = string.Empty;
 
@@ -74,6 +94,12 @@ public sealed class EpisodeScriptFile
 
     /// <summary>The parts, in order.</summary>
     public IReadOnlyList<EpisodePartInfo> Parts { get; init; } = Array.Empty<EpisodePartInfo>();
+
+    /// <summary>The languages the lines are written in, the script's own first (REQ-FN-163).</summary>
+    public IReadOnlyList<string> Languages => new[] { Language }
+        .Concat(Parts.SelectMany(aPart => aPart.Shots).SelectMany(aShot => aShot.Translations.Keys))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
 
     /// <summary>A key that is the same for every file of the same series, so its characters are made once.</summary>
     public string SeriesKey => SeriesId > 0
@@ -197,10 +223,15 @@ public static partial class EpisodeScriptReader
             ShotNumber = aShot.ShotNumber ?? aIndex + 1,
             Seen = aShot.Seen?.Trim() ?? string.Empty,
             Characters = (aShot.Characters ?? new List<string>()).Where(aName => !string.IsNullOrWhiteSpace(aName)).Select(aName => aName.Trim()).ToList(),
-            Spoken = aShot.Spoken?.Trim() ?? string.Empty,
-            SpokenBy = string.IsNullOrWhiteSpace(aShot.SpokenBy) ? null : aShot.SpokenBy.Trim(),
+            Spoken = aShot.Lines is { Count: > 1 } vMany ? string.Join(" ", vMany.Select(aLine => aLine.Words?.Trim() ?? string.Empty)) : aShot.Spoken?.Trim() ?? string.Empty,
+            SpokenBy = aShot.Lines is { Count: > 1 } vFirst ? vFirst[0].By?.Trim() : string.IsNullOrWhiteSpace(aShot.SpokenBy) ? null : aShot.SpokenBy.Trim(),
+            SpokenLines = aShot.Lines is { Count: > 1 } vAll ? vAll.Select(aLine => new ShotLine(string.IsNullOrWhiteSpace(aLine.By) ? "voice-over" : aLine.By.Trim(), aLine.Words?.Trim() ?? string.Empty)).ToList() : null,
             OnScreenText = string.IsNullOrWhiteSpace(aShot.OnScreenText) ? null : aShot.OnScreenText.Trim(),
-            Seconds = aShot.Seconds ?? 0
+            Seconds = aShot.Seconds ?? 0,
+            Place = aShot.Place?.Trim() ?? string.Empty,
+            Staging = aShot.Staging?.Trim() ?? string.Empty,
+            Actions = ActionsOf(aShot.Actions),
+            Translations = TranslationsOf(aShot.Words, aShot.SpokenBy)
         }).ToList()
     };
 
@@ -332,10 +363,15 @@ public static partial class EpisodeScriptReader
                 continue;
             }
 
+            if (vShot is not null && TryTextLine(vShot, vLine))
+            {
+                continue;
+            }
+
             if (vShot is not null && (vMatch = SpokenLine().Match(vLine)).Success)
             {
-                vShot.SpokenBy = vMatch.Groups[1].Success ? vMatch.Groups[1].Value.Trim() : null;
-                vShot.Spoken = vMatch.Groups[2].Value.Trim();
+                // A shot may carry several lines (a talk between people): each SPOKEN line adds to it, in order (BRD-303).
+                vShot.AddLine(vMatch.Groups[1].Success ? vMatch.Groups[1].Value.Trim() : null, vMatch.Groups[2].Value.Trim());
                 continue;
             }
 
@@ -388,6 +424,12 @@ public static partial class EpisodeScriptReader
                 SpokenBy = aShot.SpokenBy,
                 OnScreenText = aShot.OnScreenText,
                 Seconds = aShot.Seconds,
+                SpokenLines = aShot.SpokenLines,
+                OpensPlace = aShot.OpensPlace,
+                Place = aShot.Place,
+                Staging = aShot.Staging,
+                Actions = aShot.Actions,
+                Translations = aShot.Translations,
                 Characters = vCharacters
                     .Where(aCharacter => (aCharacter.Look.Length > 0 && aShot.Seen.Contains(aCharacter.Look.TrimEnd('.'), StringComparison.Ordinal))
                         || Regex.IsMatch(aShot.Seen, $@"\b{Regex.Escape(aCharacter.Name)}\b"))
@@ -477,6 +519,22 @@ public static partial class EpisodeScriptReader
         public string Spoken { get; set; } = string.Empty;
         public string? SpokenBy { get; set; }
         public string? OnScreenText { get; set; }
+        public string Place { get; set; } = string.Empty;
+        public string Staging { get; set; } = string.Empty;
+        public List<string> Actions { get; } = new();
+        public Dictionary<string, List<ShotLine>> Translations { get; } = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<ShotLine> objLines = new();
+
+        public void AddLine(string? aBy, string aWords)
+        {
+            objLines.Add(new ShotLine(string.IsNullOrWhiteSpace(aBy) ? "voice-over" : aBy, aWords));
+            if (objLines.Count == 1)
+            {
+                SpokenBy = string.IsNullOrWhiteSpace(aBy) ? null : aBy;
+            }
+
+            Spoken = string.Join(" ", objLines.Select(aLine => aLine.Words).Where(aText => aText.Length > 0));
+        }
 
         public EpisodeShotInfo Build() => new()
         {
@@ -485,7 +543,12 @@ public static partial class EpisodeScriptReader
             Seen = Seen,
             Spoken = Spoken,
             SpokenBy = SpokenBy,
-            OnScreenText = OnScreenText
+            SpokenLines = objLines.Count > 1 ? objLines.ToList() : null,
+            OnScreenText = OnScreenText,
+            Place = Place,
+            Staging = Staging,
+            Actions = Actions.ToList(),
+            Translations = Translations.ToDictionary(aPair => aPair.Key, aPair => (IReadOnlyList<ShotLine>)aPair.Value.ToList(), StringComparer.OrdinalIgnoreCase)
         };
     }
 
@@ -525,8 +588,19 @@ public static partial class EpisodeScriptReader
         public List<string>? Characters { get; set; }
         public string? Spoken { get; set; }
         public string? SpokenBy { get; set; }
+        public List<JsonLine>? Lines { get; set; }
         public string? OnScreenText { get; set; }
         public int? Seconds { get; set; }
+        public string? Place { get; set; }
+        public string? Staging { get; set; }
+        public List<JsonElement>? Actions { get; set; }
+        public Dictionary<string, JsonElement>? Words { get; set; }
+    }
+
+    private sealed class JsonLine
+    {
+        public string? By { get; set; }
+        public string? Words { get; set; }
     }
 }
 
@@ -537,10 +611,11 @@ public static class EpisodeDescription
     /// <param name="aFile">The series.</param>
     /// <param name="aPart">The part.</param>
     /// <returns>The text.</returns>
-    public static string For(EpisodeScriptFile aFile, EpisodePartInfo aPart)
+    /// <param name="aLanguage">The language of the run when it is a second language, else null.</param>
+    public static string For(EpisodeScriptFile aFile, EpisodePartInfo aPart, string? aLanguage = null)
     {
         var vText = new StringBuilder();
-        vText.AppendLine($"{aFile.Title} — Part {aPart.PartNumber}");
+        vText.AppendLine($"{aFile.Title} — Part {aPart.PartNumber}{(string.IsNullOrWhiteSpace(aLanguage) ? string.Empty : $" ({aLanguage.Trim()})")}");
         vText.AppendLine();
         if (aPart.Hook.Length > 0)
         {

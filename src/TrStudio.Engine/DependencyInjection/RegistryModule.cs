@@ -1,3 +1,5 @@
+using TrStudio.Engine.Infrastructure.ComfyServers;
+using TrStudio.Engine.Domain.Comfy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,7 +38,10 @@ public static class RegistryModule
         aServices.TryAddSingleton<IDbConnectionFactory, DbConnectionFactory>();
 
         // Registry + provider-key data access.
-        aServices.TryAddSingleton<IRegistryRepository, RegistryRepository>();
+        // The stored rows, plus whatever models the saved ComfyUI servers hold (REQ-UI-193, ADR-061).
+        aServices.TryAddSingleton<IRegistryRepository>(aProvider => new ServerModelRegistryRepository(
+            ActivatorUtilities.CreateInstance<RegistryRepository>(aProvider),
+            aProvider.GetService<IComfyServerStore>()));
         aServices.TryAddSingleton<IProviderKeyRepository, ProviderKeyRepository>();
 
         // Encrypted key store (AES-GCM, key derived from Security:KeyStoreKey — NFR-05).

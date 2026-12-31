@@ -3,12 +3,14 @@
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
+@inject IJSRuntime Js
 @using Microsoft.AspNetCore.Components.Sections
 
 @*
     Admin RunPod & ops (REQ-UI-073). Spend guardrail cards (RunPod GPU, closed APIs, total vs the
-    monthly cap) with near-cap Alert, a RunPod control card (start/stop, auto-idle-stop Switch,
-    cold-start Badge, and a clean "not configured" state), worker-health + queue-depth cards, and a
+    monthly cap) with near-cap Alert, a RunPod control card (BRD-329: the key box while not connected;
+    connected, it speaks about the rented computer, or about the serverless endpoint only when one is
+    saved), worker-health + queue-depth cards, the rented computer (RunPodComputerCard) and a
     filterable generation-log DataTable with one-click reproduce. Live-only: /admin/ops supplies the
     spend + worker/queue/error snapshot, /admin/runpod the control card and the generation-log
     endpoint the table — no representative fallback; an unreachable API raises a warning Alert.
@@ -86,12 +88,12 @@
                     {
                         <div class="kpi-big">@Money(objSpend.RunPodSpend)</div>
                         <Progress Value="@Pct(objSpend.RunPodSpend, objSpend.MonthlyCap)" Class="ops-prog" IndicatorClass="hw-ind" data-testid="progress" />
-                        <div class="kpi-lbl" style="margin-top:6px">GPU serverless compute</div>
+                        <div class="kpi-lbl" style="margin-top:6px">@RunPodSpendNote</div>
                     }
                     else
                     {
                         <div class="kpi-lbl ops-notconn" data-testid="runpod-spend-not-connected">RunPod is not connected, so there is no cloud GPU spend to show.</div>
-                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Connect("runpod"))" data-testid="btn-connect-runpod-spend">Connect RunPod</Button>
+                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="FocusKeyAsync" data-testid="btn-connect-runpod-spend">Connect RunPod</Button>
                     }
                 </CardContent>
             </Card>
@@ -152,6 +154,26 @@
                     <Skeleton Class="h-8 w-full mb-2" />
                     <Skeleton Class="h-3 w-2/3" />
                 }
+                else if (objRunPod is { Configured: true, HasEndpoint: false })
+                {
+                    <div class="flex-between">
+                        <h3 class="card-h3" style="margin:0">RunPod control</h3>
+                        <Badge Variant="BadgeVariant.Outline" Class="@ComputerTone" data-testid="badge-status">
+                            <span class="dot @ComputerDot"></span> @ComputerLabel
+                        </Badge>
+                    </div>
+                    <div style="margin-top:12px">
+                        <Alert Variant="AlertVariant.Default" Class="ops-alert-info" data-testid="alert-info">
+                            <AlertDescription>@ComputerSentence</AlertDescription>
+                        </Alert>
+                    </div>
+                    @if (LiveComputer is not null && objCard is not null)
+                    {
+                        <div style="margin-top:12px">
+                            <Button Variant="ButtonVariant.Outline" OnClick="@(() => objCard.StopAsync())" data-testid="btn-stop">Stop</Button>
+                        </div>
+                    }
+                }
                 else if (objRunPod is { Configured: true })
                 {
                     <div class="flex-between">
@@ -211,15 +233,20 @@
                         <Alert Variant="AlertVariant.Default">
                             <LucideIcon Name="cloud-off" Size="16" />
                             <AlertTitle>RunPod is not connected</AlertTitle>
-                            <AlertDescription>
-                                Connect your RunPod key and endpoint to use a cloud GPU. Until then, TrStudio makes
-                                pictures and clips with the online providers you have connected.
-                            </AlertDescription>
+                            <AlertDescription>Paste your RunPod key here to rent a computer with a graphics card.</AlertDescription>
                         </Alert>
-                        <div style="margin-top:12px">
-                            <Button OnClick="@(() => Connect("runpod"))" data-testid="btn-connect-runpod">Connect RunPod</Button>
+                    </div>
+                    <div style="margin-top:12px" data-testid="form-runpod-key">
+                        <Label For="rp-key">RunPod key</Label>
+                        <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                            <Input Id="rp-key" Type="InputType.Password" @bind-Value="objNewKey" Placeholder="Paste your RunPod key" Class="ops-key" data-testid="input-runpod-key" />
+                            <Button OnClick="@(() => ConnectRunPodAsync(objNewKey))" Disabled="objConnecting" data-testid="btn-connect-runpod">Connect</Button>
                         </div>
                     </div>
+                    @if (objConnectProblem.Length > 0)
+                    {
+                        <p class="kpi-lbl" style="margin:8px 0 0" role="alert" data-testid="text-runpod-connect-problem">@objConnectProblem</p>
+                    }
                 }
             </CardContent>
         </Card>
@@ -235,7 +262,16 @@
                 }
                 else
                 {
-                    @if (RunPodConnected && objRunPod is not null)
+                    @if (RunPodConnected && objRunPod is { HasEndpoint: false })
+                    {
+                        <div class="kv-row">
+                            <span class="kv-lbl">Rented computer</span>
+                            <Badge Variant="BadgeVariant.Outline" Class="@ComputerTone" data-testid="badge-status-2">
+                                <span class="dot @ComputerDot"></span> @ComputerLabel
+                            </Badge>
+                        </div>
+                    }
+                    else if (RunPodConnected && objRunPod is not null)
                     {
                         <div class="kv-row">
                             <span class="kv-lbl">Cloud GPU worker</span>
@@ -247,7 +283,7 @@
                     else
                     {
                         <div class="kpi-lbl" style="margin:8px 0 10px" data-testid="worker-not-connected">No cloud GPU worker is connected, so there is no worker to report on.</div>
-                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Connect("runpod"))" data-testid="btn-connect-runpod-worker">Connect RunPod</Button>
+                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="FocusKeyAsync" data-testid="btn-connect-runpod-worker">Connect RunPod</Button>
                     }
 
                     @if (objOps.Queue.TotalEnqueued + objOps.Queue.TotalProcessing > 0 || objOps.Errors.Total > 0)
@@ -282,6 +318,11 @@
             </CardContent>
         </Card>
     </div>
+
+    @if (RunPodConnected)
+    {
+        <RunPodComputerCard @ref="objCard" Connecting="objConnecting" OnConnect="ConnectRunPodAsync" OnOverview="@(aOverview => objComputer = aOverview)" />
+    }
 
     <Card Class="p-0" data-testid="card-generation-log">
         <div class="flex-between" style="padding:14px 16px;gap:12px">
@@ -334,6 +375,10 @@
         margin: 12px 0;
     }
 
+    .ops-page .ops-key {
+        max-width: 360px;
+    }
+
     .ops-page .ops-log-filter {
         max-width: 220px;
     }
@@ -360,9 +405,15 @@
     private bool objApiDown;
     private double objLatencyMs = -1;
 
+    private RunPodComputerCard? objCard;
+    private RunPodComputerOverview? objComputer;
+    private string objNewKey = string.Empty;
+    private string objConnectProblem = string.Empty;
+    private bool objConnecting;
+
     private bool IsConnected(string aKey) => objProviders.Any(aProvider => aProvider.Connected && string.Equals(aProvider.Key, aKey, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>RunPod counts as connected only when its key is saved and the endpoint is switched on (REQ-UI-138).</summary>
+    /// <summary>RunPod is connected when a key is saved and RunPod accepted it (BRD-329); no endpoint is needed.</summary>
     private bool RunPodConnected => objRunPod is { Configured: true };
 
     /// <summary>HeyGen or fal.ai connected.</summary>
@@ -374,6 +425,71 @@
     /// <summary>Opens Add provider for one provider (REQ-UI-138).</summary>
     /// <param name="aKey">The provider's key.</param>
     private void Connect(string aKey) => Navigation.NavigateTo($"/admin/registry/provider/{aKey}");
+
+    /// <summary>The rented computer that is starting or running, or null.</summary>
+    private RunPodComputerView? LiveComputer => objComputer?.Computer is { State: not "Stopped" } vComputer ? vComputer : null;
+
+    private string ComputerLabel => objComputer is null ? "checking" : LiveComputer?.State.ToLowerInvariant() ?? "no computer running";
+
+    private string ComputerTone => LiveComputer is { ComfyAnswers: false } ? "badge-warn" : "badge-ok";
+
+    private string ComputerDot => LiveComputer is { ComfyAnswers: false } ? "warn" : "ok";
+
+    /// <summary>RunPod control's line about the rented computer.</summary>
+    private string ComputerSentence => LiveComputer switch
+    {
+        { ComfyAnswers: true } vRunning => $"Your rented computer ({vRunning.CardName}) is running. It stops after {objComputer!.IdleMinutes} idle minutes.",
+        { } vStarting => $"Your rented computer ({vStarting.CardName}) is starting. The first start takes some minutes.",
+        null when objComputer is null => "RunPod is connected. Reading your computers…",
+        _ => "TrStudio has no active rental. Use Check account below to see all RunPod pods, volumes and spending."
+    };
+
+    private string RunPodSpendNote => objRunPod is { HasEndpoint: true }
+        ? "GPU serverless compute"
+        : LiveComputer is { } vComputer ? $"Rented computer running · {Money(vComputer.CostSoFar)} so far" : "Rented computer time";
+
+    /// <summary>Puts the cursor in the key box on this screen (BRD-329: Connect RunPod never leaves the page).</summary>
+    private async Task FocusKeyAsync() => await Js.InvokeVoidAsync("trStudioFocus", "rp-key");
+
+    /// <summary>Saves the RunPod key and tests it, then reads the screen again (BRD-329).</summary>
+    /// <param name="aKey">The key typed; empty tests the saved one again.</param>
+    private async Task ConnectRunPodAsync(string aKey)
+    {
+        objConnecting = true;
+        objConnectProblem = string.Empty;
+        StateHasChanged();
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        try
+        {
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.RunPodComputer + "/connect", new ProviderConnectRequest { ApiKey = aKey?.Trim() });
+            var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<ProviderConnectResponse>() : null;
+            if (vResult is { Connected: true })
+            {
+                objNewKey = string.Empty;
+                ToastService.Success(vResult.Message, "RunPod");
+            }
+            else
+            {
+                objConnectProblem = vResult?.Message ?? "The key could not be saved just now. Try again.";
+                ToastService.Error(objConnectProblem, "RunPod");
+            }
+
+            await LoadAsync(true);
+            if (RunPodConnected && objCard is not null)
+            {
+                await objCard.ReloadAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            objConnectProblem = "TrStudio's engine did not answer. Try again.";
+        }
+        finally
+        {
+            objConnecting = false;
+            StateHasChanged();
+        }
+    }
 
     /// <summary>The generation-log rows narrowed by the free-text user/model filter.</summary>
     private IEnumerable<LogRow> FilteredLog => string.IsNullOrWhiteSpace(objLogFilter)
@@ -460,6 +576,7 @@
                     objRunPod = new RunPodView
                     {
                         Configured = vStatus.Configured,
+                        HasEndpoint = vStatus.HasEndpoint,
                         AutoIdleStop = vStatus.AutoIdleStop,
                         WorkerState = vStatus.WorkerState,
                         EndpointName = vStatus.EndpointId ?? "endpoint",
@@ -654,10 +771,11 @@
         public double CapPct => MonthlyCap <= 0 ? 0 : (double)(TotalSpend / MonthlyCap) * 100.0;
     }
 
-    /// <summary>RunPod serverless endpoint status for the control card (from RunPodStatusResponse).</summary>
+    /// <summary>RunPod's status (and its serverless endpoint, when one is saved) for the control card (from RunPodStatusResponse).</summary>
     private sealed class RunPodView
     {
         public bool Configured { get; set; }
+        public bool HasEndpoint { get; set; }
         public bool AutoIdleStop { get; set; }
         public string WorkerState { get; set; } = "not-configured";
         public string EndpointName { get; set; } = "endpoint";

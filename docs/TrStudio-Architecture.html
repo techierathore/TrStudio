@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout">
   <nav class="side">
     <h1>TrStudio — Architecture</h1>
-    <div class="sub">Last rendered: 2026-11-23</div>
+    <div class="sub">Last rendered: 2026-12-31</div>
     <div class="group">Contents</div>
     <ol>
         <li><a href="#stack-decisions">1. Stack decisions</a></li>
@@ -117,6 +117,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#provider-abstraction-and-the-three-execution-tiers">Provider abstraction and the three execution tiers</a></li>
         <li class="h3"><a href="#venice-cloud-provider-phase-2-planned">Venice cloud provider (phase 2, planned)</a></li>
         <li class="h3"><a href="#desktop-app-with-the-engine-inside-phase-3">Desktop app with the engine inside (phase 3)</a></li>
+        <li class="h3"><a href="#episodes-on-local-family-reels-phase-4-9-dec-2026">Episodes on Local: family reels (phase 4, 9 Dec 2026)</a></li>
+        <li class="h3"><a href="#cartoon-reels-phase-5-16-dec-2026">Cartoon reels (phase 5, 16 Dec 2026)</a></li>
+        <li class="h3"><a href="#comfyui-servers-on-the-network-and-the-trstudio-helper-phase-6-9-dec-2026-later">ComfyUI servers on the network and the TrStudio helper (phase 6, 9 Dec 2026, later)</a></li>
         <li class="h3"><a href="#model-and-provider-registry">Model and provider registry</a></li>
         <li class="h3"><a href="#comfyui-pipeline-management">ComfyUI pipeline management</a></li>
         <li><a href="#data-model">4. Data model</a></li>
@@ -131,7 +134,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   </nav>
   <main>
     <h1>TrStudio — Architecture</h1>
-    <div class="subtitle">Rendered 2026-11-23 &middot; source <code>TrStudio-Architecture.md</code></div>
+    <div class="subtitle">Rendered 2026-12-31 &middot; source <code>TrStudio-Architecture.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -144,6 +147,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#provider-abstraction-and-the-three-execution-tiers">Provider abstraction and the three execution tiers</a></li>
         <li class="h3"><a href="#venice-cloud-provider-phase-2-planned">Venice cloud provider (phase 2, planned)</a></li>
         <li class="h3"><a href="#desktop-app-with-the-engine-inside-phase-3">Desktop app with the engine inside (phase 3)</a></li>
+        <li class="h3"><a href="#episodes-on-local-family-reels-phase-4-9-dec-2026">Episodes on Local: family reels (phase 4, 9 Dec 2026)</a></li>
+        <li class="h3"><a href="#cartoon-reels-phase-5-16-dec-2026">Cartoon reels (phase 5, 16 Dec 2026)</a></li>
+        <li class="h3"><a href="#comfyui-servers-on-the-network-and-the-trstudio-helper-phase-6-9-dec-2026-later">ComfyUI servers on the network and the TrStudio helper (phase 6, 9 Dec 2026, later)</a></li>
         <li class="h3"><a href="#model-and-provider-registry">Model and provider registry</a></li>
         <li class="h3"><a href="#comfyui-pipeline-management">ComfyUI pipeline management</a></li>
         <li><a href="#data-model">4. Data model</a></li>
@@ -166,48 +172,48 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Date</td><td>2026-11-14</td></tr>
 </tbody>
 </table>
-<p>One <code>TrStudio</code> app with a role-based surface (ADR-012). Phase 2 adds Venice as a second cloud provider for pictures and video (ADR-014, <a href="TrStudio-P2-BRD.html">phase 2 BRD</a>). Phase 3 makes it one desktop app holding the engine, a local SQLite database and the job queue (ADR-015 to ADR-020, <a href="TrStudio-P3-BRD.html">phase 3 BRD</a>): Mac first, Windows later (ADR-023); "Remember me" keeps a sign-in 30 days (ADR-021); the project is <code>src/TrStudio</code> (ADR-022).</p>
+<p>One <code>TrStudio</code> app with a role-based surface (ADR-012). Phase 2 adds Venice (ADR-014, <a href="TrStudio-P2-BRD.html">phase 2 BRD</a>). Phase 3 makes one desktop app holding the engine, SQLite and the job queue (ADR-015 to ADR-023, <a href="TrStudio-P3-BRD.html">phase 3 BRD</a>), Mac first.</p>
 <h2 id="stack-decisions"><a id="1-stack-decisions"></a>1. Stack decisions<a class="anchor-link" href="#stack-decisions">#</a></h2>
 <p>One row per stack question; the project predates them, so every answer is read from the code ("code").</p>
 <table>
 <thead><tr><th>Q</th><th>Topic</th><th>Decision</th><th>Source</th></tr></thead>
 <tbody>
-<tr><td>Q1</td><td>Configuration</td><td>From phase 3 no user-edited settings file: data is in the OS per-user app data folder; the only build-time file, git-ignored <code>src/TrStudio/appmanager.local.json</code> (AppManager address, application id, API key), is embedded in the build (ADR-019). Provider addresses and keys (Venice, RunPod, HeyGen, closed API, text models) are entered on Registry &amp; providers into the local database. Never environment variables. The API's <code>appsettings.json</code> stays, unused.</td><td>code</td></tr>
-<tr><td>Q2</td><td>Secrets in development</td><td>AppManager id and key: <code>appmanager.local.json</code> beside the desktop project (Q1). User keys: local database, encrypted by <code>AesGcmKeyStore</code> with an OS-protected per-user unlock key, Keychain on Mac, DPAPI on Windows (ADR-020). Test secrets: git-ignored <code>testsettings.Local.json</code>. Nothing secret is committed.</td><td>code</td></tr>
-<tr><td>Q3</td><td>Database</td><td>From phase 3 one SQLite file, <code>TrStudio.db</code>, in the user's app data folder, migrated by DbUp (<code>TrStudioDb</code>, <code>SqliteScripts/</code>) each start (ADR-016). On failure the app shows the folder and reason and opens no studio. PostgreSQL scripts and the API stay in the repository, unused; no real PostgreSQL data needed carrying over.</td><td>code</td></tr>
+<tr><td>Q1</td><td>Configuration</td><td>Since phase 3, no user-edited file or environment variables. The build embeds git-ignored <code>src/TrStudio/appmanager.local.json</code> (AppManager address, application id, API key; ADR-019). The local database holds provider and server addresses, keys.</td><td>code</td></tr>
+<tr><td>Q2</td><td>Secrets in development</td><td>AppManager id and key: <code>appmanager.local.json</code> beside the desktop project (Q1). User keys: local database, encrypted by <code>AesGcmKeyStore</code> with an OS-protected per-user unlock key, Keychain on Mac, DPAPI on Windows (ADR-020). Test secrets: git-ignored <code>testsettings.Local.json</code>.</td><td>code</td></tr>
+<tr><td>Q3</td><td>Database</td><td>Phase 3: DbUp migrates each library's SQLite <code>TrStudio.db</code> at startup (ADR-016). Failure blocks studio access and shows the folder and reason. PostgreSQL scripts remain unused.</td><td>code</td></tr>
 <tr><td>Q4</td><td>Authentication</td><td>AppManager as an external child application (JWT and refresh, RSA-encrypted passwords). From phase 3 the app sends <code>X-App-Id</code> and one built-in <code>X-Api-Key</code>, no API secret or signing key, and holds the signed-in user for the session (ADR-019). AppManager owns users, roles, licences, subscriptions; TrStudio keeps only the <code>userId</code>.</td><td>code</td></tr>
 <tr><td>Q5</td><td>Logging</td><td>Serilog structured logging plus OpenTelemetry metrics; job ids on every line; no secrets in logs or URLs.</td><td>code</td></tr>
 <tr><td>Q6</td><td>Tests</td><td>xUnit with NSubstitute: <code>tests/unit/TrStudio.Tests.Unit</code> and <code>tests/integration/TrStudio.Tests.Integration</code>; Playwright tests in <code>tests/verify/</code>. Settings: committed <code>testsettings.json</code> (empty values) overlaid by <code>testsettings.Local.json</code>, never environment variables. From phase 3 headless checks drive <code>tests/TrStudio.TestHost</code>, a never-shipped host of the same screens and engine on SQLite.</td><td>code</td></tr>
-<tr><td>Q7</td><td>Layout and naming</td><td><code>src/</code> and <code>tests/</code>. From phase 3 the app is <code>TrStudio</code> (<code>src/TrStudio/TrStudio.csproj</code>, no "Desktop" suffix); libraries <code>TrStudio.Engine</code>, <code>TrStudio.Models</code>, <code>TrStudioUI</code>, <code>TrStudioDb</code> and <code>TrStudio.InProcess</code> (in-process routes); test host <code>tests/TrStudio.TestHost</code>. Web head deleted (ADR-022); <code>TrStudioApi</code> and PostgreSQL scripts stay on disk, out of the build (§2).</td><td>code</td></tr>
+<tr><td>Q7</td><td>Layout and naming</td><td><code>src/</code> and <code>tests/</code>. From phase 3 the app is <code>TrStudio</code> (<code>src/TrStudio/TrStudio.csproj</code>, no "Desktop" suffix); libraries <code>TrStudio.Engine</code>, <code>TrStudio.Models</code>, <code>TrStudioUI</code>, <code>TrStudioDb</code> and <code>TrStudio.InProcess</code> (in-process routes); test host <code>tests/TrStudio.TestHost</code>. Web head deleted (ADR-022); <code>TrStudioApi</code> stays on disk, out of the build (§2).</td><td>code</td></tr>
 <tr><td>Q8</td><td>User interface</td><td>TrBlazeUI on Blazor (<code>TrStudioUI</code> Razor Class Library) in the MAUI Blazor Hybrid app (Mac first; Windows head later); the test host renders it with interactive server rendering.</td><td>code</td></tr>
 <tr><td>Q11</td><td>Standing rules</td><td>Log files go under the build output folder, never the repository root; no unnecessary root folders. No setting comes from an environment variable. Provider addresses and keys never go in appsettings or code; known providers' public addresses excepted (ADR-032).</td><td>code</td></tr>
 </tbody>
 </table>
-<p>Required packages: <code>TrBlazeUI.Components</code>, <code>TrBlazeUI.Icons.Lucide</code>, <code>TechieRag</code>, <code>Dapper</code>, <code>dbup-sqlite</code>, <code>Microsoft.Data.Sqlite</code>, <code>Serilog.Extensions.Logging</code>, <code>xunit</code></p>
+<p>Required packages: <code>TrBlazeUI.Components</code>, <code>TrBlazeUI.Icons.Lucide</code>, <code>TechieRag</code>, <code>TechieRag.Media</code> (from BRD-363, ADR-076), <code>Dapper</code>, <code>dbup-sqlite</code>, <code>Microsoft.Data.Sqlite</code>, <code>Serilog.Extensions.Logging</code>, <code>xunit</code></p>
 <h3 id="technology-choices">Technology choices<a class="anchor-link" href="#technology-choices">#</a></h3>
 <table>
 <thead><tr><th>Layer</th><th>Choice</th><th>Version</th><th>Notes</th></tr></thead>
 <tbody>
-<tr><td>Runtime</td><td>.NET</td><td>10 (LTS)</td><td>Unified Blazor render modes; released Nov 2025</td></tr>
-<tr><td>Creator + Management UI</td><td><code>TrStudio</code> — <strong>one Blazor app</strong>, role-based surface (MAUI Blazor Hybrid; web head deleted 2026-11-14)</td><td>.NET 10</td><td>Creator/Operator/Owner see their surface by role; Mac first, Windows later</td></tr>
-<tr><td><s>Management UI</s></td><td><s><code>TrStudioAdmin</code></s> — <strong>retired 2026-07-05</strong>, merged into <code>TrStudio</code> (ADR-012)</td><td>—</td><td>Screens in <code>TrStudioUI</code> under role-gated routes</td></tr>
+<tr><td>Runtime</td><td>.NET</td><td>10 (LTS)</td><td>—</td></tr>
+<tr><td>Creator + Management UI</td><td><code>TrStudio</code> — <strong>one Blazor app</strong> by role (MAUI Blazor Hybrid; ADR-012, ADR-022)</td><td>.NET 10</td><td>Mac first, Windows later</td></tr>
 <tr><td>Shared UI</td><td><code>TrStudioUI</code> — Razor Class Library on <strong>TrBlazeUI</strong></td><td>.NET 10</td><td>Shared components/layouts/screens</td></tr>
-<tr><td>Backend / API</td><td><code>TrStudioApi</code> — ASP.NET Core; <strong>set aside from phase 3</strong>: <code>TrStudio.InProcess</code> answers its routes in-app (ADR-015)</td><td>.NET 10</td><td>Provider abstraction, registry, orchestrator, generation routes</td></tr>
-<tr><td>Background jobs</td><td><s>Hangfire (PostgreSQL storage)</s> <strong>from phase 3: in-app job runner</strong> over <code>GenerationJob</code> (ADR-018)</td><td>—</td><td>Durable queue, concurrency cap, recovery at start; no Redis or Hangfire</td></tr>
-<tr><td>Cache</td><td><code>IMemoryCache</code> (in-process)</td><td>—</td><td>No distributed cache (MVP)</td></tr>
+<tr><td>Backend / API</td><td><code>TrStudio.InProcess</code> answers the API routes in-app (ADR-015; <code>TrStudioApi</code> set aside)</td><td>.NET 10</td><td>Provider abstraction, registry, orchestrator</td></tr>
+<tr><td>Background jobs</td><td><strong>In-app job runner</strong> over <code>GenerationJob</code> (ADR-018)</td><td>—</td><td>Durable queue, concurrency cap, recovery at start</td></tr>
+<tr><td>Cache</td><td><code>IMemoryCache</code> (in-process)</td><td>—</td><td>—</td></tr>
 <tr><td>Local image inference</td><td><strong>ONNX Runtime</strong> (CoreML/CPU EP)</td><td>—</td><td>SDXL/FLUX image path; aligns with TechieRag's ONNX usage</td></tr>
 <tr><td>Media inference</td><td><strong>ComfyUI</strong> (managed, isolated Python)</td><td>—</td><td>Mac MPS (Fast tier) + RunPod serverless (High tier)</td></tr>
 <tr><td>Premium avatar</td><td><strong>HeyGen API</strong></td><td>—</td><td>Premium tier, user-selectable per job</td></tr>
-<tr><td>Closed image/video</td><td>Aggregator adapter (fal.ai / Replicate / WaveSpeed)</td><td>—</td><td>Vendor adapters (Veo/Kling/Seedance) later</td></tr>
-<tr><td>Text / LLM / RAG</td><td><strong>TechieRag</strong> + <strong>TechieRag.Embedded</strong> (NuGet, GitHub Packages)</td><td>.NET 10</td><td>Script/caption/prompt-memory/character-bible; PgVector store + ONNX embeddings. <strong>Text only</strong></td></tr>
-<tr><td>DB</td><td><s>PostgreSQL + PgVector</s> <strong>from phase 3: SQLite</strong> (<code>Microsoft.Data.Sqlite</code>), one file per user in the app data folder; vectors through TechieRag <code>UseSqliteVec</code> there too (ADR-016, ADR-017)</td><td>3.x</td><td>Only provider calls leave the machine</td></tr>
+<tr><td>Closed image/video</td><td>Aggregator adapter (fal.ai / Replicate / WaveSpeed)</td><td>—</td><td>Vendor adapters later</td></tr>
+<tr><td>Text / LLM / RAG</td><td><strong>TechieRag</strong> (GitHub Packages)</td><td>.NET 10</td><td>Script, captions, prompt chat, bible search on SQLite (<code>UseSqliteVec</code>, no vector extension)</td></tr>
+<tr><td>Pictures and talking shots</td><td><strong>TechieRag.Media</strong> (GitHub Packages; Apple Silicon)</td><td>.NET 10</td><td>SD-Turbo pictures, H3 talking shots; needs FFmpeg (ADR-076). On the feed only after the tag's Mac job runs</td></tr>
+<tr><td>DB</td><td><strong>SQLite</strong> (<code>Microsoft.Data.Sqlite</code>), one file per user; vectors through TechieRag too (ADR-016, ADR-017)</td><td>3.x</td><td>Only provider calls leave the machine</td></tr>
 <tr><td>Data access</td><td><strong>Dapper</strong></td><td>—</td><td>Micro-ORM; <strong>no EF Core</strong>; parameterized SQL in the engine's <code>Infrastructure/</code> folder</td></tr>
 <tr><td>Migrations</td><td><strong>DbUp</strong> (<code>TrStudioDb</code> project; <code>dbup-sqlite</code> from phase 3)</td><td>—</td><td>Embedded SQL scripts run on every app start</td></tr>
-<tr><td>Object storage</td><td>Object store (assets) + RunPod network volume (models)</td><td>—</td><td>Big media models on <code>$0.07/GB/mo</code> network volume</td></tr>
+<tr><td>Object storage</td><td>Object store (assets) + RunPod network volume (models)</td><td>—</td><td>—</td></tr>
 <tr><td>Auth / Identity</td><td><strong>AppManager</strong> (external child-app API)</td><td>—</td><td>JWT, RSA-encrypted passwords; from phase 3 <code>X-App-Id</code> + <code>X-Api-Key</code> built in, no secret (ADR-019); <strong>not</strong> the app DB</td></tr>
 <tr><td>List and menu placement</td><td><strong>Floating UI</strong> (<code>@floating-ui/dom</code>, MIT)</td><td>1.5.3</td><td>Places lists and menus under CSS zoom (ADR-034)</td></tr>
 <tr><td>Logging / Telemetry</td><td><strong>Serilog</strong> (structured) + <strong>OpenTelemetry</strong></td><td>—</td><td>Queue/memory/latency/spend metrics, traceable job IDs</td></tr>
-<tr><td>Packaging</td><td><s>Docker (<code>TrStudioApi</code> + workers)</s> <strong>from phase 3: desktop app installer</strong> (Mac first; Windows later) + RunPod template image</td><td>—</td><td>Docker and hosting set aside</td></tr>
+<tr><td>Packaging</td><td><strong>Desktop app installer</strong> (Mac first) + RunPod template image</td><td>—</td><td>Docker set aside</td></tr>
 </tbody>
 </table>
 <h2 id="solution-structure"><a id="2-solution-structure"></a>2. Solution structure<a class="anchor-link" href="#solution-structure">#</a></h2>
@@ -251,6 +257,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
     Safety["Safety pipeline (SAFE-01..06)"]
     Sig["SignalR progress hub"]
     Rag["TechieRag (text / RAG)"]
+    Media["TechieRag.Media (pictures, talking shots)"]
     PChat["PromptChatService (Prompt Studio, chat-only)"]
   end
   subgraph Inf["Inference providers"]
@@ -342,7 +349,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   W--&gt;&gt;U: "render result in gallery"</pre>
 </div>
 <h4 id="prompt-crafting-chat-path-f-prompt-added-2026-07-07"><a id="31-prompt-crafting-chat-path-f-prompt-added-2026-07-07"></a>3.1 Prompt-crafting chat path (F-PROMPT, added 2026-07-07)<a class="anchor-link" href="#prompt-crafting-chat-path-f-prompt-added-2026-07-07">#</a></h4>
-<p>Prompt Studio bypasses the job queue, provider abstraction and media safety pipeline (its output is advisory text). <code>TrStudioApi</code> resolves the picked LLM from the registry (<code>text-chat</code> modality) and calls <strong>TechieRag chat-completion directly, no RAG</strong>. Sessions and messages persist per user (BRD-81 owner filter); token usage counts toward the BRD-56 text-LLM budget.</p>
+<p>Prompt Studio skips the queue, provider abstraction and media safety (its output is advisory text): the picked <code>text-chat</code> LLM is called through <strong>TechieRag chat-completion, no RAG</strong>. Sessions persist per user (BRD-81); tokens count toward the BRD-56 budget.</p>
 <div class="diagram">
   <div class="dt">
     <button data-zout title="Zoom out">&minus;</button>
@@ -370,6 +377,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   A--&gt;&gt;W: "reply"
   W--&gt;&gt;U: "copy / save to library (BRD-50) / send to studio"</pre>
 </div>
+<h4 id="pictures-and-talking-shots-through-techierag-brd-363-to-brd-372"><a id="32-pictures-and-talking-shots-through-techierag-brd-363-to-brd-372"></a>3.2 Pictures and talking shots through TechieRag (BRD-363 to BRD-372)<a class="anchor-link" href="#pictures-and-talking-shots-through-techierag-brd-363-to-brd-372">#</a></h4>
+<p>One <code>MediaGenerator</code>: <code>GeneratePictureAsync</code> (PNG), <code>GenerateVideoAsync</code> (MP4), <code>EnsureModelAsync</code> (fetch). One at a time, in-process.</p>
 <h3 id="provider-abstraction-and-the-three-execution-tiers">Provider abstraction and the three execution tiers<a class="anchor-link" href="#provider-abstraction-and-the-three-execution-tiers">#</a></h3>
 <p><code>TrStudioApi</code> resolves <strong>M → a provider</strong> and routes the job. Every provider implements:</p>
 <pre><code>IGenerationProvider
@@ -390,7 +399,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 <p>One UI control (AV-04) picks the tier per job — <strong>Fast (Mac local)</strong>, <strong>High (RunPod serverless)</strong> or <strong>Premium (HeyGen API)</strong> — and the abstraction swaps the provider.</p>
-<p><strong>Design driver: scale-to-zero.</strong> 36 GB unified memory and $100/mo rule out heavy avatar/video on the Mac <em>or</em> an always-on GPU (24/7 A100 ≈ $860/mo). Heavy jobs MUST run on serverless GPUs <code>TrStudioAdmin</code> starts on demand, idle-stopping to $0.</p>
+<p><strong>Design driver: scale-to-zero.</strong> 36 GB unified memory and $100/mo rule out heavy avatar/video on the Mac <em>or</em> an always-on GPU (24/7 A100 ≈ $860/mo). Heavy jobs run on GPUs started on demand, idle-stopping to $0.</p>
 <div class="diagram">
   <div class="dt">
     <button data-zout title="Zoom out">&minus;</button>
@@ -420,45 +429,48 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   Cost-&gt;&gt;Cost: "record spend-to-date (RunPod + closed APIs)"</pre>
 </div>
 <h3 id="venice-cloud-provider-phase-2-planned">Venice cloud provider (phase 2, planned)<a class="anchor-link" href="#venice-cloud-provider-phase-2-planned">#</a></h3>
-<p>Venice (venice.ai), a second cloud provider for pictures and video, sits behind the same seam (ADR-014, BRD-93 to BRD-123). Facts are from Venice's API docs, read 2026-11-12 (https://docs.venice.ai).</p>
+<p>Venice, a second cloud provider for pictures and video, sits behind the same seam (ADR-014, BRD-93 to BRD-123); facts from its API docs (https://docs.venice.ai), read 2026-11-12.</p>
 <ul>
-<li><strong>Seam.</strong> New <code>ProviderKind.Venice</code> and <code>VeniceProvider : IGenerationProvider</code> in <code>src/TrStudio.Engine/Providers</code>: <code>TextToImage</code>, <code>ImageToImage</code>, <code>Upscale</code>, <code>TextToVideo</code> and <code>ImageToVideo</code>, only for Venice registry rows. <code>Inpaint</code>, <code>BackgroundRemove</code>, <code>LipSync</code>, <code>TextToSpeech</code> and <code>WorkflowRun</code> are never Venice: its edit endpoint has no mask, and its old <code>inpaint</code> field was disabled on 2025-05-19.
+<li><strong>Seam.</strong> New <code>ProviderKind.Venice</code> and <code>VeniceProvider : IGenerationProvider</code> in <code>src/TrStudio.Engine/Providers</code>: <code>TextToImage</code>, <code>ImageToImage</code>, <code>Upscale</code>, <code>TextToVideo</code> and <code>ImageToVideo</code>, only for Venice registry rows. Inpaint, background removal, lip-sync, speech and workflows are never Venice (its edit endpoint has no mask).
 </li>
-<li><strong>Configuration, database only.</strong> <code>ProviderKey</code> gains <code>BaseUrl</code> (DbUp migration); the key is encrypted by <code>AesGcmKeyStore</code>, masked on read. A named <code>HttpClient</code> reads address and <code>Authorization: Bearer &lt;key&gt;</code> from the database per call. Address: <code>https://api.venice.ai/api/v1</code>.
+<li><strong>Configuration, database only.</strong> <code>ProviderKey</code> gains <code>BaseUrl</code> (DbUp migration); the key is encrypted by <code>AesGcmKeyStore</code>, masked on read; a named <code>HttpClient</code> reads both per call (block below).
 </li>
 <li><strong>Registry.</strong> <code>RegistryModel</code> gains <code>ProviderModelId</code> (the Venice model id, allowing a row per task), <code>TakesReferencePicture</code>, <code>KeepsFixedCharacter</code> and <code>MaxInputImages</code>, which studios filter on with task. The params schema carries allowed durations, resolutions and aspect ratios.
 </li>
-<li><strong>Calls.</strong>
-<ul>
-<li>Text to image: <code>POST /image/generate</code> (JSON; base64 <code>images[]</code> back; <code>style_references[]</code> where supported; <code>safe_mode</code>).
-</li>
-<li>Image to image: <code>POST /image/edit</code>, or <code>POST /image/multi-edit</code> for several inputs; binary image back.
-</li>
-<li>Upscale: <code>POST /image/upscale</code> with <code>scale</code> 2 or 4.
-</li>
-<li>Video: <code>POST /video/quote</code> returns <code>{quote}</code> in US dollars; <code>POST /video/queue</code> returns <code>queue_id</code>; a Hangfire job polls <code>POST /video/retrieve</code> (<code>PROCESSING</code> with <code>average_execution_time</code> and <code>execution_duration</code>, shown as SignalR progress; then the mp4 or a <code>download_url</code>); <code>POST /video/complete</code> frees Venice's copy.
-</li>
-<li>Image to video sends <code>image_url</code>; a fixed character sends its reference set as <code>reference_image_urls[]</code> or <code>elements[]</code> to a reference-to-video model; local pictures go as base64 data URLs.
+<li><strong>Calls</strong> (the Venice API reference, as read on 2026-11-12):
 </li>
 </ul>
+<pre><code class="language-text">Address         https://api.venice.ai/api/v1, header Authorization: Bearer &lt;key&gt;
+Text to image   POST /image/generate (JSON; base64 images[] back; style_references[] where supported; safe_mode)
+Image to image  POST /image/edit, or POST /image/multi-edit for several inputs; binary image back
+Upscale         POST /image/upscale with scale 2 or 4
+Video           POST /video/quote -&gt; {quote} in US dollars; POST /video/queue -&gt; queue_id;
+                a Hangfire job polls POST /video/retrieve (PROCESSING with average_execution_time and
+                execution_duration, shown as SignalR progress; then the mp4 or a download_url);
+                POST /video/complete frees Venice's copy
+Image to video  sends image_url; a fixed character sends its reference set as reference_image_urls[]
+                or elements[] to a reference-to-video model; local pictures go as base64 data URLs
+Errors          body {"error": "..."} or {error: {message, type}}; 401 AUTHENTICATION_FAILED,
+                402 INSUFFICIENT_BALANCE, 422 CONTENT_POLICY_VIOLATION (with suggested_prompt),
+                429 RATE_LIMIT_EXCEEDED (honour x-ratelimit-*), 503 MODEL_AT_CAPACITY and others</code></pre>
+<ul>
+<li><strong>Price (owner decision 1A, 2026-11-12).</strong> Venice returns no per-call cost; TrStudio stores the <code>/video/quote</code> taken before queueing, or the <code>GET /models</code> list price for pictures, in <code>GenerationLog.ActualCost</code> with <code>PriceSource</code> (<code>venice-quote</code> or <code>venice-list</code>).
 </li>
-<li><strong>Price (owner decision 1A, 2026-11-12).</strong> Venice returns no per-call cost, so TrStudio stores Venice's stated price: for video the <code>/video/quote</code> taken just before queueing; for pictures the <code>GET /models</code> list price (<code>model_spec.pricing</code>) for the chosen resolution, read at call time. It goes in <code>GenerationLog.ActualCost</code> with a new <code>PriceSource</code> column (<code>venice-quote</code> or <code>venice-list</code>).
+<li><strong>Errors.</strong> <code>FailureMessage</code> keeps "Venice: &lt;its text&gt;" verbatim.
 </li>
-<li><strong>Errors.</strong> Body <code>{"error": "..."}</code> or <code>{error: {message, type}}</code>; codes 401 <code>AUTHENTICATION_FAILED</code>, 402 <code>INSUFFICIENT_BALANCE</code>, 422 <code>CONTENT_POLICY_VIOLATION</code> (with <code>suggested_prompt</code>), 429 <code>RATE_LIMIT_EXCEEDED</code>, 503 <code>MODEL_AT_CAPACITY</code> and others. <code>FailureMessage</code> keeps "Venice: &lt;its text&gt;" verbatim; 429 honours <code>x-ratelimit-*</code>.
+<li><strong>Safety and spend.</strong> <code>safe_mode</code> is on unless the owner's unrestricted mode is; safety floors run before enqueue; Venice spend counts to the monthly cap; a call over the balance is refused (ADR-036).
 </li>
-<li><strong>Safety and spend.</strong> <code>safe_mode</code> is true unless the owner's unrestricted mode is on; safety floors run before enqueue as for every provider; Venice spend counts toward the monthly cap.
+<li><strong>ComfyUI unchanged.</strong> A ComfyUi row still resolves to <code>ComfyUiProvider</code>.
 </li>
-<li><strong>ComfyUI unchanged.</strong> <code>ComfyUiProvider</code>, <code>ComfyUiOptions</code> (<code>ComfyUI:BaseUrl</code>) and <code>tests/unit/TrStudio.Tests.Unit/Comfy/*</code> are untouched: those tests pass unedited, and a new orchestrator test shows a ComfyUi row still resolves to <code>ComfyUiProvider</code> alongside Venice.
+<li><strong>Fill from Venice (owner decision 4B).</strong> <code>POST /api/v1/admin/registry/venice/fill</code> returns a Venice model's task, abilities, durations, sizes and aspects from its public list; nothing saves until Save.
 </li>
-<li><strong>Fill from Venice (owner decision 4B).</strong> <code>POST /api/v1/admin/registry/venice/fill</code> with a Venice model id returns, from Venice's public model list, task, abilities, durations, sizes and aspect ratios for the admin to check; nothing saves until Save.
+<li><strong>Desktop settings (owner decision 5A).</strong> API address, developer role and start page come from <code>appsettings.json</code> (section <code>Desktop</code>), never environment variables (BRD-123).
 </li>
-<li><strong>Desktop settings (owner decision 5A).</strong> API address, developer role and start page come from <code>appsettings.json</code> beside the app (section <code>Desktop</code>), never environment variables (BRD-123).
-</li>
-<li><strong>Live tests (owner decision 6A).</strong> <code>tests/integration/TrStudio.Tests.Integration/Venice/</code>: one <code>Category=Live</code> test per task type, outside the normal run (<code>dotnet test --filter Category=Live</code>), on the cheapest models, 480p, shortest clips. Settings as in Q6, in that folder (keys <code>Venice:BaseUrl</code>, <code>Venice:ApiKey</code>, <code>Venice:Models:&lt;Task&gt;</code>); with no key each skips with "Venice key not set in testsettings.Local.json".
+<li><strong>Live tests (owner decision 6A).</strong> <code>tests/integration/TrStudio.Tests.Integration/Venice/</code>: one <code>Category=Live</code> test per task, cheapest models, shortest clips; skipped without a key.
 </li>
 </ul>
 <h3 id="desktop-app-with-the-engine-inside-phase-3">Desktop app with the engine inside (phase 3)<a class="anchor-link" href="#desktop-app-with-the-engine-inside-phase-3">#</a></h3>
-<p>From phase 3 <code>TrStudio</code> (<code>src/TrStudio</code>) is one process holding screens, engine, database and job runner. The diagrams above still hold for routes, providers and safety order; only host and store change.</p>
+<p>Since phase 3 <code>src/TrStudio</code> hosts screens, engine, database and jobs together.</p>
 <div class="diagram">
   <div class="dt">
     <button data-zout title="Zoom out">&minus;</button>
@@ -491,27 +503,73 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   J --&gt; P</pre>
 </div>
 <ul>
-<li><strong>Start-up.</strong> Find the per-user data folder (<code>FileSystem.AppDataDirectory</code> on Mac; <code>%LOCALAPPDATA%\TrStudio</code> in the later Windows version), run the SQLite scripts, recover jobs, start workers, show Login. A failure shows the folder and reason on Setup required.
+<li><strong>Start-up.</strong> Under <code>FileSystem.AppDataDirectory/TrStudio</code> (Mac) or <code>%LOCALAPPDATA%\TrStudio</code> (Windows), migrate SQLite, recover jobs, start workers, show Login. Setup required reports failures (Q3).
 </li>
-<li><strong>One library per user (ADR-031, ADR-035).</strong> Each user's database, pictures, clips and keys live in <code>users/&lt;AppManager userId&gt;/</code> under the data folder; sessions and "Remember me" stay in the data folder itself.
+<li><strong>Libraries (ADR-031, ADR-035).</strong> The root holds the owner's library and shared sign-in. Other users' databases, pictures, clips and keys live in <code>users/&lt;AppManager userId&gt;/</code>.
 </li>
-<li><strong>Routes.</strong> Each API endpoint file has a twin in <code>TrStudio.InProcess/Routes</code> with the same path and answer shape, binding route values, query, JSON body, signed-in user and services as before. Admin routes keep the Owner or Operator check.
+<li><strong>Routes.</strong> Each API endpoint file has a twin in <code>TrStudio.InProcess/Routes</code> with the same path and answers. Admin routes keep the Owner or Operator check.
 </li>
-<li><strong>Session.</strong> Login posts to the in-process <code>/api/v1/auth/login</code>, which calls AppManager and keeps user, role and token in the local session that every route reads; signed out, protected routes answer 401.
+<li><strong>Session.</strong> Login posts to the in-process <code>/api/v1/auth/login</code>, which calls AppManager and keeps user, role and token in the session every route reads; signed out, protected routes answer 401.
 </li>
 <li><strong>Remember me (ADR-021).</strong> <code>RememberedSignInStore</code> keeps the refresh token in <code>remembered-sign-in.bin</code>, encrypted with the <code>IKeyProtector</code> key. On open, Login calls <code>/api/v1/auth/resume</code>, which renews it through <code>AuthSvc/refresh</code> and opens the session; ended or refused, it is removed; unreachable, it stays.
 </li>
-<li><strong>Jobs.</strong> <code>JobOrchestrator</code> stores the job Queued and signals the runner; workers (default 2) claim the oldest Queued row with <code>UPDATE … WHERE State = 'Queued'</code>, so a row runs once. Venice video polling is its own job step, its queue id kept on the row.
+<li><strong>Jobs.</strong> <code>JobOrchestrator</code> queues jobs; workers (default 2) claim the oldest Queued row with a guarded <code>UPDATE</code>, so a row runs once; Venice polling is its own step.
 </li>
-<li><strong>Keys.</strong> <code>IKeyProtector</code> gives <code>AesGcmKeyStore</code> its 256-bit key: Mac, a generic-password Keychain item for the app's service name; Windows (later), a DPAPI current-user blob in the data folder; test host, a test-only key file in its temporary folder.
+<li><strong>Keys.</strong> <code>IKeyProtector</code> gives <code>AesGcmKeyStore</code> its 256-bit key: Mac, a generic-password Keychain item per app; Windows (later), a DPAPI current-user blob in the data folder; test host, a temporary test-only key file.
 </li>
 <li><strong>Providers (ADR-032, ADR-033).</strong> Known providers' public addresses ship in the app; Connect stores the address with the key. Only <code>AddedByUser</code> registry rows reach studios.
 </li>
-<li><strong>Test host.</strong> <code>tests/TrStudio.TestHost</code> registers the same <code>TrStudio.InProcess</code> handler with a temporary data folder and serves the screens with interactive server rendering for Playwright; the desktop project does not reference it.
+<li><strong>Test host.</strong> <code>tests/TrStudio.TestHost</code> (never referenced by the desktop project) serves the same <code>TrStudio.InProcess</code> handler and screens to Playwright over a temporary data folder.
 </li>
 </ul>
+<h3 id="episodes-on-local-family-reels-phase-4-9-dec-2026">Episodes on Local: family reels (phase 4, 9 Dec 2026)<a class="anchor-link" href="#episodes-on-local-family-reels-phase-4-9-dec-2026">#</a></h3>
+<p>The method proved by <code>~/FamilyCartoon/tools</code> moves into Episodes (BRD-301 to BRD-313), by ADR-048 to ADR-053.</p>
+<h3 id="cartoon-reels-phase-5-16-dec-2026">Cartoon reels (phase 5, 16 Dec 2026)<a class="anchor-link" href="#cartoon-reels-phase-5-16-dec-2026">#</a></h3>
+<p>Story and cast to video (BRD-334–346, ADR-064–066): C# levelling, one soundtrack, closing segment. Imported films: <code>CartoonReel</code> without scenes (ADR-069).</p>
+<p>Cartoon reels and Episodes share film steps: local writing, camera tables, ComfyUI edits, ImageSharp sheets and owner-scoped jobs with picture bytes (ADR-070).</p>
+<h3 id="comfyui-servers-on-the-network-and-the-trstudio-helper-phase-6-9-dec-2026-later">ComfyUI servers on the network and the TrStudio helper (phase 6, 9 Dec 2026, later)<a class="anchor-link" href="#comfyui-servers-on-the-network-and-the-trstudio-helper-phase-6-9-dec-2026-later">#</a></h3>
+<p>BRD-314 to BRD-320; ADR-054 to ADR-059.</p>
+<div class="diagram">
+  <div class="dt">
+    <button data-zout title="Zoom out">&minus;</button>
+    <span class="zlabel">100%</span>
+    <button data-zin title="Zoom in">+</button>
+    <button data-fit title="Fit to width">Fit</button>
+    <button data-one title="Actual size">1:1</button>
+    <button data-fs title="Fullscreen">&#9166;</button>
+    <button data-pop title="Open in new tab">&#8599;</button>
+  </div>
+  <pre class="mermaid">flowchart LR
+  subgraph AppMac["App's Mac: TrStudio"]
+    S["ComfyServer rows (SQLite): name, address, default, helper address, helper key (encrypted), last test"]
+    R["Server resolver: server id to its address"]
+    C["ComfyUI calls (Image, Video, Import, Episodes)"]
+    T["LocalVoiceClient, speech check: local, or remote through the helper"]
+    I["Model install queue (polls helper progress)"]
+  end
+  subgraph Srv["Server machine, at the address the owner typed"]
+    CU["ComfyUI (listens as the helper's settings say)"]
+    W["TrStudio helper: tools/trstudio-worker/worker.py, standard library only, launchd LaunchAgent, key header on every call"]
+    V["Local voice and speech check, on the server's own loopback"]
+    M[("ComfyUI models folder")]
+  end
+  S --&gt; R --&gt; C --&gt; CU
+  T --&gt;|"/health, voice and speech check"| W
+  I --&gt;|"/models download"| W
+  W --&gt; V
+    W --&gt; M</pre>
+</div>
+<pre><code class="language-jsonc">// The helper's settings file: ~/.trstudio-worker/settings.json, or the path given with --settings.
+// Asked at install with a suggestion, changeable later; never environment variables. Placeholders only.
+{
+  "listen": ["&lt;address on this machine&gt;"], "port": "&lt;port&gt;", "allowedNetworks": ["&lt;network&gt;"],
+  "key": "&lt;key the app sends in a header on every call&gt;",
+  "comfyModelsFolder": "&lt;ComfyUI&gt;/models", "comfyListen": "&lt;how ComfyUI is told to listen&gt;",
+  "localVoice": "&lt;loopback address on this machine&gt;", "speechCheck": "&lt;loopback address on this machine&gt;"
+}
+// In the app, ComfyUiOptions.BaseUrl becomes the default server's address; every default is empty.</code></pre>
 <h3 id="model-and-provider-registry">Model and provider registry<a class="anchor-link" href="#model-and-provider-registry">#</a></h3>
-<p>Every usable model is a registry row owned by <code>TrStudioApi</code>. A <strong>declarative params schema</strong> lets the UI render controls for any model without code, so "add a model" is a <code>TrStudioAdmin</code> action, not a dev task (NFR-09).</p>
+<p><code>TrStudioApi</code> owns the model registry. Parameter definitions drive controls, so <code>TrStudioAdmin</code> adds models without code (NFR-09).</p>
 <pre><code class="language-jsonc">{
   "id": "musetalk-v1",
   "displayName": "MuseTalk (real-time lip-sync)",
@@ -531,7 +589,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   "cost": { "kind": "serverless-seconds", "estimateSecPerJob": 90 }
 }</code></pre>
 <p>Each row carries a <strong>license</strong> (for the build-time license check, ADR-006) and a <strong>safetyClass</strong> (<code>synthetic-default</code> | <code>real-person-gated</code>) that scopes the safety floors (§9) on its jobs.</p>
-<p><strong>Text-chat LLMs are registry rows too (F-PROMPT, added 2026-07-07).</strong> The Prompt Studio picker reads <code>task: "text-chat"</code> rows — same Registry screen and key store, no separate config table — which <code>PromptChatService</code> resolves directly, outside the provider abstraction and queue (§3.1).</p>
+<p><strong>Text-chat LLMs are registry rows too (F-PROMPT).</strong> Prompt Studio reads <code>text-chat</code> rows from the same Registry and key store; <code>PromptChatService</code> calls them outside the queue (§3.1).</p>
 <pre><code class="language-jsonc">{
   "id": "gpt-4o-chat",
   "displayName": "GPT-4o (prompt crafting)",
@@ -543,7 +601,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   "cost": { "kind": "tokens", "inPer1k": 0.005, "outPer1k": 0.015 }
 }</code></pre>
 <h3 id="comfyui-pipeline-management">ComfyUI pipeline management<a class="anchor-link" href="#comfyui-pipeline-management">#</a></h3>
-<p>ComfyUI is a media engine (Fast/High tiers) and the way new models are added. Its import/debug/use screen is in <code>TrStudioAdmin</code>; models it registers reach <code>TrStudio</code> through <code>TrStudioApi</code>. ComfyUI exposes <code>POST /prompt</code> (API-format workflow JSON), <code>GET /history/{id}</code>, <code>/view</code> and a WebSocket for live progress and node errors. <code>TrStudioApi</code> maps editable node fields to UI controls via the params schema.</p>
+<p>ComfyUI is a media engine (Fast/High tiers) and adds new models through its import screen. It exposes <code>POST /prompt</code>, <code>GET /history/{id}</code>, <code>/view</code> and a progress WebSocket; editable node fields map to UI controls via the params schema.</p>
 <div class="diagram">
   <div class="dt">
     <button data-zout title="Zoom out">&minus;</button>
@@ -636,6 +694,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>VoiceClone, VoiceConsentEvidence, ConsentEvidence, PublicFigureRights</td><td>—</td><td>Consent gates</td></tr>
 <tr><td>SafetyPolicy, SafetyAuditEntry, AbuseReport</td><td>—</td><td>Content policy and audit</td></tr>
 <tr><td>ComfyWorkflow, ComfyWorkflowVersion</td><td>—</td><td>Imported ComfyUI workflows, pinned versions</td></tr>
+<tr><td>ComfyServer (ADR-054)</td><td><code>ComfyServerId</code>, <code>IsDefault</code></td><td>Address, helper address and key, last test</td></tr>
 </tbody>
 </table>
 <h2 id="cross-cutting"><a id="5-cross-cutting"></a>5. Cross-cutting<a class="anchor-link" href="#cross-cutting">#</a></h2>
@@ -648,7 +707,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 <li><strong>Telemetry:</strong> OpenTelemetry metrics: queue depth, memory, latency, spend-to-date.
 </li>
-<li><strong>Errors:</strong> global middleware returning <code>ProblemDetails</code>; a provider's own failure text (ComfyUI, HeyGen, Venice) is kept on the job and shown with an actionable hint (e.g. "out of memory — drop to 256px or route to RunPod", ADM-09).
+<li><strong>Errors:</strong> global middleware returning <code>ProblemDetails</code>; a provider's own failure text is kept on the job and shown with an actionable hint (ADM-09).
 </li>
 <li><strong>Auth:</strong> AppManager JWT bearer for users; <code>X-Api-Key</code>/<code>X-Api-Secret</code> for the child-app handshake; admin-scoped endpoints for <code>TrStudioAdmin</code>-only operations.
 </li>
@@ -662,7 +721,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 <h3 id="identity-and-licensing-appmanager-integration"><a id="identity-and-licensing--appmanager-integration"></a>Identity and licensing — AppManager integration<a class="anchor-link" href="#identity-and-licensing-appmanager-integration">#</a></h3>
-<p><strong>AppManager</strong> (<code>docs/AppManager-api-usage-guide.md</code>) provides users, login/JWT, licenses/subscriptions, feature and tier gating, payments and support. <code>TrStudioApi</code> is an AppManager <strong>child application</strong>: <code>X-Api-Key</code>/<code>X-Api-Secret</code> handshake, JWT session, RSA-encrypted passwords. TrStudio stores only the AppManager <code>userId</code> as owner of characters/jobs/assets — <strong>never passwords; AppManager is never the application database.</strong></p>
+<p><strong>AppManager</strong> (<code>docs/AppManager-api-usage-guide.md</code>) provides users, login, licences, feature gating and payments; TrStudio is its <strong>child application</strong> (key and secret handshake, JWT) and stores only the AppManager <code>userId</code> as owner — <strong>never passwords; AppManager is never the application database.</strong></p>
 <div class="diagram">
   <div class="dt">
     <button data-zout title="Zoom out">&minus;</button>
@@ -704,37 +763,80 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>2026-07-03</td><td>ADR-006: ONNX Runtime directly for the image path (not TensorStack)</td><td>Already used by TechieRag; removes a thin dependency; ComfyUI covers media models</td><td>done</td></tr>
 <tr><td>2026-07-03</td><td>ADR-007: AppManager as the external identity and licensing service, not the app database</td><td>Personal-first, SaaS-ready; delegates auth, licence, feature, payment and support; TrStudio keeps its own India-resident data</td><td>done</td></tr>
 <tr><td>2026-07-03</td><td>ADR-008: TechieRag (NuGet) for text, LLM and RAG only</td><td>A text-only library; the image path is a separate ONNX implementation</td><td>done</td></tr>
-<tr><td>2026-07-03</td><td>ADR-009: Hard safety floors cannot be switched off; the general adult-content filter is an owner-only toggle</td><td>CSAM, real-person and NCII, minors and public-figure impersonation are enforced in every mode; the owner may lift the general filter in personal mode for synthetic adult personas (BRD-79/80); multi-user mode forces it on</td><td>done</td></tr>
-<tr><td>2026-07-03</td><td>ADR-010: Dapper for data access and DbUp for migrations (not EF Core)</td><td>Explicit parameterized SQL for PgVector and the owner filter; ordered embedded scripts run on API start</td><td>done</td></tr>
-<tr><td>2026-07-03</td><td>ADR-011: One <code>TrStudio.Engine</code> library plus a shared <code>TrStudio.Models</code> library</td><td>Domain, infrastructure, providers and workers as folders in one assembly; shared contract types never drift</td><td>done</td></tr>
-<tr><td>2026-07-05</td><td>ADR-012: One <code>TrStudio</code> app with a role-based surface, shipped as Blazor web and MAUI Blazor Hybrid desktop (Windows and Mac); supersedes ADR-001</td><td>The owner wants one local desktop app with role-gated creator and management screens; <code>TrStudioAdmin</code> retired, screens moved to <code>TrStudioUI</code>; <code>TrStudioApi</code> unchanged (BRD-86/87)</td><td>done; its API part (web head and desktop over <code>TrStudioApi</code>) superseded by ADR-015</td></tr>
-<tr><td>2026-07-07</td><td>ADR-013: Prompt studio uses TechieRag direct chat-completion (no RAG); text-chat models are registry rows outside the generation-provider seam</td><td>Synchronous advisory text needs no job queue, provider seam or media safety pipeline; reusing the registry keeps "add a model" a configuration action (BRD-88 to BRD-92)</td><td>done</td></tr>
-<tr><td>2026-11-12</td><td>ADR-014: Venice as a second cloud provider for pictures and video behind <code>IGenerationProvider</code> (<code>ProviderKind.Venice</code>), configured only in the database</td><td>Generate without a local ComfyUI; per-model registry choice keeps studios provider-blind; addresses and keys stay out of appsettings and code (BRD-93 to BRD-123); price, fill button, desktop settings and paid tests settled by owner decisions 1A to 6A</td><td>planned</td></tr>
-<tr><td>2026-11-14</td><td>ADR-015: The engine runs inside the desktop app. Screens keep calling <code>/api/v1/...</code> through the named <code>TrStudioApi</code> client, whose handler <code>TrStudio.InProcess</code> is a route table calling engine services in-process, with no socket or web server. Replaces the API part of ADR-012</td><td>One app to download and open; the 31 screens and their tests stay as they are; ASP.NET Core does not run on Mac Catalyst, so routes are a plain library (BRD-146, BRD-147)</td><td>planned</td></tr>
-<tr><td>2026-11-14</td><td>ADR-016: One SQLite file per user (<code>TrStudio.db</code> in the app data folder), Dapper unchanged, DbUp <code>dbup-sqlite</code> scripts in <code>TrStudioDb/SqliteScripts/</code> run on every start. Replaces ADR-002</td><td>No database server to install; the app creates and migrates it on first start (BRD-129 to BRD-133)</td><td>planned</td></tr>
+<tr><td>2026-07-03</td><td>ADR-009: Hard safety floors cannot be switched off; the general adult-content filter is an owner-only toggle</td><td>CSAM, NCII, real people, minors and impersonation are always blocked; the owner may lift the general filter for synthetic adults in personal mode (BRD-79/80); multi-user mode forces it on</td><td>done</td></tr>
+<tr><td>2026-07-03</td><td>ADR-010: Dapper for data access and DbUp for migrations (not EF Core)</td><td>Parameterized SQL for PgVector and the owner filter; ordered scripts run on API start</td><td>done</td></tr>
+<tr><td>2026-07-03</td><td>ADR-011: One <code>TrStudio.Engine</code> library plus a shared <code>TrStudio.Models</code> library</td><td>Domain, infrastructure, providers, workers: folders of one assembly; shared contracts never drift</td><td>done</td></tr>
+<tr><td>2026-07-05</td><td>ADR-012: One <code>TrStudio</code> app with a role-based surface, as Blazor web and MAUI Blazor Hybrid desktop (Windows, Mac); supersedes ADR-001</td><td>One desktop app; <code>TrStudioAdmin</code> retired into <code>TrStudioUI</code> (BRD-86/87)</td><td>done; its API part superseded by ADR-015</td></tr>
+<tr><td>2026-07-07</td><td>ADR-013: Prompt studio uses TechieRag direct chat-completion (no RAG); text-chat models are registry rows outside the generation-provider seam</td><td>Advice needs no job queue or media safety (BRD-88 to BRD-92)</td><td>done</td></tr>
+<tr><td>2026-11-12</td><td>ADR-014: Venice as a second cloud provider for pictures and video behind <code>IGenerationProvider</code> (<code>ProviderKind.Venice</code>), configured only in the database</td><td>Generate without local ComfyUI; studios stay provider-blind; addresses and keys only in the database (BRD-93 to BRD-123)</td><td>planned</td></tr>
+<tr><td>2026-11-14</td><td>ADR-015: The engine runs inside the desktop app. Screens call <code>/api/v1/...</code> through a handler, <code>TrStudio.InProcess</code>, that calls engine services in-process with no web server</td><td>One app; ASP.NET Core does not run on Mac Catalyst (BRD-146, BRD-147)</td><td>planned</td></tr>
+<tr><td>2026-11-14</td><td>ADR-016 replaces ADR-002: Dapper on per-user <code>TrStudio.db</code>; <code>dbup-sqlite</code> applies pending <code>TrStudioDb/SqliteScripts/</code> at startup</td><td>Automatic creation and migration without a server (BRD-129 to BRD-133)</td><td>planned</td></tr>
 <tr><td>2026-11-14</td><td>ADR-017: Character-bible vectors through TechieRag <code>UseSqliteVec</code> on <code>TrStudio.vectors.db</code> beside the app database, falling back to in-process similarity if the vector extension cannot load. Replaces ADR-003</td><td>Same local store, no PgVector; bible rows stay in <code>TrStudio.db</code> (BRD-145)</td><td>planned</td></tr>
-<tr><td>2026-11-14</td><td>ADR-018: An in-app job runner replaces Hangfire. Jobs are <code>GenerationJob</code> rows; a fixed number of workers take Queued rows; at start Queued rows run, a Running Venice clip with its queue id resumes polling, any other Running row fails with "TrStudio was closed while this job was running"</td><td>Background work survives a close without Hangfire or PostgreSQL (BRD-134 to BRD-139)</td><td>planned</td></tr>
-<tr><td>2026-11-14</td><td>ADR-019: AppManager sign-in with <code>X-App-Id</code> and one <code>X-Api-Key</code>, no secret or signing key. Address, id and key come from git-ignored <code>appmanager.local.json</code>, embedded at build; without it, Login says so. The signed-in user is held in memory for the session</td><td>The owner's desktop apps sign in this way; nothing for a user to edit (BRD-124 to BRD-128, BRD-149)</td><td>planned</td></tr>
-<tr><td>2026-11-14</td><td>ADR-020: Every user-owned key (Venice, RunPod, HeyGen, closed API, text models) is a <code>ProviderKey</code> row entered on Registry &amp; providers, encrypted by <code>AesGcmKeyStore</code> with a random per-user AES key the OS keeps (Keychain item on Mac, DPAPI current-user blob on Windows). RunPod, HeyGen and closed-API settings are read from those rows at call time</td><td>Nothing in appsettings, code or environment variables; a saved key works without a restart (BRD-140 to BRD-144, BRD-148)</td><td>planned</td></tr>
-<tr><td>2026-11-14</td><td>ADR-021: "Remember me" on Login (decision 6B): ticked keeps the refresh token, encrypted with the ADR-020 key, for 30 days; each open renews it; ended or refused, it is removed with a plain message; unticked keeps nothing; sign out removes it</td><td>Stay signed in on one's own computer; 30 days as AppManager does not document a refresh token's lifetime (BRD-153 to BRD-157)</td><td>built</td></tr>
-<tr><td>2026-11-14</td><td>ADR-022: Old web head deleted (decision 8); <code>src/TrStudio.Desktop</code> becomes <code>src/TrStudio</code>, namespace and assembly <code>TrStudio</code>; title and application id unchanged. <code>TrStudioApi</code> and the PostgreSQL scripts stay on disk, out of the build</td><td>A desktop app needs no "Desktop" in its name; the API project serves the set-aside REST API row (REQ-FN-069)</td><td>built</td></tr>
+<tr><td>2026-11-14</td><td>ADR-018: An in-app job runner replaces Hangfire; workers take Queued <code>GenerationJob</code> rows. At start a Running Venice clip resumes polling; other Running rows fail with "TrStudio was closed while this job was running"</td><td>Work survives a close (BRD-134 to BRD-139)</td><td>planned</td></tr>
+<tr><td>2026-11-14</td><td>ADR-019: AppManager sign-in with <code>X-App-Id</code> and one <code>X-Api-Key</code>, no signing key. Address, id and key come from <code>appmanager.local.json</code>, embedded at build. The user is held in memory</td><td>Nothing for a user to edit (BRD-124 to BRD-128, BRD-149)</td><td>planned</td></tr>
+<tr><td>2026-11-14</td><td>ADR-020: Every user-owned key (Venice, RunPod, HeyGen, closed API, text models) is a <code>ProviderKey</code> row encrypted by <code>AesGcmKeyStore</code> with a per-user key the OS keeps (Keychain, DPAPI)</td><td>Nothing in settings files or code; works without a restart (BRD-140 to BRD-144, BRD-148)</td><td>planned</td></tr>
+<tr><td>2026-11-14</td><td>ADR-021: "Remember me" (decision 6B) keeps the refresh token, encrypted with the ADR-020 key, for 30 days, renewed on each open; sign out or refusal removes it</td><td>Stay signed in on one's own computer (BRD-153 to BRD-157)</td><td>built</td></tr>
+<tr><td>2026-11-14</td><td>ADR-022: Old web head deleted (decision 8); <code>src/TrStudio.Desktop</code> becomes <code>src/TrStudio</code>. <code>TrStudioApi</code> and the PostgreSQL scripts stay on disk, out of the build</td><td>The API project serves the set-aside REST API row (REQ-FN-069)</td><td>built</td></tr>
 <tr><td>2026-11-14</td><td>ADR-023: Mac first: version one is Mac only; Windows, possibly Linux, later, keeping the Windows head and ADR-020's Windows protection for it</td><td>No first-version row waits on a Windows machine (BRD-152 amended, BRD-158 deferred)</td><td>planned</td></tr>
 <tr><td>2026-11-14</td><td>Owner decisions 1 to 10 answered: A for 1 to 5, 7, 9, 10; B for 6 (ADR-021); 8 as ADR-022; 9A and 10A leave two later rows (BRD-160, BRD-159)</td><td><code>docs/TrStudio-Decision-Request.md</code></td><td>answered</td></tr>
-<tr><td>2026-11-17</td><td>ADR-024: AppManager roles map to TrStudio's: <code>Admin</code> is Owner, <code>Manager</code> is Operator, <code>User</code> is Creator (<code>UserRoleMapper</code>); older names Owner, Operator and Creator are still read; Register provisions <code>User</code> or <code>Manager</code></td><td>AppManager sends its own role names (user 1 <code>Admin</code>, user 2 <code>Manager</code>); TrStudio read <code>Admin</code> as Operator, so both landed as Operators (BRD-177)</td><td>built</td></tr>
-<tr><td>2026-11-17</td><td>ADR-025: Digital twin on Venice Wan 3.0 reference to video (<code>wan-3-0-reference-to-video</code>): the person's pictures, one clip and the line in a Venice voice made from the sample (<code>tts-chatterbox-hd</code>, <code>/audio/voices</code>, <code>/audio/speech</code>) go as <code>@Image</code>, <code>@Video</code>, <code>@Audio</code> references. Not Seedance: its guide says its public API takes no media of a person. Off by default; the person's Face and Voice consent checked on create and each clip; a voice past Venice's 7 days is remade from the kept sample</td><td>The owner has Venice, not HeyGen; Wan's guide allows reference media of a person and voice conditioning (BRD-161 to BRD-167)</td><td>planned</td></tr>
-<tr><td>2026-11-17</td><td>ADR-026: Multi-shot assembly runs shots in sequence in the app: a character's shots on Wan 3.0 image to video, each starting on the previous shot's last frame; a twin's shots are twin clips carrying that frame; finished shots are joined on this Mac</td><td>Continuity between shots without a cloud editor (BRD-168 to BRD-172)</td><td>planned</td></tr>
-<tr><td>2026-11-17</td><td>ADR-027: Clip joining and frame reading go through <code>IClipJoiner</code>: Apple's AVFoundation (<code>AVMutableComposition</code>, <code>AVAssetExportSession</code>, <code>AVAssetImageGenerator</code>) in the Mac app, built into macOS and sandbox-allowed; ffmpeg on the test host and in unit tests. Extending a clip uses Wan 3.0 reference to video with the clip as <code>@Video1</code></td><td>A sandboxed Mac app cannot rely on running ffmpeg; nothing is uploaded to join (BRD-173 to BRD-175)</td><td>planned</td></tr>
+<tr><td>2026-11-17</td><td>ADR-024: AppManager roles map to TrStudio's: <code>Admin</code> is Owner, <code>Manager</code> is Operator, <code>User</code> is Creator (<code>UserRoleMapper</code>); older names Owner, Operator and Creator are still read; Register provisions <code>User</code> or <code>Manager</code></td><td><code>Admin</code> was read as Operator (BRD-177)</td><td>built</td></tr>
+<tr><td>2026-11-17</td><td>ADR-025: Digital twin on Venice Wan 3.0 reference to video: pictures, one clip and the spoken line go as <code>@Image</code>, <code>@Video</code>, <code>@Audio</code>. Off by default; consent checked each time</td><td>The owner has Venice, not HeyGen (BRD-161 to BRD-167)</td><td>planned</td></tr>
+<tr><td>2026-11-17</td><td>ADR-026: Multi-shot runs shots in sequence on Wan 3.0, each starting on the previous shot's last frame; they are joined on this Mac</td><td>Continuity without a cloud editor (BRD-168 to BRD-172)</td><td>planned</td></tr>
+<tr><td>2026-11-17</td><td>ADR-027: Clip joining and frame reading go through <code>IClipJoiner</code>: AVFoundation in the Mac app, ffmpeg on the test host. Extending a clip uses Wan 3.0 with the clip as <code>@Video1</code></td><td>A sandboxed app cannot rely on ffmpeg (BRD-173 to BRD-175)</td><td>planned</td></tr>
 <tr><td>2026-11-17</td><td>ADR-028: The approved logo files are copied unchanged into <code>assets/brand/</code>; the Mac app's icon, splash and Login and Register logo are those bytes</td><td>Owner approved a new logo (BRD-176, BRD-178)</td><td>built</td></tr>
 <tr><td>2026-11-17</td><td>Owner decisions 12A and 13A confirmed as taken; 14: B for digital twin, multi-shot and clip stitching (built now on Venice), A for webhooks and the MCP server (still deferred; their tests wait for the feature)</td><td><code>docs/TrStudio-Decision-Request.md</code></td><td>answered</td></tr>
-<tr><td>2026-11-19</td><td>ADR-029: On Mac the App Sandbox stays (decision 17B). Guided setup downloads no Python or ComfyUI there; its ComfyUI step asks for a running ComfyUI's address (its own installer or a RunPod worker), checks it answers (<code>/system_stats</code>), and stores it as <code>AppSetting</code> row <code>ComfyUI:BaseUrl</code>, read by the ComfyUI provider at call time. The managed Python and ComfyUI download stays for Windows (later version, ADR-023)</td><td>macOS will not run a program a sandboxed app downloaded ("Operation not permitted"); leaving the sandbox moves the library and closes the Mac App Store (BRD-9, BRD-10)</td><td>planned</td></tr>
-<tr><td>2026-11-19</td><td>ADR-030: Retention (decision 19A). Content policy has "Keep log rows for N days" (default 0, keep for ever). At start and daily, <code>GenerationLog</code> and <code>SafetyAuditEntry</code> rows older than N days are removed; pictures, clips and provenance never are</td><td>REQ-NFR-010 asked for a retention setting; removing outputs could lose a person's work (BRD-78)</td><td>planned</td></tr>
-<tr><td>2026-11-19</td><td>Owner decisions 16 to 20 answered (18 Nov 2026, night): 16A, one Keychain unlock item stays (ADR-020 unchanged; removing a key removes its encrypted row); 17B (ADR-029); 18 C for REQ-FN-019, 020, 021 (join BRD-159, local pictures on Mac) and REQ-FN-053 (waits for a frame-interpolation model), A for the ComfyUI rows (REQ-FN-045 to 047) and the RunPod row (REQ-FN-028); 19A: REQ-NFR-003 not applicable, replaced by REQ-NFR-022, plus ADR-030; 20B, one clip on Seedance 2.0, then A if it also redraws the end: it did not (ends 10.4 of 255 from the pinned frame), so the pass mark of 40 stays and live runs use <code>Venice:Models:EndFrame</code></td><td><code>docs/OldDocs/TrStudio-Decision-Request-20261119.md</code></td><td>answered</td></tr>
-<tr><td>2026-11-20</td><td>Owner decision 18C extended (owner, 19 Nov 2026, night): REQ-FN-031, 037, 038 and REQ-RAG-002 need a local voice, lip-sync or Whisper model the Mac app does not ship; they join new later-version item BRD-180 (REQ-FN-117) and are not applicable in phase 1</td><td>the same answer as decision 18 gave the other local-only rows</td><td>planned (BRD-180)</td></tr>
-<tr><td>2026-11-23</td><td>ADR-031: One library per signed-in user, <code>users/&lt;AppManager userId&gt;/</code> (database, pictures, clips, keys); one engine per library, switched at sign-in; sessions and "Remember me" stay in the data folder; the existing library goes to the first Owner sign-in, recorded in <code>library-owner.json</code></td><td>Users must not see each other's work</td><td>planned (BRD-212)</td></tr>
-<tr><td>2026-11-23</td><td>ADR-032: Known providers (Venice, HeyGen, fal.ai, RunPod, ComfyUI default) and their public addresses ship in the app; Connect stores the address with the key. Reverses ADR-014's "no Venice address in code" for the public address only; keys never ship</td><td>Users enter only what a provider needs</td><td>planned (BRD-205)</td></tr>
+<tr><td>2026-11-19</td><td>ADR-029: The Mac App Sandbox stays (17B). Setup asks for a running ComfyUI's address, checks <code>/system_stats</code> and stores <code>AppSetting</code> <code>ComfyUI:BaseUrl</code>; Windows keeps the managed download (ADR-023)</td><td>macOS will not run what a sandboxed app downloaded; leaving moves the library (BRD-9, BRD-10)</td><td>planned</td></tr>
+<tr><td>2026-11-19</td><td>ADR-030: Retention (decision 19A). "Keep log rows for N days" (default 0, for ever). Daily, older <code>GenerationLog</code> and <code>SafetyAuditEntry</code> rows go; pictures, clips and provenance never do</td><td>Removing outputs could lose work (REQ-NFR-010, BRD-78)</td><td>planned</td></tr>
+<tr><td>2026-11-19</td><td>Owner decisions 16–20 (18 Nov): 16A one Keychain item; 17B (ADR-029); 18C REQ-FN-019–021, 053, A REQ-FN-045–047, 028; 19A REQ-NFR-022 and ADR-030 replace REQ-NFR-003; 20B end-frame mark 40 (<code>Venice:Models:EndFrame</code>)</td><td><code>docs/OldDocs/TrStudio-Decision-Request-20261119.md</code></td><td>answered</td></tr>
+<tr><td>2026-11-20</td><td>Owner decision 18C extended (owner, 19 Nov 2026, night): REQ-FN-031, 037, 038 and REQ-RAG-002 need local models the app does not ship; they join later item BRD-180 (REQ-FN-117), not applicable in phase 1</td><td>as decision 18</td><td>planned (BRD-180)</td></tr>
+<tr><td>2026-11-23</td><td>ADR-031: One library per signed-in user, <code>users/&lt;AppManager userId&gt;/</code> (database, pictures, clips, keys); one engine per library, switched at sign-in; sessions stay in the data folder; the first Owner gets the existing library (<code>library-owner.json</code>)</td><td>Users must not see each other's work</td><td>planned (BRD-212)</td></tr>
+<tr><td>2026-11-23</td><td>ADR-032: Known providers' public addresses (Venice, HeyGen, fal.ai, RunPod, ComfyUI default) ship in the app; Connect stores the address with the key. Reverses ADR-014 for public addresses only; keys never ship</td><td>Users enter only what a provider needs</td><td>planned (BRD-205)</td></tr>
 <tr><td>2026-11-23</td><td>ADR-033: Registry rows gain <code>AddedByUser</code>; shipped rows are a catalogue to tick; only added rows reach studios and Registry. Both Wan 3.0 rows stay: features use them by id</td><td>Models appeared unasked</td><td>planned (BRD-211)</td></tr>
 <tr><td>2026-11-23</td><td>ADR-034: Package Floating UI 1.5.3 (MIT), shipped in <code>TrStudioUI</code>, wrapped to place menus under the Mac app's CSS zoom; no CDN</td><td>Menus left the window</td><td>planned (BRD-203)</td></tr>
 <tr><td>2026-11-23</td><td>ADR-035: A Debug Mac build accepts <code>--library test-&lt;name&gt;</code>, opening <code>TrStudio-test-libraries/&lt;name&gt;</code> in the app's data area, never the owner's; other values stop the app with a plain message</td><td>Protect the owner's library</td><td>planned (BRD-213)</td></tr>
+<tr><td>2026-11-30</td><td>ADR-036: Call record = <code>GenerationLog</code>/<code>LlmUsage</code> row with sent, received, balance before/after (script 1790); Local pays 0. <code>IProviderBalanceReader</code>: Venice <code>rate_limits</code>, others "not given". <code>BalanceShortException</code> refuses unaffordable calls; <code>EpisodeCall</code> feeds table and .csv</td><td>Compare providers per call</td><td>planned (BRD-269 to BRD-276)</td></tr>
+<tr><td>2026-12-02</td><td>ADR-037: The ComfyUI provider runs real jobs one at a time (a process-wide gate, waiting while ComfyUI's queue is busy); uploads pictures, reads outputs from /view, samples memory from /system_stats</td><td>One Mac must not be overloaded</td><td>planned (BRD-277, BRD-279, BRD-282)</td></tr>
+<tr><td>2026-12-02</td><td>ADR-038: ComfyUI's own workflow format becomes the API format on import, using /object_info of the connected ComfyUI</td><td>Templates import as they are</td><td>planned (BRD-278)</td></tr>
+<tr><td>2026-12-02</td><td>ADR-039: Local voice is a small Python server in <code>tools/local-voice</code> (open TTS model, models in <code>data/</code>) called on this Mac's loopback, port 8190, as ComfyUI is</td><td>Speech stays on this Mac</td><td>planned (BRD-284)</td></tr>
+<tr><td>2026-12-02</td><td>ADR-040: The Debug app takes its test library folder, inside the project, from the launch arguments</td><td>Checks never write under the owner's Library</td><td>planned (BRD-285)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-041: MiniMax H3 runs as child process <code>h3</code>; <code>AppSetting</code> stores paths, <code>H3Plan</code> checks limits</td><td>ComfyUI lacked memory</td><td>built (BRD-286 to BRD-290)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-042: No black cards; hook and closing line are overlays on the first and last shots</td><td>Files began black</td><td>built (BRD-291)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-043: <code>CharacterLook</code> writes the full look from the story's place by rules, kept as the character's description; a same-named library character is reused</td><td>Nobody is asked</td><td>built (BRD-292)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-044: Speech check: local service on this Mac's loopback, port 8191 (faster-whisper, own venv)</td><td>Wrong words reached video</td><td>planned (BRD-297)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-045: Planner frames talkers close, facing; one <code>--ref-image</code> per character</td><td>Lips, faces wrong</td><td>planned (BRD-293 to BRD-296)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-046: Remake one shot, rejoin kept clips; Make final reruns the plan at 768 x 1344</td><td>Fix one shot</td><td>planned (BRD-298, BRD-299)</td></tr>
+<tr><td>2026-12-04</td><td>ADR-047: Release and Debug have read-only access to <code>~/AI-Tools/h3.c/</code>. Each library updates old H3 paths once before jobs start. The Mac client discovers unset paths there without saving them.</td><td>Tools moved 20 Dec 2026</td><td>built (BRD-300, REQ-NFR-028)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-048: <code>ITalkingVideoProgram</code> declares its limits; H3 first, picked on Hardware &amp; Setup</td><td>Replaceable</td><td>planned (BRD-312)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-049: <code>H3Request</code> takes every character's picture and voice sample and all lines; <code>Character</code> gets photo, real-person mark, voice per language</td><td>People together</td><td>planned (BRD-287, BRD-293, BRD-302, BRD-303)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-050: Photo to character by a ComfyUI keep-the-face workflow (<code>characters.py</code>); Local only</td><td>Family characters</td><td>planned (BRD-301, BRD-313)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-051: ACE-Step music in ComfyUI, ducked under speech; no voice laid over a clip</td><td>Music; lips</td><td>planned (BRD-304, BRD-307)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-052: App started with <code>--make-next &lt;folder&gt;</code>, no window, same library, one maker</td><td>Nightly</td><td>planned (BRD-310, BRD-311)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-053: Script reader takes staging, actions, lines per language</td><td>Staging; Bhojpuri</td><td>planned (BRD-305, BRD-306, BRD-308, BRD-309)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-054: <code>ComfyServer</code> rows; calls take a server id</td><td>Any ComfyUI</td><td>planned (BRD-314, BRD-315)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-055: Helper <code>tools/trstudio-worker</code> (§3)</td><td>Remote h3, voice, models</td><td>planned (BRD-317)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-056: H3, voice, speech check: remote mode via helper</td><td>Episodes on a server</td><td>planned (BRD-318)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-057: Helper downloads models; app polls</td><td>Models on the server</td><td>planned (BRD-316)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-058: No literal addresses; reverses ADR-039, ADR-044</td><td>Nothing hard-coded</td><td>planned (BRD-320)</td></tr>
+<tr><td>2026-12-09</td><td>ADR-059: RunPod worker from runpod/worker-comfyui</td><td>Awaits owner's key</td><td>planned (BRD-321 to BRD-324)</td></tr>
+<tr><td>2026-12-10</td><td>ADR-060: decision 15 changed: Release signed like Debug, with the Keychain group</td><td>Ad hoc kept no key</td><td>built</td></tr>
+<tr><td>2026-12-11</td><td>ADR-061: ComfyUI and RunPod models are read from each computer's file lists; Registry keeps only online services</td><td>Nothing showed without a hand step</td><td>planned (BRD-327, BRD-328)</td></tr>
+<tr><td>2026-12-11</td><td>ADR-062: RunPod's port address, cards and image live in the settings file</td><td>Nobody can know them</td><td>planned (BRD-329)</td></tr>
+<tr><td>2026-12-11</td><td>ADR-063: a macOS Local Network refusal is said as such</td><td>It read "Nothing answered"</td><td>planned (BRD-330)</td></tr>
+<tr><td>2026-12-16</td><td>ADR-064: Cartoon reels sends its scenes to the video program itself, past the shot planner</td><td>The planner joined and dropped shots</td><td>planned (BRD-335, BRD-340)</td></tr>
+<tr><td>2026-12-16</td><td>ADR-065: <code>tools/local-voice/clone_server.py</code> (port 8193) copies samples; the app sends <code>sampleBase64</code> to the Local voice's saved address and <code>server.py</code> passes it on; loaded at the first line, freed before video</td><td>No new address; memory</td><td>planned (BRD-338)</td></tr>
+<tr><td>2026-12-16</td><td>ADR-066: A <code>CartoonReel</code> table of its own</td><td>Going on after a stop; Episodes untouched</td><td>planned (BRD-345, BRD-346)</td></tr>
+<tr><td>2026-12-17</td><td>ADR-067: Sandbox reads <code>~/FamilyCartoon/</code></td><td>Owner's pictures</td><td>built (BRD-337)</td></tr>
+<tr><td>2026-12-17</td><td>ADR-068: Every clip in the Mac app plays in its own player (AVPlayer, from the file), never the web view</td><td>The web view refuses over 64 MB of text: clips of 50 to 64 MB did nothing</td><td>built (BRD-343)</td></tr>
+<tr><td>2026-12-17</td><td>ADR-069: An added film is a <code>CartoonReel</code> without scenes; window and <code>--add-cartoon</code> share one service</td><td>No second store</td><td>built (BRD-347, BRD-348)</td></tr>
+<tr><td>2026-12-21</td><td>ADR-070: Both creators use one local planner and shot binder, per-run saved look, admin tables, versioned sheets and original cartoon anchors</td><td>A name alone carries no picture; a failed edit must keep the last good sheet</td><td>planned (BRD-349 to BRD-354)</td></tr>
+<tr><td>2026-12-23</td><td>ADR-071: A RunPod computer films typed text only, drawing the first frame itself; H3 may talk there. TrStudio waits while ComfyUI names the job. Narrows ADR-059</td><td>No picture leaves</td><td>planned (BRD-322, BRD-324, BRD-327)</td></tr>
+<tr><td>2026-12-23</td><td>ADR-072: Film shots are ComfyUI workflows (<code>ClipGraph</code>, <code>FilmClips</code>), node talkinghead. Reverses ADR-041/047/048, H3 in 049/056/064</td><td>Owner's models rule</td><td>planned (BRD-349)</td></tr>
+<tr><td>2026-12-23</td><td>ADR-073: Films use this Mac's ComfyUI, never the default; text model loads with 32,768 tokens; <code>ClipWatch</code> remakes broken movements (maximum twice)</td><td>Memory, cost</td><td>planned (BRD-346, BRD-349, BRD-352)</td></tr>
+<tr><td>2026-12-23</td><td>ADR-074: Rented Cartoon reels shots via <code>RentedClips</code>, <code>RentedVideoGraph</code> H3</td><td>Owner</td><td>planned (BRD-356–358)</td></tr>
+<tr><td>2026-12-24</td><td>ADR-075: Rented shots keep first pictures; money-limit stop</td><td>Money</td><td>planned (BRD-357, BRD-361, BRD-362)</td></tr>
+<tr><td>2026-12-25</td><td>ADR-076: Pictures and talking shots through <code>TechieRag.Media</code>, ending ADR-008's text only; TechieRag packages share one version property; ADR-017's extension fall-back is moot</td><td>Owner, 24 Dec 2026</td><td>planned (BRD-363 to BRD-372)</td></tr>
+<tr><td>2026-12-29</td><td>ADR-077: TechieRag is one more choice on each screen, never a replacement: SD-Turbo beside the picture models; H3 beside the video models, first for a shot with a voice sample; a fourth Avatar tier; a third "Shots made on" choice, first for a new cartoon, used for its talking scenes only. Work runs in the app on the Mac that shows it (the Mac mini); no helper. One <code>TechieRagMedia</code> service holds one <code>MediaGenerator</code>, runs one job at a time and says "waiting for the one before". The sandboxed Mac app reads TechieRag's model folder in the real home (<code>~/Library/Application Support/TechieRag/models/</code>, read-write exception, so a fetch can carry on) and runs FFmpeg from <code>/opt/homebrew</code> (read-only exception)</td><td>Owner, 29 Dec 2026 (decisions 1 to 5, all A); the exceptions add and remove nothing</td><td>planned (BRD-363 to BRD-372)</td></tr>
+<tr><td>2026-12-30</td><td>ADR-078: Every TechieRag request passes <code>TechieRagSafety</code> first: the same <code>ISafetyPipeline</code> floors and audit as every other job, then recorded face consent for each real person seen and voice consent for each real person heard (kept or uploaded sample of that character), latest record wins so a withdrawal refuses; a refusal is one plain line and nothing is made. A picked file that belongs to no character carries no real-person mark and is checked by the floors only. A TechieRag cartoon scene gets BRD-341's four tries (was two, 29 Dec); a scene still heard wrong is Failed, its best try kept only to look at. Episodes' run key carries the maker. A finished reel records each scene's maker</td><td>Codex review, 30 Dec 2026 (findings 1, 2, 6, 7); a choice that adds a check and removes nothing</td><td>built (BRD-341, BRD-369, BRD-372)</td></tr>
 </tbody>
 </table>
 <h2 id="module-responsibilities"><a id="7-module-responsibilities"></a>7. Module responsibilities<a class="anchor-link" href="#module-responsibilities">#</a></h2>
@@ -751,27 +853,22 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td><code>src/TrStudioDb</code></td><td>Class library</td><td><strong>DbUp</strong> runner — embedded, ordered SQL scripts (schema, PgVector, registry/jobs/characters, seed); run on <code>TrStudioApi</code> startup</td><td>DbUp, <code>TrStudio.Models</code> (optional)</td></tr>
 </tbody>
 </table>
-<p><strong><code>TrStudio.Models</code></strong> is dependency-free and shared by every project.</p>
 <p><strong><code>TrStudio.Engine</code></strong> is one assembly with four folders; <code>Infrastructure/</code> holds the Dapper layer with the per-user <code>userId</code> owner filter on every query (BRD-81).</p>
-<p><strong><code>TrStudioApi</code></strong> (set aside from phase 3): management screens are only UI over admin-scoped endpoints (setup, sources, ComfyUI import, content policy, ops); every other capability is a shared endpoint.</p>
-<p><strong>Provider abstraction.</strong> Every provider implements <code>IGenerationProvider</code> (<code>submit → status → result → estimateCost</code>); one <code>ComfyUIProvider</code> serves all ComfyUI-backed models, each a workflow template.</p>
-<p><strong>Prompt Studio chat path (F-PROMPT, 2026-07-07).</strong> No new projects: the <code>/prompt-studio</code> screen, <code>prompt-chat</code> routes, <code>PromptChatSession</code>/<code>PromptChatMessage</code> with <code>PromptChatService</code> (§3.1), and one DbUp script.</p>
-<p><strong>Dapper + DbUp.</strong> Dapper (parameterized SQL, no EF Core); <code>TrStudioDb</code> DbUp scripts create and upgrade the schema. From phase 3: one SQLite file per user (ADR-016), migrated at start; the July PostgreSQL, PgVector and Hangfire setup is set aside.</p>
+<p><strong><code>TrStudioApi</code></strong> (set aside from phase 3): management screens are UI over admin-scoped endpoints.</p>
+<p><strong>DbUp.</strong> <code>TrStudioDb</code> scripts upgrade the schema.</p>
 <h3 id="build-roadmap-phased-target-july-2026">Build roadmap (phased target, July 2026)<a class="anchor-link" href="#build-roadmap-phased-target-july-2026">#</a></h3>
-<p>The July build ran in ten stages, spine to Prompt Studio, all built. November 2026 phases are in <a href="TrStudio-Phases.html">TrStudio-Phases.md</a>: phase 1 is everything above, phase 2 Venice, phase 3 the desktop app with the engine inside.</p>
+<p>Later phases are in <a href="TrStudio-Phases.html">TrStudio-Phases.md</a>.</p>
 <h2 id="open-questions"><a id="8-open-questions"></a>8. Open questions<a class="anchor-link" href="#open-questions">#</a></h2>
 <ul>
-<li><strong>Model licences</strong> vary and date quickly (XTTS Coqui CPML is non-standard; Hunyuan has a MAU cap; HeyGen has its own ToS) — the registry <code>license</code> field and a build-time check must verify each before commercial use.
+<li><strong>Model licences</strong> vary (MiniMax H3: outputs not to be shown in the US, EU, UK or South Korea); the registry <code>license</code> field is checked before commercial use.
 </li>
 <li><strong>ComfyUI on Apple Silicon (MPS/GGUF)</strong> can be flaky — default to GGUF, low-res first, auto-fallback to RunPod on OOM.
 </li>
 <li><strong>HeyGen / aggregator price changes</strong> — open-model parity keeps Premium optional.
 </li>
-<li><strong>36 GB unified memory</strong> is marginal for local video — heavy jobs go to RunPod/HeyGen; Mac does image and light lip-sync.
-</li>
 <li><strong>Credentials at build and run:</strong> the private-feed token (<code>read:packages</code>) and AppManager id and key (<code>appmanager.local.json</code>); provider keys are entered in the app.
 </li>
-<li><strong>Deployment.</strong> From phase 3 TrStudio ships as the desktop app, Mac first (Windows later, ADR-023); Docker, hosting, Hangfire dashboard and PostgreSQL settings are set aside (rows N/A with the reason); Mac signing is settled at UAT, the Windows installer comes with Windows, and hosting is decided after UAT in the Deployment Checklist. Below: the set-aside July hosting plan.
+<li><strong>Deployment.</strong> From phase 3 the desktop app, Mac first (ADR-023); hosting rows are N/A; signing at UAT. Below: the set-aside July plan.
 </li>
 </ul>
 <div class="diagram">

@@ -36,10 +36,19 @@ public static class ComfyEndpoints
         vComfy.MapPost("import", ImportAsync).WithName("ComfyImport");
         // FN-044 — map inputs → registry params.
         vComfy.MapPost("map", MapParamsAsync).WithName("ComfyMap");
+        // Import from the connected ComfyUI: list its templates and saved workflows, fetch + convert one, convert a pasted
+        // workflow, and list the model-file and sampler choices this ComfyUI has.
+        vComfy.MapGet("sources", ListSourcesAsync).WithName("ComfySources");
+        vComfy.MapPost("fetch", FetchAsync).WithName("ComfyFetch");
+        vComfy.MapPost("convert", ConvertAsync).WithName("ComfyConvert");
+        vComfy.MapPost("choices", ChoicesAsync).WithName("ComfyChoices");
         // FN-047 — dependency scan (custom nodes / model files).
         vComfy.MapPost("dependencies", ScanDependenciesAsync).WithName("ComfyDependencies");
         // FN-046 — run-debug bundle (exact submitted JSON + missing deps).
         vComfy.MapPost("debug", BuildDebugAsync).WithName("ComfyDebug");
+        // A real run on the connected ComfyUI (background; the screen polls it).
+        vComfy.MapPost("test-run", StartTestRunAsync).WithName("ComfyStartTestRun");
+        vComfy.MapGet("test-run/{aRunId:guid}", GetTestRunAsync).WithName("ComfyGetTestRun");
         // FN-048 — save imported + mapped workflow as a registered model (graph hidden).
         vComfy.MapPost("save-as-model", SaveAsModelAsync).WithName("ComfySaveAsModel");
 
@@ -68,6 +77,22 @@ public static class ComfyEndpoints
             : Results.Problem(statusCode: 400, title: "COMFY_PARSE_ERROR", detail: vResult.Error);
     }
 
+    /// <summary>Lists what the connected ComfyUI offers to import.</summary>
+    private static async Task<IResult> ListSourcesAsync(IComfyPipelineService aService, CancellationToken aCancellationToken)
+        => Results.Ok(await aService.ListSourcesAsync(aCancellationToken));
+
+    /// <summary>Fetches one template or saved workflow from ComfyUI and converts it to API format.</summary>
+    private static async Task<IResult> FetchAsync(ComfyFetchRequest aRequest, IComfyPipelineService aService, CancellationToken aCancellationToken)
+        => Results.Ok(await aService.FetchAsync(aRequest, aCancellationToken));
+
+    /// <summary>Converts a pasted workflow (either format) to API format.</summary>
+    private static async Task<IResult> ConvertAsync(ComfyConvertRequest aRequest, IComfyPipelineService aService, CancellationToken aCancellationToken)
+        => Results.Ok(await aService.ConvertAsync(aRequest, aCancellationToken));
+
+    /// <summary>Lists the model-file and sampler inputs of a graph with what ComfyUI has, and the controls suggested for the purpose.</summary>
+    private static async Task<IResult> ChoicesAsync(ComfyChoicesRequest aRequest, IComfyPipelineService aService, CancellationToken aCancellationToken)
+        => Results.Ok(await aService.GetChoicesAsync(aRequest, aCancellationToken));
+
     /// <summary>FN-044: maps the chosen inputs to registry params (internal/link inputs hidden).</summary>
     private static IResult MapParamsAsync(ComfyMapRequest aRequest, IComfyPipelineService aService)
     {
@@ -81,7 +106,7 @@ public static class ComfyEndpoints
     }
 
     /// <summary>FN-047: reports required + missing custom nodes / model files.</summary>
-    private static IResult ScanDependenciesAsync(ComfyDependencyRequest aRequest, IComfyPipelineService aService)
+    private static async Task<IResult> ScanDependenciesAsync(ComfyDependencyRequest aRequest, IComfyPipelineService aService, CancellationToken aCancellationToken)
     {
         var vParsed = aService.Parse(aRequest.WorkflowJson);
         if (!vParsed.Ok)
@@ -89,11 +114,11 @@ public static class ComfyEndpoints
             return Results.Problem(statusCode: 400, title: "COMFY_PARSE_ERROR", detail: vParsed.Error);
         }
 
-        return Results.Ok(aService.ScanDependencies(aRequest.WorkflowJson));
+        return Results.Ok(await aService.ScanDependenciesAsync(aRequest.WorkflowJson, aCancellationToken));
     }
 
     /// <summary>FN-046: builds the exact submitted JSON + per-node status + missing-dependency detection.</summary>
-    private static IResult BuildDebugAsync(ComfyDebugRequest aRequest, IComfyPipelineService aService)
+    private static async Task<IResult> BuildDebugAsync(ComfyDebugRequest aRequest, IComfyPipelineService aService, CancellationToken aCancellationToken)
     {
         var vParsed = aService.Parse(aRequest.WorkflowJson);
         if (!vParsed.Ok)
@@ -101,7 +126,43 @@ public static class ComfyEndpoints
             return Results.Problem(statusCode: 400, title: "COMFY_PARSE_ERROR", detail: vParsed.Error);
         }
 
-        return Results.Ok(aService.BuildDebug(aRequest.WorkflowJson, aRequest.ParamsJson));
+        return Results.Ok(await aService.BuildDebugAsync(aRequest, aCancellationToken));
+    }
+
+    /// <summary>Starts a real test run of the workflow on the connected ComfyUI; answers at once, the run goes on in the background.</summary>
+    private static async Task<IResult> StartTestRunAsync(
+        ComfyTestRunRequest aRequest,
+        ClaimsPrincipal aUser,
+        IComfyPipelineService aService,
+        IComfyTestRunService aRuns,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vParsed = aService.Parse(aRequest.WorkflowJson);
+        if (!vParsed.Ok)
+        {
+            return Results.Problem(statusCode: 400, title: "COMFY_PARSE_ERROR", detail: vParsed.Error);
+        }
+
+        return Results.Ok(await aRuns.StartAsync(aRequest, vUserId, aCancellationToken));
+    }
+
+    /// <summary>Reads where a test run is (waiting, running, the result, or the error).</summary>
+    private static IResult GetTestRunAsync(Guid aRunId, ClaimsPrincipal aUser, IComfyTestRunService aRuns)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vState = aRuns.Get(aRunId, vUserId);
+        return vState is null ? Results.NotFound() : Results.Ok(vState);
     }
 
     /// <summary>FN-048: turns the imported + mapped workflow into a registered model (graph hidden from creators).</summary>

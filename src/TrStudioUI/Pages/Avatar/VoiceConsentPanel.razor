@@ -1,0 +1,128 @@
+@using System.Net.Http.Json
+@using TrStudio.Models.Contracts
+@inject IHttpClientFactory HttpClientFactory
+@*
+    Fifth check of 31 Dec 2026, point 3: inside Character library's Voice sample card, the place to give voice consent for exactly this
+    character and this recording. One sentence, one tick box and Save; then the date and Withdraw. It records voice consent only: no clone,
+    no job, no face consent. An old sample of unknown origin may instead be marked "TrStudio made this voice", on the owner's word only.
+*@
+@if (objState is not null && objState.Origin is "recording" or "unknown")
+{
+    <div class="voice-consent" style="margin-top:8px" data-testid="voice-consent">
+        @if (objChanged)
+        {
+            <div class="muted-sm" data-testid="text-voice-consent-changed">This character's voice sample has changed since the card was opened. Open the character again.</div>
+        }
+        else if (objState.GivenUtc is { } vGiven)
+        {
+            @if (objSaved)
+            {
+                <Alert Variant="AlertVariant.Success" AccentBorder="true" data-testid="alert-voice-consent-saved">Voice consent saved for @objState.Name.</Alert>
+            }
+            <div class="flex-row" style="gap:8px;align-items:center;margin-top:6px">
+                <span class="muted-sm" data-testid="text-voice-consent-given">Voice consent given on @vGiven.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) for this recording.</span>
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="WithdrawAsync" Disabled="@objBusy" data-testid="btn-withdraw-voice-consent">Withdraw</Button>
+            </div>
+        }
+        else
+        {
+            <div class="muted-sm" data-testid="text-voice-consent-needed">
+                @(objState.Origin == "unknown"
+                    ? "We cannot tell whether this is a real person's voice. If it is, TrStudio uses it only with that person's agreement."
+                    : "This recording is a real person's voice. TrStudio uses it only with that person's agreement.")
+            </div>
+            <label class="flex-row" style="gap:6px;align-items:center;margin-top:6px;font-size:14px">
+                <input type="checkbox" @bind="objAgreed" data-testid="check-voice-consent" />
+                <span>@(objState.Child ? "I am the parent or guardian and agree" : "This person agreed that I use their voice")</span>
+            </label>
+            <div class="flex-row" style="gap:8px;margin-top:6px">
+                <Button Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="@(objBusy || !objAgreed)" data-testid="btn-save-voice-consent">Save</Button>
+                @if (objState.Origin == "unknown")
+                {
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="MadeHereAsync" Disabled="@objBusy" data-testid="btn-voice-made-here">TrStudio made this voice</Button>
+                }
+            </div>
+        }
+        @if (objProblem is not null)
+        {
+            <div class="muted-sm" style="color:var(--danger, #b42318);margin-top:6px" data-testid="text-voice-consent-problem">@objProblem</div>
+        }
+    </div>
+}
+else if (objState is { Origin: "made" } && objMarked)
+{
+    <div class="muted-sm" style="margin-top:6px" data-testid="text-voice-made-here">Marked as a voice TrStudio made, so it needs no consent.</div>
+}
+
+@code {
+    private const string CharactersApiRoute = "/api/v1/characters";
+    private VoiceConsentState? objState;
+    private bool objAgreed;
+    private bool objBusy;
+    private bool objSaved;
+    private bool objMarked;
+    private bool objChanged;
+    private string? objProblem;
+
+    /// <summary>The character whose card this is.</summary>
+    [Parameter] public Guid CharacterId { get; set; }
+
+    /// <summary>The recording the card shows; every action checks it is still the character's.</summary>
+    [Parameter] public Guid? RecordingId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (objAgreed, objSaved, objMarked, objProblem) = (false, false, false, null);
+        try
+        {
+            objState = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<VoiceConsentState>($"{CharactersApiRoute}/{CharacterId}/voice-consent");
+            objChanged = objState is not null && RecordingId is not null && objState.RecordingId != RecordingId;
+        }
+        catch (HttpRequestException)
+        {
+            objState = null;
+        }
+    }
+
+    private Task SaveAsync() => SendAsync("voice-consent", () => objSaved = true);
+
+    private Task WithdrawAsync() => SendAsync("voice-consent/withdraw", () => objAgreed = false);
+
+    private Task MadeHereAsync() => SendAsync("voice-consent/made-here", () => objMarked = true);
+
+    private async Task SendAsync(string aPath, Action aDone)
+    {
+        if (objState?.RecordingId is not { } vRecording || objBusy)
+        {
+            return;
+        }
+
+        (objBusy, objProblem, objSaved) = (true, null, false);
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{CharactersApiRoute}/{CharacterId}/{aPath}", new CharacterVoiceConsentRequest { RecordingId = vRecording });
+            if (vResponse.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                objChanged = true;
+                return;
+            }
+
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                objProblem = "The consent was not saved. Try again.";
+                return;
+            }
+
+            objState = await vResponse.Content.ReadFromJsonAsync<VoiceConsentState>();
+            aDone();
+        }
+        catch (HttpRequestException)
+        {
+            objProblem = "The consent was not saved. Try again.";
+        }
+        finally
+        {
+            objBusy = false;
+        }
+    }
+}

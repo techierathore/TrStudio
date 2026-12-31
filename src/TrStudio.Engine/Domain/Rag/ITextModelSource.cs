@@ -17,6 +17,12 @@ public interface ITextModelSource
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>The client and the row's model id, or null.</returns>
     Task<(ILlmProvider Provider, string ModelId)?> GetAsync(CancellationToken aCancellationToken = default);
+
+    /// <summary>Only the model the person chose for writing scripts, and only when it runs on this computer or the home network (BRD-336, BRD-346).</summary>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The client, or null with one plain line that says why.</returns>
+    Task<(ILlmProvider? Provider, string Problem)> GetChosenLocalAsync(CancellationToken aCancellationToken = default)
+        => Task.FromResult<(ILlmProvider?, string)>((null, RegistryTextModelSource.NoneChosen));
 }
 
 /// <summary>Registry-backed <see cref="ITextModelSource"/>.</summary>
@@ -64,6 +70,33 @@ public sealed class RegistryTextModelSource : ITextModelSource
         }
 
         return null;
+    }
+
+    /// <summary>The one line shown when no text model is chosen.</summary>
+    public const string NoneChosen = "No text model is chosen for writing scripts. Choose one on Registry & Providers, or pick a story file with scenes.";
+
+    /// <inheritdoc />
+    public async Task<(ILlmProvider? Provider, string Problem)> GetChosenLocalAsync(CancellationToken aCancellationToken = default)
+    {
+        var vChosen = objSettings is null ? null
+            : await objSettings.GetAsync(TrStudio.Engine.Infrastructure.Data.AppSettingStore.ScriptTextModelKey, aCancellationToken).ConfigureAwait(false);
+        var vRow = string.IsNullOrWhiteSpace(vChosen)
+            ? null
+            : (await objRegistry.ListAsync(true, aCancellationToken).ConfigureAwait(false)).FirstOrDefault(aRow => aRow.Task == GenerationTaskType.TextChat && string.Equals(aRow.Id, vChosen, StringComparison.Ordinal));
+        if (vRow is null || string.IsNullOrWhiteSpace(vRow.Endpoint) || string.IsNullOrWhiteSpace(vRow.ChatModel))
+        {
+            return (null, NoneChosen);
+        }
+
+        var vLocal = Uri.TryCreate(vRow.Endpoint, UriKind.Absolute, out var vUri)
+            && (vUri.IsLoopback || TrStudio.Engine.Infrastructure.ComfyServers.HomeNetworkBlock.IsOnHomeNetwork(vRow.Endpoint));
+        if (!vLocal)
+        {
+            return (null, "The chosen text model is an online service, and Cartoon reels sends nothing to one. Choose a text model on this computer on Registry & Providers, or pick a story file with scenes.");
+        }
+
+        var vKey = await objKeyStore.RetrieveAsync(vRow.Id, aCancellationToken).ConfigureAwait(false);
+        return (Build(vRow.Endpoint!, string.IsNullOrWhiteSpace(vKey) ? "local" : vKey, vRow.ChatModel!), string.Empty);
     }
 
     private static ILlmProvider Build(string aEndpoint, string aKey, string aModelName)

@@ -42,6 +42,21 @@ public class ModelInstallItem
     /// <summary>Actionable error message when the install failed, if any.</summary>
     public string? ErrorMessage { get; set; }
 
+    /// <summary>The ComfyUI server whose helper downloads the file (REQ-FN-166), or null for a download on this machine.</summary>
+    public Guid? ServerId { get; set; }
+
+    /// <summary>The server's name, shown in the queue.</summary>
+    public string? ServerName { get; set; }
+
+    /// <summary>The ComfyUI models folder the file goes into.</summary>
+    public string? Folder { get; set; }
+
+    /// <summary>The file name kept.</summary>
+    public string? FileName { get; set; }
+
+    /// <summary>The helper's own id for the download, to poll it.</summary>
+    public string? HelperJobId { get; set; }
+
     /// <summary>UTC timestamp when the install was queued.</summary>
     public DateTime CreatedUtc { get; set; }
 }

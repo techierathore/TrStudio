@@ -63,4 +63,26 @@ public class VoiceConsentRepository : IVoiceConsentRepository
             new { aUserId, aSubjectReference },
             cancellationToken: aCancellationToken)).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public async Task<(bool Granted, DateTime CreatedUtc)?> LatestAsync(string aUserId, string aSubjectReference, CancellationToken aCancellationToken = default)
+    {
+        const string Sql = """
+            SELECT "ConsentGranted" AS Granted, "CreatedUtc" AS CreatedUtc FROM "VoiceConsentEvidence"
+            WHERE "UserId" = @aUserId AND "SubjectReference" = @aSubjectReference
+            ORDER BY "CreatedUtc" DESC, rowid DESC LIMIT 1
+            """;
+
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        var vRow = await vConnection.QueryFirstOrDefaultAsync<LatestRow>(new CommandDefinition(
+            Sql, new { aUserId, aSubjectReference }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+        return vRow is null ? null : (vRow.Granted, vRow.CreatedUtc);
+    }
+
+    private sealed class LatestRow
+    {
+        public bool Granted { get; set; }
+
+        public DateTime CreatedUtc { get; set; }
+    }
 }

@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Business Requirements — Phase 3: One desktop app with the engine inside</h1>
-    <div class="subtitle">Rendered 2026-11-30 &middot; source <code>TrStudio-P3-BRD.md</code></div>
+    <div class="subtitle">Rendered 2026-12-23 &middot; source <code>TrStudio-P3-BRD.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -223,7 +223,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <h3 id="staying-signed-in">Staying signed in<a class="anchor-link" href="#staying-signed-in">#</a></h3>
 <p>Owner decision 6B (14 Nov 2026). The refresh token is kept the same way as the user's keys (ADR-020); 30 days is the app's own limit, because the AppManager guide does not state a refresh token's lifetime.</p>
 <ul>
-<li><strong>BRD-153</strong> — A ticked "Remember me" keeps the sign-in on this computer for 30 days, protected for this user. <em>Screen:</em> Login · <em>Mockup:</em> <a href="mockups/login.html">mockup</a>
+<li><strong>BRD-153</strong> — A ticked "Remember me" keeps the sign-in on this computer for 30 days, protected for this user. The box's label is just "Remember me"; the 30 days are not shown (owner, 10 Dec 2026). <em>Screen:</em> Login · <em>Mockup:</em> <a href="mockups/login.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When a user ticks Remember me and signs in on Login, then the refresh token is kept encrypted for 30 days and never in plain text.
 </li>
@@ -331,7 +331,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <h3 id="keys-a-user-owns">Keys a user owns<a class="anchor-link" href="#keys-a-user-owns">#</a></h3>
 <p>Every key is entered on Registry &amp; providers and kept in the local database, protected by the operating system for the signed-in user.</p>
 <ul>
-<li><strong>BRD-140</strong> — RunPod, HeyGen, closed-API and text-model keys are entered on Registry &amp; providers. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><strong>BRD-140</strong> — HeyGen, closed-API and text-model keys are entered on Registry &amp; providers; the RunPod key is entered on RunPod &amp; Ops (changed 11 Dec 2026, BRD-329). <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When an admin saves a RunPod key on Registry &amp; providers, then RunPod is listed as configured with the key masked.
 </li>
@@ -632,13 +632,13 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 </li>
-<li><strong>BRD-204</strong> — Registry &amp; Providers shows the connected providers, each with its models, and one button, Add provider; no switch, and no model whose provider is not connected. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><strong>BRD-204</strong> — Registry &amp; Providers shows the connected online services, each with its models, and one button, Add provider; no switch, and no model whose provider is not connected (the computers' models are listed under them, to look at only, BRD-328). <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When an admin opens Registry &amp; Providers with Venice connected, then Venice shows with its models, one Add provider button shows, and no switch shows.
 </li>
 </ul>
 </li>
-<li><strong>BRD-205</strong> — Add provider is a screen of its own listing Venice, HeyGen, fal.ai, RunPod, ComfyUI and, last, Custom; for a known provider the app fills in the address and the user enters only what it needs (a key; RunPod: endpoint id and key; ComfyUI: the address it answers on); only Custom asks for an address. <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
+<li><strong>BRD-205</strong> — Add provider is a screen of its own listing Venice, HeyGen, fal.ai and, last, Custom (changed 11 Dec 2026, BRD-328: RunPod is set up on RunPod &amp; Ops, ComfyUI on Hardware &amp; Setup); for a known provider the app fills in the address and the user enters only a key; only Custom asks for an address. <em>Screen:</em> Admin — Provider · <em>Mockup:</em> <a href="mockups/admin-provider.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When an admin picks Venice on Admin — Provider, then only a key field shows and no address field.
 </li>
@@ -662,7 +662,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 </li>
-<li><strong>BRD-209</strong> — The text model for scripts and captions is chosen in one place on Registry &amp; Providers, from the chat models of connected providers only. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><strong>BRD-209</strong> — The text model for scripts and captions is chosen in one place on Registry &amp; Providers, from the chat models of connected providers only. A model shows as chosen only when it is saved; until then none is shown as chosen (changed 23 Dec 2026). <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When an admin opens the text model chooser on Registry &amp; Providers, then it lists only chat models of connected providers.
 </li>
@@ -674,7 +674,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ul>
 </li>
-<li><strong>BRD-211</strong> — A model the app knows of enters a user's list only when that user adds or ticks it; nothing appears on its own when a key is saved. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<li><strong>BRD-211</strong> — A model the app knows of enters a user's list only when that user adds or ticks it; nothing appears on its own when a key is saved. The models of a ComfyUI server or a RunPod computer are the exception: they appear on their own (changed 11 Dec 2026, BRD-327). <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
 <ul>
 <li><em>Acceptance:</em> When an admin connects Venice and ticks no model on Admin — Provider, then Registry &amp; Providers lists no Venice model.
 </li>
@@ -734,7 +734,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 <h2 id="development-status"><a id="5-development-status"></a>5. Development status<a class="anchor-link" href="#development-status">#</a></h2>
 <p>Written by the status gate after every build, verify and handoff; not by hand.</p>
-<p><strong>Snapshot as of 2026-11-30.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P3-Checklist.md</code>.</p>
+<p><strong>Snapshot as of 2026-12-23.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P3-Checklist.md</code>.</p>
 <table>
 <thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
 <tbody>
@@ -744,7 +744,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Image studio</td><td>4</td><td>4</td><td>0</td><td>Done</td></tr>
 <tr><td>Video studio</td><td>5</td><td>4</td><td>1</td><td>Partial</td></tr>
 <tr><td>Admin — RunPod &amp; ops</td><td>1</td><td>0</td><td>1</td><td>In progress</td></tr>
-<tr><td>Admin — Model &amp; Provider Registry</td><td>12</td><td>11</td><td>1</td><td>Partial</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry</td><td>12</td><td>9</td><td>3</td><td>Partial</td></tr>
 <tr><td>Avatar studio</td><td>12</td><td>11</td><td>1</td><td>Partial</td></tr>
 <tr><td>Character library</td><td>2</td><td>1</td><td>1</td><td>Partial</td></tr>
 <tr><td>Non-functional</td><td>11</td><td>11</td><td>0</td><td>Done</td></tr>

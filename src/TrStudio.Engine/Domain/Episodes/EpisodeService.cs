@@ -1,3 +1,4 @@
+using TrStudio.Engine.Domain.Comfy;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -6,6 +7,8 @@ using TrStudio.Engine.Domain.Registry;
 using TrStudio.Engine.Infrastructure.Data;
 using TrStudio.Engine.Infrastructure.Setup;
 using TrStudio.Engine.Providers;
+using TrStudio.Engine.Domain.Film.Clips;
+using TrStudio.Engine.Providers.LocalVoice;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Providers;
@@ -20,13 +23,22 @@ namespace TrStudio.Engine.Domain.Episodes;
 /// carries on from the first unfinished call and never sends a finished one again (BRD-266). The making
 /// itself is <see cref="EpisodeRunner"/>'s.
 /// </summary>
-public sealed class EpisodeService
+public sealed partial class EpisodeService
 {
     /// <summary>The model id the screen sends for "Local" (the ComfyUI on this Mac).</summary>
     public const string LocalModelId = "local";
 
     /// <summary>The setting that remembers the picture model used last.</summary>
     public const string LastPictureModelKey = "Episodes:LastPictureModel";
+
+    /// <summary>The setting that remembers the Local character-picture model used last.</summary>
+    public const string LastLocalPictureModelKey = "Episodes:LastLocalPictureModel";
+
+    /// <summary>The voice choice that makes each spoken line with the local voice.</summary>
+    public const string LocalVoice = "local";
+
+    /// <summary>The voice choice that makes no voice.</summary>
+    public const string NoVoice = "none";
 
     /// <summary>The resolution asked of the video model; the joined video is scaled to 1920 by 1080.</summary>
     public const string DefaultResolution = "720p";
@@ -37,6 +49,7 @@ public sealed class EpisodeService
     private static readonly JsonSerializerOptions cJson = new(JsonSerializerDefaults.Web);
 
     private readonly IEpisodeRepository objRepository;
+    private readonly IProviderConnectionService? objConnections;
     private readonly IModelCatalogService objCatalog;
     private readonly IEnumerable<IGenerationProvider> objProviders;
     private readonly IPresetRepository objPresets;
@@ -46,6 +59,11 @@ public sealed class EpisodeService
     private readonly IConfiguration objConfiguration;
     private readonly EpisodeRunner objRunner;
     private readonly TrStudio.Engine.Domain.Cost.IProviderBalanceReader? objBalanceReader;
+    private readonly LocalVoiceClient? objVoice;
+    private readonly TrStudio.Engine.Domain.Film.Clips.FilmClips? objClips;
+    private readonly TrStudio.Engine.Domain.Characters.PhotoCharacterGuard? objPhotoGuard;
+    private readonly EpisodeMusicMaker? objMusic;
+    private readonly TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia? objTechieRag;
 
     /// <summary>Initialises the service.</summary>
     public EpisodeService(
@@ -58,8 +76,20 @@ public sealed class EpisodeService
         IConfiguration aConfiguration,
         EpisodeRunner aRunner,
         ComfyUiConnector? aComfy = null,
-        TrStudio.Engine.Domain.Cost.IProviderBalanceReader? aBalanceReader = null)
+        TrStudio.Engine.Domain.Cost.IProviderBalanceReader? aBalanceReader = null,
+        LocalVoiceClient? aVoice = null,
+        TrStudio.Engine.Domain.Film.Clips.FilmClips? aFilm = null,
+        TrStudio.Engine.Domain.Characters.PhotoCharacterGuard? aPhotoGuard = null,
+        EpisodeMusicMaker? aMusic = null,
+        IProviderConnectionService? aConnections = null,
+        TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia? aTechieRag = null)
     {
+        objTechieRag = aTechieRag;
+        objConnections = aConnections;
+        objMusic = aMusic;
+        objPhotoGuard = aPhotoGuard;
+        objVoice = aVoice;
+        objClips = aFilm;
         objBalanceReader = aBalanceReader;
         objRepository = aRepository;
         objCatalog = aCatalog;
@@ -104,6 +134,8 @@ public sealed class EpisodeService
         }
 
         var vMerged = EpisodeScriptReader.Merge(vRead);
+        vView.Languages = vMerged.Languages.ToList();
+        vView.NoStaging = EpisodeLanguages.ShotsWithoutStaging(vMerged).ToList();
         vView.Title = vMerged.Title;
         vView.Characters = vMerged.Characters.Select(aCharacter => aCharacter.Name).ToList();
         foreach (var vPart in vMerged.Parts)
@@ -123,11 +155,14 @@ public sealed class EpisodeService
     public async Task<EpisodeOptionsView> OptionsAsync(string aUserId, CancellationToken aCancellationToken = default)
     {
         var vView = new EpisodeOptionsView { OutputFolder = OutputFolder };
-        var vVisible = await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false);
+        var vVisible = OnCurrentServer(await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false));
         var vKnown = await objCatalog.ListKnownAsync(aCancellationToken).ConfigureAwait(false);
-        var vVideo = vVisible.Where(aModel => aModel.IsEnabled && aModel.Task is GenerationTaskType.TextToVideo or GenerationTaskType.ImageToVideo && aModel.ProviderKind != ProviderKind.ComfyUi).ToList();
+        // TechieRag is offered under Talking shots (BRD-369), not as a video model of its own.
+        var vVideo = vVisible.Where(aModel => aModel.IsEnabled && aModel.Task is GenerationTaskType.TextToVideo or GenerationTaskType.ImageToVideo && aModel.ProviderKind is not (ProviderKind.ComfyUi or ProviderKind.TechieRag)).ToList();
         var vReference = vKnown.FirstOrDefault(aModel => aModel.Id == ReferenceModelId && aModel.IsEnabled);
-        if (vReference is not null && vVideo.All(aModel => aModel.Id != ReferenceModelId))
+        // Only with Venice connected: a new library must not open on a paid model it cannot use.
+        var vSnapshot = objConnections is null ? null : await objConnections.SnapshotAsync(aCancellationToken).ConfigureAwait(false);
+        if (vReference is not null && (vSnapshot is null || vSnapshot.IsConnected(vReference)) && vVideo.All(aModel => aModel.Id != ReferenceModelId))
         {
             // The app's own Venice reference-to-video row keeps every character the same; it is offered whenever Venice is connected.
             vVideo.Insert(0, vReference);
@@ -155,6 +190,46 @@ public sealed class EpisodeService
         var (vLocal, vNote) = await LocalStateAsync(vVisible, aCancellationToken).ConfigureAwait(false);
         vView.LocalAvailable = vLocal is not null;
         vView.LocalNote = vNote;
+        var vLastLocal = await objSettings.GetAsync(LastLocalPictureModelKey, aCancellationToken).ConfigureAwait(false);
+        vView.LocalPictureModels = LocalPictureModels(vVisible)
+            .OrderByDescending(aModel => string.Equals(aModel.Id, vLastLocal, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .Select(aModel => new EpisodeModelOption(aModel.Id, aModel.DisplayName, true))
+            .ToList();
+        vView.LocalKeepFaceName = LocalKeepFaceModel(vVisible)?.DisplayName;
+        vView.LocalVideoName = vLocal?.DisplayName;
+        var (vVoiceReady, vVoiceNote) = await VoiceStateAsync(aCancellationToken).ConfigureAwait(false);
+        vView.LocalVoiceReady = vVoiceReady;
+        vView.LocalVoiceNote = vVoiceNote;
+        var vClipsProblem = objClips is null ? "Talking shots are not available in this build." : await objClips.ReadyProblemAsync(aCancellationToken).ConfigureAwait(false);
+        vView.ClipsReady = vClipsProblem is null;
+        // Codex check F1: TechieRag's talking shots need its own model and ComfyUI's first-picture files only, never the talking node.
+        vView.TechieRagReady = objTechieRag?.CheckOnDisk(TrStudio.Engine.Domain.Media.TechieRag.TechieRagModel.TalkingShot) is null && objTechieRag is not null
+            && objClips is not null && await objClips.ReadyProblemAsync(false, aCancellationToken).ConfigureAwait(false) is null;
+        // REQ-UI-191: the limits talking shots are planned with.
+        var vLimits = TrStudio.Engine.Domain.Film.Clips.TalkingPrograms.FilmShots;
+        vView.TalkingProgramName = vLimits.Name;
+        vView.TalkingLimits = vLimits.Text;
+        vView.ClipsNote = vClipsProblem ?? $"ComfyUI makes each talking shot from the character's picture and the shot's voice line, one shot at a time: {vLimits.Text}";
+        if (vLocal is null && (vView.ClipsReady || vView.TechieRagReady))
+        {
+            // Local runs with film shots even when no ComfyUI video model is picked.
+            vView.LocalAvailable = true;
+            vView.LocalNote = "Talking shots and the characters' pictures are made in ComfyUI on this Mac.";
+        }
+        else if (vClipsProblem is not null && !vView.TechieRagReady)
+        {
+            // REQ-FN-185: the missing file or node is named here; "install a video model" would send the creator to the wrong place.
+            vView.LocalNote = vLocal is null ? vClipsProblem : $"{vNote} {vClipsProblem}";
+        }
+
+        vView.LocalVideoAvailable = vLocal is not null;
+        vView.ServerVideoModels = ServerVideoModels(vVisible, vView.ClipsReady);
+        // REQ-UI-188: whether ComfyUI has the ACE-Step model that makes the music.
+        var vMusic = objMusic is null ? new MusicModelState(false, string.Empty, "Music is not available in this build.") : await objMusic.ProbeAsync(aCancellationToken).ConfigureAwait(false);
+        vView.MusicReady = vMusic.Present;
+        vView.MusicNote = vMusic.Note;
+        vView.ClipSizes = ClipPlan.Sizes.Select(aSize => new EpisodeClipSizeOption(aSize.Key, aSize.Label, aSize.Use, aSize == ClipPlan.DefaultSize)).ToList();
         return vView;
     }
 
@@ -170,6 +245,11 @@ public sealed class EpisodeService
         var vQuote = new EpisodeQuoteView();
         var vVenice = objProviders.OfType<VeniceProvider>().FirstOrDefault();
         var vModel = vPlans[0].VideoModel;
+        if (vModel.ProviderKind == ProviderKind.ComfyUi || LocalEpisodeMaker.IsFilm(vPlans[0].Run))
+        {
+            return await LocalQuoteAsync(vPlans.Select(aPlan => aPlan.Run).ToList(), aUserId, aCancellationToken).ConfigureAwait(false);
+        }
+
         var vPrices = new Dictionary<(int Seconds, string Resolution), decimal>();
         var vNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var vToMake = new List<(EpisodeTake Take, EpisodeRun Run)>();
@@ -310,7 +390,24 @@ public sealed class EpisodeService
         }
 
         var vPlans = await PrepareAsync(aRequest, aUserId, aCancellationToken).ConfigureAwait(false);
-        if (vPlans[0].PictureModel is { } vPicture)
+        if (vPlans[0].VideoModel.ProviderKind == ProviderKind.ComfyUi)
+        {
+            if (vPlans[0].PictureModel is { } vLocalPicture)
+            {
+                await objSettings.SetAsync(LastLocalPictureModelKey, vLocalPicture.Id, aCancellationToken).ConfigureAwait(false);
+            }
+            else if (aRequest.Cartoon is null)
+            {
+                foreach (var vName in vPlans.SelectMany(aPlan => aPlan.Run.Takes).SelectMany(aTake => JsonSerializer.Deserialize<List<string>>(aTake.CharactersJson) ?? new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if ((await objRepository.GetCharacterAsync(vPlans[0].Run.SeriesKey, vName, aUserId, aCancellationToken).ConfigureAwait(false))?.PictureAssetId is null)
+                    {
+                        throw new ArgumentException("No character-picture model is saved for Local. Open ComfyUI models and save a workflow with the purpose \"character picture\".");
+                    }
+                }
+            }
+        }
+        else if (vPlans[0].PictureModel is { } vPicture)
         {
             await objSettings.SetAsync(LastPictureModelKey, vPicture.Id, aCancellationToken).ConfigureAwait(false);
         }
@@ -331,6 +428,7 @@ public sealed class EpisodeService
         {
             var vExisting = await objRepository.FindByKeyAsync(vPlan.Run.RunKey, aUserId, aCancellationToken).ConfigureAwait(false);
             if (vExisting is not null && vExisting.State == EpisodeStates.Succeeded && vExisting.ResultAssetId is { } vAssetId
+                && !(vPlan.VideoModel.ProviderKind == ProviderKind.ComfyUi && vExisting.Takes.Any(aTake => aTake.State == EpisodeStates.Skipped))
                 && await objAssets.GetAsync(vAssetId, aUserId, aCancellationToken).ConfigureAwait(false) is not null)
             {
                 // Already made with the same choices: nothing is sent again.
@@ -442,6 +540,16 @@ public sealed class EpisodeService
         CreatedUtc = DateTime.UtcNow
     };
 
+    /// <summary>
+    /// The local part of an episode's run key: a different picture model, keep-the-face model, voice, size or maker makes a different
+    /// episode, so it has its own key and a finished one of another choice is never shown for it.
+    /// </summary>
+    public static string LocalKey(string? aPicture, string? aKeepFace, string? aVoice, string aSize, bool aFilmShot, bool aOnTechieRag, int? aBigShot,
+        string? aSecondLanguage, bool aMusic, bool? aCartoon) =>
+        $"local|{aPicture}|{aKeepFace}|{aVoice}|{aSize}" + (aFilmShot ? $"|h3|{aBigShot}" + (aOnTechieRag ? "|techierag" : string.Empty) : string.Empty)
+            + (aSecondLanguage is null ? string.Empty : $"|lang:{aSecondLanguage.ToLowerInvariant()}") + (aMusic ? "|music" : string.Empty)
+            + (aCartoon is { } vCartoon ? vCartoon ? "|cartoon" : "|live" : string.Empty);
+
     private sealed record PreparedRun(EpisodeRun Run, RegistryModel VideoModel, RegistryModel? PictureModel, Func<string, string> KeyAt);
 
     private async Task<IReadOnlyList<PreparedRun>> PrepareAsync(EpisodeRequest aRequest, string aUserId, CancellationToken aCancellationToken)
@@ -452,10 +560,50 @@ public sealed class EpisodeService
             throw new ArgumentException(vView.Faults.Count > 0 ? string.Join(" ", vView.Faults.Take(5)) : "The files could not be read.");
         }
 
-        var vVisible = await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false);
+        // REQ-FN-163: a second language of the same script; the characters, pictures and staging stay, the lines change.
+        var vOwnLanguage = vFile.Language;
+        var vLocalized = EpisodeLanguages.Localize(vFile, aRequest.Language);
+        if (vLocalized.Missing.Count > 0)
+        {
+            throw new ArgumentException(EpisodeLanguages.MissingMessage(aRequest.Language!.Trim(), vLocalized.Missing));
+        }
+
+        vFile = vLocalized.File;
+        var vSecondLanguage = string.Equals(vFile.Language, vOwnLanguage, StringComparison.OrdinalIgnoreCase) ? null : vFile.Language;
+        var vVisible = OnCurrentServer(await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false));
         var vKnown = await objCatalog.ListKnownAsync(aCancellationToken).ConfigureAwait(false);
         RegistryModel vVideo;
-        if (string.Equals(aRequest.VideoModelId, LocalModelId, StringComparison.OrdinalIgnoreCase))
+        var vFilmShot = string.Equals(aRequest.VideoModelId, LocalModelId, StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(aRequest.Talking, ClipPlan.TalkingChoice, StringComparison.OrdinalIgnoreCase) || string.Equals(aRequest.Talking, ClipPlan.TechieRagChoice, StringComparison.OrdinalIgnoreCase));
+        var vOnRag = vFilmShot && string.Equals(aRequest.Talking, ClipPlan.TechieRagChoice, StringComparison.OrdinalIgnoreCase);
+        if (vOnRag && (objTechieRag is null ? "TechieRag cannot be used in this build." : objTechieRag.CheckOnDisk(TrStudio.Engine.Domain.Media.TechieRag.TechieRagModel.TalkingShot) is { } vMissing ? $"TechieRag's talking-shot model is not ready: {vMissing} Press Get on it in Model Library first." : null) is { } vNoRag)
+        {
+            throw new ArgumentException(vNoRag);
+        }
+
+        if (vFilmShot)
+        {
+            // Film shots in ComfyUI make the talking shots (BRD-287); on TechieRag only the first picture's files are needed (Codex check F1).
+            var vClipsProblem = objClips is null ? "Talking shots are not available in this build."
+                : await objClips.ReadyProblemAsync(!vOnRag, aCancellationToken).ConfigureAwait(false);
+            if (vClipsProblem is not null)
+            {
+                throw new ArgumentException(vClipsProblem);
+            }
+
+            vVideo = new RegistryModel
+            {
+                Id = ClipPlan.ModelId,
+                DisplayName = ClipPlan.ProviderName,
+                Task = GenerationTaskType.ImageToVideo,
+                ProviderKind = ProviderKind.ComfyUi,
+                IsEnabled = true,
+                IsReady = true,
+                TakesReferencePicture = true,
+                KeepsFixedCharacter = true
+            };
+        }
+        else if (string.Equals(aRequest.VideoModelId, LocalModelId, StringComparison.OrdinalIgnoreCase))
         {
             var (vLocal, vNote) = await LocalStateAsync(vVisible, aCancellationToken).ConfigureAwait(false);
             vVideo = vLocal ?? throw new ArgumentException(vNote);
@@ -463,12 +611,42 @@ public sealed class EpisodeService
         else
         {
             vVideo = vKnown.FirstOrDefault(aModel => string.Equals(aModel.Id, aRequest.VideoModelId, StringComparison.OrdinalIgnoreCase) && aModel.IsEnabled
-                    && aModel.Task is GenerationTaskType.TextToVideo or GenerationTaskType.ImageToVideo)
+                    && aModel.Task is GenerationTaskType.TextToVideo or GenerationTaskType.ImageToVideo && aModel.ProviderKind != ProviderKind.TechieRag)
                 ?? throw new ArgumentException("Pick a video model. Connect Venice on Registry and Providers if none is listed.");
         }
 
+        // REQ-NFR-029: a character made from a real person's photo stays on Local; a paid model is refused for the episode, nothing is sent.
+        if (objPhotoGuard is not null
+            && await objPhotoGuard.RefusalForNamesAsync(vVideo, vFile.Characters.Select(aCharacter => aCharacter.Name), vFile.Title, aUserId, aCancellationToken).ConfigureAwait(false) is { } vPhotoRefusal)
+        {
+            throw new ArgumentException(vPhotoRefusal);
+        }
+
         RegistryModel? vPicture = null;
-        if (vVideo.TakesReferencePicture || vVideo.Task == GenerationTaskType.ImageToVideo)
+        RegistryModel? vKeepFace = null;
+        var vIsLocal = vVideo.ProviderKind == ProviderKind.ComfyUi;
+        string? vVoiceChoice = null;
+        if (vIsLocal)
+        {
+            // Local (BRD-279 to BRD-284): the character-picture model is the creator's pick (the one used last by default); the keep-the-face
+            // model and the video model are the ones saved on ComfyUI models; the voice is the local voice or none.
+            var vLocalPictures = LocalPictureModels(vVisible);
+            var vLastLocal = await objSettings.GetAsync(LastLocalPictureModelKey, aCancellationToken).ConfigureAwait(false);
+            vPicture = vLocalPictures.FirstOrDefault(aModel => string.Equals(aModel.Id, aRequest.PictureModelId, StringComparison.OrdinalIgnoreCase))
+                ?? vLocalPictures.FirstOrDefault(aModel => string.Equals(aModel.Id, vLastLocal, StringComparison.OrdinalIgnoreCase))
+                ?? vLocalPictures.OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+            vKeepFace = vFilmShot ? null : LocalKeepFaceModel(vVisible);
+            vVoiceChoice = string.Equals(aRequest.Voice, LocalVoice, StringComparison.OrdinalIgnoreCase) ? LocalVoice : NoVoice;
+            if (vVoiceChoice == LocalVoice)
+            {
+                var (vReady, vVoiceNote) = await VoiceStateAsync(aCancellationToken).ConfigureAwait(false);
+                if (!vReady)
+                {
+                    throw new ArgumentException(vVoiceNote);
+                }
+            }
+        }
+        else if (vVideo.TakesReferencePicture || vVideo.Task == GenerationTaskType.ImageToVideo)
         {
             var vPictures = vVisible.Where(aModel => aModel.IsEnabled && aModel.Task == GenerationTaskType.TextToImage && aModel.ProviderKind == ProviderKind.Venice).ToList();
             var vLast = await objSettings.GetAsync(LastPictureModelKey, aCancellationToken).ConfigureAwait(false);
@@ -479,7 +657,7 @@ public sealed class EpisodeService
 
         string? vStyleName = null;
         string? vStyleText = null;
-        if (aRequest.StylePresetId is { } vStyleId)
+        if ((!vIsLocal || aRequest.Cartoon is null) && aRequest.StylePresetId is { } vStyleId)
         {
             var vPreset = await objPresets.GetAsync(vStyleId, aUserId, aCancellationToken).ConfigureAwait(false)
                 ?? throw new ArgumentException("That look was not found. Pick another one.");
@@ -487,14 +665,26 @@ public sealed class EpisodeService
             vStyleText = StyleWords(vPreset.Content);
         }
 
-        var vOrientation = EpisodeOrientation.Normalise(aRequest.Orientation);
+        var vClipSize = vFilmShot ? ClipPlan.Size(aRequest.TalkingSize) : null;
+        var vOrientation = vClipSize is not null ? vClipSize.Orientation : EpisodeOrientation.Normalise(aRequest.Orientation);
+        var vBigShot = vFilmShot && aRequest.BigShot is { } vBig && vBig > 0 && vClipSize != ClipPlan.LargestSize ? vBig : (int?)null;
         // BRD-276: 480p, 720p or 1080p, chosen on the screen (720p when none is sent).
         var vResolution = vVideo.ProviderKind == ProviderKind.Venice ? EpisodeResolutions.Normalise(aRequest.Resolution) : "720p";
+        // Local asks clips at 1280 by 704 (704 by 1280 for vertical); the finished file is still 1920 by 1080.
+        var vLocalSize = vClipSize?.Key ?? LocalEpisodePlan.ClipSizeText(vOrientation);
+        var vRunResolution = vIsLocal ? vLocalSize : vResolution;
+        // A different picture model, keep-the-face model or voice makes a different episode, so it has its own run key.
+        var vLocalKey = vIsLocal
+            ? LocalKey(vPicture?.Id, vKeepFace?.Id, vVoiceChoice, vLocalSize, vFilmShot, vOnRag, vBigShot, vSecondLanguage, aRequest.Music, aRequest.Cartoon)
+            : vResolution;
         var vRuns = new List<PreparedRun>();
-        foreach (var vPart in vFile.Parts)
+        foreach (var vSourcePart in vFile.Parts)
         {
+            // REQ-FN-158: with film shots each place opens silent and wide, and a talk between people is one shot with them all in it.
+            var vPart = vFilmShot && aRequest.Cartoon is null ? ClipShotPlan.Plan(vSourcePart) : vSourcePart;
             var vSingle = new EpisodeScriptFile
             {
+                Cartoon = vIsLocal ? aRequest.Cartoon : null,
                 Title = vFile.Title,
                 SeriesId = vFile.SeriesId,
                 Language = vFile.Language,
@@ -508,7 +698,7 @@ public sealed class EpisodeService
             {
                 EpisodeRunId = Guid.NewGuid(),
                 UserId = aUserId,
-                RunKey = RunKey(vFile.SeriesKey, vPartJson, vVideo.Id, vStyleText, vResolution, vOrientation),
+                RunKey = RunKey(vFile.SeriesKey, vPartJson, vVideo.Id, vStyleText, vLocalKey, vOrientation),
                 SeriesKey = vFile.SeriesKey,
                 Title = vFile.Title,
                 PartNumber = vPart.PartNumber,
@@ -516,31 +706,61 @@ public sealed class EpisodeService
                 Orientation = vOrientation,
                 VideoModelId = vVideo.Id,
                 PictureModelId = vPicture?.Id,
-                Resolution = vResolution,
+                KeepFaceModelId = vKeepFace?.Id,
+                Voice = vVoiceChoice,
+                Talking = vOnRag ? ClipPlan.TechieRagChoice : vFilmShot ? ClipPlan.TalkingChoice : null,
+                TalkingSize = vClipSize?.Key,
+                BigShot = vBigShot,
+                Language = vSecondLanguage,
+                Music = vIsLocal && aRequest.Music,
+                Resolution = vRunResolution,
                 StyleName = vStyleName,
                 StyleText = vStyleText,
                 Captions = aRequest.Captions,
                 State = EpisodeStates.Pending,
                 CreatedUtc = DateTime.UtcNow
             };
-            foreach (var vPlan in EpisodePlanner.Plan(vSingle, vPart, vStyleText, vOrientation))
+            if (vIsLocal)
             {
-                vRun.Takes.Add(new EpisodeTake
+                // One take per shot: its picture, its clip calls and its voice are the steps of that take.
+                var vIndex = 0;
+                foreach (var vShot in vPart.Shots.Where(aShot => aShot.Seconds > 0))
                 {
-                    EpisodeRunId = vRun.EpisodeRunId,
-                    TakeIndex = vPlan.TakeIndex,
-                    UserId = aUserId,
-                    ShotsJson = JsonSerializer.Serialize(vPlan.ShotNumbers),
-                    Prompt = vPlan.Prompt,
-                    Seconds = vPlan.Seconds,
-                    ModelSeconds = vPlan.ModelSeconds,
-                    CharactersJson = JsonSerializer.Serialize(vPlan.Characters),
-                    State = EpisodeStates.Pending
-                });
+                    vRun.Takes.Add(new EpisodeTake
+                    {
+                        EpisodeRunId = vRun.EpisodeRunId,
+                        TakeIndex = ++vIndex,
+                        UserId = aUserId,
+                        ShotsJson = JsonSerializer.Serialize(new[] { vShot.ShotNumber }),
+                        Prompt = ShotDirection.Direct(vShot).Description,
+                        Seconds = vShot.Seconds,
+                        ModelSeconds = vShot.Seconds,
+                        CharactersJson = JsonSerializer.Serialize(vShot.Characters),
+                        State = EpisodeStates.Pending
+                    });
+                }
+            }
+            else
+            {
+                foreach (var vPlan in EpisodePlanner.Plan(vSingle, vPart, vStyleText, vOrientation))
+                {
+                    vRun.Takes.Add(new EpisodeTake
+                    {
+                        EpisodeRunId = vRun.EpisodeRunId,
+                        TakeIndex = vPlan.TakeIndex,
+                        UserId = aUserId,
+                        ShotsJson = JsonSerializer.Serialize(vPlan.ShotNumbers),
+                        Prompt = vPlan.Prompt,
+                        Seconds = vPlan.Seconds,
+                        ModelSeconds = vPlan.ModelSeconds,
+                        CharactersJson = JsonSerializer.Serialize(vPlan.Characters),
+                        State = EpisodeStates.Pending
+                    });
+                }
             }
 
             var vKeyPartJson = vPartJson;
-            vRuns.Add(new PreparedRun(vRun, vVideo, vPicture, aAt => RunKey(vFile.SeriesKey, vKeyPartJson, vVideo.Id, vStyleText, aAt, vOrientation)));
+            vRuns.Add(new PreparedRun(vRun, vVideo, vPicture, aAt => RunKey(vFile.SeriesKey, vKeyPartJson, vVideo.Id, vStyleText, vIsLocal ? vLocalKey : aAt, vOrientation)));
         }
 
         if (vRuns.Count == 0)
@@ -601,11 +821,135 @@ public sealed class EpisodeService
             return (null, "No ComfyUI answers on this Mac, so Local cannot make the episode. Start ComfyUI and connect it on Hardware and Setup, or pick a paid model.");
         }
 
-        var vModel = aVisible.FirstOrDefault(aModel => aModel.IsEnabled && aModel.ProviderKind == ProviderKind.ComfyUi
-            && aModel.Task is GenerationTaskType.TextToVideo or GenerationTaskType.ImageToVideo);
-        return vModel is null
-            ? (null, $"ComfyUI answers at {vState.Address}, but it has no video model in TrStudio yet. Add one on ComfyUI models, or pick a paid model.")
-            : (vModel, $"Local uses {vModel.DisplayName} on the ComfyUI at {vState.Address}. It makes no sound, so the episode has captions instead of voice.");
+        var vModel = aVisible.Where(aModel => aModel.IsEnabled && aModel.ProviderKind == ProviderKind.ComfyUi && aModel.Task == GenerationTaskType.ImageToVideo)
+            .OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+        if (vModel is null)
+        {
+            return (null, $"{ComfyServerScope.Current?.Name ?? "This ComfyUI"} answers, and no video model is installed in it. Install a video model for it in the Model Library, or pick a paid model.");
+        }
+
+        var vPictures = LocalPictureModels(aVisible);
+        var vFace = LocalKeepFaceModel(aVisible);
+        var vParts = new List<string>
+        {
+            vPictures.Count == 0 ? "no character-picture model yet (add one on ComfyUI models)" : $"{string.Join(" or ", vPictures.Select(aModel => aModel.DisplayName))} for the characters' pictures",
+            vFace is null ? "no keep-the-face model yet, so each shot starts from the character's own picture" : $"{vFace.DisplayName} to keep each face in the shots' pictures",
+            $"{vModel.DisplayName} for the clips"
+        };
+        return (vModel, $"Local uses {string.Join(", ", vParts)}, on the ComfyUI at {vState.Address}. Local costs $0.00.");
+    }
+
+    /// <summary>A model read from a ComfyUI server counts only when the server the call is for holds it (REQ-UI-193).</summary>
+    private static IReadOnlyList<RegistryModel> OnCurrentServer(IReadOnlyList<RegistryModel> aModels)
+        => ComfyServerScope.Current is { } vServer
+            ? aModels.Where(aModel => aModel.ServerIds.Count == 0 || aModel.ServerIds.Contains(vServer.ServerId)).ToList()
+            : aModels;
+
+    /// <summary>The line that lists the video models the picked server brings (REQ-UI-193).</summary>
+    private static string ServerVideoModels(IReadOnlyList<RegistryModel> aVisible, bool aClipsReady)
+    {
+        var vName = ComfyServerScope.Current?.Name ?? "this Mac";
+        var vNames = aVisible.Where(aModel => aModel.IsEnabled && aModel.ProviderKind == ProviderKind.ComfyUi && aModel.Task == GenerationTaskType.ImageToVideo)
+            .Select(aModel => aModel.DisplayName).ToList();
+        if (aClipsReady)
+        {
+            // Film shots are always made on this Mac, whichever server is picked.
+            vNames.Insert(0, ComfyServerScope.Current is null ? "ComfyUI film shots (talking shots)" : "ComfyUI film shots (talking shots, made on this Mac)");
+        }
+
+        return vNames.Count > 0
+            ? $"Video models on {vName}: {string.Join(", ", vNames)}."
+            : $"Video models on {vName}: none.";
+    }
+
+    /// <summary>The ComfyUI models that make a character's picture (the purpose "character picture").</summary>
+    private static List<RegistryModel> LocalPictureModels(IReadOnlyList<RegistryModel> aVisible)
+        => aVisible.Where(aModel => aModel.IsEnabled && aModel.ProviderKind == ProviderKind.ComfyUi && aModel.Task == GenerationTaskType.TextToImage).ToList();
+
+    /// <summary>The ComfyUI model that makes a shot's picture from a character's picture (the purpose "keep the face"), or null.</summary>
+    private static RegistryModel? LocalKeepFaceModel(IReadOnlyList<RegistryModel> aVisible)
+        => aVisible.Where(aModel => aModel.IsEnabled && aModel.ProviderKind == ProviderKind.ComfyUi && aModel.Task == GenerationTaskType.ImageToImage)
+            .OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+
+    /// <summary>Whether the local voice server answers and is ready, and what to say about it.</summary>
+    private async Task<(bool Ready, string Note)> VoiceStateAsync(CancellationToken aCancellationToken)
+    {
+        if (objVoice is null)
+        {
+            return (false, "The local voice is not available in this build.");
+        }
+
+        var vHealth = await objVoice.CheckAsync(aCancellationToken).ConfigureAwait(false);
+        return vHealth.Ready
+            ? (true, $"The local voice answers ({(string.IsNullOrEmpty(vHealth.Model) ? "ready" : vHealth.Model)}). One voice per character, the same through the story.")
+            : (false, $"{vHealth.Message} {LocalEpisodePlan.StartVoiceHint}");
+    }
+
+    /// <summary>The price and the calls of a Local episode: nothing to pay; the steps still to make and the ones kept.</summary>
+    private async Task<EpisodeQuoteView> LocalQuoteAsync(IReadOnlyList<EpisodeRun> aRuns, string aUserId, CancellationToken aCancellationToken)
+    {
+        var vQuote = new EpisodeQuoteView { TotalUsd = 0m, Resolution = LocalEpisodePlan.ClipSizeText(aRuns[0].Orientation) };
+        foreach (var vRun in aRuns)
+        {
+            var vScript = JsonSerializer.Deserialize<EpisodeScriptFile>(vRun.ScriptJson, cJson)!;
+            var vExisting = await objRepository.FindByKeyAsync(vRun.RunKey, aUserId, aCancellationToken).ConfigureAwait(false);
+            var vCalls = vExisting is null ? new List<EpisodeCall>() : (await objRepository.ListCallsAsync(vExisting.EpisodeRunId, aUserId, aCancellationToken).ConfigureAwait(false)).ToList();
+            var vDone = new HashSet<string>();
+            foreach (var vCall in vCalls.Where(aCall => aCall.AssetId is not null && aCall.StepKey is not null))
+            {
+                // A step is kept only while its file is still in the library.
+                if (await objAssets.GetAsync(vCall.AssetId!.Value, aUserId, aCancellationToken).ConfigureAwait(false) is not null)
+                {
+                    vDone.Add(vCall.StepKey!);
+                }
+            }
+
+            var vKept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var vInfo in vScript.Characters)
+            {
+                if ((await objRepository.GetCharacterAsync(vRun.SeriesKey, vInfo.Name, aUserId, aCancellationToken).ConfigureAwait(false))?.PictureAssetId is { } vPicture
+                    && await objAssets.GetAsync(vPicture, aUserId, aCancellationToken).ConfigureAwait(false) is not null)
+                {
+                    vKept.Add(vInfo.Name);
+                }
+            }
+
+            var vVoice = string.Equals(vRun.Voice, LocalVoice, StringComparison.OrdinalIgnoreCase);
+            var vIsFilm = LocalEpisodeMaker.IsFilm(vRun);
+            var vAll = LocalEpisodePlan.Steps(vScript, vScript.Parts[0], vVoice, new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(), vIsFilm);
+            var vToMake = LocalEpisodePlan.Steps(vScript, vScript.Parts[0], vVoice, vKept, vDone, vIsFilm);
+            if (vIsFilm)
+            {
+                // BRD-290: the time the shots still to make will take, from the measured rate of each size.
+                var vMeasured = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                foreach (var vSize in ClipPlan.Sizes)
+                {
+                    if (decimal.TryParse(await objSettings.GetAsync(ClipPlan.RateKey(vSize.Key), aCancellationToken).ConfigureAwait(false), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var vRate))
+                    {
+                        vMeasured[vSize.Key] = vRate;
+                    }
+                }
+
+                var vShotsLeft = vScript.Parts[0].Shots
+                    .Where(aShot => aShot.Seconds > 0 && !vDone.Contains(LocalEpisodePlan.ClipStep(aShot.ShotNumber, 1)))
+                    .Select(aShot => (aShot.ShotNumber, ClipPlan.Seconds(ClipPlan.ShotFrames(aShot.Seconds, null)), LocalEpisodeMaker.ShotSize(vRun, aShot.ShotNumber)))
+                    .ToList();
+                var (vMinutes, vText) = ClipPlan.Estimate(vShotsLeft, vMeasured);
+                vQuote.EstimateMinutes = (vQuote.EstimateMinutes ?? 0m) + vMinutes;
+                vQuote.EstimateText = vText;
+                vQuote.Resolution = vRun.Resolution;
+            }
+            vQuote.CallsToMake += vToMake.Count;
+            vQuote.CallsKept += vAll.Count - vToMake.Count;
+            vQuote.NewCharacters += vToMake.Count(aStep => aStep.Key.StartsWith("char:", StringComparison.Ordinal));
+        }
+
+        vQuote.Note = vQuote.CallsKept > 0
+            ? $"Local costs nothing. {vQuote.CallsKept} finished call(s) are kept and not made again."
+            : "Local costs nothing; it runs on this Mac, one call after another.";
+        return vQuote;
     }
 
     private sealed record ComfyUiConnectResultView(bool Connected, string Address);
@@ -637,7 +981,7 @@ public static class EpisodeOutput
     /// <param name="aPart">The part.</param>
     /// <param name="aResolution">The resolution, or null for none.</param>
     /// <returns>The name without extension.</returns>
-    public static string FileName(string aTitle, int aPart, string? aResolution = null)
+    public static string FileName(string aTitle, int aPart, string? aResolution = null, string? aLanguage = null)
     {
         var vInvalid = Path.GetInvalidFileNameChars().Concat(new[] { ':', '/' }).ToHashSet();
         var vClean = new string((aTitle ?? "Episode").Select(aChar => vInvalid.Contains(aChar) ? '-' : aChar).ToArray()).Trim();
@@ -647,7 +991,52 @@ public static class EpisodeOutput
         }
 
         var vName = $"{(vClean.Length == 0 ? "Episode" : vClean)} - Part {aPart}";
+        if (!string.IsNullOrWhiteSpace(aLanguage))
+        {
+            // REQ-FN-163: a second language has its own MP4 and text file, with the language in the name.
+            vName += " - " + new string(aLanguage.Trim().Select(aChar => vInvalid.Contains(aChar) ? '-' : aChar).ToArray());
+        }
+
         return string.IsNullOrWhiteSpace(aResolution) ? vName : $"{vName} - {aResolution}";
+    }
+
+    /// <summary>The footer line of the .csv that names the run that wrote the file (REQ-FN-144).</summary>
+    public const string RunIdLabel = "Run id,";
+
+    /// <summary>
+    /// The name to write under: the wanted name when it is free or is this run's own file, otherwise "name (2)", "name (3)" and so on,
+    /// so a different run's earlier episode is never overwritten (REQ-FN-144).
+    /// </summary>
+    /// <param name="aFolder">The output folder.</param>
+    /// <param name="aName">The wanted name, without extension.</param>
+    /// <param name="aRunId">The run about to write.</param>
+    /// <param name="aOwnPath">The run's own earlier file, when it still knows it.</param>
+    /// <returns>The name without extension.</returns>
+    public static string UniqueName(string aFolder, string aName, Guid aRunId, string? aOwnPath = null)
+    {
+        for (var vTry = 1; ; vTry++)
+        {
+            var vName = vTry == 1 ? aName : $"{aName} ({vTry})";
+            var vMp4 = Path.Combine(aFolder, vName + ".mp4");
+            var vCsv = Path.Combine(aFolder, vName + ".csv");
+            var vTaken = File.Exists(vMp4) || File.Exists(vCsv) || File.Exists(Path.Combine(aFolder, vName + ".txt"));
+            if (!vTaken || (aOwnPath is not null && string.Equals(Path.GetFullPath(aOwnPath), Path.GetFullPath(vMp4), StringComparison.Ordinal)) || OwnedBy(vCsv, aRunId))
+            {
+                return vName;
+            }
+        }
+    }
+
+    private static bool OwnedBy(string aCsv, Guid aRunId)
+    {
+        try
+        {
+            return File.Exists(aCsv) && File.ReadLines(aCsv).Any(aLine => aLine.StartsWith(RunIdLabel, StringComparison.Ordinal) && aLine.AsSpan(RunIdLabel.Length).Trim().SequenceEqual(aRunId.ToString("D")));
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 }
 

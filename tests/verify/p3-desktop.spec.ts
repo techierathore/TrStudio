@@ -108,7 +108,7 @@ test('REQ-UI-104 registry key note', async ({ page, request }) => {
   await expect(page.locator('body')).not.toContainText('Keychain');
   await expect(page.locator('body')).not.toContainText('Keys stay on this computer');
   await page.goto('/admin/registry/provider/runpod');
-  await expect(page.getByTestId('field-provider-endpoint')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('field-provider-address')).toBeVisible({ timeout: 30000 }); // BRD-321 (10 Dec 2026): RunPod's address is typed
   await expect(page.getByTestId('field-provider-key')).toBeVisible();
   await page.screenshot({ path: 'tests/.artifacts/verify/p3-registry.png', fullPage: true });
 });

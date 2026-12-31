@@ -3,7 +3,7 @@ namespace TrStudio.Models.Contracts;
 /// <summary>Request to connect to a running ComfyUI (REQ-FN-009).</summary>
 public class ComfyUiConnectRequest
 {
-    /// <summary>The address ComfyUI answers on, e.g. <c>http://127.0.0.1:8188</c>.</summary>
+    /// <summary>The address ComfyUI answers on, as typed.</summary>
     public string Address { get; set; } = string.Empty;
 }
 

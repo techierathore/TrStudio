@@ -6,10 +6,17 @@
   },
   "Verify": {
     "Login": {
-      "Path": "",
-      "User": "",
-      "Password": "",
+      "Path": "/login",
+      "User": "verify-owner@trstudio.test",
+      "Password": "standin-fake-mode",
       "TestUser": ""
+    },
+    "Db": {
+      "Engine": "sqlite"
+    },
+    "Launch": {
+      "NeedsArguments": true,
+      "Arguments": "--library test-owner-run --library-root tests/.artifacts/test-libraries --episodes-to-movies"
     },
     "BaseUrl": "http://localhost:5099",
     "Mac": {

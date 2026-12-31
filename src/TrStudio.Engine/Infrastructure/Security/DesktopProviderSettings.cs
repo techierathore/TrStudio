@@ -83,6 +83,7 @@ public class DesktopProviderSettings
             var vRunPod = await KeyOfAsync(vRows, RunPod, aCancellationToken).ConfigureAwait(false);
             objRunPod.ApiKey = vRunPod ?? string.Empty;
             objRunPod.EndpointId = vRows.TryGetValue(RunPod, out var vRunPodRow) ? vRunPodRow.Account ?? string.Empty : string.Empty;
+            objRunPod.ApiAddress = string.IsNullOrWhiteSpace(vRunPodRow?.BaseUrl) ? objRunPod.DefaultApiAddress : vRunPodRow!.BaseUrl!.Trim();
             if (!string.IsNullOrWhiteSpace(vRunPodRow?.BaseUrl))
             {
                 objRunPod.BaseUrl = vRunPodRow!.BaseUrl!;

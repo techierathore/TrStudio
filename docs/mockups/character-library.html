@@ -142,6 +142,7 @@ tr.sel td{background:var(--sel)}
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
     <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
+    <a href="cartoon-reels.html" data-testid="nav-cartoon-reels" data-tf-phase="5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Cartoon reels</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -255,6 +256,38 @@ tr.sel td{background:var(--sel)}
   <input class="input" value="Priya Kapoor" placeholder="For example Priya" data-testid="field-character-name">
   <div class="muted" style="font-size:13px;margin-top:4px">You type the name. The first words of the prompt are only a suggestion.</div>
 
+  <!-- Added 9 Dec 2026 (BRD-301): a character from a photo, made on Local; the face, skin tone and age are kept -->
+  <label class="label" style="margin-top:12px">Make from</label>
+  <div class="row">
+    <div class="radio"><span class="rdot"></span>Words</div>
+    <div class="radio sel" data-testid="radio-from-photo"><span class="rdot"></span>A photo</div>
+    <div class="radio" data-testid="radio-as-is"><span class="rdot"></span>A picture as it is</div>
+  </div>
+  <div class="row" style="margin-top:8px;align-items:center" data-tf-state="from-photo">
+    <button class="btn outline" onclick="alert('Opens a photo from the Mac: done in the built app')" data-testid="btn-pick-photo">Pick a photo…</button>
+    <span class="muted-sm" data-testid="text-photo-path">~/Pictures/made-up-photo.jpg</span>
+  </div>
+  <div class="muted" style="font-size:13px;margin-top:4px" data-tf-state="from-photo">Made on this Mac in ComfyUI. The face, skin tone, hair and age are kept. The photo never leaves this Mac.</div>
+
+  <!-- Added 17 Dec 2026 (BRD-337): shown in place of everything from the photo to the price when "A picture as it is" is chosen -->
+  <div class="card" style="margin-top:12px" data-tf-state="as-is">
+    <div class="muted" style="font-size:13px;margin-bottom:8px">With "A picture as it is" chosen, the window shows this and no picture model or price:</div>
+    <div class="row" style="align-items:center">
+      <button class="btn outline" onclick="alert('Opens a picture from the Mac: done in the built app')" data-testid="btn-pick-picture">Pick a picture…</button>
+      <span class="muted-sm" data-testid="text-picture-name">gopi.png</span>
+    </div>
+    <div class="muted" style="font-size:13px;margin-top:4px" data-testid="text-as-is-help">Kept exactly as it is. No new picture is made and nothing is charged. It stays on this Mac.</div>
+    <label class="row" style="margin-top:8px;align-items:center"><input type="checkbox" data-testid="check-real-person-photo"> This is a photo of a real person, not a drawing</label>
+    <label class="label" style="margin-top:12px">Look</label>
+    <textarea rows="3" data-testid="field-as-is-look">a boy of about six, short black hair, a blue shirt</textarea>
+    <label class="label" style="margin-top:12px">Voice clip</label>
+    <div class="row" style="align-items:center">
+      <button class="btn outline" onclick="alert('Opens a voice clip from the Mac: done in the built app')" data-testid="btn-pick-voice">Pick a clip…</button>
+      <span class="muted-sm" data-testid="text-voice-name">gopi.wav</span>
+    </div>
+    <div class="muted" style="font-size:13px;margin-top:4px">WAV or MP3, 2 to 15 seconds. Cartoon reels needs it when this character speaks. You can add it later in Bible.</div>
+  </div>
+
   <label class="label" style="margin-top:12px">Image-gen prompt</label>
   <textarea rows="3" data-testid="field-image-gen-prompt">Indian woman, late 20s, soft studio lighting, natural makeup, warm smile, neutral background, photoreal portrait</textarea>
 
@@ -276,14 +309,19 @@ tr.sel td{background:var(--sel)}
   </div>
 
   <label class="label" style="margin-top:12px">Picture model</label>
-  <select class="select" data-testid="field-picture-model"><option selected>Z-Image (Venice)</option><option>Flux 2 Pro (Venice)</option></select>
+  <!-- Changed 29 Dec 2026 (owner; BRD-365): SD-Turbo made by TechieRag on this Mac is one more picture model; the default stays -->
+  <select class="select" data-testid="field-picture-model"><option selected>Z-Image (Venice)</option><option>Flux 2 Pro (Venice)</option><option data-testid="option-techierag-sdturbo">SD-Turbo · This Mac (TechieRag)</option></select>
   <div class="muted" style="font-size:13px;margin-top:4px">Starts on the model you used last.</div>
   <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price">The picture is made on Venice Z-Image. Price: about $0.04 for one picture.</div>
+  <div style="margin-top:6px;font-weight:600" data-tf-state="techierag-picked" data-testid="text-picture-techierag">The picture is made by SD-Turbo on this Mac (TechieRag). Nothing is paid and nothing leaves this Mac.</div>
+  <div class="muted" style="font-size:13px;margin-top:2px" data-tf-state="techierag-picked" data-testid="character-techierag-line">Made by SD-Turbo on this Mac in 11 seconds.</div>
   <div class="muted" style="font-size:13px;margin-top:2px">With no picture model connected, this line says what to connect, and Create character stays off.</div>
 
   <div class="row" style="margin-top:16px">
     <span class="spacer"></span>
     <button class="btn outline dlg-close" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel">Cancel</button>
+    <button class="btn brand" data-act="Make from photo" onclick="/* shows Working then Done: page script */" data-tf-state="from-photo" data-testid="btn-make-from-photo">Make from photo</button>
+    <button class="btn brand" data-act="Add character" onclick="/* shows Working then Done: page script */" data-tf-state="as-is" data-testid="btn-add-as-is">Add character</button>
     <button class="btn brand" data-act="Create character" onclick="/* shows Working then Done: page script */" data-testid="btn-create-character">Create character</button>
   </div>
 </div>
@@ -302,6 +340,35 @@ tr.sel td{background:var(--sel)}
 <div class="sheet" id="sheetBible" data-tf-state="bible-open">
   <div class="dlghead"><h3>Character Bible</h3><span class="spacer"></span><span class="badge brand" data-testid="badge-priya-kapoor">Priya Kapoor</span><button class="btn ghost" id="sheetClose" style="padding:4px 8px;margin-left:8px" aria-label="Close" onclick="alert('✕: done in the built app')" data-testid="btn-action-2">✕</button></div>
   <div class="muted" style="font-size:13px;margin-bottom:14px">Notes about this character. Script-assist uses them.</div>
+  <!-- Added 4 Dec 2026 (BRD-292): the full look TrStudio wrote from the story; used in every picture and shot prompt; editable, nothing waits for it -->
+  <div class="card" style="margin-bottom:12px" data-testid="card-character-look">
+    <h3>Look</h3>
+    <div class="muted-sm" style="margin-bottom:6px" data-testid="text-look-help">Written by TrStudio from where the story is set and the character's age and work. Every picture and shot uses all of it. Change it if you like; nothing waits for it.</div>
+    <textarea class="input" rows="5" style="width:100%" data-testid="field-character-look">a 28-year-old Maharashtrian woman, fair wheatish complexion, oval face, large dark eyes, straight nose, shoulder-length black hair, slim build, mustard cotton kurta, small silver earrings, a warm natural smile</textarea>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn brand" style="padding:4px 10px" onclick="alert('Save look: done in the built app')" data-testid="btn-save-look">Save look</button></div>
+  </div>
+  <!-- Added 9 Dec 2026 (BRD-301, BRD-302, BRD-313): made from a real person's photo; the voice sample sent for this character in every shot -->
+  <div class="card" style="margin-bottom:12px" data-tf-state="from-photo" data-testid="card-voice-sample">
+    <h3>Voice sample <span class="badge warn" data-testid="badge-real-person">From a real person's photo · stays on this Mac</span></h3>
+    <div class="muted-sm" style="margin-bottom:6px">2 to 15 seconds. The video program hears it for this character in every shot.</div>
+    <div class="row" style="gap:8px;align-items:center">
+      <button class="btn outline" style="padding:4px 10px" onclick="alert('Plays the sample: done in the built app')" data-testid="btn-play-voice-sample">▶ Play (6.2 s)</button>
+      <button class="btn outline" style="padding:4px 10px" onclick="alert('Opens a voice clip from the Mac: done in the built app')" data-testid="btn-pick-voice-sample">Pick a clip…</button>
+      <button class="btn outline" style="padding:4px 10px" onclick="alert('Speaks a sample with the Local voice: done in the built app')" data-testid="btn-speak-voice-sample">Speak with Local voice</button>
+    </div>
+    <div style="margin-top:8px" data-testid="voice-consent">
+      <div class="muted-sm" data-testid="text-voice-consent-needed">This recording is a real person's voice. TrStudio uses it only with that person's agreement.</div>
+      <label class="row" style="gap:6px;align-items:center;margin-top:6px;font-size:14px"><input type="checkbox" data-testid="check-voice-consent"> <span>This person agreed that I use their voice</span></label>
+      <div class="row" style="gap:8px;margin-top:6px">
+        <button class="btn" style="padding:4px 10px" onclick="alert('Saves voice consent for this character and this recording only: done in the built app')" data-testid="btn-save-voice-consent">Save</button>
+        <button class="btn outline" style="padding:4px 10px" data-tf-state="unknown-origin" onclick="alert('Marks an old sample of unknown origin as made by TrStudio: done in the built app')" data-testid="btn-voice-made-here">TrStudio made this voice</button>
+      </div>
+      <div class="row" style="gap:8px;align-items:center;margin-top:6px" data-tf-state="consent-given">
+        <span class="muted-sm" data-testid="text-voice-consent-given">Voice consent given on 31 Dec 2026 for this recording.</span>
+        <button class="btn outline" style="padding:4px 10px" onclick="alert('Withdraws the voice consent: done in the built app')" data-testid="btn-withdraw-voice-consent">Withdraw</button>
+      </div>
+    </div>
+  </div>
   <div class="card" style="margin-bottom:12px" data-testid="card-voice-tone">
     <h3>Voice &amp; tone</h3>
     <div class="muted" style="font-size:15px">Warm, upbeat, conversational Hinglish. Avoids slang. Uses "aap" for respect.</div>

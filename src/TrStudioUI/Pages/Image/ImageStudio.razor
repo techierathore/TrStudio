@@ -62,6 +62,15 @@
                     <AlertDescription>Your prompt and pictures are sent to Venice.</AlertDescription>
                 </Alert>
             }
+            @if (SelectedModel is null || !TechieRagModels.Is(SelectedModel.Id))
+            {
+                <ComfyServerPicker @bind-Value="objComfyServerId" PickChanged="OnServerPickedAsync" LabelStyle="margin-top:10px;display:block" />
+            }
+            else
+            {
+                @* REQ-RAG-010: TechieRag draws inside TrStudio on this Mac; no ComfyUI server is used. *@
+                <div class="seg-hint" style="margin-top:10px" data-testid="image-techierag-where">Made inside TrStudio on this Mac by TechieRag; no ComfyUI server is used.</div>
+            }
             <div class="seg-hint" data-testid="model-filter-note">Only models that can do this task are listed: a reference picture keeps models that take one; a drawn mask hides Venice models.</div>
             <div class="seg-hint">Settings below come from the model you picked · @objTierLabel</div>
         </Card>
@@ -162,6 +171,17 @@
                 {
                     <Progress Value="@objProgress" Class="mt-2" data-testid="progress" />
                 }
+                @if (objTechieRagLine is not null)
+                {
+                    @* BRD-364, BRD-370, BRD-371: TechieRag's fetch, drawing steps, waiting line or plain refusal. *@
+                    <div class="flex-between mt-2">
+                        <span class="muted-sm" data-testid="image-techierag-line">@objTechieRagLine</span>
+                        @if (objGenerating && objTechieRagJob.Length > 0)
+                        {
+                            <Button Variant="ButtonVariant.Outline" OnClick="CancelTechieRagAsync" data-testid="btn-techierag-cancel">Cancel</Button>
+                        }
+                    </div>
+                }
                 @if (objOverCapMessage is not null)
                 {
                     @* REQ-FN-085: over the monthly cap (402 SPEND_CAP_EXCEEDED) — nothing was sent. *@
@@ -255,6 +275,11 @@
                                 @if (vResult.FromVenice)
                                 {
                                     <div class="muted-sm" data-testid="badge-result-venice">Made with Venice</div>
+                                }
+                                @if (vResult.ServerName is not null)
+                                {
+                                    @* REQ-FN-165: the result names the ComfyUI server that made it. *@
+                                    <div class="muted-sm" data-testid="result-server">Made on @vResult.ServerName</div>
                                 }
                                 @if (vResult.StyleName is not null)
                                 {
@@ -360,7 +385,11 @@
 
     /// <summary>The rows the model Select offers under the current reference / mask state.</summary>
     private IReadOnlyList<CatalogModelResponse> VisibleModels =>
-        ImageModelFilter.Filter(objModels, HasReferencePicture, HasMask);
+        ImageModelFilter.Filter(OnPickedServer(objModels), HasReferencePicture, HasMask);
+
+    /// <summary>A model read from a ComfyUI server shows only while a server that holds it is picked (REQ-UI-193).</summary>
+    private List<CatalogModelResponse> OnPickedServer(IEnumerable<CatalogModelResponse> aModels) =>
+        aModels.Where(aModel => aModel.ServerIds.Count == 0 || objComfyServerId is null || aModel.ServerIds.Contains(objComfyServerId.Value)).ToList();
 
     private readonly string[] objUpscaleOptions = { "2K", "4K" };
     private string objUpscale = "4K";
@@ -375,6 +404,8 @@
     private string objExportPreset = "1:1";
     private bool objRemoveBackground;
 
+    private Guid? objComfyServerId;
+    private ComfyServerPick? objComfyServer;
     private readonly List<ResultTile> objResults = new();
     private bool objGenerating;
     private int objProgress;
@@ -441,8 +472,38 @@
             await TryReopenLastRunAsync(vHasSession);
         }
 
+        await ApplyArrivalAsync(vHasSession);
+        Navigation.LocationChanged += OnLocationChanged;
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// REQ-UI-141: the studio is already open and is sent a new prompt or preset (same page, new address):
+    /// the earlier picture and its results are cleared, then the new prompt or preset is put on.
+    /// </summary>
+    private void OnLocationChanged(object? aSender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs aArgs)
+    {
+        if (StudioPresets.ShouldReopenLastRun(aArgs.Location) || !new Uri(aArgs.Location).AbsolutePath.Equals("/image", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            objResults.Clear();
+            objSeedText = string.Empty;
+            await ApplyArrivalAsync(await AuthSession.EnsureLoadedAsync());
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>Puts the arriving preset or Prompt studio prompt on the controls.</summary>
+    /// <param name="aHasSession">Whether a signed-in session is present.</param>
+    private async Task ApplyArrivalAsync(bool aHasSession)
+    {
         // Library "Use": a Prompt preset fills the prompt, a Style preset switches the style on.
-        var vPreset = vHasSession ? await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), Navigation.Uri) : null;
+        var vPreset = aHasSession ? await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), Navigation.Uri) : null;
         if (vPreset is not null)
         {
             if (vPreset.Type == StudioPresets.StyleType)
@@ -463,8 +524,6 @@
         {
             PromptText = vPrompt;
         }
-
-        StateHasChanged();
     }
 
     /// <summary>
@@ -540,7 +599,7 @@
                 var vAsset = vRun[vIndex];
                 var vFromVenice = string.Equals(vAsset.ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
                 var vPicture = await LoadPictureDataUrlAsync(vClient, vAsset.AssetId);
-                objResults.Add(new ResultTile(vAsset.SeedUsed ?? 0, vArts[vIndex % vArts.Length], vAsset.AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAsset.StoragePath) ? null : vAsset.StoragePath, StudioPresets.ReadStyleName(vAsset.ParamsJson)));
+                objResults.Add(new ResultTile(vAsset.SeedUsed ?? 0, vArts[vIndex % vArts.Length], vAsset.AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAsset.StoragePath) ? null : vAsset.StoragePath, StudioPresets.ReadStyleName(vAsset.ParamsJson), ComfyServerPicker.ReadServerName(vAsset.ParamsJson)));
             }
 
             objSeedText = vRun.FirstOrDefault()?.SeedUsed?.ToString() ?? string.Empty;
@@ -585,6 +644,16 @@
     }
 
     /// <summary>Switches the active model and re-renders its declarative param controls.</summary>
+    /// <summary>Another ComfyUI server holds other models: a picked model it lacks gives way to the first it has (REQ-UI-193).</summary>
+    private async Task OnServerPickedAsync(ComfyServerPick? aPick)
+    {
+        objComfyServer = aPick;
+        if (objModels.Count > 0 && !VisibleModels.Any(aModel => aModel.Id == objSelectedModelId))
+        {
+            await OnModelChangedAsync(VisibleModels.FirstOrDefault()?.Id);
+        }
+    }
+
     private Task OnModelChangedAsync(string? aModelId)
     {
         objSelectedModelId = aModelId;
@@ -748,17 +817,24 @@
     /// Best-effort spine round-trip; populates result tiles from returned assets on success. Returns
     /// true when the job reached the server (so stand-in tiles are not invented over a real answer).
     /// </summary>
+    private static bool IsLocalModel(CatalogModelResponse? aModel) => aModel is not null && !ImageModelFilter.IsVenice(aModel);
+
     private async Task<bool> TrySubmitJobAsync()
     {
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            if (TechieRagModels.Is(SelectedModel!.Id))
+            {
+                return await TryTechieRagAsync(vClient);
+            }
+
             var vRequest = new JobSubmitRequest
             {
                 ModelId = SelectedModel!.Id,
                 Task = SelectedModel.Task,
                 Tier = SelectedModel.Tier,
-                ParamsJson = BuildParamsJson(),
+                ParamsJson = ComfyServerPicker.WithServer(BuildParamsJson(), IsLocalModel(SelectedModel) ? objComfyServer : null),
                 Seed = long.TryParse(objSeedText, out var vSeed) ? vSeed : null
             };
 
@@ -795,7 +871,7 @@
                     var vSeedValue = vAssets[vIndex].SeedUsed ?? vSubmit.JobId.GetHashCode() & 0xFFFFF;
                     var vFromVenice = string.Equals(vAssets[vIndex].ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
                     var vPicture = await LoadPictureDataUrlAsync(vClient, vAssets[vIndex].AssetId);
-                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath, StudioPresets.ReadStyleName(vAssets[vIndex].ParamsJson)));
+                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath, StudioPresets.ReadStyleName(vAssets[vIndex].ParamsJson), ComfyServerPicker.ReadServerName(vAssets[vIndex].ParamsJson)));
                 }
             }
 
@@ -806,6 +882,55 @@
             // Unauthenticated / API down — the caller falls back to representative seeds.
             return false;
         }
+    }
+
+    /// <summary>The line under Generate while TechieRag fetches, draws or waits for the one before (BRD-364, BRD-371).</summary>
+    private string? objTechieRagLine;
+
+    /// <summary>The TechieRag job being followed, for Cancel.</summary>
+    private string objTechieRagJob = string.Empty;
+
+    /// <summary>
+    /// BRD-364: SD-Turbo through TechieRag in this program, from the prompt, the size (multiples of 64), the steps and the
+    /// seed; the PNG is kept in the library, so it shows here and in the Gallery. A refusal is one plain line (BRD-370).
+    /// </summary>
+    private async Task<bool> TryTechieRagAsync(HttpClient aClient)
+    {
+        objTechieRagLine = "Starting TechieRag.";
+        var vRequest = new TechieRagPictureRequest
+        {
+            Prompt = (PromptText ?? string.Empty).Trim(),
+            Width = (int)Math.Round(objNumeric.GetValueOrDefault("width", 512)),
+            Height = (int)Math.Round(objNumeric.GetValueOrDefault("height", 512)),
+            Steps = (int)Math.Round(objNumeric.GetValueOrDefault("steps", 4)),
+            Seed = long.TryParse(objSeedText, out var vSeed) ? vSeed : null,
+        };
+        var vStarted = await TrStudioUI.Services.TechieRagClient.PictureAsync(aClient, vRequest, objCts.Token);
+        objTechieRagJob = vStarted.JobId;
+        var vEnd = await TrStudioUI.Services.TechieRagClient.FollowAsync(aClient, vStarted, async aView =>
+        {
+            objTechieRagLine = aView.Line;
+            objProgress = Math.Max(objProgress, TrStudioUI.Services.TechieRagClient.Percent(aView));
+            await InvokeAsync(StateHasChanged);
+        }, objCts.Token);
+        objTechieRagJob = string.Empty;
+        if (vEnd.State != "done" || vEnd.AssetId is not { } vAssetId)
+        {
+            objProviderFailure = vEnd.State == "cancelled" ? null : vEnd.Line;
+            objTechieRagLine = vEnd.Line;
+            return true;
+        }
+
+        objTechieRagLine = $"Made by SD-Turbo on this Mac in {vEnd.Seconds:0} seconds.";
+        var vPicture = await LoadPictureDataUrlAsync(aClient, vAssetId);
+        objResults.Add(new ResultTile(vRequest.Seed ?? 0, "art-a", vAssetId, false, vPicture, null, null, "This Mac (TechieRag)"));
+        return true;
+    }
+
+    private async Task CancelTechieRagAsync()
+    {
+        await TrStudioUI.Services.TechieRagClient.CancelAsync(HttpClientFactory.CreateClient("TrStudioApi"), objTechieRagJob);
+        objTechieRagLine = "Cancelling: a picture already being drawn finishes first (about ten seconds).";
     }
 
     /// <summary>
@@ -867,6 +992,7 @@
     /// <summary>Stops a running wait when the page closes.</summary>
     public void Dispose()
     {
+        Navigation.LocationChanged -= OnLocationChanged;
         objCts.Cancel();
         objCts.Dispose();
     }
@@ -1003,7 +1129,7 @@
     };
 
     /// <summary>A single result-strip tile carrying its reproduction seed and preview gradient.</summary>
-    private sealed record ResultTile(long Seed, string Art, Guid? AssetId = null, bool FromVenice = false, string? PictureDataUrl = null, string? StoragePath = null, string? StyleName = null);
+    private sealed record ResultTile(long Seed, string Art, Guid? AssetId = null, bool FromVenice = false, string? PictureDataUrl = null, string? StoragePath = null, string? StyleName = null, string? ServerName = null);
 
     /// <summary>
     /// Reads the picture a job produced (<c>GET /api/v1/assets/{id}/content</c>, owner-filtered) and returns it as

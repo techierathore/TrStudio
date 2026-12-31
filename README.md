@@ -28,7 +28,7 @@ Two design drivers shape everything:
 | 🧩 **ComfyUI management** | Import a ComfyUI workflow, map parameters, save it as a registry model (graph hidden from creators), version-pin, sandbox-test |
 | 🗂️ **Workspace** | Gallery, projects, reproduce-from-provenance, comparison, prompt library, spend dashboard |
 | ⚙️ **Admin surface** | Hardware detection, guided runtime setup, model/provider registry, RunPod control, cost guardrails (monthly cap blocks new jobs), ops dashboard |
-| 🔐 **Identity** | Delegated to an external AppManager service (sign-in, licensing, tiers) — TrStudio never stores passwords; optional "Remember me" for 30 days |
+| 🔐 **Identity** | Delegated to an external AppManager service (sign-in, licensing, tiers) — TrStudio never stores passwords; optional "Remember me" (kept 30 days) |
 
 Adding a model is a **configuration action** (a registry row or a ComfyUI import), not a development task.
 
@@ -90,7 +90,7 @@ dotnet build src/TrStudio/TrStudio.csproj -f net10.0-maccatalyst
 open src/TrStudio/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/TrStudio.app
 ```
 
-On first start the app creates and migrates `TrStudio.db` (and `TrStudio.vectors.db`) in your app data folder. Sign in through AppManager; tick **Remember me on this computer for 30 days** to skip the sign-in on the next opens. The whole solution builds with `dotnet build TrStudio.slnx`. See [`docs/TrStudio-BuildAndRun-Guide.md`](docs/TrStudio-BuildAndRun-Guide.md) for details.
+On first start the app creates and migrates `TrStudio.db` (and `TrStudio.vectors.db`) in your app data folder. Sign in through AppManager; tick **Remember me** to skip the sign-in on the next opens. The whole solution builds with `dotnet build TrStudio.slnx`. See [`docs/TrStudio-BuildAndRun-Guide.md`](docs/TrStudio-BuildAndRun-Guide.md) for details.
 
 **Windows (later version):** the Windows head stays in the project; on a Windows machine, `dotnet build src/TrStudio/TrStudio.csproj -f net10.0-windows10.0.19041.0`.
 

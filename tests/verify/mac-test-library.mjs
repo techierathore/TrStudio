@@ -20,6 +20,24 @@ export function testLibraryName() {
   return name;
 }
 
+/**
+ * The launch arguments, one source: Verify.Launch.Arguments in tests/verify/testsettings.json (e.g.
+ * "--library test-owner-run --library-root tests/.artifacts/test-libraries --episodes-to-movies").
+ * Refuses when it does not name the same library as Verify.Mac.TestLibrary.
+ */
+export function launchArguments() {
+  const text = testSettings()?.Verify?.Launch?.Arguments;
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new Error('REFUSED: Verify.Launch.Arguments in tests/verify/testsettings.json is empty; a check never starts the app on its own library.');
+  }
+  const args = text.trim().split(/\s+/);
+  const at = args.indexOf('--library');
+  if (at < 0 || args[at + 1] !== testLibraryName()) {
+    throw new Error('REFUSED: Verify.Launch.Arguments must name --library <Verify.Mac.TestLibrary>.');
+  }
+  return args;
+}
+
 function appProcess(app) {
   // pgrep never lists itself, so this cannot match its own command line.
   let pids = [];
@@ -46,9 +64,8 @@ export function assertTestLibrary(app) {
 export async function ensureTestLibrary(app) {
   const name = testLibraryName();
   if (!appProcess(app)) {
-    // --episodes-to-movies (Verify.Mac.EpisodesToMovies, owner brief of 30 Nov 2026): the trial's MP4s go to Movies/TrStudio.
-    const extra = testSettings()?.Verify?.Mac?.EpisodesToMovies === true ? ['--episodes-to-movies'] : [];
-    execFileSync('open', ['-n', '-a', app, '--args', '--library', name, ...extra]);
+    // --episodes-to-movies (owner brief of 30 Nov 2026) and --library-root are in Verify.Launch.Arguments.
+    execFileSync('open', ['-n', '-a', app, '--args', ...launchArguments()]);
     const until = Date.now() + 30000;
     while (Date.now() < until && !appProcess(app)) await new Promise((ok) => setTimeout(ok, 500));
   }

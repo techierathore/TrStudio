@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — Build &amp; Run Guide (Mac first)</h1>
-    <div class="subtitle">Rendered 2026-11-14 &middot; source <code>TrStudio-BuildAndRun-Guide.md</code></div>
+    <div class="subtitle">Rendered 2026-12-10 &middot; source <code>TrStudio-BuildAndRun-Guide.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -158,7 +158,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 </ol>
 <p>The csproj sets <code>ValidateXcodeVersion=false</code> itself: this Mac has Xcode 27.2 while the Mac Catalyst workload names 26.5. A <code>sudo dotnet workload update</code> that catches the workload up lets that line be removed.</p>
-<p>Ad-hoc signing is fine for personal use.</p>
+<p>Every Mac build, Debug and Release, is signed with the owner's Personal Team and carries the Keychain access group (decision 15, changed 10 Dec 2026, ADR-060). An ad hoc signed app cannot keep a provider key or "Remember me".</p>
 <h2 id="settings-and-keys"><a id="3-settings-and-keys"></a>3. Settings and keys<a class="anchor-link" href="#settings-and-keys">#</a></h2>
 <ul>
 <li>No setting comes from an environment variable anywhere.
@@ -167,7 +167,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 <li>Keys a user owns (Venice, RunPod, HeyGen, closed API, text models) are entered on <strong>Registry &amp; providers</strong> in the app and kept in the local database, protected by the Mac Keychain for that user. They need no file.
 </li>
-<li><strong>Remember me:</strong> the Login screen has a "Remember me on this computer for 30 days" box. Ticked, the AppManager refresh token is kept on this computer, encrypted with the same Keychain-held key as the provider keys, and the next open signs in without asking, for up to 30 days from that sign-in. Not ticked, nothing is kept. Sign out always removes what was kept. AppManager may end a kept sign-in sooner than 30 days.
+<li><strong>Remember me:</strong> the Login screen has a "Remember me" box. Ticked (the app keeps it for 30 days), the AppManager refresh token is kept on this computer, encrypted with the same Keychain-held key as the provider keys, and the next open signs in without asking, for up to 30 days from that sign-in. Not ticked, nothing is kept. Sign out always removes what was kept. AppManager may end a kept sign-in sooner than 30 days.
 </li>
 </ul>
 <h3 id="windows-later-version">Windows (later version)<a class="anchor-link" href="#windows-later-version">#</a></h3>

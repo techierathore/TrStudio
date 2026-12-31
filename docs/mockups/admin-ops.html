@@ -202,6 +202,30 @@ tr.sel td{background:var(--sel)}
     </div>
   </div>
 
+  <!-- Added 10 Dec 2026 (BRD-321, BRD-323, BRD-326): a RunPod computer running ComfyUI, started and stopped from here. Cards, prices and the balance are read from RunPod. -->
+  <div class="card" data-testid="card-runpod-computer">
+    <div class="row"><h3 style="margin:0">ComfyUI computer on RunPod</h3><span class="spacer"></span><span class="muted" style="font-size:13px" data-testid="text-runpod-balance">Balance $15.0000 · Spend rate: $0.0000 an hour</span></div>
+    <!-- 11 Dec 2026 (BRD-329): the key is entered here; no port address, card list or image is asked for (they come from the app's settings file). -->
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px" data-testid="row-runpod-key"><span class="badge ok" data-testid="badge-runpod-key"><span class="dot ok"></span>Connected</span><input class="input" type="password" placeholder="Saved: ****3f9a — paste a new one to change it" aria-label="RunPod key" style="max-width:340px" data-testid="input-runpod-key-saved"><button class="btn outline" type="button" onclick="alert('Saves the new key and tests it')" data-testid="btn-runpod-key-save">Connect</button><button class="btn outline" type="button" onclick="alert('Check account: done in the built app')" data-testid="btn-runpod-check-account">Check account</button></div>
+    <!-- 23 Dec 2026 (BRD-359): the owner's Hugging Face key beside the RunPod key, kept the same way and never shown again. -->
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px" data-testid="row-huggingface-key"><input class="input" type="password" placeholder="Hugging Face key (optional) — faster video model downloads" aria-label="Hugging Face key" style="max-width:340px" data-testid="input-huggingface-key"><button class="btn outline" type="button" onclick="alert('Asks Hugging Face whether it knows the key, then keeps it')" data-testid="btn-huggingface-key-save">Save</button></div>
+    <!-- 23 Dec 2026 (BRD-321): what Check account shows, read from RunPod, and what it says when RunPod cannot be read. -->
+    <p class="muted" role="status" style="font-size:13px;margin:8px 0 0" data-tf-state="account-checked" data-testid="text-runpod-account">Checked 14:05:12 · Balance $15.0000 · Pods: 0 · Volumes: 0 · Spend rate: $0.0000 an hour</p>
+    <p role="alert" style="margin:8px 0 0" data-tf-state="account-unreadable" data-testid="text-runpod-account">Could not check the RunPod account. Try again.</p>
+    <p class="muted" style="font-size:13px;margin:6px 0 10px">Rents a computer with a graphics card that runs ComfyUI. It joins the ComfyUI servers while it runs. Only TrStudio can use it: its ComfyUI asks for a password TrStudio keeps.</p>
+    <div class="grid" style="grid-template-columns:2fr 1fr auto;gap:10px;align-items:end">
+      <div><label class="label" for="rp-card">Graphics card</label><select class="select" id="rp-card" data-testid="select-runpod-card" data-tf-sample><option selected>NVIDIA RTX A5000 · 24 GB · $0.27 an hour · available</option><option>NVIDIA GeForce RTX 4090 · 24 GB · $0.69 an hour · available</option><option>NVIDIA RTX PRO 6000 Blackwell Server Edition · 96 GB</option></select></div>
+      <div><label class="label" for="rp-idle">Stop when idle for (minutes)</label><input class="input" id="rp-idle" value="15" data-testid="input-runpod-idle-minutes"></div>
+      <button class="btn brand" onclick="alert('Starts the computer: done in the built app')" data-testid="btn-runpod-start">Start</button>
+    </div>
+    <p class="muted" style="font-size:13px;margin:8px 0 0" data-testid="text-runpod-price" data-tf-sample>$0.27 an hour while it runs; it is stopped after 15 idle minutes, by RunPod too if TrStudio is closed.</p>
+    <div data-tf-state="runpod-running" style="margin-top:12px">
+      <div class="row"><span class="badge ok" data-testid="text-runpod-state"><span class="dot ok"></span>Running · ComfyUI answers</span><span class="spacer"></span><span class="muted" style="font-size:13px" data-testid="text-runpod-cost">Ran 0:42 · $0.19 so far</span><button class="btn outline" style="margin-left:10px" onclick="alert('Stop: done in the built app')" data-testid="btn-runpod-stop">Stop</button></div>
+    </div>
+    <!-- 23 Dec 2026 (BRD-321): RunPod did not confirm the removal, so the computer stays listed and Stop stays available. -->
+    <p role="alert" style="margin:8px 0 0" data-tf-state="stop-not-confirmed" data-testid="text-runpod-stop-problem">RunPod did not confirm removal. Press Stop again.</p>
+  </div>
+
   <!-- Generation log -->
   <div class="card" style="padding:0;overflow:hidden" data-testid="card-generation-log">
     <div class="row" style="padding:14px 16px"><h3 style="margin:0">Generation log</h3><span class="spacer"></span><input class="input" style="max-width:220px" placeholder="Filter by user / model…" data-testid="field-filter-by-user-model"></div>
@@ -236,7 +260,7 @@ tr.sel td{background:var(--sel)}
     <div class="card kpi" data-testid="card-1">
       <div class="row"><span class="lbl">RunPod (GPU)</span><span class="spacer"></span><span class="badge" data-testid="badge-this-cycle">not connected</span></div>
       <div class="lbl" style="margin:12px 0" data-testid="runpod-spend-not-connected">RunPod is not connected, so there is no cloud GPU spend to show.</div>
-      <a class="btn outline" href="admin-provider.html" data-testid="btn-connect-runpod-spend">Connect RunPod</a>
+      <a class="btn outline" href="#rp-key" data-testid="btn-connect-runpod-spend">Connect RunPod</a>
     </div>
     <div class="card kpi" data-testid="card-2">
       <div class="row"><span class="lbl">Closed APIs</span><span class="spacer"></span><span class="badge" data-testid="badge-heygen-fal-ai">not connected</span></div>
@@ -253,15 +277,18 @@ tr.sel td{background:var(--sel)}
     <!-- RunPod control -->
     <div class="card" data-testid="card-runpod-control">
       <div class="row"><h3 style="margin:0">RunPod control</h3><span class="spacer"></span><span class="badge">not connected</span></div>
-      <div class="alert" style="margin-top:12px;font-size:13px" data-testid="runpod-unconfigured"><b>RunPod is not connected</b><br>Connect your RunPod key and endpoint to use a cloud GPU. Until then, TrStudio makes pictures and clips with the online providers you have connected.</div>
-      <div style="margin-top:12px"><a class="btn brand" href="admin-provider.html" data-testid="btn-connect-runpod">Connect RunPod</a></div>
+      <div class="alert" style="margin-top:12px;font-size:13px" data-testid="runpod-unconfigured"><b>RunPod is not connected</b><br>Paste your RunPod key here to rent a computer with a graphics card.</div>
+      <div style="margin-top:12px" data-testid="form-runpod-key">
+        <label class="label" for="rp-key">RunPod key</label>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input class="input" id="rp-key" type="password" placeholder="Paste your RunPod key" style="max-width:360px" data-testid="input-runpod-key"><button class="btn brand" type="button" onclick="alert('Connect: saves the key and tests it, on this screen')" data-testid="btn-connect-runpod">Connect</button></div>
+      </div>
     </div>
 
     <!-- Worker health -->
     <div class="card" data-testid="card-worker-health">
       <h3>Worker health</h3>
       <div class="lbl" style="margin:8px 0 10px" data-testid="worker-not-connected">No cloud GPU worker is connected, so there is no worker to report on.</div>
-      <a class="btn outline" href="admin-provider.html" data-testid="btn-connect-runpod-worker">Connect RunPod</a>
+      <a class="btn outline" href="#rp-key" data-testid="btn-connect-runpod-worker">Connect RunPod</a>
       <div class="lbl" style="margin-top:10px" data-testid="no-jobs-yet">No jobs have run yet.</div>
     </div>
   </div>

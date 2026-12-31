@@ -13,8 +13,18 @@ namespace TrStudio.Engine.Domain.Comfy;
 /// </summary>
 public class ComfyUiOptions
 {
-    /// <summary>Base URL of the ComfyUI HTTP API (e.g. <c>http://127.0.0.1:8188</c>). Empty disables live execution.</summary>
-    public string BaseUrl { get; set; } = string.Empty;
+    private string objBaseUrl = string.Empty;
+
+    /// <summary>
+    /// Address of the ComfyUI HTTP API. Empty disables live execution; no address is written in the code (BRD-320). Inside a
+    /// <see cref="ComfyServerScope"/> it is that server's address; outside, it is the default server's address (loaded at start,
+    /// or the <c>ComfyUI:BaseUrl</c> setting).
+    /// </summary>
+    public string BaseUrl
+    {
+        get => ComfyServerScope.Current?.Address ?? objBaseUrl;
+        set => objBaseUrl = value ?? string.Empty;
+    }
 
     /// <summary>
     /// Dev/personal-only: when true, a sandbox smoke with no reachable ComfyUI synthesises a
@@ -22,12 +32,15 @@ public class ComfyUiOptions
     /// </summary>
     public bool SandboxSyntheticFallback { get; set; }
 
+    /// <summary>How long one local ComfyUI call may run, in minutes, before it is given up. Video on a Mac is slow: the default is 120.</summary>
+    public int JobTimeoutMinutes { get; set; } = 120;
+
     /// <summary>Whether a usable ComfyUI base URL is configured.</summary>
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl);
 
     /// <summary>The actionable message surfaced whenever ComfyUI is used while not configured.</summary>
     public const string NotConfiguredMessage =
-        "ComfyUI not configured — set ComfyUI:BaseUrl (e.g. http://127.0.0.1:8188) to run workflows on local MPS, " +
+        "ComfyUI not configured — add a ComfyUI server on Hardware & Setup to run workflows on local MPS, " +
         "or route the model to the RunPod (High) tier.";
 
     /// <summary>
@@ -43,6 +56,11 @@ public class ComfyUiOptions
         if (bool.TryParse(aConfiguration["ComfyUI:SandboxSyntheticFallback"], out var vFallback))
         {
             vOptions.SandboxSyntheticFallback = vFallback;
+        }
+
+        if (int.TryParse(aConfiguration["ComfyUI:JobTimeoutMinutes"], out var vMinutes) && vMinutes > 0)
+        {
+            vOptions.JobTimeoutMinutes = vMinutes;
         }
 
         return vOptions;

@@ -42,6 +42,16 @@ public interface IComfyPipelineService
     /// <returns>The debug bundle.</returns>
     ComfyDebugData BuildDebug(string aWorkflowJson, string? aParamsJson);
 
+    /// <summary>
+    /// FN-046 with the connected ComfyUI asked what it holds: the exact request the provider would send (the real graph with the matched
+    /// values filled in) and per-node status judged against ComfyUI's own node list, not a fixed list.
+    /// </summary>
+    /// <param name="aRequest">The graph, the matched inputs and the seed.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The debug bundle.</returns>
+    Task<ComfyDebugData> BuildDebugAsync(ComfyDebugRequest aRequest, CancellationToken aCancellationToken = default)
+        => Task.FromResult(BuildDebug(aRequest.WorkflowJson, aRequest.ParamsJson));
+
     /// <summary>FN-048: turns an imported + mapped workflow into a registered model with the graph stored but hidden from creators.</summary>
     /// <param name="aRequest">The save-as-model request.</param>
     /// <param name="aOwnerUserId">The owning admin's user id.</param>
@@ -92,4 +102,27 @@ public interface IComfyPipelineService
     /// <returns>The now-live registry model.</returns>
     /// <exception cref="System.InvalidOperationException">The pinned version has no passing smoke, or the model/version does not exist.</exception>
     Task<RegistryModel> GoLiveAsync(string aModelId, CancellationToken aCancellationToken = default);
+
+    /// <summary>Lists what the connected ComfyUI offers to import: its templates and the workflows saved there.</summary>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The list; <see cref="ComfyWorkflowSourceList.Connected"/> is false with a plain message when no ComfyUI answers.</returns>
+    Task<ComfyWorkflowSourceList> ListSourcesAsync(CancellationToken aCancellationToken = default);
+
+    /// <summary>Fetches one template or saved workflow from the connected ComfyUI and turns it into API format.</summary>
+    /// <param name="aRequest">Which one, and what the model is for.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The API-format graph, or a plain error.</returns>
+    Task<ComfyConvertResult> FetchAsync(ComfyFetchRequest aRequest, CancellationToken aCancellationToken = default);
+
+    /// <summary>Turns a pasted workflow (either format) into API format.</summary>
+    /// <param name="aRequest">The pasted text and what the model is for.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The API-format graph, or a plain error.</returns>
+    Task<ComfyConvertResult> ConvertAsync(ComfyConvertRequest aRequest, CancellationToken aCancellationToken = default);
+
+    /// <summary>Lists a graph's model-file and sampler inputs with what the connected ComfyUI has, and the controls suggested for the purpose.</summary>
+    /// <param name="aRequest">The graph and the purpose.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The choices.</returns>
+    Task<ComfyChoicesResult> GetChoicesAsync(ComfyChoicesRequest aRequest, CancellationToken aCancellationToken = default);
 }

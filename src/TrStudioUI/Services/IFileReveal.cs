@@ -11,8 +11,7 @@ public interface IFileReveal
     /// <returns>True when Finder was opened; false when this host cannot.</returns>
     Task<bool> RevealAsync(string aPath);
 
-    /// <summary>Plays a saved clip in the app's own player, read from the file as it plays (an 8-minute episode
-    /// is too large to hand to the web view whole; owner brief of 30 Nov 2026).</summary>
+    /// <summary>Plays a saved clip of any size in the app's own player, read from the file as it plays (BRD-343).</summary>
     /// <param name="aPath">The full path of the clip.</param>
     /// <param name="aTitle">The name shown above the clip, or null for the file's name.</param>
     /// <returns>True when the player opened; false when this host has none.</returns>

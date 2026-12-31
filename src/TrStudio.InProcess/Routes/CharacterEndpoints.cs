@@ -37,6 +37,25 @@ public static class CharacterEndpoints
         vCharacters.MapPost("{aCharacterId:guid}/picture", StartPictureAsync).WithName("StartCharacterPicture");
         vCharacters.MapPost("{aCharacterId:guid}/picture/keep", KeepPictureAsync).WithName("KeepCharacterPicture");
 
+        // REQ-UI-183 (BRD-301): a character made from a photo, on Local; REQ-UI-184 (BRD-302): the voice sample.
+        vCharacters.MapGet("from-photo/model", PhotoModelAsync).WithName("CharacterFromPhotoModel");
+        vCharacters.MapPost("from-photo", StartFromPhotoAsync).WithName("CharacterFromPhoto");
+
+        // BRD-337: a finished picture kept as it is, with its voice clip; no picture model is asked.
+        vCharacters.MapPost("as-is", AddAsIsAsync).WithName("CharacterAsIs");
+        vCharacters.MapPost("{aCharacterId:guid}/voice-sample", SaveVoiceSampleAsync).WithName("SaveCharacterVoiceSample");
+        vCharacters.MapPost("{aCharacterId:guid}/voice-sample/speak", SpeakVoiceSampleAsync).WithName("SpeakCharacterVoiceSample");
+
+        // 31 Dec 2026: voice consent for exactly this character and recording, given on its Voice sample card; no clone, no job.
+        vCharacters.MapGet("{aCharacterId:guid}/voice-consent", (Guid aCharacterId, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
+            => VoiceConsentAsync(aUser, aUserId => aService.GetAsync(aCharacterId, aUserId, aStop))).WithName("GetCharacterVoiceConsent");
+        vCharacters.MapPost("{aCharacterId:guid}/voice-consent", (Guid aCharacterId, CharacterVoiceConsentRequest aRequest, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
+            => VoiceConsentAsync(aUser, aUserId => aService.GiveAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("GiveCharacterVoiceConsent");
+        vCharacters.MapPost("{aCharacterId:guid}/voice-consent/withdraw", (Guid aCharacterId, CharacterVoiceConsentRequest aRequest, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
+            => VoiceConsentAsync(aUser, aUserId => aService.WithdrawAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("WithdrawCharacterVoiceConsent");
+        vCharacters.MapPost("{aCharacterId:guid}/voice-consent/made-here", (Guid aCharacterId, CharacterVoiceConsentRequest aRequest, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
+            => VoiceConsentAsync(aUser, aUserId => aService.MarkMadeHereAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("MarkCharacterVoiceMadeHere");
+
         vCharacters.MapPost("{aCharacterId:guid}/bible", AddBibleEntryAsync).WithName("AddCharacterBibleEntry");
         vCharacters.MapGet("{aCharacterId:guid}/bible", ListBibleEntriesAsync).WithName("ListCharacterBibleEntries");
         vCharacters.MapGet("{aCharacterId:guid}/bible/retrieve", RetrieveBibleAsync).WithName("RetrieveCharacterBible");
@@ -140,6 +159,141 @@ public static class CharacterEndpoints
             await aService.AttachAsync(aCharacterId, aRequest.JobId, vUserId, aCancellationToken);
             var vCharacter = await aCharacters.GetAsync(aCharacterId, vUserId, aCancellationToken);
             return vCharacter is null ? Results.NotFound() : Results.Ok(vCharacter);
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
+    /// <summary>REQ-UI-183: the Local keep-the-face model and a plain line about it, before anything is made.</summary>
+    private static async Task<IResult> PhotoModelAsync(CharacterPhotoService aService, CancellationToken aCancellationToken)
+    {
+        var (vModel, vNote) = await aService.ModelAsync(aCancellationToken);
+        return Results.Ok(new { available = vModel is not null, modelName = vModel?.DisplayName, message = vNote });
+    }
+
+    /// <summary>REQ-UI-183: keeps the photo on this Mac, makes the character and queues the keep-the-face picture.</summary>
+    private static async Task<IResult> StartFromPhotoAsync(
+        CharacterFromPhotoRequest aRequest,
+        ClaimsPrincipal aUser,
+        CharacterPhotoService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aService.StartAsync(aRequest, vUserId, aCancellationToken));
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
+    /// <summary>BRD-337: adds a character with a finished picture, unchanged, and its voice clip when one is given.</summary>
+    private static async Task<IResult> AddAsIsAsync(
+        CharacterAsIsRequest aRequest,
+        ClaimsPrincipal aUser,
+        CharacterPhotoService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aService.AddAsIsAsync(aRequest, vUserId, aCancellationToken));
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
+    /// <summary>REQ-UI-184: keeps a 2 to 15 second clip from the Mac as the character's voice sample.</summary>
+    private static async Task<IResult> SaveVoiceSampleAsync(
+        Guid aCharacterId,
+        CharacterVoiceSampleRequest aRequest,
+        ClaimsPrincipal aUser,
+        CharacterPhotoService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aService.SaveVoiceSampleAsync(aCharacterId, aRequest.FileName, Convert.FromBase64String(aRequest.Base64Content ?? string.Empty), vUserId, aCancellationToken));
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (Exception vException) when (vException is ArgumentException or FormatException)
+        {
+            return Results.BadRequest(new { error = vException is FormatException ? "The voice clip could not be read. Pick it again." : vException.Message });
+        }
+    }
+
+    /// <summary>Runs a voice consent action for the signed-in user: 404 for another's character, 409 when the recording changed, 400 otherwise.</summary>
+    private static async Task<IResult> VoiceConsentAsync(ClaimsPrincipal aUser, Func<string, Task<VoiceConsentState>> aAction)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aAction(vUserId));
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (InvalidOperationException vChanged)
+        {
+            return Results.Conflict(new { error = vChanged.Message });
+        }
+        catch (ArgumentException vWrong)
+        {
+            return Results.BadRequest(new { error = vWrong.Message });
+        }
+    }
+
+    /// <summary>REQ-UI-184: the Local voice speaks a sample for the character and it is kept as the voice sample.</summary>
+    private static async Task<IResult> SpeakVoiceSampleAsync(
+        Guid aCharacterId,
+        ClaimsPrincipal aUser,
+        CharacterPhotoService aService,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await aService.SpeakVoiceSampleAsync(aCharacterId, vUserId, aCancellationToken));
         }
         catch (KeyNotFoundException)
         {
@@ -346,4 +500,14 @@ public sealed class CharacterPictureKeepRequest
 {
     /// <summary>The job.</summary>
     public Guid JobId { get; set; }
+}
+
+/// <summary>A voice clip from the Mac for a character's voice sample.</summary>
+public sealed class CharacterVoiceSampleRequest
+{
+    /// <summary>The clip's file name (WAV or MP3).</summary>
+    public string FileName { get; set; } = string.Empty;
+
+    /// <summary>The clip's bytes, base64.</summary>
+    public string? Base64Content { get; set; }
 }

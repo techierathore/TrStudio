@@ -32,6 +32,9 @@ public class CatalogModelResponse
     /// <summary>Declared hardware requirements.</summary>
     public HardwareRequirements HardwareRequirements { get; set; } = new();
 
+    /// <summary>For a model read from ComfyUI servers (REQ-UI-193): the saved servers that hold it. Empty for every other model.</summary>
+    public List<Guid> ServerIds { get; set; } = new();
+
     /// <summary>The declarative params schema the studio renders.</summary>
     public List<ModelParamSpec> Params { get; set; } = new();
 

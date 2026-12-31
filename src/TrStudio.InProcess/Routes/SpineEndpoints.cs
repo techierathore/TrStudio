@@ -167,7 +167,9 @@ public static class SpineEndpoints
             ModelId = aAsset.ModelId,
             ProjectId = aAsset.ProjectId,
             SeedUsed = aAsset.SeedUsed,
-            CreatedUtc = aAsset.CreatedUtc
+            CreatedUtc = aAsset.CreatedUtc,
+            // The result names its style (REQ-FN-135) and its ComfyUI server (REQ-FN-165) from these.
+            ParamsJson = aAsset.ParamsJson
         }).ToList();
 
         // REQ-UI-086: say which provider made each asset (Image studio badges a Venice tile from it),

@@ -182,6 +182,39 @@ public class UserLibraryTests
         Assert.Equal(vOwn, vReleased.DataFolder);
     }
 
+    /// <summary>A test library may be kept inside the project (tests/.artifacts) in a Debug build, and nowhere else.</summary>
+    [Fact(DisplayName = "REQ-NFR-027 ATestLibraryRootStaysInsideTheProjectArtifacts")]
+    public void ATestLibraryRootStaysInsideTheProjectArtifacts()
+    {
+        var vArea = Path.Combine(TestTemp.Root, "app-area");
+        var vRepo = Path.Combine(TestTemp.Root, "repo");
+        var vLibraries = Path.Combine(vRepo, "tests", ".artifacts", "test-libraries");
+
+        var vRelative = DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library", "test-owner-run", "--library-root", "tests/.artifacts/test-libraries" }, true, vRepo);
+        Assert.Null(vRelative.Refusal);
+        Assert.Equal(Path.Combine(vLibraries, "test-owner-run"), vRelative.DataFolder);
+
+        var vAbsolute = DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library=test-a", "--library-root=" + vLibraries }, true, vRepo);
+        Assert.Null(vAbsolute.Refusal);
+        Assert.Equal(Path.Combine(vLibraries, "test-a"), vAbsolute.DataFolder);
+
+        foreach (var vRoot in new[] { "", "tests", "tests/.artifacts", "tests/.artifacts/../..", "../elsewhere", "/tmp/x", "tests/.artifactsX/y" })
+        {
+            var vRefused = DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library", "test-a", "--library-root", vRoot }, true, vRepo);
+            Assert.NotNull(vRefused.Refusal);
+            Assert.False(vRefused.DataFolder.StartsWith(vRepo, StringComparison.Ordinal));
+            Assert.False(vRefused.DataFolder.StartsWith(Path.Combine(vArea, "TrStudio") + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+        }
+
+        // No repository root baked in (a build that is not Debug-from-the-project): the folder is refused.
+        Assert.NotNull(DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library", "test-a", "--library-root", "tests/.artifacts/x" }, true, null).Refusal);
+
+        // A released copy ignores both arguments and opens its own library.
+        var vReleased = DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library", "test-a", "--library-root", "tests/.artifacts/x" }, false, vRepo);
+        Assert.Equal(Path.Combine(vArea, "TrStudio"), vReleased.DataFolder);
+        Assert.Null(vReleased.Refusal);
+    }
+
     /// <summary>
     /// BRD-213: no check names the owner's library folder, and every script that drives the real Mac app goes
     /// through the test-library guard first, which refuses the owner's library.
@@ -196,7 +229,7 @@ public class UserLibraryTests
             if (vText.Contains("openSession(", StringComparison.Ordinal))
             {
                 Assert.True(vText.Contains("ensureTestLibrary(", StringComparison.Ordinal), $"{Path.GetFileName(vScript)} drives the real app without the test-library guard");
-                Assert.Contains("'appium:arguments': ['--library', testLibraryName()]", vText);
+                Assert.Contains("'appium:arguments': launchArguments()", vText);
             }
         }
 

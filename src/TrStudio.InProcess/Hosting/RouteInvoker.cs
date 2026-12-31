@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using TrStudio.Engine.Domain.Comfy;
+using TrStudio.Engine.Infrastructure.ComfyServers;
 
 namespace TrStudio.InProcess.Hosting;
 
@@ -32,6 +34,16 @@ internal static class RouteInvoker
         {
             vArguments[vIndex] = Bind(vParameters[vIndex], aScope, vIsService, aContext, aRouteValues, aQuery, aBody, aJson, aCancellationToken);
         }
+
+        // REQ-FN-165: a screen that works on one ComfyUI server (Image studio, Video studio, ComfyUI import and debug) names it in a header;
+        // the call, and every task it starts, then goes to that server (the default when the header is absent).
+        ComfyServerContext? vPicked = null;
+        if (Guid.TryParse(aContext.Request.Headers[TrStudio.Models.ApiHeaders.ComfyServer], out var vServerId) && aScope.GetService<IComfyServerStore>() is { } vServers)
+        {
+            vPicked = await vServers.ResolveAsync(vServerId, aCancellationToken).ConfigureAwait(false);
+        }
+
+        using var vServerScope = vPicked is null ? null : ComfyServerScope.Enter(vPicked);
 
         object? vReturned;
         try

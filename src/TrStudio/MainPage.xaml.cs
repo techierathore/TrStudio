@@ -36,6 +36,9 @@ public partial class MainPage : ContentPage
 		};
 #endif
 		blazorWebView.BlazorWebViewInitialized += (aSender, aArgs) => BlazorZoom.Attach(aArgs.WebView);
+#if MACCATALYST && (DEBUG || TRSTUDIO_TEST_LIBRARIES)
+		blazorWebView.BlazorWebViewInitialized += (aSender, aArgs) => Dev.MacTestDriver.Attach(aArgs.WebView);
+#endif
 	}
 
 #if MACCATALYST

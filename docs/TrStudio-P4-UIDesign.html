@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — UI Design (phase 4)</h1>
-    <div class="subtitle">Rendered 2026-11-30 &middot; source <code>TrStudio-P4-UIDesign.md</code></div>
+    <div class="subtitle">Rendered 2026-12-23 &middot; source <code>TrStudio-P4-UIDesign.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -177,33 +177,42 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Empty/loading/error:</strong> empty: with fewer than two connected video models, a card says to connect two and links Registry &amp; Providers; loading: each slot shows "Making…" until its job ends; error: a slot whose job failed shows the provider's reason and is rated as 1 only if the creator chooses.</p>
 <h3 id="screen-episodes-episodes">Screen: Episodes (/episodes)<a class="anchor-link" href="#screen-episodes-episodes">#</a></h3>
 <p><strong>Mockup:</strong> <a href="./mockups/episodes.html">docs/mockups/episodes.html</a> · <strong>Role(s):</strong> Creator · <strong>BRD:</strong> BRD-259 to BRD-268 · <strong>REQ:</strong> REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166</p>
-<p><strong>Layout (one line):</strong> left card: pick a Lekhak file or a folder of parts, a read-out, then model, picture model, look, shape, Captions, price line, Make episode and Stop; right side: one card per episode with state, price so far, a moving bar per call, and when finished the player with size, length, file size, cost and Show in Finder.</p>
+<p><strong>Layout (one line):</strong> left: script, choices, price, Make, Stop; right: a card per episode with bars, shots, player.</p>
 <p><strong>Component map:</strong></p>
 <table>
 <thead><tr><th>Region</th><th>TrBlazeUI control</th><th>Shows / binds</th><th>States</th></tr></thead>
 <tbody>
-<tr><td>Script</td><td>two file pickers</td><td>title, characters, shots, length, calls</td><td>a fault → shown, Make off</td></tr>
-<tr><td>Choices</td><td><code>Select</code> x3 + segmented <code>Button</code>s + <code>Checkbox</code></td><td>model, picture model, look, shape, captions</td><td>Local with no ComfyUI answering → says so</td></tr>
-<tr><td>Start</td><td><code>Button</code> + <code>Button</code> Stop</td><td>price line, Make episode with the price, Stop</td><td>busy → choices off, Stop shown</td></tr>
-<tr><td>Runs</td><td><code>Card</code> per episode, <code>Badge</code>, progress bars</td><td>state, price so far, one bar per call</td><td>none → "No episodes yet"</td></tr>
-<tr><td>Result</td><td>video player + <code>Button</code> Show in Finder</td><td>size, length, file size, cost</td><td>only when finished</td></tr>
+<tr><td>Script</td><td>two file pickers</td><td>title, characters, shots</td><td>fault → Make off</td></tr>
+<tr><td>Choices</td><td><code>Select</code>s, segmented <code>Button</code>s, <code>Checkbox</code></td><td>model, server, look, shape, captions</td><td>ComfyUI part missing → named</td></tr>
+<tr><td>Start</td><td><code>Button</code> + <code>Button</code> Stop</td><td>price, Make episode, Stop</td><td>busy → choices off</td></tr>
+<tr><td>Runs</td><td><code>Card</code>, <code>Badge</code>, bars</td><td>state, price, a bar per call</td><td>none → empty text</td></tr>
+<tr><td>Calls</td><td><code>Table</code></td><td>Memory column (Local)</td><td>Local waits → "Waiting for ComfyUI"</td></tr>
+<tr><td>Result</td><td>player, <code>Button</code> Show in Finder</td><td>size, length, cost</td><td>when finished</td></tr>
+<tr><td>Shots (film)</td><td>row per shot: <code>Badge</code> + <code>Button</code>; <code>Textarea</code> note</td><td>speech check, Make this shot again</td><td>finished film-shot run only</td></tr>
+<tr><td>Final</td><td><code>Button</code> Make final + estimate</td><td>measured time</td><td>finished draft only</td></tr>
+<tr><td>Reel</td><td><code>Checkbox</code>, <code>Select</code>, alert</td><td>music, language, unstaged shots</td><td>listed before Make</td></tr>
 </tbody>
 </table>
 <p><strong>Fields:</strong></p>
 <table>
 <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
 <tbody>
-<tr><td>Episode script</td><td>one or more files (.json, .txt)</td><td>yes</td><td>must read without a fault</td></tr>
-<tr><td>Model</td><td>pick one, or Local</td><td>yes</td><td>Local only when a ComfyUI answers</td></tr>
-<tr><td>Picture model for the characters</td><td>pick one</td><td>only for a model that keeps characters the same</td><td>none</td></tr>
+<tr><td>Episode script</td><td>files (.json, .txt)</td><td>yes</td><td>reads without a fault</td></tr>
+<tr><td>Model</td><td>one, Local or RunPod</td><td>yes</td><td>Local needs a server</td></tr>
+<tr><td>Server</td><td>one</td><td>default</td><td>none</td></tr>
+<tr><td>Picture model</td><td>pick one</td><td>keeps-faces or saved ComfyUI model</td><td>none</td></tr>
 <tr><td>Look</td><td>pick one, or No look</td><td>no</td><td>none</td></tr>
 <tr><td>Shape</td><td>Horizontal or Vertical</td><td>yes, Horizontal at first</td><td>one value</td></tr>
 <tr><td>Captions</td><td>tick box</td><td>no, off at first</td><td>none</td></tr>
+<tr><td>Voice</td><td>Local voice or a paid voice</td><td>yes</td><td>Local voice only when connected</td></tr>
+<tr><td>What was wrong</td><td>text</td><td>to remake a shot</td><td>not empty</td></tr>
+<tr><td>Music</td><td>tick box</td><td>no, on at first</td><td>ACE-Step in ComfyUI</td></tr>
+<tr><td>Language</td><td>pick one of the script's languages</td><td>yes</td><td>the script has its lines</td></tr>
 </tbody>
 </table>
-<p><strong>Empty/loading/error:</strong> empty: "No episodes yet" asks for a file, a model and a shape; loading: a bar for each call that is being made; error: a call that failed is tried once more, then left out with a note, and the episode still finishes; if the screen cannot load, it says to close and reopen TrStudio.</p>
+<p><strong>Empty/loading/error:</strong> "No episodes yet"; a bar per call; a failed call retried once, then dropped.</p>
 <h2 id="where-the-rest-lives">Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>
-<p>Phase 1 screens: <a href="TrStudio-UIDesign.html">TrStudio-UIDesign.md</a>. Requirements: <a href="TrStudio-P4-BRD.html">phase 4 BRD</a>. Checklist: <a href="TrStudio-P4-Checklist.md">phase 4 checklist</a>.</p>
+<p>Phase 1 screens: <a href="TrStudio-UIDesign.html">TrStudio-UIDesign.md</a>. Requirements: <a href="TrStudio-P4-BRD.html">phase 4 BRD</a>. Checklist: <a href="TrStudio-P4-Checklist.md">phase 4 checklist</a>. The brief of 9 Dec 2026 changes two phase 1 screens, drawn in their mockups: Character library (Make from photo, voice sample, real-person badge) and Hardware &amp; Setup (music model, voice per language; the Talking video program choice was removed on 23 Dec 2026). The later brief of 9 Dec 2026 (BRD-314 to BRD-325) adds no screen and changes these mockups: Hardware &amp; Setup (a list of ComfyUI servers with Add, Edit, Remove, Make default and Test results; helper address and key; addresses only as typed or as "e.g." placeholders), Image studio, Video studio and ComfyUI import (a ComfyUI server pick, the default at first), Model Library (install destination server and folder, queue rows naming the server, the "no TrStudio helper; nothing was downloaded" message) and Episodes (above).</p>
   </main>
 </div>
 

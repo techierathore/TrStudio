@@ -37,14 +37,14 @@ Data lives in a local SQLite file, `TrStudio.db` (plus `TrStudio.vectors.db`), i
 
 The csproj sets `ValidateXcodeVersion=false` itself: this Mac has Xcode 27.2 while the Mac Catalyst workload names 26.5. A `sudo dotnet workload update` that catches the workload up lets that line be removed.
 
-Ad-hoc signing is fine for personal use.
+Every Mac build, Debug and Release, is signed with the owner's Personal Team and carries the Keychain access group (decision 15, changed 10 Dec 2026, ADR-060). An ad hoc signed app cannot keep a provider key or "Remember me".
 
 ## 3. Settings and keys
 
 - No setting comes from an environment variable anywhere.
 - AppManager sign-in settings: `src/TrStudio/appmanager.local.json`, put into the build (§2).
 - Keys a user owns (Venice, RunPod, HeyGen, closed API, text models) are entered on **Registry & providers** in the app and kept in the local database, protected by the Mac Keychain for that user. They need no file.
-- **Remember me:** the Login screen has a "Remember me on this computer for 30 days" box. Ticked, the AppManager refresh token is kept on this computer, encrypted with the same Keychain-held key as the provider keys, and the next open signs in without asking, for up to 30 days from that sign-in. Not ticked, nothing is kept. Sign out always removes what was kept. AppManager may end a kept sign-in sooner than 30 days.
+- **Remember me:** the Login screen has a "Remember me" box. Ticked (the app keeps it for 30 days), the AppManager refresh token is kept on this computer, encrypted with the same Keychain-held key as the provider keys, and the next open signs in without asking, for up to 30 days from that sign-in. Not ticked, nothing is kept. Sign out always removes what was kept. AppManager may end a kept sign-in sooner than 30 days.
 
 ### Windows (later version)
 

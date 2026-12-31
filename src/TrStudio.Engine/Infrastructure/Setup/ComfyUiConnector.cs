@@ -23,14 +23,17 @@ public class ComfyUiConnector
     private readonly IAppSettingStore objSettings;
     private readonly ComfyUiOptions objOptions;
     private readonly ILogger<ComfyUiConnector> objLogger;
+    private readonly IComfyServerResolver? objServers;
 
     /// <summary>Creates the connector.</summary>
     /// <param name="aHttpClientFactory">Factory of the HTTP client for the check.</param>
     /// <param name="aSettings">The app's key/value settings.</param>
     /// <param name="aOptions">The shared ComfyUI options (the running app reads its base URL).</param>
     /// <param name="aLogger">Logger.</param>
-    public ComfyUiConnector(IHttpClientFactory aHttpClientFactory, IAppSettingStore aSettings, ComfyUiOptions aOptions, ILogger<ComfyUiConnector> aLogger)
+    /// <param name="aServers">The saved list of ComfyUI servers (REQ-FN-165): the server of the call, else the default, is the saved address checked.</param>
+    public ComfyUiConnector(IHttpClientFactory aHttpClientFactory, IAppSettingStore aSettings, ComfyUiOptions aOptions, ILogger<ComfyUiConnector> aLogger, IComfyServerResolver? aServers = null)
     {
+        objServers = aServers;
         objHttpClientFactory = aHttpClientFactory;
         objSettings = aSettings;
         objOptions = aOptions;
@@ -53,12 +56,42 @@ public class ComfyUiConnector
         return vResult;
     }
 
+    /// <summary>The saved ComfyUI address: the call's server, else the default of the list, else the address kept before the list; empty when none.</summary>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The address, or empty.</returns>
+    public async Task<string> SavedAddressAsync(CancellationToken aCancellationToken = default)
+    {
+        var vSaved = ComfyServerScope.Current?.Address;
+        if (string.IsNullOrWhiteSpace(vSaved) && objServers is not null)
+        {
+            vSaved = (await objServers.ResolveAsync(null, aCancellationToken).ConfigureAwait(false))?.Address;
+        }
+
+        if (string.IsNullOrWhiteSpace(vSaved))
+        {
+            vSaved = await objSettings.GetAsync(AppSettingStore.ComfyUiBaseUrlKey, aCancellationToken).ConfigureAwait(false);
+        }
+
+        return string.IsNullOrWhiteSpace(vSaved) ? string.Empty : vSaved.Trim();
+    }
+
     /// <summary>Checks the saved address (if any) without changing anything.</summary>
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>The result; <c>Address</c> is empty when nothing was saved.</returns>
     public async Task<ComfyUiConnectResult> CheckSavedAsync(CancellationToken aCancellationToken = default)
     {
-        var vSaved = await objSettings.GetAsync(AppSettingStore.ComfyUiBaseUrlKey, aCancellationToken).ConfigureAwait(false);
+        // The saved address only (BRD-315): the call's own server, else the default server of the list, else the address kept before the list.
+        var vSaved = ComfyServerScope.Current?.Address;
+        if (string.IsNullOrWhiteSpace(vSaved) && objServers is not null)
+        {
+            vSaved = (await objServers.ResolveAsync(null, aCancellationToken).ConfigureAwait(false))?.Address;
+        }
+
+        if (string.IsNullOrWhiteSpace(vSaved))
+        {
+            vSaved = await objSettings.GetAsync(AppSettingStore.ComfyUiBaseUrlKey, aCancellationToken).ConfigureAwait(false);
+        }
+
         if (string.IsNullOrWhiteSpace(vSaved))
         {
             vSaved = objOptions.BaseUrl;
@@ -66,7 +99,7 @@ public class ComfyUiConnector
 
         if (string.IsNullOrWhiteSpace(vSaved))
         {
-            return new ComfyUiConnectResult { Message = "No ComfyUI address is kept yet. Enter the address of a running ComfyUI and press Connect." };
+            return new ComfyUiConnectResult { Message = "No ComfyUI server is saved yet. Add one on Hardware & Setup (name and address), then press Test." };
         }
 
         return await CheckAsync(vSaved, aCancellationToken).ConfigureAwait(false);
@@ -77,6 +110,13 @@ public class ComfyUiConnector
     /// <returns>A task.</returns>
     public async Task LoadSavedAsync(CancellationToken aCancellationToken = default)
     {
+        if (objServers is not null && await objServers.ResolveAsync(null, aCancellationToken).ConfigureAwait(false) is { } vDefault)
+        {
+            // The default server of the list (REQ-UI-192) is the address calls use when no server is picked.
+            objOptions.BaseUrl = vDefault.Address;
+            return;
+        }
+
         var vSaved = await objSettings.GetAsync(AppSettingStore.ComfyUiBaseUrlKey, aCancellationToken).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(vSaved))
         {
@@ -92,7 +132,7 @@ public class ComfyUiConnector
             return new ComfyUiConnectResult
             {
                 Address = vAddress,
-                Message = "That is not an address. Write it like http://127.0.0.1:8188, then try again."
+                Message = "That is not an address. Write it starting with http://, then the machine and port, and try again."
             };
         }
 

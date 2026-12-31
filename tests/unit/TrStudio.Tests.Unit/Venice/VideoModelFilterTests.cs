@@ -143,7 +143,7 @@ public class VideoModelFilterTests
     }
 
     /// <summary>The Model box and its list show the same text: Venice rows badged, others plain (REQ-UI-040, REQ-UI-089).</summary>
-    [Fact]
+    [Fact(DisplayName = "REQ-UI-040 OptionLabelIsTheFullNameWithVeniceBadge")]
     public void REQ_UI_040_OptionLabelIsTheFullNameWithVeniceBadge()
     {
         var vVenice = Row("Veo 3.1 Fast image to video", GenerationTaskType.ImageToVideo);

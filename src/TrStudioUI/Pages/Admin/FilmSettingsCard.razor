@@ -1,0 +1,83 @@
+@using TrStudio.Models.Contracts
+@using TrStudioUI.Pages.Cartoons
+@inject IHttpClientFactory HttpClientFactory
+@inject IAuthSession AuthSession
+
+<Card data-testid="film-settings">
+    <CardContent Class="pt-6 stack" style="gap:12px">
+        <strong>Film settings</strong>
+        <p class="muted-sm">For new videos in Cartoon reels and Episodes. Creators can change the look for each story.</p>
+        <FilmLookPicker Label="Default look" @bind-Cartoon="objCartoon" />
+        <details open="@objExpanded">
+            <summary @onclick="() => objExpanded = !objExpanded" @onclick:preventDefault>Camera, lens, move and angle tables</summary>
+            @if (objExpanded)
+            {
+            <p class="muted-sm">One choice per line: name = when to use it.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px">
+                @foreach (var vName in objTables.Keys)
+                {
+                    <div>
+                        <label class="param-label" for="@($"film-{vName}")">@vName</label>
+                        <Textarea Id="@($"film-{vName}")" Rows="7" @bind-Value="objTables[vName]" />
+                    </div>
+                }
+            </div>
+            }
+        </details>
+        <div><Button Disabled="@(!objLoaded)" OnClick="SaveAsync" data-testid="film-save">Save film settings</Button></div>
+        <div role="status">@objStatus</div>
+    </CardContent>
+</Card>
+
+@code {
+    private string Url => $"{ApiRoutes.FilmSteps}/settings";
+    private bool objCartoon;
+    private bool objLoaded;
+    private bool objExpanded;
+    private string objStatus = "";
+    private readonly Dictionary<string, string?> objTables = new();
+
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender) return;
+        try
+        {
+            await AuthSession.EnsureLoadedAsync();
+            var vSettings = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<FilmSettings>(Url) ?? new();
+            objCartoon = vSettings.Cartoon;
+            static string Format(Dictionary<string, string> aRows) => string.Join("\n", aRows.Select(aRow => $"{aRow.Key} = {aRow.Value}"));
+            objTables["Cameras"] = Format(vSettings.Cameras);
+            objTables["Lenses"] = Format(vSettings.Lenses);
+            objTables["Moves"] = Format(vSettings.Moves);
+            objTables["Angles"] = Format(vSettings.Angles);
+            objLoaded = true;
+        }
+        catch (HttpRequestException) { objStatus = "Could not read film settings."; }
+        StateHasChanged();
+    }
+
+    private Dictionary<string, string> Parse(string aName)
+    {
+        var vRows = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var vLine in (objTables[aName] ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var vPair = vLine.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (vPair.Length != 2 || !vRows.TryAdd(vPair[0], vPair[1]))
+                throw new InvalidDataException($"{aName}: use a unique name followed by = and a purpose on each line.");
+        }
+        return vRows;
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var vSettings = new FilmSettings { Cartoon = objCartoon, Cameras = Parse("Cameras"), Lenses = Parse("Lenses"), Moves = Parse("Moves"), Angles = Parse("Angles") };
+            vSettings.Validate();
+            using var vReply = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(Url, vSettings);
+            objStatus = vReply.IsSuccessStatusCode ? "Film settings saved." : "Could not save film settings.";
+        }
+        catch (InvalidDataException vError) { objStatus = vError.Message; }
+        catch (HttpRequestException) { objStatus = "Could not save film settings."; }
+    }
+}

@@ -30,7 +30,16 @@ public class SqliteMigrationTests
         // 1740_ProviderOffWithoutKey (22 Nov 2026) 1750_AddedByUser (23 Nov 2026) and 1760_LlmUsage (27 Nov 2026, the month's chat tokens),
         // 1770_ModelComparison (27 Nov 2026, Compare pictures and Compare video), 1780_Episodes (29 Nov 2026, Make episode).
         // 30 Nov 2026 (ADR-036): 1790_CallRecord adds the record of every call and the episode's list of calls.
-        Assert.Equal(24 + 12, EmbeddedScriptCount());
+        // 2 Dec 2026: 1800_PeakMemory adds the peak memory of a local ComfyUI call to the record.
+        // 2 Dec 2026: 1810_LocalEpisode adds the steps of a local episode (carry-on) and the record of a spoken line.
+        // 4 Dec 2026: 1820_H3Talking adds the talking-shot choice, size and the one big shot of an episode (MiniMax H3).
+        Assert.Equal(24 + 20, EmbeddedScriptCount()); // 9 Dec 2026: + ComfyUI servers, photo characters and voice samples, languages and music;
+        // 10 Dec 2026: 1900_RunPodComputer (the RunPod computer, and the RunPod server's password and stopped note).
+        // 16 Dec 2026: 1910_CartoonReel (Cartoon reels, phase 5).
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'CartoonReel'"));
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'RunPodComputer'"));
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('ComfyServer') WHERE name = 'RunPodPodId'"));
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('GenerationLog') WHERE name = 'PeakMemoryGb'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('GenerationLog') WHERE name = 'BalanceAfterUsd'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'EpisodeCall'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('PromptChatSession') WHERE name = 'Tokens'"));

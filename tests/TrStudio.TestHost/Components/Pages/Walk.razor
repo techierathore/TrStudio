@@ -1,0 +1,62 @@
+@page "/test/walk"
+@layout TrStudioUI.Layout.EmptyLayout
+@using Microsoft.Extensions.Configuration
+@using TrStudio.Models.Contracts
+@using TrStudio.Models.Enums
+@using TrStudioUI.Auth
+@inject NavigationManager Navigation
+@inject IAuthSession AuthSession
+@inject IConfiguration Configuration
+@*
+    TEST ONLY (owner brief of 24 Dec 2026, docs/TrStudio-Debugging-RunPod-Video.md): one page that readies a debugging walk of the
+    rented-card flow against the stand-in rented computer (TestRentedComputer.cs). It calls this host's own test endpoints, the same
+    ones the browser tests call: RunPod connected with a fake key, the stand-in switched on, an Owner session; then it opens
+    RunPod & Ops. ?limit=0.0001 also sets the money limit, to see the app stop the computer by itself. Nothing reaches RunPod.
+*@
+<PageTitle>TrStudio — Stand-in walk</PageTitle>
+<p data-testid="walk-state" style="padding:2rem;font:16px system-ui">@objState</p>
+
+@code {
+    private string objState = "Getting the stand-in ready…";
+
+    /// <summary>The money limit to set, in dollars, from ?limit=; none when absent.</summary>
+    [SupplyParameterFromQuery(Name = "limit")]
+    public string? Limit { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        if (!string.Equals(Configuration["TestHost:StandIn"], "true", StringComparison.OrdinalIgnoreCase))
+        {
+            objState = "Start the test host with the launch profile \"RentedCardStandIn\" (--TestHost:StandIn=true).";
+            StateHasChanged();
+            return;
+        }
+
+        using var vSelf = new HttpClient { BaseAddress = new Uri(Navigation.BaseUri) };
+        (await vSelf.PostAsync("test/seed/admin-registry", null)).EnsureSuccessStatusCode();
+        (await vSelf.PostAsync("test/rented-computer?on=true", null)).EnsureSuccessStatusCode();
+        if (!string.IsNullOrWhiteSpace(Limit))
+        {
+            (await vSelf.PostAsync("test/money-limit?dollars=" + Uri.EscapeDataString(Limit), null)).EnsureSuccessStatusCode();
+        }
+
+        var vSession = await (await vSelf.PostAsync("test/session?role=Owner&userId=owner-walk", null)).Content.ReadFromJsonAsync<WalkSession>();
+        await AuthSession.SetAsync(new LoginResponse
+        {
+            Token = vSession!.Token,
+            RefreshToken = string.Empty,
+            UserId = "owner-walk",
+            Role = UserRole.Owner,
+            DefaultLandingPath = "/admin/ops"
+        });
+        Navigation.NavigateTo("/admin/ops", forceLoad: true);
+    }
+
+    private sealed record WalkSession(string Token);
+}

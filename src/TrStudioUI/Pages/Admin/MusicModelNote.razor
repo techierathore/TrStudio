@@ -1,0 +1,26 @@
+@inject IHttpClientFactory HttpClientFactory
+
+@* REQ-UI-188 (BRD-307): the ComfyUI card says whether the ACE-Step model that makes the music for episodes is there. *@
+<p class="muted" style="font-size:13px;margin:8px 0 0" data-testid="text-music-model">@objNote</p>
+
+@code {
+    private string objNote = "Music for episodes: checking whether ComfyUI has the ACE-Step model…";
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            objNote = (await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<State>($"{ApiRoutes.Setup}/music"))?.Note ?? string.Empty;
+        }
+        catch
+        {
+            objNote = "Music for episodes: couldn't reach the app to check the ACE-Step model.";
+        }
+    }
+
+    private sealed class State
+    {
+        public string Note { get; set; } = string.Empty;
+    }
+}

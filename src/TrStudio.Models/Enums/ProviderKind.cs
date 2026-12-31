@@ -42,5 +42,8 @@ public enum ProviderKind
     /// live only in the database (Registry &amp; providers); served by <c>VeniceProvider</c> for
     /// TextToImage, ImageToImage, Upscale, TextToVideo and ImageToVideo rows only.
     /// </summary>
-    Venice
+    Venice,
+
+    /// <summary>TechieRag inside TrStudio's own program on this Mac (ADR-076, ADR-077): SD-Turbo pictures and MiniMax H3 shots.</summary>
+    TechieRag
 }

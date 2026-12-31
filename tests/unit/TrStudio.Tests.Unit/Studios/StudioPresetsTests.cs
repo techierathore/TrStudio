@@ -37,6 +37,18 @@ public class StudioPresetsTests
         Assert.Equal(20, vWith.RootElement.GetProperty("steps").GetDouble());
     }
 
+    /// <summary>REQ-FN-127: the run keeps the style's name so the result and the Gallery can say which style was used.</summary>
+    [Fact(DisplayName = "REQ-FN-127 RunKeepsActiveStyleName")]
+    public void RunKeepsActiveStyleName()
+    {
+        var vText = new Dictionary<string, string?> { ["prompt"] = "a tea stall" };
+        var vJson = StudioPresets.BuildParamsJson(vText, new Dictionary<string, double>(), new Dictionary<string, bool>(), "watercolour", "Soft wash");
+        var vPlain = StudioPresets.BuildParamsJson(vText, new Dictionary<string, double>(), new Dictionary<string, bool>(), null, "Soft wash");
+
+        Assert.Equal("Soft wash", StudioPresets.ReadStyleName(vJson));
+        Assert.Null(StudioPresets.ReadStyleName(vPlain));
+    }
+
     /// <summary>REQ-FN-127: the style text is added to the video prompt; an empty style changes nothing.</summary>
     [Theory(DisplayName = "REQ-FN-127 StyleTextIsAddedToPrompt")]
     [InlineData("a boat", "watercolour", "a boat, watercolour")]

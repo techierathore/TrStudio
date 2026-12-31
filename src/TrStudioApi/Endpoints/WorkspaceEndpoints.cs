@@ -321,6 +321,7 @@ public static class WorkspaceEndpoints
                 vAsset.PriceShownUsd = vLog.CostEstimate;
                 vAsset.RequestSentUtc = vLog.RequestSentUtc;
                 vAsset.AnswerReceivedUtc = vLog.AnswerReceivedUtc;
+                vAsset.PeakMemoryGb = vLog.PeakMemoryGb;
                 vAsset.TimeTakenMs = vLog.DurationMs;
                 vAsset.BalanceBeforeUsd = vLog.BalanceBeforeUsd;
                 vAsset.BalanceAfterUsd = vLog.BalanceAfterUsd;

@@ -40,6 +40,25 @@ public static class TestHostSettings
         return Path.GetFullPath(Path.Combine(aStart, "..", "verify"));
     }
 
+    /// <summary>One value of the app's committed settings file (<c>src/TrStudio/appsettings.template.json</c>), or null.</summary>
+    /// <param name="aVerifyFolder">The <c>tests/verify</c> folder.</param>
+    /// <param name="aSection">The section.</param>
+    /// <param name="aKey">The key.</param>
+    /// <returns>The value.</returns>
+    public static string? AppSetting(string aVerifyFolder, string aSection, string aKey)
+    {
+        var vPath = Path.GetFullPath(Path.Combine(aVerifyFolder, "..", "..", "src", "TrStudio", "appsettings.template.json"));
+        if (!File.Exists(vPath))
+        {
+            return null;
+        }
+
+        using var vDocument = System.Text.Json.JsonDocument.Parse(File.ReadAllText(vPath));
+        return vDocument.RootElement.TryGetProperty(aSection, out var vSection) && vSection.TryGetProperty(aKey, out var vValue)
+            ? vValue.GetString()
+            : null;
+    }
+
     private static SignInSettings ReadFile(string aVerifyFolder)
     {
         var vSettings = SignInSettings.None;

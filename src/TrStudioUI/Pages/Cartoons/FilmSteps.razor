@@ -1,0 +1,103 @@
+@using TrStudio.Models.Contracts
+@inject IHttpClientFactory HttpClientFactory
+
+@if (objPlan is not null || objMessage.Length > 0)
+{
+    <Card data-testid="film-steps">
+        <CardContent Class="pt-6 stack" style="gap:12px;min-width:0;overflow-wrap:anywhere">
+            <div class="flex-row" style="gap:12px;flex-wrap:wrap;align-items:center">
+                <strong style="font-size:16px">Film steps</strong>
+                @if (objPlan is { } vPlan)
+                {
+                    <Badge Variant="BadgeVariant.Outline">@(vPlan.Cartoon ? "Cartoon" : "Live action")</Badge>
+                    <span class="muted-sm">@vPlan.Camera · @(vPlan.Shots?.Count ?? 0) shots</span>
+                }
+            </div>
+            @if (objMessage.Length > 0)
+            {
+                <div role="status">@objMessage</div>
+            }
+            @if (objPlan is { } vFilm)
+            {
+                <strong>Cast, places and props</strong>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px">
+                    @foreach (var vSubject in vFilm.Subjects)
+                    {
+                        <div data-testid="film-subject">
+                            @if (objImages.TryGetValue(vSubject.Name, out var vImage))
+                            {
+                                <img src="@vImage" data-testid="film-sheet" alt="@vSubject.Name" style="display:block;width:100%;height:180px;object-fit:contain;border-radius:6px" />
+                            }
+                            <details>
+                                <summary>@vSubject.Name</summary>
+                                <div class="muted-sm">@vSubject.Description</div>
+                            </details>
+                        </div>
+                    }
+                </div>
+                <strong>Shot list</strong>
+                <div class="stack" style="gap:10px;max-height:208px;overflow:auto" role="region" tabindex="0" aria-label="Shots in story order">
+                    @foreach (var vShot in vFilm.Shots ?? [])
+                    {
+                        <div data-testid="film-shot">
+                            <strong>Shot @vShot.Number · @vFilm.Camera · @vShot.Lens</strong> · @vShot.Angle · @vShot.Move · @(vShot.Seconds)s
+                            <div class="muted-sm">@vShot.Action</div>
+                        </div>
+                    }
+                </div>
+                @foreach (var vJob in vFilm.Jobs.Index())
+                {
+                    <details data-testid="film-job">
+                        <summary>Sequence @(vJob.Index + 1) · Prompt and pictures</summary>
+                        <p>@string.Join(" · ", vJob.Item.Images.Select(aImage => aImage.Name))</p>
+                        <div style="white-space:pre-wrap">@vJob.Item.Text</div>
+                        <p><strong>Watch for:</strong> @vJob.Item.Risk @vJob.Item.Fix</p>
+                    </details>
+                }
+            }
+        </CardContent>
+    </Card>
+}
+
+@code {
+    [Parameter] public Guid RunId { get; set; }
+    [Parameter] public bool Running { get; set; }
+    private sealed record Reply(FilmResult? Plan, string? Message);
+    private Guid objRun;
+    private FilmResult? objPlan;
+    private Dictionary<string, string> objImages = new();
+    private string objMessage = "";
+    private bool objRunning;
+    private int objLoad;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var vChanged = objRun != RunId;
+        if (!vChanged && !Running && !objRunning) return;
+        if (vChanged)
+        {
+            objRun = RunId;
+            objPlan = null;
+            objMessage = "";
+            objImages.Clear();
+        }
+        var vLoad = ++objLoad;
+        var vUrl = $"{ApiRoutes.FilmSteps}/{RunId}";
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        try
+        {
+            var vProgress = Running ? (await vClient.GetFromJsonAsync<Reply>($"{vUrl}/progress"))?.Message ?? "" : "";
+            if (vLoad != objLoad || (!vChanged && Running == objRunning && vProgress == objMessage && objPlan is not null)) return;
+            var vPlan = (await vClient.GetFromJsonAsync<Reply>(vUrl))?.Plan;
+            if (vLoad != objLoad) return;
+            objRunning = Running;
+            objMessage = vProgress.Length > 0 ? vProgress : vPlan?.Message ?? "";
+            objPlan = vPlan;
+            objImages = (vPlan?.Sheets ?? []).ToDictionary(aSheet => aSheet.Name, aSheet => "data:image/png;base64," + Convert.ToBase64String(aSheet.Png));
+        }
+        catch (HttpRequestException)
+        {
+            if (vLoad == objLoad) objMessage = "Could not load the film steps. Reopen the video.";
+        }
+    }
+}

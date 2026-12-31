@@ -132,6 +132,7 @@ try
     vBuilder.Services.AddAvatarModule(vBuilder.Configuration);
     vBuilder.Services.AddVideoModule(vBuilder.Configuration);
     vBuilder.Services.AddComfyModule(vBuilder.Configuration);
+    vBuilder.Services.AddLocalVoiceModule(vBuilder.Configuration);
     vBuilder.Services.AddVeniceModule(vBuilder.Configuration);
     vBuilder.Services.AddPhase9Module(vBuilder.Configuration);
     vBuilder.Services.AddPromptChatModule(vBuilder.Configuration);

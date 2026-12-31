@@ -71,6 +71,11 @@ public static class SetupModule
         aServices.AddSingleton<IModelSourceRepository>(aProvider => aProvider.GetRequiredService<ModelSourceRepository>());
         aServices.AddSingleton<IModelSourceTokenStore>(aProvider => aProvider.GetRequiredService<ModelSourceRepository>());
 
+        // REQ-UI-198/199 — the known sources' default addresses, and the search of a source by name or address.
+        aServices.AddSingleton(ModelSourceOptions.FromConfiguration(aConfiguration));
+        aServices.AddHttpClient(ModelSearchService.HttpClientName);
+        aServices.AddSingleton<ModelSearchService>();
+
         // REQ-FN-011 — persistent, resumable model install queue.
         aServices.AddSingleton<IInstallDownloader, InstallDownloader>();
         aServices.AddSingleton<InstallDestinationPlanner>();

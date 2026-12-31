@@ -36,11 +36,13 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
         var vComposition = new AVMutableComposition();
         var vVideoTrack = vComposition.AddMutableTrack(AVMediaTypes.Video.GetConstant(), 0);
         var vAudioTrack = vComposition.AddMutableTrack(AVMediaTypes.Audio.GetConstant(), 0);
+        var vHasClipSound = false;
         var vInstructions = new List<AVVideoCompositionInstruction>();
         var vCards = new List<(double Start, double End, string Text)>();
         var vCursor = CMTime.Zero;
         var vAssets = new List<AVAsset>();
         string? vBlack = null;
+        var vStills = new List<string>();
         try
         {
             foreach (var vSegment in aComposition.Segments)
@@ -68,9 +70,13 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
                     }
 
                     var vAudio = vAsset.TracksWithMediaType(AVMediaTypes.Audio.GetConstant()).FirstOrDefault();
-                    if (vAudio is null || !vAudioTrack.InsertTimeRange(vRange, vAudio, vCursor, out _))
+                    if (vSegment.Muted || vAudio is null || !vAudioTrack.InsertTimeRange(vRange, vAudio, vCursor, out _))
                     {
                         vAudioTrack.InsertEmptyTimeRange(new CMTimeRange { Start = vCursor, Duration = vLength });
+                    }
+                    else
+                    {
+                        vHasClipSound = true;
                     }
 
                     vLayer.SetTransform(FillTransform(vSource, vRender), vCursor);
@@ -80,8 +86,19 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
                 {
                     // A card is a real black clip, not an empty stretch: an empty stretch at the end of a video is
                     // dropped on export, so the closing card was lost (run of 29 Nov).
-                    vBlack ??= BlackClip(aComposition, vRender, aComposition.Segments.Where(aItem => aItem.ClipPath is null).Max(aItem => aItem.Seconds));
-                    var vBlackAsset = AVAsset.FromUrl(NSUrl.FromFilename(vBlack));
+                    string vStill;
+                    if (vSegment.PicturePath is { } vPicturePath)
+                    {
+                        // The closing picture of Cartoon reels (BRD-342) is a still clip made the same way, with the picture drawn in it.
+                        vStill = BlackClip(aComposition, vRender, vSegment.Seconds, vPicturePath);
+                        vStills.Add(vStill);
+                    }
+                    else
+                    {
+                        vStill = vBlack ??= BlackClip(aComposition, vRender, aComposition.Segments.Where(aItem => aItem.ClipPath is null).Max(aItem => aItem.Seconds));
+                    }
+
+                    var vBlackAsset = AVAsset.FromUrl(NSUrl.FromFilename(vStill));
                     vAssets.Add(vBlackAsset);
                     var vBlackTrack = vBlackAsset.TracksWithMediaType(AVMediaTypes.Video.GetConstant()).First();
                     vLength = CMTime.FromSeconds(Math.Min(vSegment.Seconds, vBlackAsset.Duration.Seconds), 600);
@@ -103,6 +120,64 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
                     BackgroundColor = UIColor.Black.CGColor
                 });
                 vCursor = CMTime.Add(vCursor, vLength);
+            }
+
+            // Apple's export refuses a file with a sound track that holds nothing ("The operation could not be completed"): when no clip
+            // gave its own sound, as in Cartoon reels where the levelled sound is one voice track, the clips' track is taken out (17 Dec 2026).
+            if (!vHasClipSound)
+            {
+                vComposition.RemoveTrack(vAudioTrack);
+            }
+
+            // Local (BRD-284): each shot's spoken line is a WAV placed on its own audio track at its shot's start. A line is never
+            // longer than its shot (the shot is made as long as the speech), so nothing is cut; the export mixes every audio track.
+            if (aComposition.Voices is { Count: > 0 } vVoices)
+            {
+                var vVoiceTrack = vComposition.AddMutableTrack(AVMediaTypes.Audio.GetConstant(), 0);
+                foreach (var vVoice in vVoices.Where(aVoice => File.Exists(aVoice.AudioPath)))
+                {
+                    aCancellationToken.ThrowIfCancellationRequested();
+                    var vVoiceAsset = AVAsset.FromUrl(NSUrl.FromFilename(vVoice.AudioPath));
+                    vAssets.Add(vVoiceAsset);
+                    var vVoiceSource = vVoiceAsset.TracksWithMediaType(AVMediaTypes.Audio.GetConstant()).FirstOrDefault();
+                    if (vVoiceSource is null)
+                    {
+                        continue;
+                    }
+
+                    var vAvailable = Math.Max(0, vCursor.Seconds - vVoice.StartSeconds);
+                    var vVoiceLength = CMTime.FromSeconds(Math.Min(vVoiceAsset.Duration.Seconds, vAvailable), 600);
+                    var vVoiceRange = new CMTimeRange { Start = CMTime.Zero, Duration = vVoiceLength };
+                    if (!vVoiceTrack.InsertTimeRange(vVoiceRange, vVoiceSource, CMTime.FromSeconds(vVoice.StartSeconds, 600), out var vVoiceError))
+                    {
+                        return new EpisodeComposeResult(false, 0, 0, 0, "A spoken line could not be added: " + vVoiceError?.LocalizedDescription);
+                    }
+                }
+            }
+
+            // REQ-UI-188: one tune on its own track under the whole file; its loudness is set in ramps (quiet, quieter while someone speaks, faded in and out).
+            AVMutableAudioMix? vAudioMix = null;
+            if (aComposition.Music is { } vMusic && File.Exists(vMusic.AudioPath))
+            {
+                var vMusicAsset = AVAsset.FromUrl(NSUrl.FromFilename(vMusic.AudioPath));
+                vAssets.Add(vMusicAsset);
+                if (vMusicAsset.TracksWithMediaType(AVMediaTypes.Audio.GetConstant()).FirstOrDefault() is { } vMusicSource)
+                {
+                    var vMusicTrack = vComposition.AddMutableTrack(AVMediaTypes.Audio.GetConstant(), 0);
+                    var vMusicLength = CMTime.FromSeconds(Math.Min(vMusicAsset.Duration.Seconds, vCursor.Seconds), 600);
+                    if (!vMusicTrack.InsertTimeRange(new CMTimeRange { Start = CMTime.Zero, Duration = vMusicLength }, vMusicSource, CMTime.Zero, out var vMusicError))
+                    {
+                        return new EpisodeComposeResult(false, 0, 0, 0, "The music could not be added: " + vMusicError?.LocalizedDescription);
+                    }
+
+                    var vMusicParameters = AVMutableAudioMixInputParameters.FromTrack(vMusicTrack);
+                    foreach (var vRamp in vMusic.Ramps(vMusicLength.Seconds))
+                    {
+                        vMusicParameters.SetVolumeRamp((float)vRamp.From, (float)vRamp.To, new CMTimeRange { Start = CMTime.FromSeconds(vRamp.Start, 600), Duration = CMTime.FromSeconds(vRamp.End - vRamp.Start, 600) });
+                    }
+
+                    vAudioMix = new AVMutableAudioMix { InputParameters = new AVAudioMixInputParameters[] { vMusicParameters } };
+                }
             }
 
             var vVideoComposition = new AVMutableVideoComposition
@@ -127,16 +202,20 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
 
             foreach (var vOverlay in aComposition.Overlays.Where(aOverlay => aOverlay.Kind != "card"))
             {
+                // BRD-291: the hook and the closing line are drawn larger in the middle of the first and last shot (no black card).
+                var vTitle = vOverlay.Kind == TrStudio.Engine.Domain.Episodes.EpisodePlanner.TitleKind;
                 var vBox = vOverlay.Kind == "caption"
                     ? new CGRect(vRender.Width * 0.07, vRender.Height * 0.72, vRender.Width * 0.86, vRender.Height * 0.22)
-                    : new CGRect(vRender.Width * 0.07, vRender.Height * 0.05, vRender.Width * 0.86, vRender.Height * 0.18);
-                vTexts.Add((vOverlay.StartSeconds, vOverlay.EndSeconds, TextImage(vOverlay.Text, vRender, vShort / 22, vBox, true)));
+                    : vTitle
+                        ? new CGRect(vRender.Width * 0.08, vRender.Height * 0.36, vRender.Width * 0.84, vRender.Height * 0.28)
+                        : new CGRect(vRender.Width * 0.07, vRender.Height * 0.05, vRender.Width * 0.86, vRender.Height * 0.18);
+                vTexts.Add((vOverlay.StartSeconds, vOverlay.EndSeconds, TextImage(vOverlay.Text, vRender, vShort / (vTitle ? 14 : 22), vBox, true)));
             }
 
             });
 
             var vJoined = vTexts.Count == 0 ? aComposition.OutputPath : aComposition.OutputPath + ".joined.mp4";
-            var vProblem = Export(vComposition, vVideoComposition, vJoined, aCancellationToken);
+            var vProblem = Export(vComposition, vVideoComposition, vJoined, aCancellationToken, vAudioMix);
             if (vProblem is not null)
             {
                 return new EpisodeComposeResult(false, 0, 0, 0, "The shots could not be joined: " + vProblem);
@@ -189,11 +268,11 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
                 vAsset.Dispose();
             }
 
-            if (vBlack is not null)
+            foreach (var vStill in vStills.Append(vBlack).OfType<string>())
             {
                 try
                 {
-                    File.Delete(vBlack);
+                    File.Delete(vStill);
                 }
                 catch (IOException)
                 {
@@ -204,7 +283,7 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
     }
 
     /// <summary>Exports an asset with a video composition to an MP4; returns the problem in plain words, or null.</summary>
-    private static string? Export(AVAsset aAsset, AVVideoComposition aVideoComposition, string aPath, CancellationToken aCancellationToken)
+    private static string? Export(AVAsset aAsset, AVVideoComposition aVideoComposition, string aPath, CancellationToken aCancellationToken, AVAudioMix? aAudioMix = null)
     {
         if (File.Exists(aPath))
         {
@@ -216,6 +295,7 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
             OutputUrl = NSUrl.FromFilename(aPath),
             OutputFileType = AVFileTypes.Mpeg4.GetConstant(),
             VideoComposition = aVideoComposition,
+            AudioMix = aAudioMix,
             ShouldOptimizeForNetworkUse = true
         };
         using var vDone = new ManualResetEventSlim(false);
@@ -258,8 +338,8 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
         return new CoreImage.CIImage(vPicture.CGImage!);
     }
 
-    /// <summary>Writes a black H.264 clip of the frame's size and the given length (the cards are drawn over it).</summary>
-    private static string BlackClip(EpisodeComposition aComposition, CGSize aRender, double aSeconds)
+    /// <summary>Writes a still H.264 clip of the frame's size and the given length: black (the cards are drawn over it), or a picture.</summary>
+    private static string BlackClip(EpisodeComposition aComposition, CGSize aRender, double aSeconds, string? aPicturePath = null)
     {
         var vPath = Path.Combine(Path.GetDirectoryName(aComposition.OutputPath)!, $"card-{Guid.NewGuid():N}.mov");
         var vWidth = (int)aRender.Width;
@@ -280,6 +360,16 @@ public sealed class AvFoundationEpisodeComposer : IEpisodeComposer
         }
 
         System.Runtime.InteropServices.Marshal.Copy(vBytes, 0, vBuffer.BaseAddress, vBytes.Length);
+        if (aPicturePath is not null)
+        {
+            using var vProvider = new CGDataProvider(aPicturePath);
+            using var vPicture = CGImage.FromPNG(vProvider, null, false, CGColorRenderingIntent.Default)
+                ?? throw new InvalidOperationException("The closing picture could not be read.");
+            using var vSpace = CGColorSpace.CreateDeviceRGB();
+            using var vDraw = new CGBitmapContext(vBuffer.BaseAddress, vWidth, vHeight, 8, vBuffer.BytesPerRow, vSpace, CGBitmapFlags.PremultipliedFirst | CGBitmapFlags.ByteOrder32Little);
+            vDraw.DrawImage(new CGRect(0, 0, vWidth, vHeight), vPicture);
+        }
+
         vBuffer.Unlock(CoreVideo.CVPixelBufferLock.None);
         var vEnd = CMTime.FromSeconds(Math.Max(1, aSeconds), 600);
         foreach (var vTime in new[] { CMTime.Zero, CMTime.FromSeconds(Math.Max(0.5, aSeconds - 0.04), 600) })

@@ -133,6 +133,7 @@ tr.sel td{background:var(--sel)}
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
     <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
+    <a href="cartoon-reels.html" data-testid="nav-cartoon-reels" data-tf-phase="5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Cartoon reels</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -205,10 +206,24 @@ tr.sel td{background:var(--sel)}
           <div class="card" data-testid="card-quality-tier">
             <h3>Quality tier</h3>
             <div class="seg tierseg" style="display:flex;width:100%;margin-bottom:8px" data-testid="tier-group">
-              <button type="button" onclick="/* selects this option: page script */" title="Local: the ComfyUI on this Mac" data-testid="btn-local"><b>Local</b></button>
+              <button type="button" onclick="/* selects this option: page script */" title="Local: a ComfyUI server you added, on this Mac or on the network" data-testid="btn-local"><b>Local</b></button>
               <button type="button" class="active" onclick="/* selects this option: page script */" title="Paid: any paid service you connected" data-testid="btn-paid"><b>Paid</b></button>
             </div>
             <div class="muted" style="font-size:13px" data-testid="tier-detail">Cloud GPU or Venice. Pay per clip.</div>
+            <!-- Added 9 Dec 2026, later (BRD-315): with Local, the clip is made on the ComfyUI server picked here, the default at first; the run card names it -->
+            <div data-tf-state="local-picked" style="margin-top:10px">
+              <label class="label" for="vid-server">ComfyUI server</label>
+              <select class="select" id="vid-server" aria-label="ComfyUI server" data-testid="select-comfy-server"><option selected>Mini (default)</option><option>This MacBook</option><option data-tf-sample>RunPod · RTX PRO 6000</option></select>
+            </div>
+            <!-- 23 Dec 2026 (BRD-327): Image to Video with a RunPod computer picked. Only complete sets on it are listed. The frames, controls, tier, edit tools and post-processing are not shown then. -->
+            <div data-tf-state="rented-picked" data-testid="video-model-picker" style="margin-top:12px">
+              <span class="label">Model</span>
+              <div data-testid="video-model-box"><select class="select" aria-label="Model" data-testid="field-video-model"><option selected>MiniMax H3 · 10 s with voice</option><option>Wan 2.2 14B · 4 steps · 720p · 5 s</option></select></div>
+            </div>
+            <div data-tf-state="rented-no-models" style="margin-top:12px">
+              <p class="muted" role="status" style="font-size:13px;margin:0 0 8px">No supported video models are available on this computer.</p>
+              <button class="btn outline" type="button" onclick="alert('Check again: done in the built app')" data-testid="retry-video-models">Check again</button>
+            </div>
             <div data-tf-phase="2" data-testid="video-model-picker" style="margin-top:12px">
               <span class="label">Model</span>
               <div data-testid="video-model-box"><select class="select" data-testid="field-video-model">
@@ -216,6 +231,8 @@ tr.sel td{background:var(--sel)}
                 <option selected>Wan 3.0 image to video — Cloud · Venice</option>
                 <option>Kling 4.0 image to video — Cloud · Venice</option>
                 <option>Veo 3.1 Fast image to video — Cloud · Venice</option>
+                <!-- Added 29 Dec 2026 (owner; BRD-366, BRD-367): one more model, made by TechieRag on this Mac; picked at first for a talking shot (a character with a kept voice sample); the others stay -->
+                <option data-testid="option-techierag-h3">MiniMax H3 · This Mac (TechieRag)</option>
               </select></div>
               <div class="muted" style="font-size:13px;margin-top:6px">Lists only the chosen tier's connected models for this mode; with a character picked, only models that keep a fixed character.</div>
               <span class="label" style="margin-top:10px;display:block">Character</span>
@@ -229,6 +246,43 @@ tr.sel td{background:var(--sel)}
         <!-- CENTER: prompt + Generate at the top, then the timeline / editor -->
         <div class="grid">
           <div class="card" data-testid="card-generate">
+            <!-- 23 Dec 2026 (BRD-327): on a RunPod computer the clip starts from typed words; no picture is sent. Spoken line shows for MiniMax H3 only. -->
+            <div data-tf-state="rented-picked">
+              <div data-testid="rented-video-prompt">
+                <h3>Prompt</h3>
+                <textarea rows="3" aria-label="Prompt" placeholder="Describe the scene and how it moves…"></textarea>
+                <p class="muted" style="font-size:13px;margin:6px 0 0">TrStudio creates a new first frame from your prompt for each video.</p>
+              </div>
+              <div style="margin-top:10px" data-testid="rented-spoken-line">
+                <label class="label" for="vid-spoken-line">Spoken line</label>
+                <textarea id="vid-spoken-line" rows="2" aria-label="Spoken line" placeholder="What should the speaker say in 10 seconds?"></textarea>
+              </div>
+              <button class="btn brand" type="button" style="margin-top:12px;width:100%;justify-content:center" onclick="alert('Generate: done in the built app')" data-testid="generate-btn">Generate</button>
+              <div class="muted" role="status" style="margin-top:10px;font-size:13px" data-testid="render-progress">ComfyUI is working on the RunPod computer</div>
+            </div>
+            <!-- Added 29 Dec 2026 (owner; BRD-366, BRD-367, BRD-371): with MiniMax H3 · This Mac (TechieRag) picked, this panel takes the place of the prompt -->
+            <div data-tf-state="techierag-picked" data-testid="techierag-shot">
+              <h3>Direction</h3>
+              <textarea rows="3" aria-label="Direction" placeholder="Scene, action, camera. Put the spoken line in quotes, and name the people Picture 1, Picture 2." data-testid="techierag-direction"></textarea>
+              <label class="label" style="margin-top:10px">Pictures of the people</label>
+              <div class="muted" style="font-size:13px">The first and last frame picked on the left come first, then the characters ticked here (up to 9).</div>
+              <label class="row" style="gap:6px;font-size:14px" data-testid="techierag-picture-aria"><input type="checkbox" checked> <span>Aria</span></label>
+              <label class="row" style="gap:6px;font-size:14px" data-tf-sample data-testid="techierag-picture-dev"><input type="checkbox"> <span>Dev</span></label>
+              <label class="label" style="margin-top:10px">Voice samples (none to three)</label>
+              <div class="muted" style="font-size:13px">Each 2 to 15 seconds, 15 seconds together. Without one, TechieRag makes the sound itself.</div>
+              <label class="row" style="gap:6px;font-size:14px" data-testid="techierag-voice-aria"><input type="checkbox" checked> <span>Aria's kept voice</span></label>
+              <div style="margin-top:6px" data-testid="techierag-voice-file"><input type="file" accept=".wav,.mp3,audio/*" aria-label="Voice sample file"></div>
+              <div class="muted-sm" style="margin-top:6px" data-testid="techierag-voice-needs-character">A recording of a real person goes into a shot only from a character: on Character library, pick it in the person's Voice sample card and give the consent there, then tick that character's voice here.</div>
+              <label class="label" for="rag-face-of" style="margin-top:6px">Whose face is in the uploaded picture?</label>
+              <input class="input" id="rag-face-of" type="text" placeholder="The person's name; their face consent must be recorded" data-testid="techierag-face-of">
+              <div class="row" style="gap:10px;margin-top:10px;align-items:flex-end">
+                <div style="flex:1"><label class="label" for="rag-seconds">Seconds (up to 15)</label><input class="input" id="rag-seconds" type="number" min="1" max="15" step="0.5" value="5" data-testid="techierag-seconds"></div>
+                <div style="flex:1"><label class="label">Width × height (multiples of 32)</label>
+                  <div class="row" style="gap:6px"><input class="input" type="number" step="32" value="480" aria-label="Width" data-testid="techierag-width"><input class="input" type="number" step="32" value="864" aria-label="Height" data-testid="techierag-height"></div></div>
+              </div>
+              <button class="btn brand" type="button" style="margin-top:12px;width:100%;justify-content:center" onclick="alert('Make: done in the built app')" data-testid="generate-btn">Make</button>
+              <div class="row" style="margin-top:10px" data-testid="render-progress"><span class="muted" role="status" style="font-size:13px" data-testid="techierag-line">Waiting for the one before: Cartoon "The Lost Kite", scene 3. It starts by itself when that one is finished.</span><span class="spacer"></span><button class="btn outline" type="button" onclick="alert('Cancel: done in the built app')" data-testid="btn-techierag-cancel">Cancel</button></div>
+            </div>
             <div data-tf-state="text-to-video" data-testid="t2v-prompt">
             <h3>Prompt</h3>
             <textarea rows="3" placeholder="Describe the motion and scene to generate…"></textarea>
@@ -323,7 +377,18 @@ tr.sel td{background:var(--sel)}
           </div>
         </div>
       </div>
-    </div>
+    
+  <!-- Added 9 Dec 2026: fields the built page has that this mockup did not draw (tf-mockup-check source) -->
+  <div class="card" data-tf-state="more-fields" data-testid="card-more-fields">
+    <h3 style="margin:0">More settings</h3>
+      <div style="margin-top:8px"><label class="param-label">Motion strength</label><input class="input" aria-label="Motion strength" value="0.6" data-testid="field-extra-motion-strength"></div>
+      <div style="margin-top:8px"><label class="param-label">Aspect ratio</label><select class="select" aria-label="Aspect ratio" data-testid="field-extra-aspect-ratio"><option selected>16:9</option></select></div>
+      <div style="margin-top:8px"><label class="param-label">Platform preset</label><select class="select" aria-label="Platform preset" data-testid="field-extra-platform-preset"><option selected>YouTube Shorts</option></select></div>
+      <div style="margin-top:8px"><label class="param-label">Extend with Venice</label><span class="tick" role="checkbox" aria-checked="false" aria-label="Extend with Venice" data-testid="field-extra-extend-with-venice" onclick="this.classList.toggle('on')"></span></div>
+      <div style="margin-top:8px"><label class="param-label">Seconds to add</label><input class="input" aria-label="Seconds to add" value="4" data-testid="field-extra-seconds-to-add"></div>
+      <div style="margin-top:8px"><label class="param-label">Name</label><input class="input" aria-label="Name" value="Tea stall clip" data-testid="field-extra-name"></div>
+  </div>
+</div>
   </div>
 </div>
 <script>

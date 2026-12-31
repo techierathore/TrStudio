@@ -7,6 +7,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
+@implements IDisposable
 
 @*
     ComfyUI import & debug (REQ-UI-072). Import an API-format workflow (drop-zone FileUpload or paste
@@ -54,7 +55,7 @@
                 <Textarea @bind-Value="objWorkflowJson" Class="comfy-mono" Rows="8"
                           Placeholder="Paste the workflow here…" data-testid="field-1" />
 
-                <Button Variant="ButtonVariant.Outline" OnClick="ParseWorkflow"
+                <Button Variant="ButtonVariant.Outline" OnClick="ParseWorkflowAsync"
                         Class="w-full justify-center mt-2" data-testid="btn-parse-workflow">
                     Parse workflow
                 </Button>
@@ -79,6 +80,123 @@
                         </Alert>
                     </div>
                 }
+
+                @foreach (var vWarning in objConvertWarnings)
+                {
+                    <p class="muted-sm" style="margin-top:6px" data-testid="convert-warning">@vWarning</p>
+                }
+            </Card>
+
+            @* REQ-FN-165: the ComfyUI server every call of this page goes to (import, model lists, test run); the default is pre-chosen. *@
+            <Card Class="comfy-card" data-testid="card-comfy-server">
+                <ComfyServerPicker @bind-Value="objComfyServerId" PickChanged="@(aPick => objComfyServerName = aPick?.Name)" LabelFor="admin-comfy-server" />
+                @if (objComfyServerName is not null)
+                {
+                    <p class="muted-sm" style="margin:6px 0 0" data-testid="text-server-note">Import, the model and sampler lists, and the test run use ComfyUI on @objComfyServerName.</p>
+                }
+            </Card>
+
+            @* Import from the ComfyUI this app is connected to: its templates and the workflows saved there (REQ-FN-149, mockup admin-comfy). *@
+            <Card Class="comfy-card" data-testid="card-from-comfyui">
+                <div class="flex-between">
+                    <h3 class="card-h3" style="margin:0">From ComfyUI</h3>
+                    <Badge Variant="@(objSourcesLoaded || (objComfyConfigured && string.IsNullOrWhiteSpace(objSourcesMessage)) ? BadgeVariant.Success : string.IsNullOrWhiteSpace(objSourcesMessage) ? BadgeVariant.Outline : BadgeVariant.Warning)" data-testid="badge-from-comfyui-connected">@(objSourcesLoaded || (objComfyConfigured && string.IsNullOrWhiteSpace(objSourcesMessage)) ? "Connected" : string.IsNullOrWhiteSpace(objSourcesMessage) ? "Not checked yet" : "Not connected")</Badge>
+                </div>
+                <p class="muted-sm" style="margin-top:8px">Templates and saved workflows from the connected ComfyUI. Its own format is turned into the one TrStudio runs.</p>
+                @if (!string.IsNullOrWhiteSpace(objSourcesMessage))
+                {
+                    <p class="muted-sm" data-testid="sources-message">@objSourcesMessage</p>
+                }
+
+                <div class="flex-col comfy-from-list" data-testid="list-from-comfyui">
+                    @if (objSources.Count > 0)
+                    {
+                        <Input Value="@objSourceFilter" ValueChanged="@((string? aValue) => objSourceFilter = aValue ?? string.Empty)" DebounceMilliseconds="150"
+                               Placeholder="Search the list, e.g. klein" AriaLabel="Search the workflows" data-testid="field-search-sources" />
+                        <p class="muted-sm" style="margin:0" data-testid="sources-count">@FilteredSources.Count() of @objSources.Count match.</p>
+                        @foreach (var vGroup in FilteredSources.GroupBy(aSource => aSource.Group))
+                        {
+                            <div class="muted-sm comfy-from-group">@vGroup.Key</div>
+                            @foreach (var vSource in vGroup)
+                            {
+                                var vValue = $"{vSource.Source}|{vSource.Name}";
+                                <label class="comfy-from-row">
+                                    <input type="radio" name="from-comfyui" value="@vValue" checked="@(objPickedSource == vValue)" @onchange="@(() => objPickedSource = vValue)" />
+                                    <span>@vSource.Title</span>
+                                </label>
+                            }
+                        }
+                    }
+                    else
+                    {
+                        <p class="muted-sm" style="margin:0">Press Show what ComfyUI has to read the list.</p>
+                    }
+                </div>
+                <div class="flex-col" style="margin-top:8px">
+                    <Button Variant="ButtonVariant.Outline" Class="w-full justify-center" OnClick="LoadSourcesAsync" Disabled="@objSourcesLoading" data-testid="btn-load-sources">
+                        @(objSourcesLoaded ? "Refresh the list" : "Show what ComfyUI has")
+                    </Button>
+                    <Button Variant="ButtonVariant.Outline" Class="w-full justify-center" OnClick="ImportPickedAsync" Disabled="@(string.IsNullOrWhiteSpace(objPickedSource) || objImporting)" data-testid="btn-import-from-comfyui">
+                        @(objImporting ? "Reading…" : "Import from ComfyUI")
+                    </Button>
+                </div>
+            </Card>
+
+            @* Model files and samplers: pick from what this ComfyUI really has; known Mac failures are named. *@
+            <Card Class="comfy-card" data-testid="card-change-a-value">
+                <h3 class="card-h3">Change a value</h3>
+                @if (objChoiceRows.Count == 0)
+                {
+                    <p class="muted-sm">Pick a model file or sampler this ComfyUI holds. Open a workflow first, then its model files and samplers show here.</p>
+                }
+                else
+                {
+                    <p class="muted-sm">@(objChoicesConnected ? "These are the files and samplers this ComfyUI has. Change one here before saving." : "No ComfyUI answered, so these are the names the workflow carries.")</p>
+                }
+                @foreach (var vChoice in objChoiceRows)
+                {
+                    var vKind = ChoiceKind(vChoice);
+                    <div class="flex-col" style="margin-top:10px" data-testid="@($"choice-{vChoice.NodeInput}")">
+                        <span class="comfy-mono">@vChoice.ClassType · @vChoice.InputName</span>
+                        @if (vChoice.Choices.Count > 0)
+                        {
+                            <Select Value="@vChoice.Current" ValueChanged="@((string aValue) => OnChoiceChanged(vChoice, aValue))" TValue="string">
+                                <SelectTrigger AriaLabel="@vChoice.InputName" data-testid="@($"select-change-{vKind}")"><SelectValue Placeholder="Pick one" /></SelectTrigger>
+                                <SelectContent>
+                                    @foreach (var vOption in vChoice.Choices)
+                                    {
+                                        <SelectItem Value="@vOption" Text="@vOption" TValue="string">@vOption</SelectItem>
+                                    }
+                                </SelectContent>
+                            </Select>
+                        }
+                        else
+                        {
+                            <Input Value="@vChoice.Current" ValueChanged="@((string aValue) => OnChoiceChanged(vChoice, aValue))" data-testid="@($"select-change-{vKind}")" />
+                        }
+                        @if (!string.IsNullOrWhiteSpace(vChoice.Note))
+                        {
+                            <Alert Variant="AlertVariant.Warning" Class="comfy-mini-alert" data-testid="@($"alert-known-fail-{vKind}")">
+                                <span data-testid="choice-note">@vChoice.Note</span>
+                            </Alert>
+                        }
+                    </div>
+                }
+                @* Before a workflow is open, the two choices that fail on a Mac are still shown, with what is known, so the card never looks empty. *@
+                @foreach (var vPlain in new[] { ("encoder", "Text encoder", "The fp8 umt5 text encoder is known to fail on a Mac. Use the fp16 one."), ("sampler", "Sampler", "The uni_pc sampler is known to fail on a Mac. Use euler.") })
+                {
+                    if (!objChoiceRows.Any(aRow => ChoiceKind(aRow) == vPlain.Item1))
+                    {
+                        <div class="flex-col" style="margin-top:10px">
+                            <span class="comfy-mono">@vPlain.Item2</span>
+                            <Select Value="@string.Empty" TValue="string" Disabled="true">
+                                <SelectTrigger AriaLabel="@vPlain.Item2" data-testid="@($"select-change-{vPlain.Item1}")"><SelectValue Placeholder="Open a workflow first" /></SelectTrigger>
+                                <SelectContent></SelectContent>
+                            </Select>
+                            <Alert Variant="AlertVariant.Warning" Class="comfy-mini-alert" data-testid="@($"alert-known-fail-{vPlain.Item1}")">@vPlain.Item3</Alert>
+                        </div>
+                    }
+                }
             </Card>
 
         </div>
@@ -86,7 +204,7 @@
         @* ---- CENTER: input -> registry param mapping ---- *@
         <Card Class="comfy-card" data-testid="card-input-registry-param-mapping">
             <div class="flex-between">
-                <h3 class="card-h3" style="margin:0">Match inputs to TrStudio's controls</h3>
+                <h3 class="card-h3" style="margin:0;font-size:15px">Match inputs to TrStudio's controls</h3>
                 <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-4-inputs">@objMapping.Count input@(objMapping.Count == 1 ? "" : "s")</Badge>
             </div>
 
@@ -102,7 +220,7 @@
                     <table class="comfy-map-table" data-testid="table-1">
                         <thead>
                             <tr>
-                                <th>node input</th><th>param key</th><th>type</th><th>req</th><th>default</th>
+                                <th>use</th><th>node input</th><th>param key</th><th>type</th><th>req</th><th>default</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -111,14 +229,15 @@
                                 var vRow = objMapping[vIndex];
                                 var vBase = 2 + 3 * vIndex;
                                 <tr>
+                                    <td><Switch Checked="@vRow.Use" CheckedChanged="@((bool aValue) => OnMappingChangedAsync(() => vRow.Use = aValue))" AriaLabel="Use this input" data-testid="@($"use-{vIndex + 1}")" /></td>
                                     <td>
                                         <span class="comfy-mono">@vRow.NodeInput</span>
                                         <div class="comfy-node-sub">@vRow.ClassType</div>
                                     </td>
                                     <td><Input @bind-Value="vRow.ParamKey" Placeholder="key" data-testid="@($"field-{vBase}")" /></td>
                                     <td>
-                                        <Select @bind-Value="vRow.Type" TValue="string" data-testid="@($"field-{vBase + 1}")">
-                                            <SelectTrigger AriaLabel="Type"><SelectValue Placeholder="Type" /></SelectTrigger>
+                                        <Select @bind-Value="vRow.Type" TValue="string">
+                                            <SelectTrigger AriaLabel="Type" data-testid="@($"field-{vBase + 1}")"><SelectValue Placeholder="Type" /></SelectTrigger>
                                             <SelectContent>
                                                 @foreach (var vType in TypeOptionsFor(vRow.Type))
                                                 {
@@ -128,7 +247,7 @@
                                         </Select>
                                     </td>
                                     <td><Switch @bind-Checked="vRow.Required" AriaLabel="Required" data-testid="@(vIndex == 0 ? "switch" : $"switch-{vIndex + 1}")" /></td>
-                                    <td><Input @bind-Value="vRow.Default" Placeholder="—" data-testid="@($"field-{vBase + 2}")" /></td>
+                                    <td><Input Value="@vRow.Default" ValueChanged="@((string? aValue) => OnMappingChangedAsync(() => vRow.Default = aValue))" DebounceMilliseconds="300" Placeholder="—" data-testid="@($"field-{vBase + 2}")" /></td>
                                 </tr>
                             }
                         </tbody>
@@ -170,11 +289,64 @@
                     </div>
                 }
 
+                @if (NeedsPicture)
+                {
+                    @* A purpose that works on a picture needs one for the test: a file, or the newest picture in the Gallery. *@
+                    <div class="flex-col" style="margin-top:10px" data-testid="test-picture">
+                        <p class="muted-sm" style="margin:0">This workflow works on a picture. Pick the picture to use for the test.</p>
+                        <InputFile OnChange="OnTestPictureChosenAsync" accept="image/*" aria-label="Picture for the test" data-testid="input-test-picture" />
+                        <Button Variant="ButtonVariant.Outline" OnClick="UseNewestGalleryPictureAsync" Disabled="@objPictureBusy" data-testid="btn-test-picture-gallery">
+                            @(objPictureBusy ? "Reading…" : "Use the newest picture in the Gallery")
+                        </Button>
+                        @if (!string.IsNullOrWhiteSpace(objTestPictureName))
+                        {
+                            <p class="muted-sm" style="margin:0" data-testid="test-picture-name">Using: @objTestPictureName</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(objPictureError))
+                        {
+                            <p class="muted-sm" style="margin:0;color:var(--danger)" data-testid="test-picture-error">@objPictureError</p>
+                        }
+                    </div>
+                }
+
+                @if (objTestRun is { } vRun)
+                {
+                    <div style="margin-top:10px" data-testid="test-run">
+                        @if (!vRun.Finished)
+                        {
+                            <div class="comfy-nstat" data-testid="test-run-progress">
+                                <span class="comfy-ic comfy-ic-run">●</span>
+                                <span>@(vRun.State == "waiting" ? (vRun.Note ?? "Waiting for ComfyUI") : (vRun.Note ?? "ComfyUI is working"))</span>
+                                <span class="comfy-nstat-detail" data-testid="test-run-elapsed">@FormatSeconds(vRun.ElapsedSeconds)</span>
+                            </div>
+                            <p class="muted-sm" style="margin:4px 0 0">A long clip can take half an hour. You can leave this page open and come back.</p>
+                        }
+                        else if (vRun.State == "succeeded" && vRun.ResultAssetId is { } vResultId)
+                        {
+                            @* .asset-fill is absolutely placed: it needs a bounded frame, or the result covers the whole page (night run 2 Dec 2026). *@
+                            <div style="position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden" data-testid="test-run-frame">
+                                <div class="asset-fill" data-testid="test-run-result">
+                                    <AssetMedia @key="vResultId" AssetId="vResultId" Kind="@(vRun.ResultKind ?? "image")" Alt="What the test made" Playable="true" />
+                                </div>
+                            </div>
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="test-run-summary">
+                                It worked. Took @FormatSeconds(vRun.TakenSeconds ?? vRun.ElapsedSeconds)@(vRun.PeakMemoryGb is { } vRam ? $" · most memory used {vRam:0.#} GB" : "")@(vRun.PeakVramGb is { } vVram && vVram > 0 ? $" (graphics {vVram:0.#} GB)" : "").
+                            </p>
+                        }
+                        else
+                        {
+                            <Alert Variant="AlertVariant.Danger" AccentBorder="true" data-testid="alert-test-run-failed">
+                                <AlertTitle>The test did not work</AlertTitle>
+                                <AlertDescription>@vRun.Error</AlertDescription>
+                            </Alert>
+                        }
+                    </div>
+                }
+
                 @if (objHasRun)
                 {
-                    @if (objComfyConfigured)
+                    @if (objComfyConfigured && objTestRun is null)
                     {
-                        <div class="comfy-preview">live WebSocket preview</div>
                         <Progress Value="@objProgress" Class="h-2" data-testid="progress" />
                     }
                     <div class="muted-sm" style="margin:8px 0">@objRunCaption</div>
@@ -207,7 +379,11 @@
 
             <Card Class="comfy-card" data-testid="card-exact-json-sent">
                     <h3 class="card-h3">Exact JSON sent</h3>
-                    <div class="comfy-code">@objExactJson</div>
+                    <div class="comfy-code" data-testid="exact-json">@objExactJson</div>
+                    @if (NeedsPicture)
+                    {
+                        <p class="muted-sm" style="margin:6px 0 0">The picture's name is the one ComfyUI gives it when the test picture is sent.</p>
+                    }
             </Card>
 
             @if (objMissingDep is not null)
@@ -243,9 +419,22 @@
                 </div>
                 <div class="flex-col" style="margin-top:8px">
                     <Input @bind-Value="objModelName" Placeholder="Model name e.g. sdxl-portrait" data-testid="field-model-name-e-g-sdxl-port" />
+                    <Select Value="@objPurpose" ValueChanged="@((string aValue) => OnPurposeChangedAsync(aValue))" TValue="string">
+                        <SelectTrigger AriaLabel="What this model is for" data-testid="select-use-as"><SelectValue Placeholder="What is this model for?" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem Value="@("free")" Text="@("Free-form workflow")" TValue="string">Free-form workflow</SelectItem>
+                            <SelectItem Value="@("character-picture")" Text="@("Character picture (text to image)")" TValue="string">Character picture (text to image)</SelectItem>
+                            <SelectItem Value="@("keep-face-picture")" Text="@("Keep-the-face picture (image edit with a reference)")" TValue="string">Keep-the-face picture (image edit with a reference)</SelectItem>
+                            <SelectItem Value="@("local-video")" Text="@("Local video (image to video)")" TValue="string">Local video (image to video)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    @if (!string.IsNullOrWhiteSpace(objPurposeNote))
+                    {
+                        <p class="muted-sm" data-testid="purpose-note">@objPurposeNote</p>
+                    }
                     <div class="flex-row">
-                        <Select @bind-Value="objVersion" TValue="string" Class="grow" data-testid="field-15">
-                            <SelectTrigger AriaLabel="Version"><SelectValue Placeholder="Version" /></SelectTrigger>
+                        <Select @bind-Value="objVersion" TValue="string" Class="grow">
+                            <SelectTrigger AriaLabel="Version" data-testid="field-15"><SelectValue Placeholder="Version" /></SelectTrigger>
                             <SelectContent>
                                 @foreach (var vVer in objVersionOptions)
                                 {
@@ -265,7 +454,9 @@
                     </div>
                     @if (!IsKnownGood || objMissingDep is not null)
                     {
-                        <p class="muted-sm">The test must pass before saving — fix any missing add-on first.</p>
+                        <p class="muted-sm" data-testid="save-hint">@(objComfyConfigured
+                            ? "The test must pass before saving: press Run, and the workflow must make a picture or clip on ComfyUI. Fix any missing add-on first."
+                            : "The test must pass before saving — fix any missing add-on first.")</p>
                     }
                 </div>
             </Card>
@@ -273,7 +464,88 @@
     </div>
 
 @code {
+    private Guid? objComfyServerId;
+    private string? objComfyServerName;
+
+    /// <summary>The API client; it names the picked ComfyUI server so the route works with that one (REQ-FN-165).</summary>
+    private HttpClient ApiClient()
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        if (objComfyServerId is { } vId)
+        {
+            vClient.DefaultRequestHeaders.Remove(ApiHeaders.ComfyServer);
+            vClient.DefaultRequestHeaders.Add(ApiHeaders.ComfyServer, vId.ToString("D"));
+        }
+
+        return vClient;
+    }
+
     private string objWorkflowJson = string.Empty;
+
+    /// <summary>How often a running test is asked how it is doing, in milliseconds.</summary>
+    [Parameter] public int PollMilliseconds { get; set; } = 2000;
+
+    private readonly CancellationTokenSource objCts = new();
+    private string? objDebugJson;
+    private readonly long objTestSeed = Random.Shared.NextInt64(1, 1L << 40);
+    private ComfyTestRunState? objTestRun;
+    private Guid? objPassedRunId;
+    private Guid? objTestPictureId;
+    private string? objTestPictureName;
+    private string? objPictureError;
+    private bool objPictureBusy;
+    private string objSourceFilter = string.Empty;
+
+    /// <summary>The workflows that match the search words (all of them when it is empty); the ones saved in ComfyUI stay at the top.</summary>
+    private IEnumerable<ComfyWorkflowSource> FilteredSources
+    {
+        get
+        {
+            var vWords = objSourceFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return objSources
+                .Where(aSource => vWords.All(aWord => $"{aSource.Group} {aSource.Title} {aSource.Name}".Contains(aWord, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(aSource => aSource.Source == "saved" ? 0 : 1);
+        }
+    }
+
+    /// <summary>The kind of a model-file or sampler row, for its test id: encoder, sampler or model; the first of a kind keeps the plain name, a later one is numbered.</summary>
+    private string ChoiceKind(ChoiceRow aRow)
+    {
+        var vName = aRow.InputName.ToLowerInvariant();
+        var vKind = vName.Contains("sampler") ? "sampler" : vName.Contains("clip") || vName.Contains("encoder") ? "encoder" : "model";
+        var vSame = objChoiceRows.Where(aOther => KindOf(aOther) == vKind).ToList();
+        var vIndex = vSame.IndexOf(aRow);
+        return vIndex <= 0 ? vKind : $"{vKind}-{vIndex + 1}";
+
+        static string KindOf(ChoiceRow aOther)
+        {
+            var vLower = aOther.InputName.ToLowerInvariant();
+            return vLower.Contains("sampler") ? "sampler" : vLower.Contains("clip") || vLower.Contains("encoder") ? "encoder" : "model";
+        }
+    }
+
+    /// <summary>Whether the matched inputs include a picture, so the test needs one.</summary>
+    private bool NeedsPicture => objMapping.Any(aRow => aRow.Use && aRow.Type == "image");
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+
+    // Import from the connected ComfyUI, and the model/sampler choices.
+    private List<ComfyWorkflowSource> objSources = new();
+    private string? objSourcesMessage;
+    private bool objSourcesLoaded;
+    private bool objSourcesLoading;
+    private bool objImporting;
+    private string? objPickedSource;
+    private List<string> objConvertWarnings = new();
+    private List<ChoiceRow> objChoiceRows = new();
+    private bool objChoicesConnected;
+    private string objPurpose = "free";
+    private string? objPurposeNote;
 
     private bool objParsed;
     private string? objParseError;
@@ -357,8 +629,27 @@
         }
 
         await AuthSession.EnsureLoadedAsync();
+        await ProbeComfyAsync();
         await LoadStoredWorkflowAsync();
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// Asks the engine whether the ComfyUI connected in Hardware and Setup answers, so the Run card does not claim "not configured"
+    /// before a workflow is opened (owner run 2 Dec 2026: the card said so while Hardware and Setup said Connected).
+    /// </summary>
+    private async Task ProbeComfyAsync()
+    {
+        try
+        {
+            var vClient = ApiClient();
+            var vResult = await vClient.GetFromJsonAsync<ComfyUiConnectResult>($"{ApiRoutes.Setup}/comfyui");
+            objComfyConfigured = vResult?.Connected == true;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // The engine did not say; the first debug answer settles it.
+        }
     }
 
     /// <summary>
@@ -371,7 +662,7 @@
     {
         try
         {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vClient = ApiClient();
             var vWorkflows = await vClient.GetFromJsonAsync<List<ComfyWorkflow>>($"{ApiRoutes.Comfy}/workflows");
             var vWorkflow = vWorkflows?.OrderByDescending(aW => aW.UpdatedUtc).FirstOrDefault();
             if (vWorkflow is null)
@@ -403,7 +694,7 @@
             }
 
             ApplyStoredMapping(vCurrent.MappedParamsJson);
-            await RunAsync(aReportUnreached: false);
+            await RunDebugAsync(aReportUnreached: false);
         }
         catch
         {
@@ -478,7 +769,287 @@
             return;
         }
 
+        await ParseWorkflowAsync();
+    }
+
+    /// <summary>
+    /// Turns a pasted workflow saved from ComfyUI's editor (UI format) into API format through the engine, then parses it
+    /// as usual and checks its model files and samplers against the connected ComfyUI.
+    /// </summary>
+    private async Task ParseWorkflowAsync()
+    {
+        objConvertWarnings = new();
+        if (!string.IsNullOrWhiteSpace(objWorkflowJson) && LooksLikeUiFormat(objWorkflowJson))
+        {
+            var vConverted = await ConvertAsync(objWorkflowJson);
+            if (vConverted is null)
+            {
+                return;
+            }
+
+            objWorkflowJson = vConverted.WorkflowJson;
+        }
+
         ParseWorkflow();
+        if (objParsed)
+        {
+            await LoadChoicesAsync(aApplySuggestions: true);
+            await RunDebugAsync(aReportUnreached: false);
+        }
+    }
+
+    private static bool LooksLikeUiFormat(string aJson)
+    {
+        try
+        {
+            using var vDocument = JsonDocument.Parse(aJson);
+            return vDocument.RootElement.ValueKind == JsonValueKind.Object && vDocument.RootElement.TryGetProperty("nodes", out var vNodes) && vNodes.ValueKind == JsonValueKind.Array;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Asks the engine to convert a workflow; shows the plain error and returns null when it cannot.</summary>
+    private async Task<ComfyConvertResult?> ConvertAsync(string aJson)
+    {
+        try
+        {
+            var vClient = ApiClient();
+            using var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.Comfy}/convert", new ComfyConvertRequest { WorkflowJson = aJson, Purpose = PurposeOrNull() });
+            var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<ComfyConvertResult>() : null;
+            if (vResult is null || !vResult.Ok)
+            {
+                objParseError = vResult?.Error ?? $"The workflow could not be converted (HTTP {(int)vResponse.StatusCode}).";
+                objParsed = false;
+                return null;
+            }
+
+            objConvertWarnings = vResult.Warnings;
+            return vResult;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            objParseError = "The workflow could not be converted: the engine did not answer.";
+            objParsed = false;
+            return null;
+        }
+    }
+
+    private string? PurposeOrNull() => objPurpose is "free" or "" ? null : objPurpose;
+
+    /// <summary>Lists the templates and saved workflows of the connected ComfyUI.</summary>
+    private async Task LoadSourcesAsync()
+    {
+        objSourcesLoading = true;
+        try
+        {
+            var vClient = ApiClient();
+            var vList = await vClient.GetFromJsonAsync<ComfyWorkflowSourceList>($"{ApiRoutes.Comfy}/sources");
+            objSources = vList?.Items ?? new();
+            objSourcesMessage = vList?.Message ?? "ComfyUI did not answer.";
+            objSourcesLoaded = vList?.Connected == true;
+            objComfyConfigured = objSourcesLoaded || objComfyConfigured;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            objSourcesMessage = "The engine did not answer, so ComfyUI's list could not be read.";
+        }
+
+        objSourcesLoading = false;
+    }
+
+    /// <summary>Fetches the picked template or saved workflow, converts it and opens it in the page.</summary>
+    private async Task ImportPickedAsync()
+    {
+        var vParts = (objPickedSource ?? string.Empty).Split('|', 2);
+        if (vParts.Length != 2)
+        {
+            return;
+        }
+
+        objImporting = true;
+        objParseError = null;
+        objConvertWarnings = new();
+        try
+        {
+            var vClient = ApiClient();
+            using var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.Comfy}/fetch", new ComfyFetchRequest { Source = vParts[0], Name = vParts[1], Purpose = PurposeOrNull() });
+            var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<ComfyConvertResult>() : null;
+            if (vResult is null || !vResult.Ok)
+            {
+                objParseError = vResult?.Error ?? $"ComfyUI would not give that workflow (HTTP {(int)vResponse.StatusCode}).";
+                objParsed = false;
+                return;
+            }
+
+            objWorkflowJson = vResult.WorkflowJson;
+            objWorkflowName = vResult.Name ?? vParts[1];
+            if (string.IsNullOrWhiteSpace(objModelName))
+            {
+                objModelName = vResult.Name ?? string.Empty;
+            }
+
+            objConvertWarnings = vResult.Warnings;
+            ParseWorkflow();
+            if (objParsed)
+            {
+                await LoadChoicesAsync(aApplySuggestions: true);
+                await RunDebugAsync(aReportUnreached: false);
+            }
+        }
+        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            objParseError = "The engine did not answer, so the workflow could not be read from ComfyUI.";
+        }
+        finally
+        {
+            objImporting = false;
+        }
+    }
+
+    /// <summary>
+    /// Lists the model-file and sampler inputs with what this ComfyUI has, applies the known-on-Mac fixes (and says so), and
+    /// marks the controls the chosen purpose needs.
+    /// </summary>
+    private async Task LoadChoicesAsync(bool aApplySuggestions)
+    {
+        try
+        {
+            var vClient = ApiClient();
+            using var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.Comfy}/choices", new ComfyChoicesRequest { WorkflowJson = objWorkflowJson, Purpose = PurposeOrNull() });
+            var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<ComfyChoicesResult>() : null;
+            if (vResult is null)
+            {
+                return;
+            }
+
+            if (aApplySuggestions)
+            {
+                objChoicesConnected = vResult.Connected;
+                objChoiceRows = vResult.Inputs.Select(aInput => new ChoiceRow
+                {
+                    NodeInput = aInput.NodeInput,
+                    ClassType = aInput.ClassType,
+                    InputName = aInput.InputName,
+                    Current = aInput.Current,
+                    Choices = aInput.Choices,
+                    Note = aInput.Reason
+                }).ToList();
+
+                // The template's own value fails on a Mac (or is not installed): use the one that works, and say so in the note.
+                foreach (var vInput in vResult.Inputs.Where(aInput => aInput.Suggested is not null))
+                {
+                    var vRow = objChoiceRows.First(aRow => aRow.NodeInput == vInput.NodeInput);
+                    OnChoiceChanged(vRow, vInput.Suggested!);
+                    vRow.Note = $"{vInput.Reason} Changed to {vInput.Suggested}; pick another here if you prefer.";
+                }
+            }
+
+            ApplySuggestedMapping(vResult.Suggested);
+        }
+        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Without the choices the page still saves; the values stay as the workflow has them.
+        }
+    }
+
+    /// <summary>Sets one model-file or sampler value in the workflow and in the mapping default.</summary>
+    private void OnChoiceChanged(ChoiceRow aRow, string aValue)
+    {
+        aRow.Current = aValue;
+        try
+        {
+            var vGraph = System.Text.Json.Nodes.JsonNode.Parse(objWorkflowJson)!.AsObject();
+            var vParts = aRow.NodeInput.Split('.', 2);
+            if (vGraph[vParts[0]]?["inputs"] is System.Text.Json.Nodes.JsonObject vInputs)
+            {
+                vInputs[vParts[1]] = aValue;
+                objWorkflowJson = vGraph.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            }
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
+        var vMapped = objMapping.FirstOrDefault(aMapping => aMapping.NodeInput == aRow.NodeInput);
+        if (vMapped is not null)
+        {
+            vMapped.Default = aValue;
+        }
+
+        ForgetTest();
+    }
+
+    /// <summary>A change to the workflow or to what is sent makes an earlier test count for nothing: it must be run again.</summary>
+    private void ForgetTest()
+    {
+        objTestRun = null;
+        objPassedRunId = null;
+        objKnownGood = false;
+    }
+
+    /// <summary>A matched input was switched or its value changed: the test is forgotten and the exact JSON is rebuilt.</summary>
+    private async Task OnMappingChangedAsync(Action aApply)
+    {
+        aApply();
+        ForgetTest();
+        if (objParsed)
+        {
+            await RunDebugAsync(aReportUnreached: false);
+        }
+    }
+
+    /// <summary>The controls the purpose needs (prompt, seed, size, length, picture): used, named and typed; every other input is left out.</summary>
+    private void ApplySuggestedMapping(List<ComfyParamMapping> aSuggested)
+    {
+        if (aSuggested.Count == 0)
+        {
+            objPurposeNote = PurposeOrNull() is null ? null : "No standard controls were found in this workflow; match the inputs by hand.";
+            return;
+        }
+
+        foreach (var vRow in objMapping)
+        {
+            vRow.Use = false;
+        }
+
+        foreach (var vSuggestion in aSuggested)
+        {
+            var vRow = objMapping.FirstOrDefault(aRow => aRow.NodeInput == vSuggestion.ParamKey);
+            if (vRow is null)
+            {
+                vRow = new MappingRow { NodeInput = vSuggestion.ParamKey, ClassType = string.Empty, Default = vSuggestion.DefaultValue };
+                objMapping.Add(vRow);
+            }
+
+            vRow.ParamKey = vSuggestion.Key ?? vRow.ParamKey;
+            vRow.Type = vSuggestion.Type ?? vRow.Type;
+            vRow.Required = vSuggestion.Required;
+            vRow.Use = true;
+        }
+
+        objPurposeNote = "Matched for this purpose: " + string.Join(", ", aSuggested.Select(aSuggestion => aSuggestion.Key)) + ". Change any row below.";
+    }
+
+    private async Task OnPurposeChangedAsync(string aPurpose)
+    {
+        var vBefore = PurposeOrNull();
+        objPurpose = aPurpose;
+        objPurposeNote = null;
+        if (objParsed && PurposeOrNull() is not null)
+        {
+            await LoadChoicesAsync(aApplySuggestions: false);
+        }
+        else if (vBefore is not null && PurposeOrNull() is null)
+        {
+            foreach (var vRow in objMapping)
+            {
+                vRow.Use = true;
+            }
+        }
     }
 
     /// <summary>
@@ -492,6 +1063,9 @@
         objFromStore = false;
         objHasRun = false;
         objKnownGood = false;
+        objTestRun = null;
+        objPassedRunId = null;
+        objDebugJson = null;
         objMissingDep = null;
         objStatuses.Clear();
 
@@ -574,35 +1148,222 @@
     };
 
     /// <summary>
-    /// Smoke-tests the graph via the FN-046 run-debug bundle (<c>POST /api/v1/admin/comfy/debug</c>,
-    /// <see cref="ComfyDebugRequest"/> → <see cref="ComfyDebugData"/>): the exact submitted <c>/prompt</c>
-    /// JSON, per-node status and missing-dependency detection — which the backend produces WITHOUT a live
-    /// ComfyUI (reported via <see cref="ComfyDebugData.Degraded"/>). When the debug service cannot be
-    /// reached, the panel says so and shows no per-node results (owner run, 15 Nov 2026: it used to
-    /// draw a made-up progression).
+    /// The Run button. It first rebuilds the exact request and the per-node check against the connected ComfyUI, then (when one is
+    /// connected) sends the workflow for real as a background test and follows it until it ends. A clip can take half an hour, so
+    /// nothing here waits on a single call: the screen asks how the test is doing every couple of seconds.
     /// </summary>
-    private async Task RunAsync() => await RunAsync(aReportUnreached: true);
+    private async Task RunAsync()
+    {
+        await RunDebugAsync(aReportUnreached: true);
+        if (!objComfyConfigured || objMissingDep is not null || objRunNotReached is not null)
+        {
+            return;
+        }
 
+        await StartRealRunAsync();
+    }
+
+    /// <summary>The mapped inputs in use, as the engine reads them.</summary>
+    private List<ComfyParamMapping> UsedMappings() => objMapping.Where(aRow => aRow.Use).Select(aRow => new ComfyParamMapping
+    {
+        ParamKey = aRow.NodeInput,
+        Key = aRow.ParamKey,
+        Type = aRow.Type,
+        Required = aRow.Required,
+        DefaultValue = aRow.Default
+    }).ToList();
+
+    /// <summary>Sends the workflow to ComfyUI for real (<c>POST .../test-run</c>) and polls it until it ends.</summary>
+    private async Task StartRealRunAsync()
+    {
+        objPictureError = null;
+        if (NeedsPicture && objTestPictureId is null)
+        {
+            objPictureError = "Pick a picture for the test first.";
+            return;
+        }
+
+        objRunning = true;
+        ForgetTest();
+        var vClient = ApiClient();
+        try
+        {
+            using var vStart = await vClient.PostAsJsonAsync($"{ApiRoutes.Comfy}/test-run", new ComfyTestRunRequest
+            {
+                WorkflowJson = objWorkflowJson,
+                Mappings = UsedMappings(),
+                Purpose = PurposeOrNull(),
+                Seed = objTestSeed,
+                PictureAssetId = NeedsPicture ? objTestPictureId : null
+            }, objCts.Token);
+            var vState = vStart.IsSuccessStatusCode ? await vStart.Content.ReadFromJsonAsync<ComfyTestRunState>(cancellationToken: objCts.Token) : null;
+            if (vState is null)
+            {
+                objRunNotReached = $"The engine would not start the test (HTTP {(int)vStart.StatusCode}). Try Run again.";
+                return;
+            }
+
+            objTestRun = vState;
+            while (!vState.Finished)
+            {
+                StateHasChanged();
+                await Task.Delay(Math.Max(10, PollMilliseconds), objCts.Token);
+                using var vPoll = await vClient.GetAsync($"{ApiRoutes.Comfy}/test-run/{vState.RunId}", objCts.Token);
+                if (vPoll.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    vState = new ComfyTestRunState { RunId = vState.RunId, State = "failed", Error = "The engine lost track of this test (it was restarted). Press Run to try again." };
+                }
+                else if (vPoll.IsSuccessStatusCode)
+                {
+                    vState = await vPoll.Content.ReadFromJsonAsync<ComfyTestRunState>(cancellationToken: objCts.Token) ?? vState;
+                }
+
+                objTestRun = vState;
+            }
+
+            ApplyTestResult(vState);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; the test goes on in the engine.
+        }
+        catch (Exception vException) when (vException is HttpRequestException or JsonException)
+        {
+            objRunNotReached = "The engine did not answer while the test was running. Check that the app is running, then press Run again.";
+        }
+        finally
+        {
+            objRunning = false;
+        }
+    }
+
+    /// <summary>Shows how a finished test went: the result is on the card; a success marks the workflow tested; a failure names the node.</summary>
+    private void ApplyTestResult(ComfyTestRunState aState)
+    {
+        objHasRun = true;
+        if (aState.State == "succeeded")
+        {
+            objKnownGood = true;
+            objPassedRunId = aState.RunId;
+            objProgress = 100;
+            objStatuses = objNodes.Select(aNode => new NodeStatus(aNode.ClassType, "ok", "done")).ToList();
+            foreach (var vNode in objNodes)
+            {
+                vNode.State = "ok";
+            }
+
+            objRunCaption = "The test ran on ComfyUI and made a result. The workflow is tested and can be saved.";
+            return;
+        }
+
+        objKnownGood = false;
+        objPassedRunId = null;
+        var vMatch = System.Text.RegularExpressions.Regex.Match(aState.Error ?? string.Empty, @"stopped at (?<class>\S+) \(node (?<id>[^)]+)\)");
+        objStatuses = objNodes.Select(aNode => vMatch.Success && aNode.Id == vMatch.Groups["id"].Value
+            ? new NodeStatus(aNode.ClassType, "err", aState.Error ?? "it failed")
+            : new NodeStatus(aNode.ClassType, "idle", "—")).ToList();
+        objRunCaption = "The test did not finish. Fix what the message says, then press Run again.";
+    }
+
+    /// <summary>Reads a time in seconds as plain words, e.g. "1 min 12 s".</summary>
+    private static string FormatSeconds(double aSeconds)
+    {
+        var vTotal = (int)Math.Round(aSeconds);
+        return vTotal < 60 ? $"{vTotal} s" : vTotal < 3600 ? $"{vTotal / 60} min {vTotal % 60} s" : $"{vTotal / 3600} h {vTotal % 3600 / 60} min";
+    }
+
+    /// <summary>Uploads the chosen file as the picture for the test (the same upload Video studio uses for a start frame).</summary>
+    private async Task OnTestPictureChosenAsync(InputFileChangeEventArgs aArgs)
+    {
+        objPictureBusy = true;
+        objPictureError = null;
+        try
+        {
+            await using var vStream = aArgs.File.OpenReadStream(30L * 1024 * 1024);
+            using var vMemory = new MemoryStream();
+            await vStream.CopyToAsync(vMemory);
+            var vClient = ApiClient();
+            using var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.FrameUploads, new DigitalTwinUploadRequest
+            {
+                Kind = "picture",
+                FileName = aArgs.File.Name,
+                Base64Content = Convert.ToBase64String(vMemory.ToArray())
+            });
+            var vUploaded = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<DigitalTwinUploadResponse>() : null;
+            if (vUploaded is null)
+            {
+                objPictureError = $"The picture {aArgs.File.Name} could not be kept for the test. Pick a PNG or JPG.";
+                return;
+            }
+
+            objTestPictureId = vUploaded.AssetId;
+            objTestPictureName = aArgs.File.Name;
+        }
+        catch (Exception vException) when (vException is IOException or HttpRequestException or JsonException)
+        {
+            objPictureError = "The picture could not be read. Pick a PNG or JPG under 30 MB.";
+        }
+        finally
+        {
+            objPictureBusy = false;
+        }
+    }
+
+    /// <summary>Uses the newest picture in the Gallery as the test picture.</summary>
+    private async Task UseNewestGalleryPictureAsync()
+    {
+        objPictureBusy = true;
+        objPictureError = null;
+        try
+        {
+            var vClient = ApiClient();
+            var vPage = await vClient.GetFromJsonAsync<PagedResult<AssetResponse>>($"{ApiRoutes.Assets}?kind=image&pageSize=1");
+            var vNewest = vPage?.Items.FirstOrDefault();
+            if (vNewest is null)
+            {
+                objPictureError = "The Gallery has no pictures yet. Pick a file instead.";
+                return;
+            }
+
+            objTestPictureId = vNewest.AssetId;
+            objTestPictureName = "the newest picture in the Gallery";
+        }
+        catch (Exception vException) when (vException is HttpRequestException or JsonException)
+        {
+            objPictureError = "The Gallery could not be read. Pick a file instead.";
+        }
+        finally
+        {
+            objPictureBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Builds the exact request and the per-node check (<c>POST /api/v1/admin/comfy/debug</c>, <see cref="ComfyDebugRequest"/> to
+    /// <see cref="ComfyDebugData"/>): the real graph with the matched values filled in, and each node judged against what the
+    /// connected ComfyUI lists. Nothing is sent to ComfyUI here. When the service cannot be reached, the panel says so and shows no
+    /// per-node results (owner run, 15 Nov 2026: it used to draw a made-up progression).
+    /// </summary>
     /// <param name="aReportUnreached">Whether an unreachable service is reported (never on page load).</param>
-    private async Task RunAsync(bool aReportUnreached)
+    private async Task RunDebugAsync(bool aReportUnreached)
     {
         objRunning = true;
         objHasRun = true;
         objProgress = 0;
         objMissingDep = null;
-        objKnownGood = false;
         objRunNotReached = null;
 
         string vWhy;
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vClient = ApiClient();
         try
         {
             var vResponse = await vClient.PostAsJsonAsync(
                 ComfyDebugRoute,
-                new ComfyDebugRequest { WorkflowJson = objWorkflowJson, ParamsJson = null });
+                new ComfyDebugRequest { WorkflowJson = objWorkflowJson, ParamsJson = null, Mappings = UsedMappings(), Seed = objTestSeed },
+                objCts.Token);
             if (vResponse.IsSuccessStatusCode)
             {
-                var vDebug = await vResponse.Content.ReadFromJsonAsync<ComfyDebugData>();
+                var vDebug = await vResponse.Content.ReadFromJsonAsync<ComfyDebugData>(cancellationToken: objCts.Token);
                 if (vDebug is not null)
                 {
                     ApplyDebug(vDebug);
@@ -617,6 +1378,11 @@
                 vWhy = $"it answered HTTP {(int)vResponse.StatusCode}";
             }
         }
+        catch (OperationCanceledException) when (objCts.IsCancellationRequested)
+        {
+            objRunning = false;
+            return;
+        }
         catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
         {
             vWhy = vException is TaskCanceledException ? "it did not answer in time" : "it could not be contacted";
@@ -624,6 +1390,7 @@
 
         // Nothing ran: no node results, no progress and nothing known-good.
         objHasRun = false;
+        objKnownGood = false;
         objStatuses = new();
         foreach (var vNode in objNodes)
         {
@@ -642,6 +1409,7 @@
     private void ApplyDebug(ComfyDebugData aDebug)
     {
         objComfyConfigured = !aDebug.Degraded;
+        objDebugJson = aDebug.SubmittedJson;
 
         var vMissingClasses = aDebug.Dependencies.MissingCustomNodes.Select(aDep => aDep.Name).ToHashSet(StringComparer.Ordinal);
         var vStatuses = new List<NodeStatus>();
@@ -666,7 +1434,11 @@
 
         var vMissing = aDebug.Dependencies.MissingCustomNodes.FirstOrDefault();
         objMissingDep = vMissing?.Name;
-        objKnownGood = !aDebug.Dependencies.HasMissing;
+        // With a ComfyUI connected only a real run makes the workflow known-good; with none, a clean check is all there can be.
+        if (!objComfyConfigured)
+        {
+            objKnownGood = !aDebug.Dependencies.HasMissing;
+        }
 
         if (vMissing is not null)
         {
@@ -703,7 +1475,7 @@
     private async Task InstallDependencyAsync()
     {
         objInstalling = true;
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vClient = ApiClient();
         string? vHint = null;
         try
         {
@@ -731,7 +1503,7 @@
         ToastService.Success(
             string.IsNullOrWhiteSpace(vHint) ? "Missing add-on fixed." : $"Install it in ComfyUI: {vHint}",
             "Dependency resolved");
-        await RunAsync();
+        await RunDebugAsync(aReportUnreached: true);
     }
 
     /// <summary>Persists the known-good graph as a registry model (best-effort POST) and confirms via toast.</summary>
@@ -742,7 +1514,7 @@
             return;
         }
 
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vClient = ApiClient();
         // FN-048: the body the save-as-model route reads (ComfySaveAsModelRequest). Found 15 Nov 2026: the
         // page posted its own field names and showed "saved" whatever came back.
         var vModelId = System.Text.RegularExpressions.Regex.Replace(objModelName.Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
@@ -752,14 +1524,9 @@
             DisplayName = objModelName.Trim(),
             WorkflowName = objModelName.Trim(),
             WorkflowJson = objWorkflowJson,
-            Mappings = objMapping.Select(aRow => new ComfyParamMapping
-            {
-                ParamKey = aRow.NodeInput,
-                Key = aRow.ParamKey,
-                Type = aRow.Type,
-                Required = aRow.Required,
-                DefaultValue = aRow.Default
-            }).ToList()
+            Purpose = PurposeOrNull(),
+            Mappings = UsedMappings(),
+            TestRunId = objPassedRunId
         };
 
         try
@@ -784,34 +1551,12 @@
     }
 
     /// <summary>
-    /// The exact <c>/prompt</c> request that will be sent, rebuilt live from the mapping rows so param-key
-    /// edits are reflected immediately (each mapped input is templated as <c>{{paramKey}}</c>).
+    /// The exact <c>/prompt</c> request the provider would send: the real graph with the matched values filled in, as the engine
+    /// rebuilt it the last time the workflow, a choice or a matched input changed.
     /// </summary>
-    private string objExactJson
-    {
-        get
-        {
-            if (objMapping.Count == 0)
-            {
-                return "POST /prompt\n{\n  \"prompt\": { },\n  \"client_id\": \"trstudio-admin\"\n}";
-            }
-
-            var vSb = new StringBuilder();
-            vSb.AppendLine("POST /prompt");
-            vSb.AppendLine("{");
-            vSb.AppendLine("  \"prompt\": {");
-            for (var vI = 0; vI < objMapping.Count; vI++)
-            {
-                var vRow = objMapping[vI];
-                var vComma = vI < objMapping.Count - 1 ? "," : "";
-                vSb.AppendLine($"    \"{vRow.NodeInput}\": \"{{{{{vRow.ParamKey}}}}}\"{vComma}");
-            }
-            vSb.AppendLine("  },");
-            vSb.AppendLine("  \"client_id\": \"trstudio-admin\"");
-            vSb.Append('}');
-            return vSb.ToString();
-        }
-    }
+    private string objExactJson => string.IsNullOrWhiteSpace(objDebugJson)
+        ? "POST /prompt\n(Parse a workflow to see the exact request.)"
+        : "POST /prompt\n" + objDebugJson;
 
     private static string MissingPackFor(string aClassType) => aClassType switch
     {
@@ -874,6 +1619,18 @@
         public string Type { get; set; } = "string";
         public bool Required { get; set; }
         public string? Default { get; set; }
+        public bool Use { get; set; } = true;
+    }
+
+    /// <summary>A model-file or sampler input shown as a list of what this ComfyUI has.</summary>
+    private sealed class ChoiceRow
+    {
+        public string NodeInput { get; set; } = string.Empty;
+        public string ClassType { get; set; } = string.Empty;
+        public string InputName { get; set; } = string.Empty;
+        public string Current { get; set; } = string.Empty;
+        public List<string> Choices { get; set; } = new();
+        public string? Note { get; set; }
     }
 
     /// <summary>A per-node smoke-test line in the run/debug panel.</summary>

@@ -1,4 +1,5 @@
 @page "/admin/models"
+@implements IDisposable
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
@@ -10,9 +11,11 @@
     Install and footer page buttons; a right rail carrying the resumable install queue (Progress,
     Pause/Resume/Cancel, speed + destination from /admin/installs), a destination card (free disk from
     the live capability report) and an over-disk Alert shown only when a model does not fit that disk;
-    plus a registry hand-off Alert. Browses ENABLED sources only, with a no-sources empty state linking
-    to /admin/sources. The model list is curated (no source-browse endpoint yet); every row's install
-    state is the real install queue's. Control names follow docs/mockups/admin-models.html.
+    plus a licence note. Browses ENABLED sources only, with a no-sources empty state linking
+    to /admin/sources. "Find a model" (REQ-UI-199) searches a source by name or reads a pasted model
+    address; Pick fills the Destination card, whose Install downloads that file. The table below is a
+    curated list; every row's install state is the real install queue's. Control names follow
+    docs/mockups/admin-models.html.
 *@
 
 <PageTitle>TrStudio — Model Library</PageTitle>
@@ -25,40 +28,92 @@
                 Browse and install open models from your enabled sources@(objEnabledSources.Count > 0 ? $" — {string.Join(" and ", objEnabledSources)}" : "").
             </p>
         @* REQ-UI-162: what this page is for and what it needs. *@
-        <p class="page-sub" style="margin-bottom:0" data-testid="page-purpose">Pick free open models from your sources and download them to this Mac.</p>
-        <p class="page-sub" style="margin-bottom:0" data-testid="page-needs">Needs at least one model source switched on in Model Sources.</p>
+        <p class="page-sub" style="margin-bottom:0" data-testid="page-purpose">Find free open models in your sources and download them to your ComfyUI server or RunPod computer.</p>
+        <p class="page-sub" style="margin-bottom:0" data-testid="page-needs">Needs an enabled source to browse. The public video models need only a running RunPod computer.</p>
         </div>
         <div class="flex-row">
             <Badge Variant="BadgeVariant.Outline" Class="@(objEnabledSources.Count > 0 ? "badge-ok" : "")" data-testid="badge-status">
-                <span class="dot @(objEnabledSources.Count > 0 ? "ok" : "")"></span> @objEnabledSources.Count sources enabled
+                <span class="dot @(objEnabledSources.Count > 0 ? "ok" : "")"></span>@(objEnabledSources.Count == 1 ? "1 source enabled" : $"{objEnabledSources.Count} sources enabled")
             </Badge>
             <Button Href="/admin/sources" Variant="ButtonVariant.Outline" data-testid="link-manage-sources">Manage sources</Button>
         </div>
     </div>
 
-    @if (objNoSources)
+    @* REQ-RAG-009: the models TechieRag gives on this Mac, shown with or without an enabled source. *@
+    <TechieRagModelsCard />
+
+    @if (!objNoSources)
     {
-        <Card data-testid="no-sources-empty">
+        @* REQ-UI-199: search the picked source, or paste a model's address. *@
+        <Card data-testid="card-find-model">
             <CardContent Class="pt-6">
-                <div style="text-align:center;padding:24px 16px">
-                    <div style="display:flex;justify-content:center;margin-bottom:10px;color:var(--muted-foreground)">
-                        <LucideIcon Name="package-open" Size="40" />
+                <h3 class="card-h3">Find a model</h3>
+                @if (objFindSources.Count > 0)
+                {
+                    <div class="find-row">
+                        <div class="find-source">
+                            <StudioSelect Value="@objFindSourceId" ValueChanged="OnFindSourcePicked" Items="@objFindSources.Select(aSource => (aSource.SourceId.ToString("D"), aSource.Name))" AriaLabel="Source to search" TestId="select-find-source" />
+                        </div>
+                        <Input @bind-Value="objFindQuery" Placeholder="Search by name, for example ultrasharp" Class="find-box" aria-label="Model name" data-testid="input-find-query" />
+                        <Button OnClick="SearchAsync" Disabled="objFinding" data-testid="btn-find-search">Search</Button>
                     </div>
-                    <h3 class="card-h3" style="margin:0 0 4px">No enabled model sources</h3>
-                    <p class="kpi-lbl" style="max-width:440px;margin:0 auto 14px">
-                        The library browses enabled sources only. Add or enable a Hugging Face, Civitai or
-                        custom source to discover installable models.
-                    </p>
-                    <Button Href="/admin/sources">
-                        <LucideIcon Name="link" Size="14" />
-                        Go to Model Sources
-                    </Button>
+                }
+                else if (!objLoading)
+                {
+                    <p class="kpi-lbl">None of your sources can be searched by name. Add Hugging Face or Civitai on Model Sources, or paste a model's address below.</p>
+                }
+                <div class="find-row" style="margin-top:8px">
+                    <Input @bind-Value="objAddress" Placeholder="Or paste a model's address" Class="find-address" aria-label="A model's address" data-testid="input-model-address" />
+                    <Button Variant="ButtonVariant.Outline" OnClick="LookAsync" Disabled="objFinding" data-testid="btn-address-look">Show its files</Button>
                 </div>
+
+                @if (objFinding)
+                {
+                    <p class="kpi-lbl" style="margin:10px 0 0" data-testid="text-finding">Looking…</p>
+                }
+                @if (!string.IsNullOrEmpty(objFindMessage))
+                {
+                    <p class="kpi-lbl" style="margin:10px 0 0" role="status" data-testid="text-find-message">@objFindMessage</p>
+                }
+                @if (objFound.Count > 0)
+                {
+                    var vFilesIndex = 0;
+                    var vPickIndex = 0;
+                    <div class="find-list" data-testid="list-found-models">
+                        @foreach (var vModel in objFound)
+                        {
+                            <div class="find-item">
+                                <div class="find-line">
+                                    <div class="find-name"><b>@vModel.Name</b> <span class="kpi-lbl">@vModel.Detail</span></div>
+                                    @if (vModel.Files is null)
+                                    {
+                                        var vFilesId = Numbered("btn-found-files", ++vFilesIndex);
+                                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="vModel.Loading" OnClick="@(() => ShowFilesAsync(vModel))" data-testid="@vFilesId">@(vModel.Loading ? "Looking…" : "Show files")</Button>
+                                    }
+                                </div>
+                                @if (vModel.Problem is not null)
+                                {
+                                    <div class="kpi-lbl">@vModel.Problem</div>
+                                }
+                                else if (vModel.Files is { Count: 0 })
+                                {
+                                    <div class="kpi-lbl">No model files here.</div>
+                                }
+                                @foreach (var vFile in vModel.Files ?? new List<FoundModelFile>())
+                                {
+                                    var vPickId = Numbered("btn-found-pick", ++vPickIndex);
+                                    <div class="find-line find-file">
+                                        <div class="find-name">@vFile.Label@(vFile.SizeBytes is > 0 ? $" · {Gb(vFile.SizeBytes.Value)}" : "")</div>
+                                        <Button Size="ButtonSize.Small" OnClick="@(() => Pick(vFile, vModel.SourceId))" data-testid="@vPickId">Pick</Button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             </CardContent>
         </Card>
-    }
-    else
-    {
+
         <div class="filter-bar">
             <Input @bind-Value="objSearch" @bind-Value:after="ResetPage" Placeholder="Search models… e.g. avatar, sdxl, tts" Class="max-w-[260px]" style="max-width:260px"
                    aria-label="Search models" data-testid="field-search-models-e-g-avatar" />
@@ -72,8 +127,8 @@
                 </TabsList>
             </Tabs>
             <Select Value="@objSourceFilter" ValueChanged="@((string? aValue) => OnSourceChanged(aValue))" TValue="string"
-                    Class="w-auto" style="max-width:170px" data-testid="field-2">
-                <SelectTrigger AriaLabel="Source"><SelectValue Placeholder="All sources" /></SelectTrigger>
+                    Class="w-auto" style="max-width:170px">
+                <SelectTrigger AriaLabel="Source" data-testid="field-2"><SelectValue Placeholder="All sources" /></SelectTrigger>
                 <SelectContent>
                     <SelectItem Value="@("all")" Text="All sources" TValue="string">All sources</SelectItem>
                     @foreach (var vSource in objEnabledSources)
@@ -86,7 +141,32 @@
             <span class="kpi-lbl">@FilteredCatalog.Count models · curated for TrStudio</span>
         </div>
 
-        <div class="models-layout">
+    }
+
+    <div class="models-layout">
+        @if (objNoSources)
+        {
+            <Card data-testid="no-sources-empty">
+                <CardContent Class="pt-6">
+                    <div style="text-align:center;padding:24px 16px">
+                        <div style="display:flex;justify-content:center;margin-bottom:10px;color:var(--muted-foreground)">
+                            <LucideIcon Name="package-open" Size="40" />
+                        </div>
+                        <h3 class="card-h3" style="margin:0 0 4px">No enabled model sources</h3>
+                        <p class="kpi-lbl" style="max-width:440px;margin:0 auto 14px">
+                            Pick a running RunPod computer under Destination to install the public video set.
+                            To browse other models, enable a source.
+                        </p>
+                        <Button Href="/admin/sources">
+                            <LucideIcon Name="link" Size="14" />
+                            Go to Model Sources
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        }
+        else
+        {
             <Card Class="p-0 overflow-hidden" data-testid="card-1">
                 <div class="table-scroll">
                     <Table Class="models-table" data-testid="table-1">
@@ -184,15 +264,102 @@
                 </div>
             </Card>
 
+        }
+
             <div class="stack">
+                <Card data-testid="card-destination">
+                    <CardContent Class="pt-6">
+                        <h3 class="card-h3">Destination</h3>
+                        @if (objPicked is not null)
+                        {
+                            <div data-testid="form-picked-model">
+                                <div class="kv-row"><span class="kv-lbl">Model</span><b class="find-name" data-testid="text-picked-model">@objPicked.FileName@(objPicked.SizeBytes is > 0 ? $" · {Gb(objPicked.SizeBytes.Value)}" : "")</b></div>
+                                <div class="kv-row"><span class="kv-lbl">Source</span><b data-testid="text-picked-source">@SourceName(objPickedSourceId)</b></div>
+                            </div>
+                        }
+                        <ComfyServerPicker @bind-Value="objInstallServerId" PickChanged="OnServerPicked" ShowHelper="true" TestId="select-install-server" LabelFor="dest-server" />
+                        @if (objInstallServer is { IsRunPod: true } vPod && vPod.ServerId == objInstallServerId)
+                        {
+                            @* Jarvis, 24 Dec 2026 (REQ-UI-208): only the files the waiting shots' model needs, the biggest first, and how many GB will come. *@
+                            <p class="kpi-lbl" style="margin:10px 0 6px" data-testid="text-install-video-gb">MiniMax H3 for the talking shots · @RentedVideoModels.For("h3").Count files, biggest first · @H3GbToCome.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) GB will come to @vPod.Name.</p>
+                            <Button Class="w-full" OnClick="() => InstallVideoModelsAsync(null)" Disabled="@(objStartingVideo || VideoSetActive)" data-testid="btn-install-video-models">Install video models</Button>
+                            <Button Variant="ButtonVariant.Outline" Class="w-full mt-2" OnClick="@(() => InstallVideoModelsAsync("wan"))" Disabled="@(objStartingVideo || VideoSetActive)" data-testid="btn-install-wan-models">Install Wan files (@RentedVideoModels.GbOf(RentedVideoModels.For("wan")).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) GB)</Button>
+                            <p class="kpi-lbl" style="margin:10px 0 6px">H3, Wan and RealVisXL · @RentedVideoModels.Files.Count public files · @RentedVideoModels.GbOf(RentedVideoModels.Files) GB · no token</p>
+                            <Button Variant="ButtonVariant.Outline" Class="w-full" OnClick="@(() => InstallVideoModelsAsync("all"))" Disabled="@(objStartingVideo || VideoSetActive)" data-testid="btn-install-all-video-models">Install all video models</Button>
+                            @if (ReadyToInstall)
+                            {
+                                @* Jarvis, 23 Dec 2026: one fixed line to wait on before Install video models. *@
+                                <p class="kpi-lbl" role="status" style="margin:8px 0 0;font-weight:600" data-testid="ready-to-install">@RentedLines.ReadyToInstall</p>
+                            }
+                        }
+                        @if (!objNoSources)
+                        {
+                            <label class="param-label" style="margin-top:8px;display:block">Models folder</label>
+                            <StudioSelect Value="@objInstallFolder" ValueChanged="@(aFolder => objInstallFolder = aFolder ?? "checkpoints")" Items="@objFolders.Select(aFolder => (aFolder, aFolder))" AriaLabel="Models folder" TestId="select-install-folder" />
+                        }
+                        @if (!string.IsNullOrEmpty(objNoHelper))
+                        {
+                            <Alert Variant="AlertVariant.Danger" Class="mt-2" data-testid="alert-no-helper">
+                                <AlertDescription><b>@objNoHelper</b></AlertDescription>
+                            </Alert>
+                        }
+                        @if (objPicked is not null)
+                        {
+                            <div style="margin:10px 0">
+                                <Button Class="w-full" OnClick="InstallPickedAsync" data-testid="btn-install-picked">Install</Button>
+                            </div>
+                        }
+                        @if (!objNoSources && objInstallServer?.IsRunPod != true)
+                        {
+                            <div class="kv-row"><span class="kv-lbl">Local disk free</span><b>@(objFreeDiskGb is { } vFree ? $"{vFree:0} GB" : "not measured")</b></div>
+                            <div class="kv-row"><span class="kv-lbl">RunPod network volume</span><b>models over 10 GB</b></div>
+                            <p class="kpi-lbl" style="margin:8px 0 0">
+                                Models over 10 GB install to the RunPod network volume by default; local (Mac) models
+                                stay on disk. Downloads resume automatically after interruption.
+                            </p>
+                        }
+                    </CardContent>
+                </Card>
+
                 <Card data-testid="card-install-queue">
                     <CardContent Class="pt-6">
                         <div class="flex-between">
                             <h3 class="card-h3" style="margin:0">Install queue</h3>
-                            <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-2-active">@objQueue.Count(aItem => aItem.IsActive) active</Badge>
+                            <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-2-active">@InstallQueueText.Heading(objQueue.Count(aItem => aItem.IsActive), objQueue.Count(aItem => aItem.State == "failed"))</Badge>
                         </div>
 
-                        @if (objQueue.Count == 0)
+                        @if (AllFailedLine is { } vAllFailed)
+                        {
+                            @* Jarvis, 23 Dec 2026: eleven failed files once hid under "0 active" while the computer cost money. *@
+                            <div class="flex-between" role="alert" style="margin:8px 0 0;gap:8px" data-testid="alert-all-failed">
+                                <b class="kpi-lbl" style="color:var(--destructive, #b3261e)" data-testid="text-all-failed">@vAllFailed</b>
+                                <div class="flex-row" style="gap:6px">
+                                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Destructive" Disabled="objStopping" OnClick="StopRentedAsync" data-testid="btn-all-failed-stop">Stop</Button>
+                                    @if (!objKept)
+                                    {
+                                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="objStopping" OnClick="KeepRentedAsync" data-testid="btn-keep-running">Keep running</Button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        @if (AllFilesInCount is { } vAllIn)
+                        {
+                            <p class="kpi-lbl" role="status" style="margin:8px 0 0;font-weight:600" data-testid="all-files-in">@RentedLines.AllFilesIn(vAllIn)</p>
+                        }
+                        @if (objRentedComputer is { State: "Stopped" } vLimited && RentedLines.IsMoneyLimit(vLimited.Note))
+                        {
+                            <p role="alert" style="margin:8px 0 0;font-weight:600;color:var(--destructive, #b3261e)" data-testid="money-limit">@vLimited.Note</p>
+                        }
+                        @if (InstallQueueText.Cost(objRentedComputer, DateTime.UtcNow - objCostReadAt) is { } vCost && objQueue.Any(aItem => aItem.IsVideoFile))
+                        {
+                            @* Owner, 23 Dec 2026: the cost stays in sight while the video models come, so a slow download can be stopped in time. *@
+                            <p class="kpi-lbl" role="status" style="margin:8px 0 0" data-testid="text-install-cost">@vCost</p>
+                        }
+                        @if (objQueueUnavailable)
+                        {
+                            <p class="kpi-lbl" role="status">Could not refresh the install queue. Reload the page to check progress.</p>
+                        }
+                        else if (objQueue.Count == 0)
                         {
                             <div class="kpi-lbl" style="margin-top:10px">No installs yet. Install a model to see live progress here.</div>
                         }
@@ -209,22 +376,29 @@
                             var vStateId = Numbered($"badge-{vItem.State}", vStateCounts[vItem.State]);
                             <div class="q-item">
                                 <div class="flex-row">
-                                    <span style="font-weight:600;font-size:15px">@vItem.DisplayName</span>
+                                    <span class="find-name" style="font-weight:600;font-size:15px">@vItem.DisplayName</span>
                                     <span class="grow"></span>
                                     <Badge Variant="BadgeVariant.Outline" Class="@vItem.StateTone" data-testid="@vStateId">@vItem.StateLabel</Badge>
                                 </div>
                                 @if (vItem.ShowProgress)
                                 {
-                                    <Progress Value="@vItem.Progress" Class="models-prog" IndicatorClass="@(vItem.State == "paused" ? "hw-ind opacity-60" : "hw-ind")" data-testid="@Numbered("progress", ++vProgressIndex)" />
-                                    <div class="flex-row" style="font-size:13px;margin-top:4px">
+                                    @if (vItem.HasTotal)
+                                    {
+                                        <Progress Value="@vItem.Progress" Class="models-prog" IndicatorClass="@(vItem.State == "paused" ? "hw-ind opacity-60" : "hw-ind")" data-testid="@Numbered("progress", ++vProgressIndex)" />
+                                    }
+                                    <div class="flex-row" style="font-size:13px;margin-top:4px;flex-wrap:wrap;overflow-wrap:anywhere">
                                         <span class="kpi-lbl">@vItem.SizeLabel</span>
                                         <span class="grow"></span>
-                                        <span class="kpi-lbl">→ @vItem.Destination</span>
+                                        <span class="kpi-lbl" data-testid="text-queue-server">→ @vItem.Destination</span>
                                     </div>
                                 }
                                 else
                                 {
                                     <div class="kpi-lbl" style="font-size:13px;margin-top:4px">@vItem.SizeLabel · @vItem.Destination</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(vItem.ErrorMessage))
+                                {
+                                    <div class="kpi-lbl find-name" role="status" data-testid="text-install-error">@vItem.ErrorMessage</div>
                                 }
                                 @if (vItem.State is "downloading" or "queued")
                                 {
@@ -233,7 +407,7 @@
                                         <Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" Class="models-qbtn" OnClick="@(() => ControlInstallAsync(vItem, "cancel"))" data-testid="@Numbered("btn-cancel", ++vCancelIndex)">Cancel</Button>
                                     </div>
                                 }
-                                else if (vItem.State == "paused")
+                                else if (vItem.State is "paused" or "failed")
                                 {
                                     <div class="flex-row" style="margin-top:8px">
                                         <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Class="models-qbtn" OnClick="@(() => ControlInstallAsync(vItem, "resume"))" data-testid="@Numbered("btn-resume", ++vResumeIndex)">Resume</Button>
@@ -245,19 +419,7 @@
                     </CardContent>
                 </Card>
 
-                <Card data-testid="card-destination">
-                    <CardContent Class="pt-6">
-                        <h3 class="card-h3">Destination</h3>
-                        <div class="kv-row"><span class="kv-lbl">Local disk free</span><b>@(objFreeDiskGb is { } vFree ? $"{vFree:0} GB" : "not measured")</b></div>
-                        <div class="kv-row"><span class="kv-lbl">RunPod network volume</span><b>models over 10 GB</b></div>
-                        <p class="kpi-lbl" style="margin:8px 0 0">
-                            Models over 10 GB install to the RunPod network volume by default; local (Mac) models
-                            stay on disk. Downloads resume automatically after interruption.
-                        </p>
-                    </CardContent>
-                </Card>
-
-                @if (OverDiskModel is { } vOver)
+                @if (objInstallServer?.IsRunPod != true && OverDiskModel is { } vOver)
                 {
                     <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="alert-warn">
                         <AlertTitle>@vOver.Name exceeds free local disk</AlertTitle>
@@ -271,23 +433,49 @@
                 <Alert Variant="AlertVariant.Info" AccentBorder="true" data-testid="alert-info">
                     <AlertDescription>
                         Restrictive licenses are flagged <Badge Variant="BadgeVariant.Outline" Class="badge-warn" data-testid="badge-amber">amber</Badge>.
-                        Installed models still need a registry row before creators can use them —
                         <a href="/admin/registry" class="models-link" data-testid="link-registry-providers">Registry &amp; Providers →</a>
                     </AlertDescription>
                 </Alert>
             </div>
         </div>
-    }
 </div>
+
+@* REQ-UI-199: the Find a model card; its rows wrap on a narrow screen. *@
+<style>
+    .find-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .find-source { width: 180px; }
+    .find-row .find-box { flex: 1 1 220px; max-width: 320px; }
+    .find-row .find-address { flex: 1 1 260px; max-width: 508px; }
+    .find-list { margin-top: 10px; max-height: 360px; overflow-y: auto; }
+    .find-item { padding: 8px 0; border-top: 1px solid var(--border); }
+    .find-line { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    .find-file { padding: 6px 0 0 14px; }
+    .find-name { min-width: 0; overflow-wrap: anywhere; }
+    .find-line > button { flex: none; white-space: nowrap; }
+</style>
 
 @code {
     private List<QueueItem> objQueue = new();
+    private readonly CancellationTokenSource objClosed = new();
+    private bool objPolling;
+    private bool objQueueUnavailable;
     private List<string> objEnabledSources = new();
     private Dictionary<string, Guid> objSourceIds = new(StringComparer.OrdinalIgnoreCase);
     private double? objFreeDiskGb;
 
     private bool objLoading = true;
     private bool objNoSources;
+
+    private List<ModelSource> objEnabled = new();
+    private List<ModelSource> objFindSources = new();
+    private string? objFindSourceId;
+    private string objFindQuery = string.Empty;
+    private string objAddress = string.Empty;
+    private bool objFinding;
+    private string? objFindMessage;
+    private List<FoundRow> objFound = new();
+    private FoundModelFile? objPicked;
+    private Guid objPickedSourceId;
 
     private string objSearch = string.Empty;
     private string? objTask = "all";
@@ -390,6 +578,9 @@
                 var vEnabled = (vSources ?? new()).Where(aSource => aSource.IsEnabled).ToList();
                 objNoSources = vEnabled.Count == 0;
                 objEnabledSources = vEnabled.Select(aSource => aSource.Name).ToList();
+                objEnabled = vEnabled;
+                objFindSources = vEnabled.Where(aSource => aSource.Kind is ModelSourceKind.HuggingFace or ModelSourceKind.Civitai).ToList();
+                objFindSourceId = objFindSources.FirstOrDefault()?.SourceId.ToString("D");
                 objSourceIds = vEnabled.GroupBy(aSource => aSource.Name, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(aGroup => aGroup.Key, aGroup => aGroup.First().SourceId, StringComparer.OrdinalIgnoreCase);
             }
@@ -420,21 +611,167 @@
     {
         try
         {
-            var vInstalls = await aClient.GetAsync(ApiRoutes.Installs);
+            using var vInstalls = await aClient.GetAsync(ApiRoutes.Installs);
+            objQueueUnavailable = !vInstalls.IsSuccessStatusCode;
             if (vInstalls.IsSuccessStatusCode)
             {
                 var vItems = await vInstalls.Content.ReadFromJsonAsync<List<ModelInstallItem>>();
                 objQueue = (vItems ?? new()).Where(aItem => aItem.State != "cancelled")
-                    .OrderBy(aItem => aItem.State switch { "downloading" or "queued" => 0, "paused" => 1, "failed" => 2, _ => 3 })
+                    .OrderBy(aItem => aItem.State switch { "downloading" => 0, "queued" => 1, "paused" => 2, "failed" => 3, _ => 4 })
                     .ThenByDescending(aItem => aItem.CreatedUtc).Select(MapQueue).ToList();
             }
         }
         catch
         {
-            // Installs endpoint not reachable — the queue stays empty.
-            // (Order: running first, then paused, failed, finished; newest first within each.)
+            objQueueUnavailable = true;
+        }
+
+        await LoadCostAsync(aClient);
+        if (!objPolling && KeepFollowing)
+        {
+            _ = FollowQueueAsync(aClient);
         }
     }
+
+    private RunPodComputerView? objRentedComputer;
+    private DateTime objCostReadAt = DateTime.MinValue;
+    private DateTime? objStopsAtUtc;
+    private bool objKept;
+    private bool objStopping;
+    private bool objAllFailedSeen;
+
+    /// <summary>
+    /// The queue is followed while a file comes or waits, and also while the rented computer runs with video files in the queue, so the
+    /// cost line keeps moving after files fail (Jarvis, 23 Dec 2026).
+    /// </summary>
+    private bool KeepFollowing => objQueue.Any(aItem => aItem.State is "downloading" or "queued")
+        || (objRentedComputer is { State: not "Stopped" } && (objQueue.Any(aItem => aItem.IsVideoFile) || objInstallServer is { IsRunPod: true }));
+
+    private RunPodComputerOverview? objRentedOverview;
+
+    /// <summary>"Ready to install" (Jarvis, 23 Dec 2026): the picked rented computer runs, its ComfyUI answers, and its video model files are not all in.</summary>
+    private bool ReadyToInstall => objInstallServer is { IsRunPod: true } && objRentedOverview is { } vOverview
+        && RentedLines.ShowsReadyToInstall(objRentedComputer, vOverview.VideoFilesIn, vOverview.VideoFilesTotal, VideoSetActive || vOverview.VideoFilesComing);
+
+    /// <summary>GB of the H3 files still to come to the picked rented computer (REQ-UI-208); all 61.7 before the computer is read.</summary>
+    private double H3GbToCome => objRentedOverview?.VideoGbToCome ?? RentedVideoModels.GbOf(RentedVideoModels.For("h3"));
+
+    /// <summary>The count for "All files are in", when every video model file of the install is completed; otherwise null.</summary>
+    private int? AllFilesInCount
+    {
+        get
+        {
+            // The picked computer's install only, so files of an earlier computer never count.
+            var vVideo = objQueue.Where(aItem => aItem.IsVideoFile && (objInstallServerId is null || aItem.ServerId == objInstallServerId)).ToList();
+            return RentedLines.ShowsAllFilesIn(vVideo.Count, vVideo.Count(aItem => aItem.State == "completed")) ? vVideo.Count : null;
+        }
+    }
+
+    private string? AllFailedLine
+    {
+        get
+        {
+            var vVideo = objQueue.Where(aItem => aItem.IsVideoFile).ToList();
+            int? vLeft = objStopsAtUtc is { } vAt ? (int)Math.Ceiling((vAt - DateTime.UtcNow).TotalSeconds) : null;
+            return InstallQueueText.AllFailed(vVideo.Count, vVideo.Count(aItem => aItem.State == "failed"), objRentedComputer, vLeft, objKept);
+        }
+    }
+
+    private async Task StopRentedAsync()
+    {
+        objStopping = true;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            using var vResponse = await vClient.PostAsync(ApiRoutes.RunPodComputer + "/stop", null);
+            var vResult = await vResponse.Content.ReadFromJsonAsync<RunPodComputerActionResult>();
+            ToastService.Info(vResult?.Message ?? "Stopped.", "Rented computer");
+            objCostReadAt = DateTime.UtcNow.AddSeconds(-20);
+            await LoadQueueAsync(vClient);
+        }
+        catch (Exception vException)
+        {
+            ToastService.Error("The rented computer could not be stopped: " + vException.Message, "Rented computer");
+        }
+        finally
+        {
+            objStopping = false;
+        }
+    }
+
+    private async Task KeepRentedAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            using var vResponse = await vClient.PostAsync(ApiRoutes.RunPodComputer + "/keep-running", null);
+            objKept = vResponse.IsSuccessStatusCode;
+            objStopsAtUtc = objKept ? null : objStopsAtUtc;
+        }
+        catch (Exception vException)
+        {
+            ToastService.Error("Keep running did not reach the app: " + vException.Message, "Rented computer");
+        }
+    }
+
+    /// <summary>The rented computer's cost, read every 15 seconds while video model files are in the queue.</summary>
+    private async Task LoadCostAsync(HttpClient aClient)
+    {
+        var vVideo = objQueue.Where(aItem => aItem.IsVideoFile).ToList();
+        var vAllFailed = vVideo.Count > 0 && vVideo.All(aItem => aItem.State == "failed");
+        // The moment every file has failed, the computer and its stop-by-itself time are read at once, not up to 15 seconds later.
+        var vJustFailed = vAllFailed && !objAllFailedSeen;
+        objAllFailedSeen = vAllFailed;
+        if ((vVideo.Count == 0 && objInstallServer is not { IsRunPod: true }) || (!vJustFailed && DateTime.UtcNow - objCostReadAt < TimeSpan.FromSeconds(vAllFailed && objStopsAtUtc is not null ? 5 : 15)))
+        {
+            return;
+        }
+
+        try
+        {
+            var vOverview = await aClient.GetFromJsonAsync<RunPodComputerOverview>(ApiRoutes.RunPodComputer);
+            objCostReadAt = DateTime.UtcNow;
+            objRentedComputer = vOverview?.Computer;
+            objRentedOverview = vOverview;
+            objStopsAtUtc = vOverview?.AllFailedStopAtUtc;
+            objKept = vOverview?.AllFailedKept == true;
+        }
+        catch
+        {
+            // RunPod not reachable: the line goes rather than showing an old cost.
+            objCostReadAt = DateTime.UtcNow;
+            objRentedComputer = null;
+        }
+    }
+
+    /// <summary>While a download runs, the queue is read again every two seconds, so progress moves without a click.</summary>
+    private async Task FollowQueueAsync(HttpClient aClient)
+    {
+        objPolling = true;
+        try
+        {
+            while (!objClosed.IsCancellationRequested && KeepFollowing)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), objClosed.Token);
+                await InvokeAsync(async () =>
+                {
+                    await LoadQueueAsync(aClient);
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The screen was left.
+        }
+        finally
+        {
+            objPolling = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => objClosed.Cancel();
 
     private void OnTaskChanged(string? aTask)
     {
@@ -499,6 +836,169 @@
             : (CatalogInstallState.Available, "Install");
     }
 
+    private void OnFindSourcePicked(string? aSourceId)
+    {
+        objFindSourceId = aSourceId;
+        objFound = new();
+        objFindMessage = null;
+    }
+
+    /// <summary>Searches the picked source by name; the engine does the asking (REQ-UI-199).</summary>
+    private async Task SearchAsync()
+    {
+        if (!Guid.TryParse(objFindSourceId, out var vSourceId))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(objFindQuery))
+        {
+            objFindMessage = "Type a model's name, then press Search.";
+            return;
+        }
+
+        objFound = new();
+        objFindMessage = null;
+        objFinding = true;
+        var vPath = $"{ApiRoutes.Sources}/{vSourceId}/search?query={Uri.EscapeDataString(objFindQuery.Trim())}";
+        var (vModels, vProblem) = await AskAsync<List<FoundModel>>(aClient => aClient.GetAsync(vPath));
+        objFinding = false;
+        if (vModels is null)
+        {
+            objFindMessage = vProblem;
+            return;
+        }
+
+        objFound = vModels.Select(aModel => new FoundRow { SourceId = vSourceId, Id = aModel.Id, Name = aModel.Name, Detail = aModel.Detail }).ToList();
+        objFindMessage = objFound.Count == 0 ? $"{SourceName(vSourceId)} has no model with that name." : null;
+    }
+
+    /// <summary>Lists the model files of one search result.</summary>
+    private async Task ShowFilesAsync(FoundRow aModel)
+    {
+        aModel.Loading = true;
+        aModel.Problem = null;
+        var vPath = $"{ApiRoutes.Sources}/{aModel.SourceId}/files?model={Uri.EscapeDataString(aModel.Id)}";
+        var (vAnswer, vProblem) = await AskAsync<ModelFilesResponse>(aClient => aClient.GetAsync(vPath));
+        aModel.Loading = false;
+        aModel.Problem = vAnswer is null ? vProblem : null;
+        aModel.Files = vAnswer?.Files;
+    }
+
+    /// <summary>Reads a pasted model address: a file is offered at once, a model page lists its files.</summary>
+    private async Task LookAsync()
+    {
+        if (string.IsNullOrWhiteSpace(objAddress))
+        {
+            objFindMessage = "Paste a model's address, then press Show its files.";
+            return;
+        }
+
+        objFound = new();
+        objFindMessage = null;
+        objFinding = true;
+        var vRequest = new ModelAddressRequest { Address = objAddress.Trim(), SourceId = Guid.TryParse(objFindSourceId, out var vId) ? vId : null };
+        var (vAnswer, vProblem) = await AskAsync<ModelFilesResponse>(aClient => aClient.PostAsJsonAsync($"{ApiRoutes.Sources}/look", vRequest));
+        objFinding = false;
+        if (vAnswer is null)
+        {
+            objFindMessage = vProblem;
+            return;
+        }
+
+        objFound = new() { new FoundRow { SourceId = vAnswer.SourceId, Name = vAnswer.ModelName, Files = vAnswer.Files } };
+    }
+
+    /// <summary>One call to the engine: the answer, or the plain sentence saying why there is none.</summary>
+    private async Task<(T? Answer, string? Problem)> AskAsync<T>(Func<HttpClient, Task<HttpResponseMessage>> aCall) where T : class
+    {
+        try
+        {
+            var vResponse = await aCall(HttpClientFactory.CreateClient("TrStudioApi"));
+            if (vResponse.IsSuccessStatusCode)
+            {
+                return (await vResponse.Content.ReadFromJsonAsync<T>(), null);
+            }
+
+            var vProblem = await vResponse.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>();
+            return (null, (string?)vProblem?["detail"] ?? $"That did not work ({(int)vResponse.StatusCode}).");
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException or TaskCanceledException)
+        {
+            return (null, "That did not work. Try again in a moment.");
+        }
+    }
+
+    /// <summary>Fills the Destination card with the picked file and the folder its kind belongs in.</summary>
+    private void Pick(FoundModelFile aFile, Guid aSourceId)
+    {
+        objPicked = aFile;
+        objPickedSourceId = aSourceId;
+        objInstallFolder = objFolders.Contains(aFile.Folder) ? aFile.Folder : "checkpoints";
+        objNoHelper = null;
+        objFindMessage = $"Picked {aFile.FileName}. Choose the server under Destination, then press Install.";
+    }
+
+    private string SourceName(Guid aSourceId) => objEnabled.FirstOrDefault(aSource => aSource.SourceId == aSourceId)?.Name ?? "—";
+
+    private bool objStartingVideo;
+    private bool VideoSetActive => objQueue.Any(aItem => aItem.IsVideoFile && aItem.ServerId == objInstallServerId &&
+        aItem.State is "queued" or "downloading");
+
+    private async Task OnServerPicked(ComfyServerPick? aPick)
+    {
+        objInstallServer = aPick;
+        objNoHelper = null;
+        if (aPick is { IsRunPod: true })
+        {
+            // The rented computer is read at once, so "Ready to install" shows without waiting for the next look.
+            objCostReadAt = DateTime.MinValue;
+            await LoadQueueAsync(HttpClientFactory.CreateClient("TrStudioApi"));
+        }
+    }
+
+    private async Task InstallVideoModelsAsync(string? aModel)
+    {
+        if (objStartingVideo || VideoSetActive || objInstallServer is not { IsRunPod: true } vPod || vPod.ServerId != objInstallServerId)
+        {
+            return;
+        }
+
+        objStartingVideo = true;
+        objNoHelper = null;
+        try
+        {
+            var (vItems, vProblem) = await AskAsync<List<ModelInstallItem>>(aClient =>
+                aClient.PostAsync($"{ApiRoutes.Installs}/video-models/{vPod.ServerId:D}" + (aModel is "wan" or "all" ? $"?model={aModel}" : string.Empty), content: null));
+            if (vItems is null)
+            {
+                objNoHelper = vProblem ?? "Could not queue the video models.";
+            }
+            else
+            {
+                ToastService.Success($"Queued {vItems.Count} video model files on {vPod.Name}.", "Model library");
+            }
+
+            await LoadQueueAsync(HttpClientFactory.CreateClient("TrStudioApi"));
+        }
+        finally
+        {
+            objStartingVideo = false;
+        }
+    }
+
+    /// <summary>Installs the picked file onto the chosen server, into the chosen folder.</summary>
+    private Task InstallPickedAsync() => objPicked is not { } vFile
+        ? Task.CompletedTask
+        : StartInstallAsync(new ModelInstallStartRequest
+        {
+            ModelName = vFile.DownloadUrl,
+            SourceId = objPickedSourceId,
+            ServerId = objInstallServerId,
+            Folder = objInstallFolder,
+            FileName = vFile.FileName
+        }, vFile.FileName);
+
     /// <summary>Starts a resumable install of the row's main file from its enabled source, then reloads the queue.</summary>
     private async Task InstallAsync(CatalogRow aRow)
     {
@@ -512,25 +1012,42 @@
         {
             ModelName = aRow.Parts[0].Reference,
             SourceId = vSourceId,
-            Destination = null
+            Destination = null,
+            ServerId = objInstallServerId,
+            Folder = objInstallFolder
         };
+        await StartInstallAsync(vRequest, aRow.Name);
+    }
+
+    /// <summary>Asks the engine to start an install; a server that cannot download says why beside the pick.</summary>
+    private async Task StartInstallAsync(ModelInstallStartRequest aRequest, string aName)
+    {
+        objNoHelper = null;
 
         var vClient = HttpClientFactory.CreateClient("TrStudioApi");
         try
         {
-            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Installs, vRequest);
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Installs, aRequest);
             if (vResponse.IsSuccessStatusCode)
             {
                 await LoadQueueAsync(vClient);
-                ToastService.Success($"Queued \"{aRow.Name}\" for install.", "Model library");
+                ToastService.Success($"Queued \"{aName}\" for install.", "Model library");
                 return;
             }
 
-            ToastService.Error($"Could not start \"{aRow.Name}\" ({(int)vResponse.StatusCode}).", "Model library");
+            if (vResponse.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                // No helper, or a silent one: nothing was downloaded; the plain sentence is shown beside the pick.
+                var vProblem = await vResponse.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>();
+                objNoHelper = (string?)vProblem?["detail"] ?? "Nothing was downloaded.";
+                return;
+            }
+
+            ToastService.Error($"Could not start \"{aName}\" ({(int)vResponse.StatusCode}).", "Model library");
         }
         catch (Exception vException)
         {
-            ToastService.Error($"Could not start \"{aRow.Name}\": {vException.Message}", "Model library");
+            ToastService.Error($"Could not start \"{aName}\": {vException.Message}", "Model library");
         }
     }
 
@@ -557,16 +1074,15 @@
         ToastService.Show($"{aItem.DisplayName}: {aAction} requested.", "Install queue");
     }
 
-    /// <summary>Where an install lands, in words: the RunPod network volume or this machine's disk.</summary>
+    /// <summary>Where an install lands, in words: the server and its folder, the RunPod network volume or this machine's disk.</summary>
     private static string DestinationLabel(string aDestination) =>
-        aDestination.Contains("runpod", StringComparison.OrdinalIgnoreCase) ? "RunPod network volume" : "local disk";
+        aDestination.Contains("ComfyUI models/", StringComparison.Ordinal) ? aDestination
+        : aDestination.Contains("runpod", StringComparison.OrdinalIgnoreCase) ? "RunPod network volume" : "local disk";
 
     private static QueueItem MapQueue(ModelInstallItem aItem)
     {
         var vState = aItem.State.ToLowerInvariant();
-        var vProgress = aItem.TotalBytes is > 0
-            ? aItem.DownloadedBytes / (double)aItem.TotalBytes.Value * 100.0
-            : 0.0;
+        var vProgress = InstallQueueText.Percent(aItem);
         var vTone = vState switch
         {
             "paused" or "failed" => "badge-warn",
@@ -574,21 +1090,20 @@
             _ => "badge-brand"
         };
 
-        var vSizeLabel = vState switch
-        {
-            "completed" => Gb(aItem.TotalBytes ?? aItem.DownloadedBytes),
-            "paused" or "failed" when aItem.TotalBytes is > 0 => $"{GbNumber(aItem.DownloadedBytes)} / {Gb(aItem.TotalBytes.Value)} · resumable",
-            _ when aItem.TotalBytes is > 0 =>
-                $"{GbNumber(aItem.DownloadedBytes)} / {Gb(aItem.TotalBytes.Value)} · {vProgress:0}%" +
-                (aItem.SpeedBytesPerSec is > 0 ? $" · {aItem.SpeedBytesPerSec.Value / 1_000_000.0:0} MB/s" : string.Empty),
-            _ => Gb(aItem.DownloadedBytes)
-        };
+        // Owner, 23 Dec 2026: the true size and speed; a waiting file says Waiting, never an earlier install's numbers.
+        var vSizeLabel = InstallQueueText.Size(aItem);
 
         return new QueueItem
         {
             InstallId = aItem.InstallId,
+            ServerId = aItem.ServerId,
+            IsVideoFile = aItem.SourceId == Guid.Empty,
+            ErrorMessage = aItem.ErrorMessage,
+            HasTotal = aItem.TotalBytes is > 0 && vState != "queued",
             ModelName = aItem.ModelName,
-            DisplayName = DisplayNameOf(aItem.ModelName),
+            DisplayName = Uri.IsWellFormedUriString(aItem.ModelName, UriKind.Absolute) && !string.IsNullOrWhiteSpace(aItem.FileName)
+                ? aItem.FileName
+                : DisplayNameOf(aItem.ModelName),
             State = vState,
             StateLabel = vState,
             StateTone = vTone,
@@ -603,8 +1118,6 @@
     private static string DisplayNameOf(string aReference) =>
         Catalog.SelectMany(aRow => aRow.Parts).FirstOrDefault(aPart =>
             string.Equals(aPart.Reference, aReference, StringComparison.OrdinalIgnoreCase))?.QueueName ?? aReference;
-
-    private static string GbNumber(long aBytes) => $"{aBytes / 1_000_000_000.0:0.0}";
 
     private static string Gb(long aBytes) => aBytes >= 1_000_000_000
         ? $"{aBytes / 1_000_000_000.0:0.0} GB"
@@ -678,9 +1191,31 @@
         public CatalogPart[] Parts { get; }
     }
 
+    private Guid? objInstallServerId;
+    private ComfyServerPick? objInstallServer;
+    private string objInstallFolder = "checkpoints";
+    private string? objNoHelper;
+    private static readonly string[] objFolders = { "checkpoints", "loras", "vae", "upscale_models", "controlnet", "clip", "unet", "diffusion_models", "text_encoders" };
+
+    /// <summary>One model found by the search or read from an address, with its files once shown.</summary>
+    private sealed class FoundRow
+    {
+        public Guid SourceId { get; set; }
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
+        public List<FoundModelFile>? Files { get; set; }
+        public bool Loading { get; set; }
+        public string? Problem { get; set; }
+    }
+
     private sealed class QueueItem
     {
         public Guid InstallId { get; set; }
+        public Guid? ServerId { get; set; }
+        public bool IsVideoFile { get; set; }
+        public string? ErrorMessage { get; set; }
+        public bool HasTotal { get; set; }
         public string ModelName { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
         public string State { get; set; } = string.Empty;

@@ -17,6 +17,14 @@ public interface IAssetStorage
     /// <exception cref="System.ArgumentException"><paramref name="aRelativePath"/> escapes the assets root.</exception>
     Task<string> SaveAsync(string aRelativePath, byte[] aContent, CancellationToken aCancellationToken = default);
 
+    /// <summary>Writes a file under the assets root from a stream, so a long film is never held in memory whole (BRD-347).</summary>
+    /// <param name="aRelativePath">Relative path within the assets root.</param>
+    /// <param name="aContent">The content, read to its end.</param>
+    /// <param name="aCancellationToken">Token to cancel the write.</param>
+    /// <returns>The absolute storage path.</returns>
+    /// <exception cref="System.ArgumentException"><paramref name="aRelativePath"/> escapes the assets root.</exception>
+    Task<string> SaveAsync(string aRelativePath, Stream aContent, CancellationToken aCancellationToken = default);
+
     /// <summary>The folder every stored file lives under (REQ-FN-136, REQ-UI-157).</summary>
     string RootPath { get; }
 

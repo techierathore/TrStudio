@@ -151,6 +151,7 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
     <a href="episodes.html" class="active" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
+    <a href="cartoon-reels.html" data-testid="nav-cartoon-reels" data-tf-phase="5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Cartoon reels</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -176,8 +177,17 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
   <p class="sub">A Lekhak episode script in, a finished video out. Each shot's spoken line becomes the voice in the video.</p>
   </div>
 
+  <div class="card stack" data-testid="film-steps" data-tf-state="making">
+    <strong>Film steps · Live action</strong>
+    <div>Cast, places and props · Meera · Tea stall · Cup</div>
+    <div class="flexrow"><div class="card">Face · Front · Back</div><div class="card">Wide · Reverse · Counter</div><div class="card">Front · Side · Scale</div></div>
+    <div>Shot 1 · ARRI Alexa · 50 mm · Eye level · Dolly in · Meera pours tea.</div>
+    <details><summary>Sequence 1 · Prompt and pictures</summary>LOCATION: location_stall. CHARACTER: character_meera. PROP: prop_cup. Keep the cup in her right hand.</details>
+    <label>What is wrong? <textarea rows="2" placeholder="The cup changed hands"></textarea></label>
+  </div>
   <div class="ep-cols">
     <div class="card stack" data-testid="card-episode-setup">
+      <label data-tf-state="local-h3">Film look <select data-testid="film-look"><option>Live action · real people</option><option>Cartoon · saved Characters</option></select></label>
       <div>
         <label class="param-label">Episode script</label>
         <div class="flexrow" style="flex-wrap:wrap">
@@ -196,9 +206,25 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
       <div>
         <label class="param-label">Model</label>
         <select class="select ep-sel" data-testid="select-episode-model">
-          <option>Wan 3.0 reference to video (Venice) · keeps characters the same</option>
-          <option>Local (the ComfyUI on this Mac)</option>
+          <option selected>Wan 3.0 reference to video (Venice) · keeps characters the same</option>
+          <option>Local (ComfyUI on Mini)</option>
+          <option>RunPod: pictures and shots without speech</option>
         </select>
+        <!-- Added 9 Dec 2026, later (BRD-315, BRD-318): Local runs on the ComfyUI server picked here, the default at first; with a helper, the voice and the speech check run there; talking shots are always made in ComfyUI on this Mac (23 Dec 2026) -->
+        <!-- MISS-TrStudio-20261209-02, corrected 10 Dec 2026 (amend-docs): the first view is the paid model (no ComfyUI found), with Resolution; the server pick, its note and Music show only once Local is picked -->
+        <div data-tf-state="local-picked">
+        <label class="param-label" for="ep-server" style="margin-top:8px;display:block">ComfyUI server</label>
+        <select class="select ep-sel" id="ep-server" aria-label="ComfyUI server" data-testid="select-comfy-server"><option selected>Mini (default) · helper answers</option><option>This MacBook · no helper</option></select>
+        <p class="muted-sm" style="margin:6px 0 0" data-testid="text-server-note">Talking shots are made in ComfyUI on this Mac. The voice and the speech check run on Mini through its helper. The finished MP4 goes to Movies/TrStudio on this Mac.</p>
+        <p class="muted-sm" style="margin:6px 0 0" data-tf-state="server-without-helper" data-testid="text-server-note">Talking shots are made in ComfyUI on this Mac. This MacBook has no TrStudio helper, so the voice and the speech check run on this Mac too.</p>
+        <!-- 11 Dec 2026 (BRD-327): the video models the picked server holds, read from it. -->
+        <p class="muted-sm" style="margin:6px 0 0" data-testid="text-server-video-models">Video models on Mini: ComfyUI film shots (talking shots, made on this Mac).</p>
+        <!-- 23 Dec 2026 (BRD-355, REQ-FN-185): a missing file or node is named in the line under the Local choice. -->
+        <p class="muted-sm" style="margin:6px 0 0" data-tf-state="film-part-missing" data-testid="text-local-note">ComfyUI does not have the talking node. In ComfyUI open Manager, choose Install via Git URL, paste https://github.com/voidash/ComfyUI-talkinghead and restart ComfyUI.</p>
+        </div>
+        <!-- Added 9 Dec 2026, later (BRD-323, BRD-324): RunPod waits for the owner's key -->
+        <p class="muted-sm" style="margin:6px 0 0" data-tf-state="runpod-picked" data-testid="text-runpod-route">On RunPod: pictures and shots without speech. Talking shots are made in ComfyUI on this Mac. Characters made from a photo are never sent.</p>
+        <div class="alert warn" style="margin-top:6px;font-size:13px" data-tf-state="over-cap" data-testid="alert-runpod-cap">Nothing was sent. Monthly cap $100.00 · spent $96.40 · this job about $4.10.</div>
       </div>
 
       <div>
@@ -208,6 +234,42 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
           <option>Qwen Image</option>
         </select>
         <p class="muted-sm" style="margin:6px 0 0">One picture per character, made once from the look in the script and used for every shot, so each character stays the same.</p>
+      </div>
+
+      <!-- Added 1 Dec 2026 (BRD-284): the voice of each shot's line -->
+      <div>
+        <label class="param-label">Voice</label>
+        <select class="select ep-sel" data-testid="select-episode-voice">
+          <option>Local voice (an open voice model on the chosen server)</option>
+          <option>Paid voice model</option>
+        </select>
+        <p class="muted-sm" style="margin:6px 0 0">One voice per character, the same through the story.</p>
+      </div>
+
+      <!-- Added 4 Dec 2026 (BRD-287, BRD-288, BRD-290): on Local, talking shots are made in ComfyUI on this Mac -->
+      <div data-testid="block-h3" data-tf-state="local-h3">
+        <label class="param-label">Talking shots</label>
+        <!-- Changed 29 Dec 2026 (owner; BRD-369): TechieRag is the first choice and the one picked at first; the silent shots stay on ComfyUI -->
+        <select class="select ep-sel" data-testid="select-episode-talking">
+          <option selected data-testid="option-talking-techierag">This Mac (TechieRag): the speakers' voices copied, about 15 minutes a shot</option>
+          <option>ComfyUI on this Mac: pictures + the speakers' spoken lines, its own lip movement</option>
+          <option>ComfyUI video model (Wan): shots without lines only</option>
+        </select>
+        <!-- Added 9 Dec 2026 (BRD-303, BRD-312): several people in one shot; each shot has its limits -->
+        <p class="muted-sm" style="margin:6px 0 0" data-testid="text-talking-program">Takes up to 4 people in one shot, each with a picture. Each speaker's voice clip is that shot's own line, spoken by the Local voice in the character's voice; a character who only listens gets no voice clip.</p>
+        <label class="param-label" style="margin-top:8px;display:block">Size of the shots</label>
+        <div class="seg ep-seg" role="radiogroup" aria-label="Size of the shots" data-testid="seg-h3-size">
+          <button type="button" data-testid="btn-h3-size-768x1344" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')"><span>768 × 1344</span><span style="display:block;font-size:13px;font-weight:500;opacity:.8">vertical, for publishing</span></button>
+          <button type="button" class="active" data-testid="btn-h3-size-480x864" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')"><span>480 × 864</span><span style="display:block;font-size:13px;font-weight:500;opacity:.8">vertical, a quick draft</span></button>
+          <button type="button" data-testid="btn-h3-size-640x640" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active')"><span>640 × 640</span><span style="display:block;font-size:13px;font-weight:500;opacity:.8">square</span></button>
+        </div>
+        <label class="param-label" style="margin-top:8px;display:block">One shot at 768 × 1344</label>
+        <select class="select ep-sel" data-testid="select-h3-big-shot">
+          <option>None</option>
+          <option selected>Shot 7 (Meera, 8 s)</option>
+        </select>
+        <p class="muted-sm" style="margin:6px 0 0" data-testid="text-h3-limits">Each shot is 4 to 15 seconds; a line longer than that is split at its sentences. The finished vertical file is 1080 × 1920.</p>
+        <p class="muted-sm" style="margin:6px 0 0;font-weight:600" data-testid="text-h3-estimate">About 2 h 37 min: 8 shots, 62 s of video at 2⅓ min a second (480 × 864, measured), shot 7 at about 6 min a second (768 × 1344, estimated)</p>
       </div>
 
       <div>
@@ -242,6 +304,25 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
         <label>Captions <span class="muted-sm">(the spoken lines written on the picture)</span></label>
       </div>
 
+      <!-- Added 9 Dec 2026 (BRD-307): music made on Local by ACE-Step in ComfyUI, low, lower under speech -->
+      <div class="flexrow" data-tf-state="local-picked">
+        <span class="tick on" role="checkbox" aria-checked="true" data-testid="check-music" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'✓':''">✓</span>
+        <label>Music <span class="muted-sm">(made on this Mac, quiet, quieter while someone speaks)</span></label>
+      </div>
+
+      <!-- Added 9 Dec 2026 (BRD-308): a second language from the same script -->
+      <div>
+        <label class="param-label">Language</label>
+        <select class="select ep-sel" data-testid="select-episode-language">
+          <option selected>Hindi</option>
+          <option>Bhojpuri</option>
+        </select>
+        <p class="muted-sm" style="margin:6px 0 0">The languages the script's lines are written in. Characters and pictures are made once for all of them.</p>
+      </div>
+
+      <!-- Added 9 Dec 2026 (BRD-306): shots whose script does not say where the things and hands are -->
+      <p class="muted-sm" role="alert" style="margin:0;color:var(--warn,#b45309);font-weight:600" data-tf-state="staging-missing" data-testid="text-staging-missing">Shots 4 and 6 do not say where the things and hands are. Add it to the script, or make the episode as it is.</p>
+
       <p class="muted-sm" style="margin:0" data-testid="text-episode-price" data-tf-state="file-read">Price before anything is sent: <strong>$2.05</strong> · 2 call(s) to make · 2 character picture(s)</p>
       <!-- REQ-UI-171 / REQ-UI-172: the balance beside the price, and what is missing when it does not cover it. -->
       <p class="muted-sm" style="margin:0" data-testid="text-episode-balance" data-tf-state="file-read">Venice balance: 126.14 USD (USD 5.00 · bundled credits 121.14 · DIEM 0.00)</p>
@@ -255,7 +336,7 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
     </div>
 
     <div class="stack">
-      <div class="card stack" data-tf-state="running" data-testid="card-episode-run-1">
+      <div class="card stack" data-testid="card-episode-run-1">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <strong>The Tea Stall — Part 1</strong>
           <span class="badge brand" data-testid="badge-run-state">Making the shots</span>
@@ -264,28 +345,37 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
         <div data-testid="list-episode-takes" class="stack" style="gap:8px">
           <div class="ep-take" data-testid="take-1"><span class="ep-take-name">Shots 1–3</span><div class="bar moving"><i></i></div><span class="muted-sm ep-take-word">Making</span></div>
           <div class="ep-take" data-testid="take-2"><span class="ep-take-name">Shot 4</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Waiting</span></div>
+          <!-- Added 1 Dec 2026 (BRD-279): on Local only one call goes to ComfyUI at a time -->
+          <!-- Added 4 Dec 2026 (BRD-290): which shot is being made -->
+          <div class="ep-take" data-tf-state="h3-running" data-testid="take-h3-current"><span class="ep-take-name">Shot 3 of 8 (ComfyUI, 480 × 864)</span><div class="bar moving"><i></i></div><span class="muted-sm ep-take-word">Making, 6 min of about 19</span></div>
+          <!-- Added 9 Dec 2026 (BRD-305): a clip that said wrong words twice is left out with a note -->
+          <div class="ep-take" data-tf-state="clip-left-out" data-testid="take-left-out"><span class="ep-take-name">Shot 6</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Left out: wrong words twice (seeds 42, 43); heard "वाह अविक, क्या कि मारी"</span></div>
+          <div class="ep-take" data-tf-state="waiting-for-comfyui" data-testid="take-waiting-comfyui"><span class="ep-take-name">Shot 5 (Local)</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Waiting for ComfyUI</span></div>
         </div>
       </div>
 
-      <div class="card stack" data-tf-state="finished" data-testid="card-episode-run-2">
+      <div class="card stack" data-testid="card-episode-run-2">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <strong>The Tea Stall — Part 1</strong>
           <span class="badge ok" data-testid="badge-run-state">Done</span>
         </div>
+        <!-- Added 9 Dec 2026 (BRD-310, BRD-311): a run made by the nightly command shows here like any other -->
+        <div class="muted-sm" data-tf-state="made-by-command" data-testid="text-run-by-command">Made by the nightly command from the folder Scripts · working files removed</div>
         <div class="muted-sm">Price so far: $2.05 · Horizontal · 720p</div>
         <!-- Owner brief of 30 Nov 2026 (REQ-UI-169): every call with its record, then the totals. -->
-        <div class="ep-calls" data-testid="table-episode-calls" style="max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+        <div class="ep-calls" data-tf-state="calls-open" data-testid="table-episode-calls" style="max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:8px">
           <table style="width:100%;border-collapse:collapse;font-size:13px">
-            <thead><tr><th>#</th><th>What</th><th>Price shown</th><th>Price paid</th><th>Balance</th><th>Sent</th><th>Received</th><th>Taken</th><th>Result</th></tr></thead>
+            <thead><tr><th>#</th><th>What</th><th>Price shown</th><th>Price paid</th><th>Balance</th><th>Sent</th><th>Received</th><th>Taken</th><th data-testid="col-memory">Memory (worst moment)</th><th>Result</th></tr></thead>
             <tbody>
-              <tr data-testid="call-1"><td>1</td><td>Meera's picture</td><td>$0.01</td><td>$0.01</td><td>−$0.01 (left $126.13)</td><td>14:01:02</td><td>14:01:09</td><td>7.0 s</td><td>Done</td></tr>
-              <tr data-testid="call-2"><td>2</td><td>Ravi's picture</td><td>$0.01</td><td>$0.01</td><td>−$0.01 (left $126.12)</td><td>14:01:10</td><td>14:01:16</td><td>6.4 s</td><td>Done</td></tr>
-              <tr data-testid="call-3"><td>3</td><td>shots 1, 2, 3</td><td>$1.95</td><td>$1.95</td><td>−$1.95 (left $124.17)</td><td>14:01:17</td><td>14:04:52</td><td>3 min 35 s</td><td>Done</td></tr>
-              <tr data-testid="call-4"><td>4</td><td>shots 4</td><td>$0.08</td><td>$0.08</td><td>−$0.08 (left $124.09)</td><td>14:04:53</td><td>14:06:31</td><td>1 min 38 s</td><td>Done</td></tr>
+              <tr data-testid="call-1"><td>1</td><td>Meera's picture</td><td>$0.01</td><td>$0.01</td><td>−$0.01 (left $126.13)</td><td>14:01:02</td><td>14:01:09</td><td>7.0 s</td><td>—</td><td>Done</td></tr>
+              <tr data-testid="call-2"><td>2</td><td>Ravi's picture</td><td>$0.01</td><td>$0.01</td><td>−$0.01 (left $126.12)</td><td>14:01:10</td><td>14:01:16</td><td>6.4 s</td><td>—</td><td>Done</td></tr>
+              <tr data-testid="call-3"><td>3</td><td>shots 1, 2, 3</td><td>$1.95</td><td>$1.95</td><td>−$1.95 (left $124.17)</td><td>14:01:17</td><td>14:04:52</td><td>3 min 35 s</td><td>—</td><td>Done</td></tr>
+              <tr data-testid="call-4"><td>4</td><td>shots 4</td><td>$0.08</td><td>$0.08</td><td>−$0.08 (left $124.09)</td><td>14:04:53</td><td>14:06:31</td><td>1 min 38 s</td><td>—</td><td>Done</td></tr>
+              <tr data-tf-state="local" data-testid="call-5-local"><td>5</td><td>Meera's clip (Local)</td><td>$0.00</td><td>$0.00</td><td>—</td><td>14:06:32</td><td>14:11:40</td><td>5 min 8 s</td><td data-testid="cell-memory">21.4 GB</td><td>Done</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="ep-facts" data-testid="episode-call-totals">
+        <div class="ep-facts" data-tf-state="calls-open" data-testid="episode-call-totals">
           <span>Calls <strong>4</strong></span>
           <span>Price shown <strong>$2.05</strong></span>
           <span>Price paid <strong>$2.05</strong></span>
@@ -294,13 +384,36 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
           <span>Longest call <strong>3 min 35 s</strong> · call 3 (shots 1, 2, 3)</span>
           <button class="btn outline" type="button" style="padding:5px 10px;font-size:13px" onclick="alert('Opens the .csv in Finder')" data-testid="btn-show-csv">Show the .csv in Finder</button>
         </div>
-        <div class="ep-player" data-testid="episode-player"><div class="playbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
+        <div class="ep-player" data-testid="episode-player"><div class="playbtn" data-testid="btn-play-clip" role="button" aria-label="Play The Tea Stall — Part 1"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
         <div class="ep-facts" data-testid="episode-facts">
           <span>Size <strong>1920×1080</strong></span>
           <span>Length <strong>0:22</strong></span>
           <span>File <strong>18.4 MB</strong></span>
           <span>Cost <strong>$2.05</strong></span>
           <button class="btn outline" type="button" style="padding:5px 10px;font-size:13px" onclick="alert('Opens the file in Finder')" data-testid="btn-show-in-finder">Show in Finder</button>
+        </div>
+      </div>
+
+      <!-- Owner brief of 4 Dec 2026, evening (BRD-297 to BRD-299): a finished draft with talking shots: each shot with its speech check,
+           "Make this shot again" with a note, and Make final at 768 x 1344 with its estimate. -->
+      <div class="card stack" data-tf-state="h3-draft" data-testid="card-episode-run-3">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>The Tea Stall — Part 1 (draft, 480 × 864)</strong>
+          <span class="badge ok" data-testid="badge-run-state">Done</span>
+        </div>
+        <div data-testid="list-episode-shots" class="stack" style="gap:8px">
+          <div class="ep-take" data-testid="shot-1"><span class="ep-take-name">Shot 1 · close-up · Ravi</span><span class="badge ok" data-testid="badge-speech-1">Words right</span><button class="btn outline" type="button" style="padding:4px 8px;font-size:13px" onclick="alert('Mockup: opens the note for this shot')" data-testid="btn-remake-shot-1">Make this shot again</button></div>
+          <div class="ep-take" data-testid="shot-2"><span class="ep-take-name">Shot 2 · close-up · Sunil</span><span class="badge warn" data-testid="badge-speech-2">Words differ: heard "दूद उबल गया"</span><button class="btn outline" type="button" style="padding:4px 8px;font-size:13px" onclick="alert('Mockup: opens the note for this shot')" data-testid="btn-remake-shot-2">Make this shot again</button></div>
+          <div class="stack" style="gap:6px" data-testid="card-remake-shot">
+            <label class="muted-sm" for="remake-note">What was wrong in shot 2</label>
+            <textarea id="remake-note" rows="2" data-testid="field-remake-note">The kettle is empty; show the milk boiling in the vessel.</textarea>
+            <button class="btn brand" type="button" onclick="alert('Mockup: makes only shot 2 again, then puts the episode together again')" data-testid="btn-remake-shot-go">Make shot 2 again</button>
+          </div>
+          <div class="ep-take" data-tf-state="voice-failed" data-testid="shot-voice-failed"><span class="ep-take-name">Shot 8 voice</span><span class="badge danger" data-testid="badge-voice-failed">Failed after 3 tries: heard "दूध फूल गया"</span></div>
+        </div>
+        <div class="ep-facts" data-testid="episode-final">
+          <span data-testid="text-final-estimate">About 3 h 50 min: 3 shots, 17 s of video at 768 × 1344, 13.2 min a second (measured)</span>
+          <button class="btn brand" type="button" style="padding:5px 10px;font-size:13px" onclick="alert('Mockup: makes every shot again at 768 x 1344')" data-testid="btn-make-final">Make final (768 × 1344)</button>
         </div>
       </div>
 

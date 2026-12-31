@@ -2,6 +2,7 @@
 @using TrBlazeUI.Components.FileUpload
 @using System.Text.Json
 @inject IHttpClientFactory HttpClientFactory
+@inject IServiceProvider Services
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
@@ -16,7 +17,8 @@
     that animates Progress with an eta; (right) an interpolate/smooth-motion post-processing panel with
     an upscale action, and a platform-preset Export MP4 panel.
 
-    Generation rides the shared job spine (POST /api/v1/jobs, task = ImageToVideo / TextToVideo);
+    Rented Image→Video runs create their own first frame (REQ-UI-193). Other generation rides
+    the shared job spine (POST /api/v1/jobs, task = ImageToVideo / TextToVideo);
     edit/interpolate/upscale are best-effort spine round-trips. Data follows the enrich-or-seed
     pattern: the studio renders and stays demonstrable whether or not the Phase-7 endpoints are live.
 *@
@@ -42,7 +44,7 @@
             </div>
         </Card>
 
-        @if (IsImageToVideo)
+        @if (IsImageToVideo && !IsRentedVideo)
         {
             <Card Class="vid-card" data-testid="card-conditioning-frames">
                 <h3 class="card-h3">Conditioning frames</h3>
@@ -64,6 +66,8 @@
                 </div>
             </Card>
         }
+        @if (!IsRentedVideo && !IsTechieRagShot)
+        {
         <Card Class="vid-card" data-testid="card-controls">
             <h3 class="card-h3">Controls</h3>
             <div class="param-field">
@@ -102,9 +106,12 @@
             <label class="param-label">Aspect ratio</label>
             <StudioSelect @bind-Value="objAspect" Items="@AllowedValues.AspectRatios.Select(aAsp => (aAsp, objAspects.GetValueOrDefault(aAsp, aAsp)))" AriaLabel="Aspect ratio" TestId="field-1" />
         </Card>
+        }
 
         <Card Class="vid-card" data-testid="card-quality-tier">
             <h3 class="card-h3">Where it runs</h3>
+            @if (!IsRentedVideo)
+            {
             <div class="avatar-seg avatar-seg-full vid-tierseg" role="radiogroup" aria-label="Where it runs" data-testid="tier-group">
                 @foreach (var vTier in TierModels.Choices)
                 {
@@ -116,6 +123,25 @@
                     </button>
                 }
             </div>
+            }
+            <ComfyServerPicker @bind-Value="objComfyServerId" PickChanged="OnServerPickedAsync" LabelStyle="margin-top:10px;display:block" />
+            @if (IsRentedVideo)
+            {
+                <div data-testid="video-model-picker" style="margin-top:12px">
+                    <label class="param-label">Model</label>
+                    <div data-testid="video-model-box">
+                        <StudioSelect @bind-Value="objRentedModel" Items="@objRentedModels" AriaLabel="Model"
+                                      Placeholder="@(objLoadingModels ? "Checking models…" : "No model available")" TestId="field-video-model" />
+                    </div>
+                    @if (!objLoadingModels && objRentedModels.Count == 0)
+                    {
+                        <p class="muted-sm" role="status">@(objModelError ?? "No supported video models are available on this computer.")</p>
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="LoadRentedModelsAsync" data-testid="retry-video-models">Check again</Button>
+                    }
+                </div>
+            }
+            else
+            {
             <div class="muted-sm" style="margin-top:8px" data-testid="tier-detail">@(ListedModels.Count == 0 ? TierModels.NothingConnected(objTier) : TierModels.Detail(objTier))</div>
 
             @* The Model list offers only the chosen tier's connected models (REQ-UI-143, REQ-UI-089..092). *@
@@ -152,13 +178,29 @@
                     <ProviderBalanceLine Provider="Venice" PriceUsd="@objVenicePrice" />
                 }
             </div>
+            }
         </Card>
     </div>
 
     @* ---- CENTER: prompt + Generate at the top (REQ-UI-145), then the timeline / editor ---- *@
     <div class="studio-col">
         <Card Class="vid-card" data-testid="card-generate">
-            @if (!IsImageToVideo)
+            @if (IsRentedVideo)
+            {
+                <div data-testid="rented-video-prompt">
+                    <h3 class="card-h3">Prompt</h3>
+                    <Textarea @bind-Value="objRentedPrompt" AriaLabel="Prompt" Placeholder="Describe the scene and how it moves…" Required="true" />
+                    <p class="muted-sm">TrStudio creates a new first frame from your prompt for each video.</p>
+                </div>
+                @if (objRentedModel == "h3")
+                {
+                    <div data-testid="rented-spoken-line">
+                        <label class="param-label">Spoken line</label>
+                        <Textarea @bind-Value="objSpokenLine" AriaLabel="Spoken line" Placeholder="What should the speaker say in 10 seconds?" Required="true" />
+                    </div>
+                }
+            }
+            else if (!IsImageToVideo)
             {
                 <div data-testid="t2v-prompt">
                     <h3 class="card-h3">Prompt</h3>
@@ -166,10 +208,56 @@
                     <StyleChip Name="@objStyleName" Text="@objStyleText" OnRemove="RemoveStyle" />
                 </div>
             }
+            else if (IsTechieRagShot)
+            {
+                @* BRD-366, BRD-367 (owner, 29 Dec 2026): a shot through TechieRag on this Mac, with or without voice samples. *@
+                <div data-testid="techierag-shot">
+                    <h3 class="card-h3">Direction</h3>
+                    <Textarea @bind-Value="objRagPrompt" AriaLabel="Direction" Placeholder="Scene, action, camera. Put the spoken line in quotes, and name the people Picture 1, Picture 2." data-testid="techierag-direction" />
+                    <label class="param-label" style="margin-top:10px">Pictures of the people</label>
+                    <div class="muted-sm">The first and last frame picked on the left come first, then the characters ticked here.</div>
+                    @foreach (var vChar in objCharacters.Where(aChar => aChar.ReferenceAssets.Count > 0))
+                    {
+                        <label class="vid-check" data-testid="@($"techierag-picture-{vChar.CharacterId:N}")">
+                            <input type="checkbox" checked="@objRagPictures.Contains(vChar.CharacterId)" @onchange="@(aEvent => ToggleRag(objRagPictures, vChar.CharacterId, aEvent.Value is true, 9))" />
+                            <span>@vChar.Name</span>
+                        </label>
+                    }
+                    <label class="param-label" style="margin-top:10px">Voice samples (none to three)</label>
+                    <div class="muted-sm">Each 2 to 15 seconds, 15 seconds together. Without one, TechieRag makes the sound itself.</div>
+                    @foreach (var vChar in objCharacters.Where(aChar => aChar.VoiceSampleAssetId is not null))
+                    {
+                        <label class="vid-check" data-testid="@($"techierag-voice-{vChar.CharacterId:N}")">
+                            <input type="checkbox" checked="@objRagVoices.Contains(vChar.CharacterId)" @onchange="@(aEvent => ToggleRag(objRagVoices, vChar.CharacterId, aEvent.Value is true, 3))" />
+                            <span>@vChar.Name's kept voice</span>
+                        </label>
+                    }
+                    <div data-testid="techierag-voice-file" style="margin-top:6px">
+                        <FileUpload Accept=".wav,.mp3,audio/*" FilesChanged="OnRagVoiceFileSelected" />
+                    </div>
+                    @if (objRagVoiceFile is not null)
+                    {
+                        @* 31 Dec 2026: a recording on no character goes only with consent for that very recording, given on Character library. *@
+                        <div class="muted-sm" style="margin-top:6px" data-testid="techierag-voice-needs-character">A recording of a real person goes into a shot only from a character: on Character library, pick it in the person's Voice sample card and give the consent there, then tick that character's voice here.</div>
+                    }
+                    @if (objFirstFrameFile is not null || objLastFrameFile is not null)
+                    {
+                        <label class="param-label" style="margin-top:6px">Whose face is in the uploaded picture?</label>
+                        <input class="input" type="text" placeholder="The person's name; their face consent must be recorded" @bind="objRagFaceOf" data-testid="techierag-face-of" />
+                    }
+                    <div class="vid-frames" style="margin-top:10px">
+                        <div><label class="param-label">Seconds (up to 15)</label><input class="input" type="number" min="1" max="15" step="0.5" @bind="objRagSeconds" data-testid="techierag-seconds" /></div>
+                        <div><label class="param-label">Width × height (multiples of 32)</label>
+                            <div class="flex-between" style="gap:6px"><input class="input" type="number" step="32" @bind="objRagWidth" data-testid="techierag-width" /><input class="input" type="number" step="32" @bind="objRagHeight" data-testid="techierag-height" /></div></div>
+                    </div>
+                </div>
+            }
             else
             {
                 <h3 class="card-h3">Generate</h3>
             }
+            @if (!IsRentedVideo && !IsTechieRagShot)
+            {
             <div class="flex-between" style="margin-top:8px;gap:8px">
                 <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="OpenSaveStyle" Disabled="@IsImageToVideo" data-testid="btn-save-style">
                     <LucideIcon Name="book-open" Size="13" />
@@ -178,7 +266,8 @@
                 <span class="grow"></span>
                 <span class="muted-sm">@(IsImageToVideo ? "Image to video: the first frame is the start." : "Text to video needs no source frame.")</span>
             </div>
-            <Button Class="w-full mt-3" OnClick="GenerateAsync" Disabled="@objRendering" data-testid="generate-btn">
+            }
+            <Button Class="w-full mt-3" OnClick="GenerateAsync" Disabled="@(!CanGenerate)" data-testid="generate-btn">
                 @if (objRendering)
                 {
                     <Spinner Size="SpinnerSize.Small" Class="mr-2" />
@@ -186,10 +275,30 @@
                 }
                 else
                 {
-                    <span>@(IsImageToVideo ? "Generate from frame" : "Generate from prompt")</span>
+                    <span>@(IsRentedVideo ? "Generate" : IsTechieRagShot ? "Make" : IsImageToVideo ? "Generate from frame" : "Generate from prompt")</span>
                 }
             </Button>
-            @if (objRendering)
+            @if (IsTechieRagShot && objRagLine is not null)
+            {
+                <div data-testid="render-progress" style="margin-top:10px">
+                    <div class="flex-between">
+                        <span class="muted-sm" role="status" data-testid="techierag-line">@objRagLine</span>
+                        @if (objRendering && objRagJob.Length > 0)
+                        {
+                            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="CancelRagAsync" data-testid="btn-techierag-cancel">Cancel</Button>
+                        }
+                    </div>
+                    @if (objRendering)
+                    {
+                        <Progress Value="@objProgress" Class="mt-2 vid-prog" data-testid="progress" />
+                    }
+                </div>
+            }
+            else if (objRentedStatus is not null && (IsRentedVideo || objRendering))
+            {
+                <div class="muted-sm" role="status" data-testid="render-progress" style="margin-top:10px">@objRentedStatus</div>
+            }
+            else if (objRendering)
             {
                 <div data-testid="render-progress" style="margin-top:10px">
                     <div class="flex-between">
@@ -205,13 +314,13 @@
                     }
                 </div>
             }
-            else
+            else if (!IsRentedVideo)
             {
                 <div class="muted-sm" style="margin-top:8px">
                     @(objClips.Count > 0 ? $"{objClips.Count} clip(s) on the timeline · ready to edit or export." : "Set your controls, then generate the first clip.")
                 </div>
             }
-            @if (objVeniceFailure is not null)
+            @if (!IsRentedVideo && objVeniceFailure is not null)
             {
                 <Alert Variant="AlertVariant.Danger" AccentBorder="true" Class="mt-2" data-testid="alert-venice-failed">
                     <LucideIcon Name="circle-alert" Size="16" />
@@ -242,7 +351,7 @@
             }
             else
             {
-                var vShown = SelectedClip ?? objClips[0];
+                var vShown = PreviewClip!;
                 <div class="vid-stage" data-testid="timeline-preview">
                     @if (vShown.AssetId is { } vClipAsset)
                     {
@@ -261,12 +370,15 @@
             }
 
             <div class="vid-edittools" role="toolbar" aria-label="Timeline editing tools" data-testid="timeline-toolbar">
-                @foreach (var vTool in objEditTools)
+                @if (!IsRentedVideo)
                 {
-                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => EditAsync(vTool.Name))" data-testid="@($"btn-{Slug(vTool.Name)}")">
-                        <LucideIcon Name="@vTool.Icon" Size="13" />
-                        @vTool.Name
-                    </Button>
+                    @foreach (var vTool in objEditTools)
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => EditAsync(vTool.Name))" data-testid="@($"btn-{Slug(vTool.Name)}")">
+                            <LucideIcon Name="@vTool.Icon" Size="13" />
+                            @vTool.Name
+                        </Button>
+                    }
                 }
                 <span style="flex:1"></span>
                 <span class="muted-sm">@TimelineDuration</span>
@@ -276,12 +388,17 @@
             <div class="vid-track">
                 @foreach (var vClip in objClips)
                 {
-                    <div class="vid-clip @(vClip == SelectedClip ? "is-sel" : null)" style="@($"flex:{vClip.Seconds}")" @key="vClip.Label"
-                         @onclick="@(() => objSelectedClip = vClip.Label)">@vClip.Label · @(vClip.Seconds)s</div>
+                    <div class="vid-clip @(vClip == SelectedClip ? "is-sel" : null)" style="@($"flex:{vClip.Seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}")" @key="vClip.Label"
+                         @onclick="@(() => SelectClip(vClip))">@vClip.Label · @(TrStudioUI.Services.ClipFacts.Text(vClip.Seconds))s</div>
                 }
-                <div class="vid-clip vid-clip-add" style="flex:1" @onclick="GenerateAsync">@(objClips.Count == 0 ? "+ add clip" : "+ add")</div>
+                @if (!IsRentedVideo)
+                {
+                    <div class="vid-clip vid-clip-add" style="flex:1" @onclick="GenerateAsync">@(objClips.Count == 0 ? "+ add clip" : "+ add")</div>
+                }
             </div>
 
+            @if (!IsRentedVideo)
+            {
             <label class="param-label" style="margin-top:12px">Audio track</label>
             <div class="vid-track">
                 @if (objAudioLabel is not null)
@@ -293,11 +410,14 @@
                     <div class="vid-clip vid-clip-add" style="flex:9" @onclick="@(() => EditAsync("Add audio"))">+ add audio from Voice Studio</div>
                 }
             </div>
+            }
         </Card>
     </div>
 
     @* ---- RIGHT: post-processing + export ---- *@
     <div class="studio-col">
+        @if (!IsRentedVideo)
+        {
         <Card Class="vid-card" data-testid="card-post-processing">
             <h3 class="card-h3">Post-processing</h3>
             <div class="flex-between" style="margin-bottom:14px">
@@ -309,9 +429,12 @@
                 <Switch @bind-Checked="objSmooth" AriaLabel="Smooth motion" data-testid="switch-2" />
             </div>
         </Card>
+        }
 
         <Card Class="vid-card" data-testid="card-export">
             <h3 class="card-h3">Export</h3>
+            @if (!IsRentedVideo)
+            {
             <label class="param-label">Platform preset</label>
             <StudioSelect @bind-Value="objExportPreset" Items="@objExportPresets.Select(aPre => (aPre.Key, aPre.Value))" AriaLabel="Platform preset" TestId="field-2" />
             <div class="cost-row" style="margin-top:12px">
@@ -323,20 +446,32 @@
                 <span>Upscale to 1080p</span>
             </Button>
             <div class="muted-sm" style="margin-top:8px">Upscaling adds ~40s of RunPod time.</div>
-            <Button Class="w-full mt-3" OnClick="ExportAsync" Disabled="@(objClips.Count == 0)" data-testid="btn-export-mp4">
+            }
+            <Button Class="w-full mt-3" OnClick="ExportAsync" Disabled="@(PreviewClip?.AssetId is null || objExporting)" data-testid="btn-export-mp4">
                 <LucideIcon Name="download" Size="14" />
-                <span>Export MP4</span>
+                <span>@(objExporting ? "Saving…" : "Export MP4")</span>
             </Button>
+            @if (objDownloadUrl is not null)
+            {
+                <a href="@objDownloadUrl" download="@($"{PreviewClip?.Label}.mp4")" data-testid="download-mp4">Download MP4</a>
+            }
+            @if (objExportMessage is not null)
+            {
+                <p class="muted-sm" role="status" data-testid="export-message">@objExportMessage</p>
+            }
         </Card>
 
-        <ClipJoinPanel OnJoined="LoadTimelineAsync" />
+        @if (!IsRentedVideo)
+        {
+            <ClipJoinPanel OnJoined="LoadTimelineAsync" />
+        }
 
         <Card Class="vid-card" data-testid="card-empty-segment">
             <h3 class="card-h3">@(SelectedClip is null ? "Empty segment" : "Selected segment")</h3>
             <div class="vid-empty" data-testid="segment-empty">
                 @if (SelectedClip is { } vSel)
                 {
-                    @($"{vSel.Label} · {vSel.Seconds}s · {vSel.Model}")
+                    @($"{vSel.Label} · {TrStudioUI.Services.ClipFacts.Text(vSel.Seconds)}s · {vSel.Model}")
                 }
                 else
                 {
@@ -364,7 +499,30 @@
     private string objAspect = "16:9";
 
     /// <summary>The choice made on the switch: "Local" or "Paid" (REQ-UI-159).</summary>
+    private Guid? objComfyServerId;
+    private ComfyServerPick? objComfyServer;
     private string objTier = TierModels.Paid;
+
+    private bool IsRentedVideo => IsImageToVideo && objComfyServer?.IsRunPod == true;
+    private static readonly (string Value, string Text)[] RentedModels =
+    {
+        ("h3", "MiniMax H3 · 10 s with voice"),
+        ("wan", "Wan 2.2 14B · 4 steps · 720p · 5 s")
+    };
+    private List<(string Value, string Text)> objRentedModels = new();
+    private string? objRentedModel;
+    private string? objModelError;
+    private bool objLoadingModels;
+    private int objModelLoad;
+    private string? objRentedPrompt;
+    private string? objSpokenLine;
+    private string? objRentedStatus;
+    private bool CanGenerate => !objRendering && (IsTechieRagShot ? !string.IsNullOrWhiteSpace(objRagPrompt) : !IsRentedVideo ||
+        (objRentedModels.Any(aModel => aModel.Value == objRentedModel) && !string.IsNullOrWhiteSpace(objRentedPrompt) &&
+         (objRentedModel != "h3" || !string.IsNullOrWhiteSpace(objSpokenLine))));
+
+    /// <summary>Check a rented render every three seconds; component tests use a shorter interval.</summary>
+    [Parameter] public int PollMilliseconds { get; set; } = 3000;
 
     private IEnumerable<(string Value, string Text)> ModelItems => ListedModels.Select(aModel => (aModel.Id, TierModels.Label(aModel)));
 
@@ -428,7 +586,65 @@
 
     /// <summary>The rows the picker lists for the current mode and character (REQ-UI-089/091/092).</summary>
     private IReadOnlyList<CatalogModelResponse> ModeModels =>
-        VideoModelFilter.ForStudio(objCatalog, IsImageToVideo, objCharacterId != NoCharacter);
+        VideoModelFilter.ForStudio(objCatalog.Where(aModel => aModel.ServerIds.Count == 0 || objComfyServerId is null || aModel.ServerIds.Contains(objComfyServerId.Value)).ToList(), IsImageToVideo, objCharacterId != NoCharacter);
+
+    /// <summary>Another ComfyUI server holds other models, so the model list is read again (REQ-UI-193).</summary>
+    private async Task OnServerPickedAsync(ComfyServerPick? aPick)
+    {
+        objComfyServer = aPick;
+        if (!objRendering)
+        {
+            objRentedStatus = null;
+        }
+
+        if (IsRentedVideo)
+        {
+            await LoadRentedModelsAsync();
+            return;
+        }
+
+        // Only when the pick takes the chosen model off the list; the first pick can arrive before the list does.
+        if (objCatalog.Count > 0 && objModelId is not null && SelectedModel is null)
+        {
+            SyncPicker();
+        }
+    }
+
+    /// <summary>Only offer models this computer can run. A slow response cannot replace a newer pick.</summary>
+    private async Task LoadRentedModelsAsync()
+    {
+        var vLoad = ++objModelLoad;
+        var vServerId = objComfyServer!.ServerId;
+        objRentedModels.Clear();
+        objRentedModel = null;
+        objLoadingModels = true;
+        objModelError = null;
+        var vToken = objCts.Token;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vModels = await vClient.GetFromJsonAsync<string[]>($"{ApiRoutes.RunPodComputer}/video-models/{vServerId}", vToken);
+            if (vLoad == objModelLoad && vModels is not null)
+            {
+                objRentedModels = RentedModels.Where(aItem => vModels.Contains(aItem.Value)).ToList();
+                objRentedModel = objRentedModels.FirstOrDefault().Value;
+            }
+        }
+        catch (Exception aEx) when (aEx is HttpRequestException or JsonException or OperationCanceledException or NotSupportedException)
+        {
+            if (vLoad == objModelLoad && !vToken.IsCancellationRequested)
+            {
+                objModelError = "Could not check the video models on this computer.";
+            }
+        }
+        finally
+        {
+            if (vLoad == objModelLoad)
+            {
+                objLoadingModels = false;
+            }
+        }
+    }
 
     /// <summary>The Model list: the mode's connected rows that belong to the chosen tier (REQ-UI-143).</summary>
     private IReadOnlyList<CatalogModelResponse> ListedModels => TierModels.ForChoice(ModeModels, objTier);
@@ -479,6 +695,17 @@
 
     /// <summary>The clip the creator picked on the video track, or null when none is picked.</summary>
     private ClipSegment? SelectedClip => objClips.FirstOrDefault(aClip => aClip.Label == objSelectedClip);
+    private ClipSegment? PreviewClip => SelectedClip ?? objClips.FirstOrDefault();
+    private bool objExporting;
+    private string? objExportMessage;
+    private string? objDownloadUrl;
+
+    private void SelectClip(ClipSegment? aClip)
+    {
+        objSelectedClip = aClip?.Label;
+        objExportMessage = null;
+        objDownloadUrl = null;
+    }
 
     /// <summary>Lower-case dash slug for control names (<c>Wan 2.x (RunPod)</c> → <c>wan-2-x-runpod</c>).</summary>
     /// <param name="aText">The text to slug.</param>
@@ -501,6 +728,7 @@
             return;
         }
 
+        Navigation.LocationChanged += OnLocationChanged;
         var vHasSession = await AuthSession.EnsureLoadedAsync();
 
         // Send-to-studio (REQ-UI-082): pre-fill the prompt and switch to Text→Video when Prompt Studio
@@ -542,6 +770,42 @@
 
         SyncPicker();
         StateHasChanged();
+    }
+
+    /// <summary>REQ-UI-141: sent a new prompt or preset while already open, the studio drops the earlier clips and takes the new prompt.</summary>
+    private void OnLocationChanged(object? aSender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs aArgs)
+    {
+        if (StudioPresets.ShouldReopenLastRun(aArgs.Location) || !new Uri(aArgs.Location).AbsolutePath.Equals("/video", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            objClips.Clear();
+            SelectClip(null);
+            if (PromptStudioQuery.ReadPrompt(aArgs.Location) is { } vPrompt)
+            {
+                objPrompt = vPrompt;
+                objMode = "t2v";
+            }
+            else if (await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), aArgs.Location) is { } vPreset)
+            {
+                if (vPreset.Type == StudioPresets.StyleType)
+                {
+                    objStyleName = vPreset.Name;
+                    objStyleText = vPreset.Content;
+                }
+                else if (vPreset.Type == "prompt")
+                {
+                    objPrompt = vPreset.Content;
+                }
+
+                objMode = "t2v";
+            }
+
+            StateHasChanged();
+        });
     }
 
     /// <summary>
@@ -589,14 +853,13 @@
                 .Where(aAsset => vKnown.FirstOrDefault(aModel => aModel.Id == aAsset.ModelId)?.Task != GenerationTaskType.LipSync)
                 .OrderBy(aAsset => aAsset.CreatedUtc).ToList();
             objClips.Clear();
+            SelectClip(null);
             foreach (var vAsset in vAssets)
             {
-                using var vDoc = JsonDocument.Parse(string.IsNullOrWhiteSpace(vAsset.ParamsJson) ? "{}" : vAsset.ParamsJson);
-                var vRoot = vDoc.RootElement;
-                var vSeconds = vRoot.ValueKind == JsonValueKind.Object && vRoot.TryGetProperty("durationSeconds", out var vDur) && vDur.TryGetInt32(out var vSec) ? vSec : 0;
-                var vAspect = vRoot.ValueKind == JsonValueKind.Object && vRoot.TryGetProperty("aspectRatio", out var vAsp) && vAsp.ValueKind == JsonValueKind.String ? vAsp.GetString() ?? "16:9" : "16:9";
+                // Codex review of 30 Dec 2026, finding 4: the clip's measured length and its own shape, for old and new clips alike.
+                var (vSeconds, vAspect) = TrStudioUI.Services.ClipFacts.Read(vAsset);
                 var vModel = vKnown.FirstOrDefault(aModel => aModel.Id == vAsset.ModelId)?.DisplayName ?? vAsset.ModelId;
-                objClips.Add(new ClipSegment($"clip{objClips.Count + 1:00}", Math.Max(1, vSeconds), vModel, vAspect, vAsset.AssetId));
+                objClips.Add(new ClipSegment($"clip{objClips.Count + 1:00}", vSeconds, vModel, vAspect, vAsset.AssetId));
             }
         }
         catch (Exception aEx) when (aEx is not OperationCanceledException)
@@ -659,10 +922,19 @@
 
     /// <summary>Switches the generation mode and swaps the conditioning controls.</summary>
     /// <param name="aMode">The chosen mode tab value (<c>i2v</c> or <c>t2v</c>).</param>
-    private void OnModeChanged(string? aMode)
+    private async Task OnModeChanged(string? aMode)
     {
+        if (objMode == aMode)
+        {
+            return;
+        }
+
         objMode = aMode ?? "i2v";
         SyncPicker();
+        if (IsRentedVideo)
+        {
+            await LoadRentedModelsAsync();
+        }
     }
 
     /// <summary>Chooses a tier button; the picker moves to that tier's first listed row when the current one is gone.</summary>
@@ -687,7 +959,130 @@
     private void OnCharacterChanged(string? aId)
     {
         objCharacterId = string.IsNullOrEmpty(aId) ? NoCharacter : aId;
+        // BRD-367 (owner, 29 Dec 2026): a character with a kept voice sample makes a talking shot, and TechieRag is the
+        // model picked at first for it; another can still be picked.
+        if (IsImageToVideo && !IsRentedVideo && Guid.TryParse(objCharacterId, out var vCharId)
+            && objCharacters.FirstOrDefault(aChar => aChar.CharacterId == vCharId) is { VoiceSampleAssetId: not null } vChar
+            && ModeModels.Any(aModel => aModel.Id == TechieRagModels.ShotId))
+        {
+            objTier = TierModels.Local;
+            objModelId = TechieRagModels.ShotId;
+            if (vChar.ReferenceAssets.Count > 0) objRagPictures.Add(vCharId);
+            objRagVoices.Add(vCharId);
+        }
+
         SyncPicker();
+    }
+
+    /// <summary>The TechieRag shot model is picked (BRD-366, BRD-367).</summary>
+    private bool IsTechieRagShot => IsImageToVideo && !IsRentedVideo && objModelId == TechieRagModels.ShotId;
+
+    private string? objRagPrompt;
+    private readonly List<Guid> objRagPictures = new();
+    private readonly List<Guid> objRagVoices = new();
+    private FileUploadItem? objRagVoiceFile;
+    private string? objRagVoiceOf;
+    private string? objRagFaceOf;
+    private double objRagSeconds = 5;
+    private int objRagWidth = 480;
+    private int objRagHeight = 864;
+    private string? objRagLine;
+    private string objRagJob = string.Empty;
+
+    private static void ToggleRag(List<Guid> aList, Guid aId, bool aOn, int aMost)
+    {
+        aList.Remove(aId);
+        if (aOn && aList.Count < aMost) aList.Add(aId);
+    }
+
+    private void OnRagVoiceFileSelected(IReadOnlyList<FileUploadItem> aFiles) => objRagVoiceFile = aFiles.Count > 0 ? aFiles[0] : null;
+
+    /// <summary>
+    /// BRD-366, BRD-367, BRD-371: the shot through TechieRag in this program. It may wait for the one before (its line says
+    /// so, and it starts by itself); each stage is shown with its count; the MP4 joins the timeline and plays here.
+    /// </summary>
+    private async Task GenerateTechieRagAsync()
+    {
+        objRendering = true;
+        objProgress = 0;
+        objRagLine = "Starting TechieRag.";
+        StateHasChanged();
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        try
+        {
+            var vPictures = new List<Guid>();
+            if (objFirstFrameFile is not null) vPictures.Add(await UploadFrameAsync(vClient, objFirstFrameFile));
+            if (objLastFrameFile is not null) vPictures.Add(await UploadFrameAsync(vClient, objLastFrameFile));
+            vPictures.AddRange(objRagPictures.Select(aId => objCharacters.First(aChar => aChar.CharacterId == aId))
+                .Select(aChar => Guid.TryParse(aChar.ReferenceAssets[0], out var vAsset) ? vAsset : Guid.Empty).Where(aId => aId != Guid.Empty));
+            var vVoices = objRagVoices.Select(aId => objCharacters.First(aChar => aChar.CharacterId == aId).VoiceSampleAssetId!.Value).ToList();
+            if (objRagVoiceFile is not null)
+            {
+                await using var vStream = objRagVoiceFile.File.OpenReadStream(60L * 1024 * 1024, objCts.Token);
+                using var vMemory = new MemoryStream();
+                await vStream.CopyToAsync(vMemory, objCts.Token);
+                var vUpload = await vClient.PostAsJsonAsync("/api/v1/avatar/twin-uploads", new DigitalTwinUploadRequest { Kind = "voice", FileName = objRagVoiceFile.Name, Base64Content = Convert.ToBase64String(vMemory.ToArray()) }, objCts.Token);
+                if (!vUpload.IsSuccessStatusCode)
+                {
+                    objRagLine = $"The voice sample {objRagVoiceFile.Name} could not be read: use a .wav or .mp3 file.";
+                    return;
+                }
+
+                vVoices.Add((await vUpload.Content.ReadFromJsonAsync<DigitalTwinUploadResponse>(cancellationToken: objCts.Token))!.AssetId);
+            }
+
+            var vStarted = await TrStudioUI.Services.TechieRagClient.ShotAsync(vClient, new TechieRagShotRequest
+            {
+                Prompt = objRagPrompt!.Trim(),
+                PictureAssetIds = vPictures,
+                VoiceAssetIds = vVoices,
+                VoiceOf = objRagVoiceOf,
+                FaceOf = objRagFaceOf,
+                Seconds = objRagSeconds,
+                Width = objRagWidth,
+                Height = objRagHeight,
+                Label = vVoices.Count > 0 ? "a talking shot on Video studio" : "a shot on Video studio",
+            }, objCts.Token);
+            objRagJob = vStarted.JobId;
+            var vEnd = await TrStudioUI.Services.TechieRagClient.FollowAsync(vClient, vStarted, async aView =>
+            {
+                objRagLine = aView.Line;
+                objProgress = TrStudioUI.Services.TechieRagClient.Percent(aView);
+                await InvokeAsync(StateHasChanged);
+            }, objCts.Token);
+            if (vEnd.State == "done" && vEnd.AssetId is { } vAsset)
+            {
+                var vKept = await TrStudioUI.Services.TechieRagClient.AssetAsync(vClient, vAsset, objCts.Token);
+                var (vSeconds, vAspect) = vKept is null ? (objRagSeconds, TrStudioUI.Services.ClipFacts.Aspect(objRagWidth, objRagHeight)) : TrStudioUI.Services.ClipFacts.Read(vKept);
+                var vClip = new ClipSegment($"clip{objClips.Count + 1:00}", vSeconds, TechieRagModels.ShotName, vAspect, vAsset);
+                objClips.Add(vClip);
+                SelectClip(vClip);
+                objRagLine = $"{vClip.Label} is ready: made on this Mac in {Math.Round(vEnd.Seconds / 60, 1)} minutes.";
+            }
+            else
+            {
+                objRagLine = vEnd.Line;
+            }
+        }
+        catch (OperationCanceledException) when (objCts.IsCancellationRequested)
+        {
+        }
+        catch (Exception aEx) when (aEx is HttpRequestException or InvalidOperationException or IOException)
+        {
+            objRagLine = aEx.Message;
+        }
+        finally
+        {
+            objRagJob = string.Empty;
+            objRendering = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task CancelRagAsync()
+    {
+        await TrStudioUI.Services.TechieRagClient.CancelAsync(HttpClientFactory.CreateClient("TrStudioApi"), objRagJob);
+        objRagLine = "Cancelling: the shot stops at TechieRag's next step.";
     }
 
     /// <summary>Records the chosen first-frame file name (upload itself is handled by the endpoint).</summary>
@@ -740,8 +1135,22 @@
     /// </summary>
     private async Task GenerateAsync()
     {
-        if (objRendering)
+        if (!CanGenerate)
         {
+            return;
+        }
+
+        objRentedStatus = null;
+        objVeniceFailure = null;
+        if (IsTechieRagShot)
+        {
+            await GenerateTechieRagAsync();
+            return;
+        }
+
+        if (IsRentedVideo)
+        {
+            await GenerateRentedAsync();
             return;
         }
 
@@ -750,7 +1159,6 @@
         objRendering = true;
         objProgress = 0;
         objEta = null;
-        objVeniceFailure = null;
         StateHasChanged();
 
         if (!objVeniceRun)
@@ -798,6 +1206,82 @@
         ToastService.Success($"clip{vIndex:00} generated with {ModelLabel}.", "Rendered");
     }
 
+    /// <summary>REQ-UI-193: the rented computer creates the first frame and returns the finished MP4.</summary>
+    private async Task GenerateRentedAsync()
+    {
+        var vModel = objRentedModel!;
+        var vRequest = new RentedVideoRequest(objComfyServer!.ServerId, vModel, objRentedPrompt!.Trim(),
+            vModel == "h3" ? objSpokenLine!.Trim() : string.Empty);
+        var vToken = objCts.Token;
+        objRendering = true;
+        objRentedStatus = "Starting video…";
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vRoute = ApiRoutes.RunPodComputer + "/video";
+            using var vResponse = await vClient.PostAsJsonAsync(vRoute, vRequest, vToken);
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                objRentedStatus = await ReadProblemDetailAsync(vResponse);
+                return;
+            }
+
+            var vRun = await vResponse.Content.ReadFromJsonAsync<ComfyTestRunState>(vToken);
+            if (vRun is null || (!vRun.Finished && vRun.RunId == Guid.Empty))
+            {
+                objRentedStatus = "The computer did not return a video run.";
+                return;
+            }
+
+            var vPollRoute = vRoute + "/" + vRun.RunId;
+            objRentedStatus = vRun.Note ?? "Generating video…";
+            while (!vRun.Finished)
+            {
+                StateHasChanged();
+                await Task.Delay(PollMilliseconds, vToken);
+                try
+                {
+                    var vNext = await vClient.GetFromJsonAsync<ComfyTestRunState>(vPollRoute, vToken);
+                    if (vNext is not null)
+                    {
+                        vRun = vNext;
+                        objRentedStatus = vRun.Note ?? "Generating video…";
+                    }
+                }
+                catch (Exception aEx) when (!vToken.IsCancellationRequested &&
+                    aEx is HttpRequestException or JsonException or OperationCanceledException or NotSupportedException)
+                {
+                    // Retry only the status read, never the generation request.
+                    objRentedStatus = "Could not read video progress. Checking again…";
+                }
+            }
+
+            if (vRun.State != "succeeded" || vRun.ResultAssetId is not Guid vAsset || vAsset == Guid.Empty)
+            {
+                objRentedStatus = vRun.Error ?? vRun.Note ?? "No video was produced.";
+                return;
+            }
+
+            var vClip = new ClipSegment($"clip{objClips.Count + 1:00}", vModel == "h3" ? 10 : 5,
+                vModel == "h3" ? "MiniMax H3" : "Wan 2.2 14B", "16:9", vAsset);
+            objClips.Add(vClip);
+            SelectClip(vClip);
+            objRentedStatus = $"{vClip.Label} is ready to play or export.";
+        }
+        catch (OperationCanceledException) when (vToken.IsCancellationRequested)
+        {
+            // The creator left the page.
+        }
+        catch (Exception aEx) when (aEx is HttpRequestException or JsonException or OperationCanceledException or NotSupportedException)
+        {
+            objRentedStatus = "Could not confirm that the video started.";
+        }
+        finally
+        {
+            objRendering = false;
+        }
+    }
+
     /// <summary>
     /// Submits the clip job. With a picked catalog row the job goes to that row (Venice keys
     /// <c>duration</c>/<c>resolution</c>/<c>aspectRatio</c>/<c>characterId</c> only from its allowed
@@ -818,7 +1302,7 @@
                 ModelId = aModel?.Id ?? (objTier == TierModels.Local ? "svd-local" : "wan-video"),
                 Task = IsImageToVideo ? GenerationTaskType.ImageToVideo : GenerationTaskType.TextToVideo,
                 Tier = aModel?.Tier ?? (objTier == TierModels.Local ? GenerationTier.Fast : GenerationTier.High),
-                ParamsJson = JsonSerializer.Serialize(new
+                ParamsJson = ComfyServerPicker.WithServer(JsonSerializer.Serialize(new
                 {
                     mode = objMode,
                     prompt = IsImageToVideo ? null : StudioPresets.ApplyStyle(objPrompt, objStyleText),
@@ -834,8 +1318,9 @@
                     motionStrength = objMotion,
                     aspect = objAspect,
                     interpolate = objInterpolate,
-                    smoothMotion = objSmooth
-                })
+                    smoothMotion = objSmooth,
+                    styleName = IsImageToVideo || string.IsNullOrWhiteSpace(objStyleText) ? null : objStyleName
+                }), vVenice ? null : objComfyServer)
             };
 
             var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, vRequest, objCts.Token);
@@ -929,9 +1414,10 @@
     private static string FormatEta(TimeSpan aEta) =>
         aEta.TotalMinutes >= 1 ? $"{(int)aEta.TotalMinutes}m {aEta.Seconds}s" : $"{Math.Max(0, aEta.Seconds)}s";
 
-    /// <summary>Cancels a running Venice follow-up when the page closes.</summary>
+    /// <summary>Stop polling when the creator leaves Video Studio.</summary>
     public void Dispose()
     {
+        Navigation.LocationChanged -= OnLocationChanged;
         objCts.Cancel();
         objCts.Dispose();
     }
@@ -996,12 +1482,49 @@
         ToastService.Show("Upscaling the clip to 1080p (interpolation applied).", "Upscale");
     }
 
-    /// <summary>Fires the export action for the current timeline.</summary>
-    private Task ExportAsync()
+    /// <summary>Save the same MP4 that the timeline player shows.</summary>
+    private async Task ExportAsync()
     {
-        var vLabel = objExportPresets.GetValueOrDefault(objExportPreset, objExportPreset);
-        ToastService.Success($"Exported MP4 · {vLabel}.", "Export");
-        return Task.CompletedTask;
+        if (objExporting || PreviewClip is not { AssetId: Guid vId } vClip)
+        {
+            return;
+        }
+
+        var vToken = objCts.Token;
+        objExporting = true;
+        objExportMessage = null;
+        objDownloadUrl = null;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vBytes = await vClient.GetByteArrayAsync($"{ApiRoutes.Assets}/{vId}/content", vToken);
+            if (PreviewClip?.AssetId != vId)
+            {
+                return;
+            }
+
+            if (vBytes.Length == 0)
+            {
+                objExportMessage = "The clip file is empty. Nothing was saved.";
+            }
+            else if (Services.GetService(typeof(IClipExport)) is IClipExport vExport && vExport is not NoClipExport)
+            {
+                var vResult = await vExport.SaveAsync(vBytes, vClip.Label, DateTime.Now, vToken);
+                objExportMessage = vResult.Message;
+            }
+            else
+            {
+                objDownloadUrl = $"data:video/mp4;base64,{Convert.ToBase64String(vBytes)}";
+            }
+        }
+        catch (Exception aEx) when (aEx is HttpRequestException or IOException or OperationCanceledException)
+        {
+            objExportMessage = "Could not export the clip. Nothing was saved.";
+        }
+        finally
+        {
+            objExporting = false;
+        }
     }
 
     private static string FormatCost(decimal aValue) => $"${aValue:0.00}";
@@ -1011,6 +1534,6 @@
     /// <param name="Seconds">The clip length in seconds (also its track flex weight).</param>
     /// <param name="Model">The model that made the clip.</param>
     /// <param name="Aspect">The clip's aspect ratio.</param>
-    private sealed record ClipSegment(string Label, int Seconds, string Model, string Aspect, Guid? AssetId = null);
+    private sealed record ClipSegment(string Label, double Seconds, string Model, string Aspect, Guid? AssetId = null);
 
 }

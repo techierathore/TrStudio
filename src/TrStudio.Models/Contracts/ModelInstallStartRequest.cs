@@ -16,4 +16,13 @@ public class ModelInstallStartRequest
     /// downloads larger than 10 GB go to the network volume root, smaller ones to the local models directory.
     /// </summary>
     public string? Destination { get; set; }
+
+    /// <summary>The ComfyUI server that downloads the file, with its helper (REQ-FN-166); null means the default server.</summary>
+    public Guid? ServerId { get; set; }
+
+    /// <summary>The ComfyUI models folder the file goes into (checkpoints, loras, vae, upscale_models, ...); null means checkpoints.</summary>
+    public string? Folder { get; set; }
+
+    /// <summary>The file name to keep it as; null takes the name from the address.</summary>
+    public string? FileName { get; set; }
 }

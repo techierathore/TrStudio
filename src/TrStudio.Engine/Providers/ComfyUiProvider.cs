@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
-using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using TrStudio.Engine.Domain.Comfy;
-using TrStudio.Engine.Infrastructure.Storage;
+using TrStudio.Engine.Domain.Jobs;
+using TrStudio.Engine.Domain.RunPod.Pods;
+using TrStudio.Engine.Infrastructure.Jobs;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Providers;
@@ -13,40 +14,86 @@ using TrStudio.Models.Repositories;
 namespace TrStudio.Engine.Providers;
 
 /// <summary>
-/// ComfyUI <see cref="IGenerationProvider"/> (FN-045/046/BRD-36/37). One provider serves every
-/// ComfyUI-backed registry model: it resolves the model's pinned workflow version, substitutes the
-/// job params into the graph, POSTs the exact API-format JSON to ComfyUI's <c>/prompt</c> endpoint
-/// and (in a live run) streams progress + preview frames from the ComfyUI WebSocket. GRACEFUL
-/// DEGRADE: with no <c>ComfyUI:BaseUrl</c> configured a submitted job resolves to a Failed status
-/// carrying an actionable "not configured" message and a remediation hint instead of crashing;
-/// the exact submitted JSON and any missing-dependency detection are logged for the debug view.
+/// ComfyUI <see cref="IGenerationProvider"/> (FN-045/046/BRD-36/37): one provider serves every ComfyUI-backed registry model.
+/// It runs ONE call at a time for the whole app (<see cref="ComfyRunGate"/>), and before it sends it also waits while ComfyUI's
+/// own queue shows another job (someone else using it). It uploads the input pictures a model needs (start picture,
+/// reference picture), sends the graph, follows <c>/history</c> until ComfyUI says success or error, downloads every output
+/// and stores it through the engine's asset storage. A refusal (400 with <c>node_errors</c>) or an execution error is turned
+/// into a plain message naming the node and the input. While the job runs it samples <c>/system_stats</c> every 2 seconds and
+/// keeps the peak RAM and torch graphics memory for the call record. With no <c>ComfyUI:BaseUrl</c> a submitted job resolves
+/// to a Failed status with an actionable "not configured" message instead of crashing.
 /// </summary>
-public class ComfyUiProvider : IGenerationProvider
+public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
+    /// <summary>The note shown while another job uses ComfyUI.</summary>
+    public const string BusyNote = "Waiting: ComfyUI is busy with another job";
+
+    /// <summary>The named HTTP client used for ComfyUI REST calls.</summary>
+    public const string HttpClientName = ComfyApiClient.HttpClientName;
 
     private readonly IRegistryRepository objRegistryRepository;
     private readonly IComfyWorkflowRepository objWorkflowRepository;
     private readonly ComfyGraphBuilder objGraphBuilder;
     private readonly ComfyDependencyScanner objDependencyScanner;
     private readonly ComfyUiOptions objOptions;
-    private readonly IHttpClientFactory objHttpClientFactory;
+    private readonly ComfyApiClient objClient;
+    private readonly ComfyAssetIo? objAssetIo;
+    private readonly JobQueueStore? objQueueStore;
+    private readonly ProviderCallMetricsStore? objMetricsStore;
+    private readonly ComfyRunGate objGate;
     private readonly ILogger<ComfyUiProvider> objLogger;
+    private readonly IComfyServerResolver? objServers;
+    private readonly RunPodComputerService? objRunPod;
     private readonly ConcurrentDictionary<Guid, ComfyExecution> objExecutions = new();
 
-    /// <summary>The named HTTP client used for ComfyUI REST calls.</summary>
-    public const string HttpClientName = "ComfyUi";
+    /// <summary>The name in a job's params that carries the ComfyUI server it goes to (REQ-FN-165); none means the default.</summary>
+    public const string ServerIdParam = "comfyServerId";
+
+    /// <summary>The name in a job's params that carries that server's name, for the run card.</summary>
+    public const string ServerNameParam = "comfyServerName";
+
+    /// <summary>Reads the server id a job's params name, or null.</summary>
+    /// <param name="aParamsJson">The job's params document.</param>
+    /// <returns>The id, or null.</returns>
+    public static Guid? ReadServerId(string? aParamsJson)
+    {
+        if (string.IsNullOrWhiteSpace(aParamsJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var vDocument = JsonDocument.Parse(aParamsJson);
+            return vDocument.RootElement.ValueKind == JsonValueKind.Object
+                && vDocument.RootElement.TryGetProperty(ServerIdParam, out var vId)
+                && vId.ValueKind == JsonValueKind.String
+                && Guid.TryParse(vId.GetString(), out var vGuid)
+                    ? vGuid
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Initialises the provider.
     /// </summary>
     /// <param name="aRegistryRepository">Registry data access (resolves the model's pinned version ref).</param>
-    /// <param name="aWorkflowRepository">Workflow/version data access (loads the graph).</param>
+    /// <param name="aWorkflowRepository">Workflow/version data access (loads the graph and its mapping).</param>
     /// <param name="aGraphBuilder">Builds the exact submitted <c>/prompt</c> JSON.</param>
     /// <param name="aDependencyScanner">Detects missing custom nodes / model files for the debug log.</param>
-    /// <param name="aOptions">ComfyUI options (base URL + degrade behaviour).</param>
+    /// <param name="aOptions">ComfyUI options (base URL, timeout).</param>
     /// <param name="aHttpClientFactory">Factory for the named ComfyUI HTTP client.</param>
     /// <param name="aLogger">Structured logger.</param>
+    /// <param name="aAssetIo">Reads input pictures and stores outputs; without it a job that needs either fails with a plain message.</param>
+    /// <param name="aQueueStore">Keeps ComfyUI's job id with the job so it can be looked up again after a restart.</param>
+    /// <param name="aMetricsStore">Where the peak memory and timings of a call are left for the call record.</param>
+    /// <param name="aGate">The one-at-a-time gate; the process-wide one when null.</param>
+    /// <param name="aServers">Finds the ComfyUI server a job names (REQ-FN-165); without it every job goes to the one address in the options.</param>
+    /// <param name="aRunPod">Renews the rented computer's idle time while it still has this prompt.</param>
     public ComfyUiProvider(
         IRegistryRepository aRegistryRepository,
         IComfyWorkflowRepository aWorkflowRepository,
@@ -54,16 +101,39 @@ public class ComfyUiProvider : IGenerationProvider
         ComfyDependencyScanner aDependencyScanner,
         ComfyUiOptions aOptions,
         IHttpClientFactory aHttpClientFactory,
-        ILogger<ComfyUiProvider> aLogger)
+        ILogger<ComfyUiProvider> aLogger,
+        ComfyAssetIo? aAssetIo = null,
+        JobQueueStore? aQueueStore = null,
+        ProviderCallMetricsStore? aMetricsStore = null,
+        ComfyRunGate? aGate = null,
+        IComfyServerResolver? aServers = null,
+        RunPodComputerService? aRunPod = null)
     {
+        objRunPod = aRunPod;
+        objServers = aServers;
         objRegistryRepository = aRegistryRepository;
         objWorkflowRepository = aWorkflowRepository;
         objGraphBuilder = aGraphBuilder;
         objDependencyScanner = aDependencyScanner;
         objOptions = aOptions;
-        objHttpClientFactory = aHttpClientFactory;
+        objClient = new ComfyApiClient(aHttpClientFactory, aOptions);
+        objAssetIo = aAssetIo;
+        objQueueStore = aQueueStore;
+        objMetricsStore = aMetricsStore;
+        objGate = aGate ?? ComfyRunGate.Shared;
         objLogger = aLogger;
     }
+
+    /// <summary>How often ComfyUI's history is read while a job runs.</summary>
+    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>How often ComfyUI's queue is read while waiting for another job to finish.</summary>
+    public TimeSpan QueuePollInterval { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>How often memory is sampled while a job runs.</summary>
+    public TimeSpan MemorySampleInterval { get; init; } = TimeSpan.FromSeconds(2);
+
+    internal Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
 
     /// <inheritdoc />
     // Owns every ComfyUi-kind model EXCEPT lip-sync avatar workflows, which AvatarProvider claims —
@@ -74,12 +144,13 @@ public class ComfyUiProvider : IGenerationProvider
     /// <inheritdoc />
     public async Task<Guid> SubmitAsync(GenerationJob aJob, CancellationToken aCancellationToken)
     {
-        var vExecution = new ComfyExecution();
+        var vExecution = new ComfyExecution(aJob);
         objExecutions[aJob.JobId] = vExecution;
 
-        // Resolve the model's pinned workflow graph and build the exact submitted JSON up front so
-        // the debug view has it even when the run degrades.
-        var vGraphJson = await ResolveGraphAsync(aJob.ModelId, aCancellationToken).ConfigureAwait(false);
+        // Resolve the model's pinned workflow graph and its mapping up front so the debug view has the
+        // exact submitted JSON even when the run degrades.
+        var (vGraphJson, vSpecs) = await ResolveGraphAsync(aJob.ModelId, aCancellationToken).ConfigureAwait(false);
+        vExecution.Specs = vSpecs;
         vExecution.SubmittedJson = objGraphBuilder.BuildSubmittedJson(vGraphJson ?? "{}", aJob.ParamsJson);
 
         if (vGraphJson is null)
@@ -91,7 +162,14 @@ public class ComfyUiProvider : IGenerationProvider
             return aJob.JobId;
         }
 
-        if (!objOptions.IsConfigured)
+        vExecution.Server = await ResolveServerAsync(aJob.ParamsJson, aCancellationToken).ConfigureAwait(false);
+        bool vConfigured;
+        using (vExecution.Server is null ? null : ComfyServerScope.Enter(vExecution.Server))
+        {
+            vConfigured = objOptions.IsConfigured;
+        }
+
+        if (!vConfigured)
         {
             // Graceful degrade: no crash — the job fails with an actionable remediation. Missing
             // dependencies are still detected and logged for the debug view (FN-046/047).
@@ -99,7 +177,7 @@ public class ComfyUiProvider : IGenerationProvider
             vExecution.Status = new JobStatus(
                 JobState.Failed, 0, null,
                 ComfyUiOptions.NotConfiguredMessage,
-                "Set ComfyUI:BaseUrl (e.g. http://127.0.0.1:8188), or route this model to the RunPod (High) tier.");
+                "Add a ComfyUI server on Hardware & Setup, or route this model to the RunPod (High) tier.");
             objLogger.LogWarning(
                 "ComfyUI job {JobId} degraded (not configured). Missing custom nodes: {CustomNodes}; missing model files: {ModelFiles}",
                 aJob.JobId,
@@ -108,8 +186,97 @@ public class ComfyUiProvider : IGenerationProvider
             return aJob.JobId;
         }
 
-        _ = Task.Run(() => RunAsync(aJob, vExecution), CancellationToken.None);
+        vExecution.Status = new JobStatus(JobState.Running, 1, null, null, null);
+        _ = Task.Run(() => RunAsync(vExecution, vGraphJson), CancellationToken.None);
         return aJob.JobId;
+    }
+
+    /// <summary>
+    /// Runs a graph that is not (yet) a registered model, through the very same path a job takes: the gate (one call at a time),
+    /// the wait while ComfyUI is busy, the picture upload, the prompt, the history, the download and the storing of the result.
+    /// Used by the import screen's real test run. Returns at once; follow it with <see cref="GetStatusAsync"/>, <see cref="GetNote"/>
+    /// and <see cref="GetResultAsync"/>, and read the timings and peak memory from the metrics store.
+    /// </summary>
+    /// <param name="aJob">The job (its <c>ParamsJson</c> carries the values and picture asset ids; <c>SeedUsed</c> the seed).</param>
+    /// <param name="aGraphJson">The API-format graph.</param>
+    /// <param name="aSpecs">The mapping of controls to graph inputs.</param>
+    /// <returns>The job id.</returns>
+    public Guid SubmitGraph(GenerationJob aJob, string aGraphJson, IReadOnlyList<ModelParamSpec> aSpecs)
+    {
+        // The server of the call in progress (the import screen's pick, REQ-FN-165); the run goes on in a task that keeps it.
+        var vExecution = new ComfyExecution(aJob) { Specs = aSpecs, Server = ComfyServerScope.Current };
+        objExecutions[aJob.JobId] = vExecution;
+        if (!objOptions.IsConfigured)
+        {
+            vExecution.Status = new JobStatus(JobState.Failed, 0, null, ComfyUiOptions.NotConfiguredMessage,
+                "Connect ComfyUI in Hardware and Setup first.");
+            return aJob.JobId;
+        }
+
+        vExecution.Status = new JobStatus(JobState.Running, 1, null, null, null);
+        _ = Task.Run(() => RunAsync(vExecution, aGraphJson), CancellationToken.None);
+        return aJob.JobId;
+    }
+
+    /// <summary>The metrics the provider left for a call (timings and peak memory), or null when none.</summary>
+    /// <param name="aJobId">The job id.</param>
+    /// <returns>The metrics.</returns>
+    public ProviderCallMetrics? GetMetrics(Guid aJobId) => objMetricsStore?.Get(aJobId);
+
+    /// <inheritdoc />
+    public string? GetProviderRef(Guid aJobId)
+        => objExecutions.TryGetValue(aJobId, out var vExecution) ? vExecution.PromptId : null;
+
+    /// <summary>
+    /// Re-attaches to a job ComfyUI already has (the app was closed while it ran): true when ComfyUI still lists it in its
+    /// queue or its history, so polling goes on instead of sending it again; false when it knows nothing of it, so the
+    /// caller sends the job again.
+    /// </summary>
+    /// <param name="aJob">The stored job.</param>
+    /// <param name="aProviderRef">ComfyUI's job id, stored when the job was sent.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>True when polling can go on.</returns>
+    public async Task<bool> ResumeAsync(GenerationJob aJob, string aProviderRef, CancellationToken aCancellationToken)
+    {
+        var vServer = await ResolveServerAsync(aJob.ParamsJson, aCancellationToken).ConfigureAwait(false);
+        using var vScope = vServer is null ? null : ComfyServerScope.Enter(vServer);
+        if (string.IsNullOrWhiteSpace(aProviderRef) || !objOptions.IsConfigured)
+        {
+            return false;
+        }
+
+        try
+        {
+            ComfyHistoryResult? vHistory;
+            if (vServer?.IsRunPod == true)
+            {
+                var vProbe = await objClient.ProbeRentedPromptAsync(aProviderRef, aCancellationToken).ConfigureAwait(false);
+                vHistory = vProbe.End;
+                if (vHistory is null && !vProbe.Active)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                vHistory = await objClient.GetHistoryAsync(aProviderRef, aCancellationToken).ConfigureAwait(false);
+                if (vHistory is null && !(await objClient.GetQueueAsync(aCancellationToken).ConfigureAwait(false)).Busy)
+                {
+                    return false;
+                }
+            }
+
+            var vExecution = new ComfyExecution(aJob) { PromptId = aProviderRef, Server = vServer, Status = new JobStatus(JobState.Running, 10, null, null, null) };
+            objExecutions[aJob.JobId] = vExecution;
+            _ = Task.Run(() => FinishResumedAsync(vExecution, vHistory), CancellationToken.None);
+            objLogger.LogInformation("ComfyUI job {JobId} re-attached to ComfyUI job {PromptId}", aJob.JobId, aProviderRef);
+            return true;
+        }
+        catch (Exception vException) when (!aCancellationToken.IsCancellationRequested && vException is ComfyApiException or JsonException or OperationCanceledException)
+        {
+            objLogger.LogWarning("ComfyUI job {JobId} could not be looked up again: {Message}", aJob.JobId, vException.Message);
+            return false;
+        }
     }
 
     /// <inheritdoc />
@@ -117,11 +284,20 @@ public class ComfyUiProvider : IGenerationProvider
     {
         if (!objExecutions.TryGetValue(aJobId, out var vExecution))
         {
-            throw new InvalidOperationException($"Job '{aJobId}' was not submitted to this provider instance.");
+            // The app was restarted since this job was sent: say so plainly so the caller sends it again.
+            return Task.FromResult(new JobStatus(
+                JobState.Failed, 0, null,
+                "TrStudio lost track of this ComfyUI job (the app was restarted). It is sent again.",
+                "Run the job again."));
         }
 
         return Task.FromResult(vExecution.Status);
     }
+
+    /// <summary>The plain note about what the job is doing now, e.g. <see cref="BusyNote"/>; null when none.</summary>
+    /// <param name="aJobId">The job id.</param>
+    /// <returns>The note.</returns>
+    public string? GetNote(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) ? vExecution.Note : null;
 
     /// <inheritdoc />
     public Task<AssetReference> GetResultAsync(Guid aJobId, CancellationToken aCancellationToken)
@@ -138,91 +314,417 @@ public class ComfyUiProvider : IGenerationProvider
     public Task<decimal> EstimateCostAsync(GenerationJob aJob, CancellationToken aCancellationToken)
         => Task.FromResult(0m); // Local MPS is free; RunPod-tier ComfyUI is priced via ICostEstimator (registry cost block).
 
-    private async Task<string?> ResolveGraphAsync(string aModelId, CancellationToken aCancellationToken)
+    private async Task<ComfyServerContext?> ResolveServerAsync(string? aParamsJson, CancellationToken aCancellationToken)
+        => objServers is null ? ComfyServerScope.Current : await objServers.ResolveAsync(ReadServerId(aParamsJson), aCancellationToken).ConfigureAwait(false);
+
+    private async Task<(string? Graph, IReadOnlyList<ModelParamSpec> Specs)> ResolveGraphAsync(string aModelId, CancellationToken aCancellationToken)
     {
         var vModel = await objRegistryRepository.GetAsync(aModelId, aCancellationToken).ConfigureAwait(false);
+        // A model read from a server carries its own workflow (REQ-UI-193).
+        if (ServerModels.FromRef(vModel?.WorkflowRef) is { } vOwn)
+        {
+            return (vOwn.Graph, vOwn.Specs);
+        }
+
         if (vModel is null || string.IsNullOrWhiteSpace(vModel.WorkflowRef) || !Guid.TryParse(vModel.WorkflowRef, out var vVersionId))
         {
-            return null;
+            return (null, Array.Empty<ModelParamSpec>());
         }
 
         var vVersion = await objWorkflowRepository.GetVersionAsync(vVersionId, aCancellationToken).ConfigureAwait(false);
-        return vVersion?.GraphJson;
+        if (vVersion is null)
+        {
+            return (null, Array.Empty<ModelParamSpec>());
+        }
+
+        // The stored version carries the mapping to workflow inputs; the registry row hides it from creators.
+        IReadOnlyList<ModelParamSpec> vSpecs = vModel.Params;
+        if (!string.IsNullOrWhiteSpace(vVersion.MappedParamsJson))
+        {
+            try
+            {
+                var vStored = JsonSerializer.Deserialize<List<ModelParamSpec>>(vVersion.MappedParamsJson, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                if (vStored is { Count: > 0 })
+                {
+                    vSpecs = vStored;
+                }
+            }
+            catch (JsonException)
+            {
+                // A malformed mapping leaves the registry params in place; only direct {node}.{input} params then apply.
+            }
+        }
+
+        return (vVersion.GraphJson, vSpecs);
     }
 
-    private async Task RunAsync(GenerationJob aJob, ComfyExecution aExecution)
+    // ---- the run ----
+
+    private async Task RunAsync(ComfyExecution aExecution, string aGraphJson)
     {
+        var vJob = aExecution.Job;
+        using var vScope = aExecution.Server is null ? null : ComfyServerScope.Enter(aExecution.Server);
+        var vTimeout = TimeSpan.FromMinutes(Math.Max(1, objOptions.JobTimeoutMinutes));
+        var vDeadline = UtcNow() + vTimeout;
+        var vHoldsGate = false;
+        using var vSamplerStop = new CancellationTokenSource();
+        Task? vSampler = null;
         try
         {
-            var vClient = objHttpClientFactory.CreateClient(HttpClientName);
-            vClient.BaseAddress = new Uri(objOptions.BaseUrl);
-            aExecution.Status = new JobStatus(JobState.Running, 5, null, null, null);
+            aExecution.Note = BusyNote;
+            await objGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            vHoldsGate = true;
 
-            // POST the exact submitted JSON to /prompt; a live run then tracks progress + preview
-            // frames over the ComfyUI WebSocket (ws://{host}/ws?clientId=...) — see the contract note.
-            using var vContent = new StringContent(aExecution.SubmittedJson, System.Text.Encoding.UTF8, "application/json");
-            using var vResponse = await vClient.PostAsync("/prompt", vContent, CancellationToken.None).ConfigureAwait(false);
-            vResponse.EnsureSuccessStatusCode();
+            // Someone else may be using ComfyUI (a browser tab, another app): wait until its queue is empty.
+            await WaitForQuietQueueAsync(aExecution, vDeadline).ConfigureAwait(false);
 
-            var vPrompt = await vResponse.Content.ReadFromJsonAsync<PromptResponse>(cancellationToken: CancellationToken.None).ConfigureAwait(false);
-            if (vPrompt is null || string.IsNullOrWhiteSpace(vPrompt.PromptId))
+            aExecution.Note = "Sending the input pictures to ComfyUI";
+            var vPictureNames = await UploadPicturesAsync(aExecution).ConfigureAwait(false);
+
+            var vGraph = BuildGraph(aExecution, aGraphJson, vPictureNames);
+            aExecution.SubmittedJson = vGraph.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+
+            vSampler = SampleMemoryAsync(aExecution, vSamplerStop.Token);
+            aExecution.RequestSentUtc = DateTime.UtcNow;
+            aExecution.BytesSent += System.Text.Encoding.UTF8.GetByteCount(aExecution.SubmittedJson);
+            aExecution.Note = "ComfyUI is working";
+            aExecution.PromptId = await objClient.PostPromptAsync(vGraph.ToJsonString(), "trstudio-" + vJob.JobId.ToString("N"), CancellationToken.None).ConfigureAwait(false);
+            aExecution.Status = new JobStatus(JobState.Running, 10, null, null, null);
+            await RememberPromptIdAsync(vJob.JobId, aExecution.PromptId).ConfigureAwait(false);
+
+            await FinishAsync(aExecution, vDeadline).ConfigureAwait(false);
+        }
+        catch (Exception vException) when (vException is ComfyApiException or InvalidOperationException or JsonException or IOException or HttpRequestException)
+        {
+            Fail(aExecution, vException.Message);
+        }
+        catch (Exception vException)
+        {
+            objLogger.LogError(vException, "ComfyUI job {JobId} failed unexpectedly", vJob.JobId);
+            Fail(aExecution, $"The ComfyUI run failed: {vException.Message}");
+        }
+        finally
+        {
+            await vSamplerStop.CancelAsync().ConfigureAwait(false);
+            if (vSampler is not null)
             {
-                throw new InvalidOperationException("ComfyUI /prompt returned no prompt id.");
+                await vSampler.ConfigureAwait(false);
             }
 
-            // Live progress + WebSocket preview streaming is wired by the ComfyUI worker; this
-            // provider surfaces the terminal outcome. Poll /history until the prompt appears.
-            await PollHistoryAsync(vClient, vPrompt.PromptId, aExecution).ConfigureAwait(false);
-        }
-        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or InvalidOperationException or UriFormatException)
-        {
-            objLogger.LogWarning(vException, "ComfyUI run failed for job {JobId}", aJob.JobId);
-            aExecution.Status = new JobStatus(
-                JobState.Failed, aExecution.Status.Progress, null,
-                $"ComfyUI run error: {vException.Message}",
-                "Verify ComfyUI is reachable at ComfyUI:BaseUrl and the workflow's custom nodes/models are installed (see the debug view).");
+            if (vHoldsGate)
+            {
+                objGate.Release();
+            }
         }
     }
 
-    private static async Task PollHistoryAsync(HttpClient aClient, string aPromptId, ComfyExecution aExecution)
+    private async Task FinishResumedAsync(ComfyExecution aExecution, ComfyHistoryResult? aHistory)
     {
-        var vDeadline = DateTime.UtcNow.AddMinutes(10);
-        while (DateTime.UtcNow < vDeadline)
+        using var vScope = aExecution.Server is null ? null : ComfyServerScope.Enter(aExecution.Server);
+        var vDeadline = UtcNow() + TimeSpan.FromMinutes(Math.Max(1, objOptions.JobTimeoutMinutes));
+        using var vSamplerStop = new CancellationTokenSource();
+        var vSampler = SampleMemoryAsync(aExecution, vSamplerStop.Token);
+        aExecution.RequestSentUtc = aExecution.Job.StartedUtc ?? DateTime.UtcNow;
+        try
         {
-            await Task.Delay(PollInterval).ConfigureAwait(false);
-            using var vHistory = await aClient.GetAsync($"/history/{aPromptId}", CancellationToken.None).ConfigureAwait(false);
-            if (!vHistory.IsSuccessStatusCode)
+            await FinishAsync(aExecution, vDeadline, aHistory).ConfigureAwait(false);
+        }
+        catch (Exception vException)
+        {
+            Fail(aExecution, vException.Message);
+        }
+        finally
+        {
+            await vSamplerStop.CancelAsync().ConfigureAwait(false);
+            await vSampler.ConfigureAwait(false);
+        }
+    }
+
+    private async Task WaitForQuietQueueAsync(ComfyExecution aExecution, DateTime aDeadline)
+    {
+        while (true)
+        {
+            var vQueue = await objClient.GetQueueAsync(CancellationToken.None).ConfigureAwait(false);
+            if (!vQueue.Busy)
             {
+                return;
+            }
+
+            aExecution.Note = BusyNote;
+            if (UtcNow() >= aDeadline)
+            {
+                throw new ComfyApiException("ComfyUI stayed busy with another job, so this one was not sent. Try again when ComfyUI is free.");
+            }
+
+            await Task.Delay(QueuePollInterval).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<Dictionary<string, string>> UploadPicturesAsync(ComfyExecution aExecution)
+    {
+        var vNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        var vParams = ComfyParamApplier.ParseParams(aExecution.Job.ParamsJson);
+        foreach (var vSpec in ComfyParamApplier.PictureSpecs(aExecution.Specs))
+        {
+            var vId = ComfyParamApplier.PictureId(vSpec, vParams);
+            if (vId is null)
+            {
+                if (vSpec.Required)
+                {
+                    throw new InvalidOperationException($"This model needs a picture ({vSpec.Label ?? vSpec.Key}) and none was given.");
+                }
+
                 continue;
             }
 
-            var vBody = await vHistory.Content.ReadAsStringAsync(CancellationToken.None).ConfigureAwait(false);
-            if (vBody.Contains(aPromptId, StringComparison.Ordinal))
+            if (objAssetIo is null)
             {
-                // The prompt completed; asset decode from /view is wired by the ComfyUI worker.
-                aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
+                throw new InvalidOperationException("The input picture cannot be read: asset storage is not available.");
+            }
+
+            var (vBytes, vFileName) = await objAssetIo.LoadInputAsync(vId.Value, aExecution.Job.UserId, CancellationToken.None).ConfigureAwait(false);
+            aExecution.BytesSent += vBytes.Length;
+            vNames[vSpec.Key] = await objClient.UploadImageAsync(vBytes, vFileName, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return vNames;
+    }
+
+    private JsonObject BuildGraph(ComfyExecution aExecution, string aGraphJson, Dictionary<string, string> aPictureNames)
+    {
+        // Direct {NodeId}.{InputName} params first (the debug path), then the model's mapped params.
+        var vSeed = aExecution.Job.SeedUsed ?? Random.Shared.NextInt64(1, 1L << 40);
+        return ComfyParamApplier.BuildGraph(objGraphBuilder, aGraphJson, aExecution.Specs, aExecution.Job.ParamsJson, aPictureNames, vSeed);
+    }
+
+    private async Task RememberPromptIdAsync(Guid aJobId, string aPromptId)
+    {
+        if (objQueueStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await objQueueStore.SetProviderRefAsync(aJobId, aPromptId, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception vException)
+        {
+            // Not being able to remember the id only costs the re-attach after a restart.
+            objLogger.LogWarning("The ComfyUI job id for job {JobId} could not be kept: {Message}", aJobId, vException.Message);
+        }
+    }
+
+    private async Task<ComfyHistoryResult> WaitForLocalPromptAsync(string aPromptId, DateTime aDeadline)
+    {
+        ComfyHistoryResult? vEnd;
+        var vMisses = 0;
+        while (true)
+        {
+            try
+            {
+                vEnd = await objClient.GetHistoryAsync(aPromptId, CancellationToken.None).ConfigureAwait(false);
+                vMisses = 0;
+            }
+            catch (ComfyApiException) when (++vMisses < 5)
+            {
+                // ComfyUI is busy loading a model and slow to answer; the job itself is not lost. Ask again.
+                vEnd = null;
+            }
+
+            if (vEnd is not null)
+            {
+                return vEnd;
+            }
+
+            if (UtcNow() >= aDeadline)
+            {
+                throw new ComfyApiException($"ComfyUI did not finish within {objOptions.JobTimeoutMinutes} minutes, so TrStudio gave up waiting. Check ComfyUI's own window for a stuck step.");
+            }
+
+            await Task.Delay(PollInterval).ConfigureAwait(false);
+        }
+    }
+
+    // REQ-FN-169: a long render is healthy as long as ComfyUI still names our prompt.
+    // Empty replies, unrelated jobs and failed reads all consume the same grace period.
+    private async Task<ComfyHistoryResult> WaitForRentedPromptAsync(ComfyExecution aExecution, string aPodId)
+    {
+        var vLastSeen = UtcNow();
+        var vNextTouch = vLastSeen;
+        while (true)
+        {
+            var vActive = false;
+            try
+            {
+                var vProbe = await objClient.ProbeRentedPromptAsync(aExecution.PromptId!, CancellationToken.None).ConfigureAwait(false);
+                if (vProbe.End is not null)
+                {
+                    return vProbe.End;
+                }
+
+                vActive = vProbe.Active;
+            }
+            catch (Exception vException) when (vException is ComfyApiException or JsonException or OperationCanceledException)
+            {
+                // Neither endpoint confirmed the prompt this time.
+            }
+
+            var vNow = UtcNow();
+            if (vActive)
+            {
+                vLastSeen = vNow;
+                aExecution.Note = "ComfyUI is working on the RunPod computer";
+                if (objRunPod is not null && vNow >= vNextTouch)
+                {
+                    try
+                    {
+                        await objRunPod.TouchAsync(aPodId).ConfigureAwait(false);
+                        vNextTouch = vNow.AddSeconds(20);
+                    }
+                    catch (System.Data.Common.DbException)
+                    {
+                        objLogger.LogWarning("Could not renew the idle time for ComfyUI job {JobId}; will retry", aExecution.Job.JobId);
+                    }
+                }
+            }
+            else if (vNow - vLastSeen >= TimeSpan.FromMinutes(2))
+            {
+                throw new ComfyApiException("For 2 minutes the RunPod computer has not confirmed this job in ComfyUI's queue or history. Check the computer before trying again.");
+            }
+            else
+            {
+                aExecution.Note = "Checking the RunPod computer for this job";
+            }
+
+            await Task.Delay(QueuePollInterval).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Follows ComfyUI's history until the job ends, then downloads and stores every output.</summary>
+    private async Task FinishAsync(ComfyExecution aExecution, DateTime aDeadline, ComfyHistoryResult? aHistory = null)
+    {
+        var vEnd = aHistory ?? (aExecution.Server is { IsRunPod: true } vServer
+            ? await WaitForRentedPromptAsync(aExecution, vServer.RunPodPodId).ConfigureAwait(false)
+            : await WaitForLocalPromptAsync(aExecution.PromptId!, aDeadline).ConfigureAwait(false));
+
+        if (!vEnd.Success)
+        {
+            throw new ComfyApiException(vEnd.Error ?? "ComfyUI ended the job without a result.");
+        }
+
+        if (vEnd.Files.Count == 0)
+        {
+            throw new ComfyApiException("ComfyUI finished but made no picture, video or sound. Check that the workflow ends in a save step.");
+        }
+
+        if (objAssetIo is null)
+        {
+            throw new InvalidOperationException("The result cannot be stored: asset storage is not available.");
+        }
+
+        aExecution.Note = "Saving the result";
+        var vSaved = new List<AssetReference>();
+        foreach (var vFile in vEnd.Files.Where(aFile => aFile.Type != "temp").ToList())
+        {
+            var vBytes = await objClient.DownloadAsync(vFile, CancellationToken.None).ConfigureAwait(false);
+            aExecution.BytesReceived += vBytes.Length;
+            vSaved.Add(await objAssetIo.SaveAsync(aExecution.Job, vBytes, vFile, CancellationToken.None).ConfigureAwait(false));
+        }
+
+        // The result is the clip for a video job, else the first picture; every other output stays stored with the job.
+        var vWantsVideo = aExecution.Job.Task is GenerationTaskType.ImageToVideo or GenerationTaskType.TextToVideo;
+        var vPrimary = (vWantsVideo ? vSaved.FirstOrDefault(aAsset => aAsset.Kind == "video") : null)
+            ?? vSaved.FirstOrDefault(aAsset => aAsset.Kind == "image")
+            ?? vSaved.FirstOrDefault(aAsset => aAsset.Kind == "video")
+            ?? vSaved.FirstOrDefault();
+        if (vPrimary is null)
+        {
+            throw new ComfyApiException("ComfyUI finished but left only temporary previews, no saved result. Check that the workflow ends in a save step.");
+        }
+
+        aExecution.AnswerReceivedUtc = DateTime.UtcNow;
+        aExecution.Result = vPrimary;
+        // Publish before exposing success: consumers can finish even without a metrics store.
+        Publish(aExecution);
+        aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
+        aExecution.Note = null;
+    }
+
+    private async Task SampleMemoryAsync(ComfyExecution aExecution, CancellationToken aStop)
+    {
+        while (!aStop.IsCancellationRequested)
+        {
+            try
+            {
+                var vSample = await objClient.GetMemoryAsync(aStop).ConfigureAwait(false);
+                if (vSample is not null)
+                {
+                    aExecution.PeakMemoryGb = Math.Max(aExecution.PeakMemoryGb ?? 0m, vSample.RamUsedGb);
+                    aExecution.PeakVramGb = Math.Max(aExecution.PeakVramGb ?? 0m, vSample.VramUsedGb);
+                }
+            }
+            catch (OperationCanceledException) when (aStop.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception vException) when (vException is ComfyApiException or JsonException or OperationCanceledException or InvalidOperationException or FormatException or OverflowException)
+            {
+                // A missed sample only lowers the peak a little; the job goes on.
+            }
+
+            try
+            {
+                await Task.Delay(MemorySampleInterval, aStop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
                 return;
             }
         }
+    }
 
+    private void Fail(ComfyExecution aExecution, string aMessage)
+    {
+        objLogger.LogWarning("ComfyUI job {JobId} failed: {Message}", aExecution.Job.JobId, aMessage);
+        aExecution.AnswerReceivedUtc ??= DateTime.UtcNow;
+        aExecution.Note = null;
+        Publish(aExecution);
         aExecution.Status = new JobStatus(
             JobState.Failed, aExecution.Status.Progress, null,
-            "ComfyUI run did not complete within the timeout.",
-            "Check the ComfyUI console for a stuck or errored node (see the debug view).");
+            aMessage,
+            "Check that ComfyUI is running, that every model file the workflow names is installed (Admin > ComfyUI shows what is missing), and try again.");
+    }
+
+    private void Publish(ComfyExecution aExecution)
+    {
+        objMetricsStore?.Set(aExecution.Job.JobId, new ProviderCallMetrics(
+            aExecution.RequestSentUtc,
+            aExecution.AnswerReceivedUtc,
+            aExecution.PeakMemoryGb,
+            aExecution.PeakVramGb,
+            aExecution.BytesSent,
+            aExecution.BytesReceived));
     }
 
     /// <summary>Mutable in-memory execution record for one submitted ComfyUI job.</summary>
     private sealed class ComfyExecution
     {
-        public JobStatus Status { get; set; } = new(JobState.Running, 0, null, null, null);
-        public AssetReference? Result { get; set; }
-        public string SubmittedJson { get; set; } = "{}";
-    }
+        public ComfyExecution(GenerationJob aJob) => Job = aJob;
 
-    /// <summary>The <c>/prompt</c> response body (only the prompt id is needed to track the run).</summary>
-    private sealed class PromptResponse
-    {
-        [System.Text.Json.Serialization.JsonPropertyName("prompt_id")]
+        public GenerationJob Job { get; }
+        public ComfyServerContext? Server { get; set; }
+        public volatile JobStatus Status = new(JobState.Running, 0, null, null, null);
+        public volatile AssetReference? Result;
+        public string SubmittedJson { get; set; } = "{}";
+        public IReadOnlyList<ModelParamSpec> Specs { get; set; } = Array.Empty<ModelParamSpec>();
         public string? PromptId { get; set; }
+        public string? Note { get; set; }
+        public DateTime? RequestSentUtc { get; set; }
+        public DateTime? AnswerReceivedUtc { get; set; }
+        public decimal? PeakMemoryGb { get; set; }
+        public decimal? PeakVramGb { get; set; }
+        public long BytesSent { get; set; }
+        public long BytesReceived { get; set; }
     }
 }

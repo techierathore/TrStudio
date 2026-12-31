@@ -250,13 +250,13 @@
         <Card Class="avatar-card" data-testid="card-render-tier">
             <h3 class="card-h3">Where it runs</h3>
             <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Where it runs">
-                @foreach (var vTier in TierModels.Choices)
+                @foreach (var vTier in AvatarModelFilter.Choices)
                 {
                     <button type="button" role="radio" aria-checked="@(vTier == objTier ? "true" : "false")"
                             class="@(vTier == objTier ? "is-on" : null)"
-                            title="@TierModels.Tooltip(vTier)"
+                            title="@(vTier == AvatarModelFilter.TechieRagChoice ? AvatarModelFilter.TechieRagDetail : TierModels.Tooltip(vTier))"
                             @onclick="@(() => OnTierChanged(vTier))"
-                            data-testid="@($"btn-{vTier.ToLowerInvariant()}")">@vTier</button>
+                            data-testid="@(vTier == AvatarModelFilter.TechieRagChoice ? "btn-techierag" : $"btn-{vTier.ToLowerInvariant()}")">@vTier</button>
                 }
             </div>
 
@@ -275,7 +275,11 @@
             {
                 <div class="muted-sm" style="margin-top:6px" data-testid="text-no-model">@TierModels.NothingConnected(objTier)</div>
             }
-            <div class="muted-sm" style="margin-top:6px" data-testid="text-tier-detail">@TierModels.Detail(objTier)</div>
+            <div class="muted-sm" style="margin-top:6px" data-testid="text-tier-detail">@(objTier == AvatarModelFilter.TechieRagChoice ? AvatarModelFilter.TechieRagDetail : TierModels.Detail(objTier))</div>
+            @if (objRagLine is not null)
+            {
+                <div class="muted-sm" style="margin-top:6px" role="status" data-testid="avatar-techierag-line">@objRagLine</div>
+            }
 
             @if (objSafetyBlocked)
             {
@@ -780,7 +784,7 @@
         objRenderMessage = null;
         StateHasChanged();
 
-        var vOutcome = await TrySubmitRenderAsync();
+        var vOutcome = objTier == AvatarModelFilter.TechieRagChoice ? await RenderTechieRagAsync() : await TrySubmitRenderAsync();
 
         objRendering = false;
 
@@ -805,6 +809,27 @@
         objClipAssetId = vOutcome.ClipAssetId;
         objHasClip = true;
         ToastService.Success(AvatarClipRules.RenderedMessage(SelectedModel?.DisplayName ?? objTier), "Rendered");
+    }
+
+    /// <summary>The line while TechieRag makes the avatar: which part, its stage, or the wait for the one before (BRD-368, BRD-371).</summary>
+    private string? objRagLine;
+
+    /// <summary>BRD-368: the avatar through TechieRag from the kept picture, the script and the kept voice, in parts joined in order.</summary>
+    private async Task<RenderOutcome?> RenderTechieRagAsync()
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.TechieRag}/avatar", new TechieRagAvatarRequest { CharacterId = Guid.Parse(SelectedCharacter!.Id), Script = objScript });
+        var vStarted = vResponse.IsSuccessStatusCode
+            ? await vResponse.Content.ReadFromJsonAsync<TechieRagJobView>() ?? new TechieRagJobView { State = "failed", Line = "TechieRag gave no answer." }
+            : new TechieRagJobView { State = "failed", Line = $"TechieRag could not start ({(int)vResponse.StatusCode})." };
+        var vEnd = await TrStudioUI.Services.TechieRagClient.FollowAsync(vClient, vStarted, async aView =>
+        {
+            objRagLine = aView.Line;
+            objProgress = TrStudioUI.Services.TechieRagClient.Percent(aView);
+            await InvokeAsync(StateHasChanged);
+        }, CancellationToken.None);
+        objRagLine = vEnd.Line;
+        return vEnd.State == "done" && vEnd.AssetId is { } vAsset ? new RenderOutcome(false, null, vAsset) : new RenderOutcome(false, vEnd.Line);
     }
 
     /// <summary>The plain message shown under Render when a render did not make a clip (REQ-FN-131).</summary>

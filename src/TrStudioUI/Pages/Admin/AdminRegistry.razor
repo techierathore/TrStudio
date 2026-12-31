@@ -20,7 +20,7 @@
         <div>
             <h1 class="page-title">Registry &amp; Providers</h1>
             <p class="page-sub" style="margin-bottom:0">
-                The providers you have connected and the models you use from each.
+                Online services you use with a key, and the models you use from each.
             </p>
         </div>
         <Button OnClick="@(() => Navigation.NavigateTo("/admin/registry/provider/new"))" data-testid="btn-add-provider">Add provider</Button>
@@ -40,7 +40,7 @@
     {
         <Card data-testid="registry-empty">
             <CardContent Class="registry-empty">
-                <p style="margin:0">Nothing is connected yet. Press <b>Add provider</b> to connect Venice, HeyGen, fal.ai, RunPod, ComfyUI or another provider.</p>
+                <p style="margin:0">Nothing is connected yet. Press <b>Add provider</b> to connect Venice, HeyGen, fal.ai or another online service.</p>
             </CardContent>
         </Card>
     }
@@ -102,6 +102,8 @@
             }
         </div>
     }
+
+    <ComputerModelsCard />
 
     @* BRD-209: one place to choose the text model for scripts and captions. *@
     <Card data-testid="card-text-model">
@@ -183,7 +185,8 @@
     }
 
     /// <summary>The connected providers, in the order the app knows them.</summary>
-    private List<ProviderSummary> Connected => objProviders.Where(aProvider => aProvider.Connected).ToList();
+    // REQ-UI-194: only online services are listed here. Your own computers (ComfyUI, RunPod) bring their models by themselves.
+    private List<ProviderSummary> Connected => objProviders.Where(aProvider => aProvider.Connected && aProvider.Key is not ("comfyui" or "runpod")).ToList();
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

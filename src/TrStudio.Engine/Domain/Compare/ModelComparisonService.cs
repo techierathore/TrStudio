@@ -122,7 +122,8 @@ public sealed class ModelComparisonService
     {
         var vTask = TaskOf(aKind);
         return (await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false))
-            .Where(aModel => aModel.Task == vTask)
+            // TechieRag's models run inside the screens that offer them (BRD-363), not through a comparison's jobs.
+            .Where(aModel => aModel.Task == vTask && aModel.ProviderKind != TrStudio.Models.Enums.ProviderKind.TechieRag)
             .Select(aModel => new ComparisonModelOption { ModelId = aModel.Id, Name = aModel.DisplayName })
             .ToList();
     }
@@ -310,7 +311,7 @@ public sealed class ModelComparisonService
         }
 
         var vTask = TaskOf(aRequest.Kind);
-        var vVisible = (await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false)).Where(aModel => aModel.Task == vTask).ToList();
+        var vVisible = (await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false)).Where(aModel => aModel.Task == vTask && aModel.ProviderKind != TrStudio.Models.Enums.ProviderKind.TechieRag).ToList();
         var vChosen = new List<RegistryModel>();
         foreach (var vId in vIds)
         {

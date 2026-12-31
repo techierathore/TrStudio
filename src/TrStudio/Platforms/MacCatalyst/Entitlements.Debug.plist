@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-    <!-- Debug-only entitlements (decision 15, option A): the Release ones plus the Keychain access group
-         MAUI SecureStorage needs on Mac Catalyst. Allowed by the Personal Team's Mac Catalyst profile;
-         $(AppIdentifierPrefix) becomes the team id at build time. -->
+    <!-- Debug and test-library entitlements (decision 15): the Release ones (Keychain access group included) plus the
+         test-library folder. Allowed by the Personal Team's Mac Catalyst profile; $(AppIdentifierPrefix) becomes the team id at build time. -->
     <dict>
         <key>com.apple.security.app-sandbox</key>
         <true/>
@@ -16,6 +15,23 @@
              in the web view (Prompt Studio attach, the twin's files, the studios' uploads, Episodes) opened nothing. -->
         <key>com.apple.security.files.user-selected.read-only</key>
         <true/>
+        <!-- Debug only: the test library lives inside the project (library-root launch argument, tests/.artifacts/test-libraries). -->
+        <key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+        <array>
+            <string>/MyCode/TrStudio/tests/.artifacts/test-libraries/</string>
+            <!-- ADR-077: TechieRag's model folder (see Entitlements.plist). -->
+            <string>/Library/Application Support/TechieRag/models/</string>
+        </array>
+        <!-- ADR-077, BRD-370: TechieRag's talking-shot engine reads voices and writes the MP4 through FFmpeg in /opt/homebrew. -->
+        <key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
+        <array>
+            <string>/opt/homebrew/</string>
+        </array>
+        <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+        <array>
+            <!-- BRD-337, BRD-348: the add-character and add-cartoon commands read the owner's finished pictures, voice clips and films here; they write nothing there. -->
+            <string>/FamilyCartoon/</string>
+        </array>
         <key>keychain-access-groups</key>
         <array>
             <string>$(AppIdentifierPrefix)com.techierathore.trstudio</string>

@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio: the rented-card way, read and stepped through in Visual Studio on Windows</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout">
+  <nav class="side">
+    <h1>TrStudio: the rented-card way, read and stepped through in Visual Studio on Windows</h1>
+    <div class="sub">Last rendered: 2026-12-24</div>
+    <div class="group">Contents</div>
+    <ol>
+        <li><a href="#the-whole-way-on-one-page">1. The whole way on one page</a></li>
+        <li><a href="#set-up-on-the-windows-laptop">2. Set-up on the Windows laptop</a></li>
+        <li><a href="#the-breakpoints-in-the-order-you-hit-them">3. The breakpoints, in the order you hit them</a></li>
+        <li><a href="#what-is-a-script-what-is-hard-coded-what-is-a-setting">4. What is a script, what is hard-coded, what is a setting</a></li>
+        <li><a href="#screen-by-screen">5. Screen by screen</a></li>
+        <li class="h3"><a href="#runpod-ops-admin-ops-the-card-comfyui-computer-on-runpod">RunPod &amp;amp; Ops (/admin/ops), the card &quot;ComfyUI computer on RunPod&quot;</a></li>
+        <li class="h3"><a href="#model-library-admin-models">Model Library (/admin/models)</a></li>
+        <li class="h3"><a href="#video-studio-video-image-video-the-screen-that-sends-a-single-shot">Video Studio (/video), Image → Video, the screen that sends a single shot</a></li>
+        <li class="h3"><a href="#cartoon-reels-cartoon-reels-the-screen-that-sends-a-reel-s-talking-shots">Cartoon reels (/cartoon-reels), the screen that sends a reel&#x27;s talking shots</a></li>
+        <li><a href="#an-honest-reading-of-this-code">6. An honest reading of this code</a></li>
+        <li><a href="#the-history-in-ten-lines">7. The history in ten lines</a></li>
+    </ol>
+  </nav>
+  <main>
+    <h1>TrStudio: the rented-card way, read and stepped through in Visual Studio on Windows</h1>
+    <div class="subtitle">Rendered 2026-12-24 &middot; source <code>TrStudio-Debugging-RunPod-Video.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#the-whole-way-on-one-page">1. The whole way on one page</a></li>
+        <li><a href="#set-up-on-the-windows-laptop">2. Set-up on the Windows laptop</a></li>
+        <li><a href="#the-breakpoints-in-the-order-you-hit-them">3. The breakpoints, in the order you hit them</a></li>
+        <li><a href="#what-is-a-script-what-is-hard-coded-what-is-a-setting">4. What is a script, what is hard-coded, what is a setting</a></li>
+        <li><a href="#screen-by-screen">5. Screen by screen</a></li>
+        <li class="h3"><a href="#runpod-ops-admin-ops-the-card-comfyui-computer-on-runpod">RunPod &amp;amp; Ops (/admin/ops), the card &quot;ComfyUI computer on RunPod&quot;</a></li>
+        <li class="h3"><a href="#model-library-admin-models">Model Library (/admin/models)</a></li>
+        <li class="h3"><a href="#video-studio-video-image-video-the-screen-that-sends-a-single-shot">Video Studio (/video), Image → Video, the screen that sends a single shot</a></li>
+        <li class="h3"><a href="#cartoon-reels-cartoon-reels-the-screen-that-sends-a-reel-s-talking-shots">Cartoon reels (/cartoon-reels), the screen that sends a reel&#x27;s talking shots</a></li>
+        <li><a href="#an-honest-reading-of-this-code">6. An honest reading of this code</a></li>
+        <li><a href="#the-history-in-ten-lines">7. The history in ten lines</a></li>
+      </ol>
+    </div>
+<p>For the owner, taking over code he did not write. Written 24 December 2026 from the code as it is on the Mac mini today (not yet committed). <strong>The rented-card way is parked since 24 December 2026, by the owner's decision.</strong> Nothing here asks for money: the walk below runs against a stand-in for the rented computer.</p>
+<p>Line numbers (<code>l.N</code>) are today's and always stand next to a method name; trust the method name when a line has moved. Paths are under <code>src/</code> unless they start with <code>tests/</code>. Secrets are written <code>&lt;runpod-key&gt;</code>, <code>&lt;hf-key&gt;</code>, <code>&lt;comfy-pw&gt;</code>.</p>
+<p>What was proved today, on the Windows laptop (192.168.1.12), from a copy of this Mac's working tree in a scratch folder (since deleted):</p>
+<ul>
+<li><code>tests/TrStudio.TestHost</code> and <code>tests/unit/TrStudio.Tests.Unit</code> build with the laptop's .NET SDK 11.0.101: 0 errors. The Windows desktop app <code>src/TrStudio</code> builds too: 0 errors (it was not started).
+</li>
+<li>The rented-card unit tests: 131 passed, 0 failed, 1 skipped (<code>HighTierJobStartsAndStopsLiveRunPodWorker</code>, which needs a live RunPod key).
+</li>
+<li>The whole unit suite: 1147 passed, 11 failed, 25 skipped. None of the 11 is rented-card code: 9 need <code>ffmpeg</code> on the laptop, 1 expects <code>\n</code> line ends (<code>TheLanguageIsInTheFileNames</code>), 1 expects a <code>/</code> path (REQ-UI-153 export folder).
+</li>
+<li>The test host started on the laptop from the launch profile alone (<code>dotnet run --launch-profile RentedCardStandIn</code>): it listened on <code>http://localhost:5099</code> with the arguments <code>--TestHost:StandIn=true --TestHost:SignIn=unreachable</code>.
+</li>
+<li>The whole flow was clicked through against the test host running on the laptop: Start, Ready to install, Install (4 of 4), Wan files (11 of 11), the shot (clip on the timeline 13 s after Generate), Stop, Check account (Pods 0, Volumes 0), the money-limit stop. The pictures in section 5 are from that run.
+</li>
+</ul>
+<h2 id="the-whole-way-on-one-page"><a id="1-the-whole-way-on-one-page"></a>1. The whole way on one page<a class="anchor-link" href="#the-whole-way-on-one-page">#</a></h2>
+<p>The screens call the engine through an <code>HttpClient</code> named <code>TrStudioApi</code> whose handler runs the route in the same process (<code>TrStudio.InProcess/InProcessEngineHandler.cs</code>, <code>InProcessEngineHandler.SendAsync</code> l.46). Nothing goes over a socket between screen and engine. Route prefix: <code>/api/v1/admin/runpod/computer</code> (<code>ApiRoutes.RunPodComputer</code>, <code>TrStudio.Models/ApiRoutes.cs</code> l.46), install prefix <code>/api/v1/admin/installs</code>.</p>
+<p>RunPod is called by REST only (no GraphQL in the pod path) at <code>RunPod:ApiAddress</code> (<code>https://api.runpod.io/v2</code>), header <code>Authorization: Bearer &lt;runpod-key&gt;</code>, all through <code>RunPodPodApi.SendAsync</code> (<code>TrStudio.Engine/Domain/RunPod/Pods/RunPodPodApi.cs</code> l.326). The rented ComfyUI is called at <code>RunPod:PortAddress</code> with <code>{pod}</code> and <code>{port}=8188</code> filled in (<code>https://&lt;pod&gt;-8188.proxy.runpod.net</code>); the header <code>Authorization: Bearer &lt;comfy-pw&gt;</code> is added by <code>ComfyPasswordHandler.SendAsync</code> (<code>TrStudio.Engine/Domain/Comfy/ComfyServerPasswords.cs</code> l.62), which is attached to every HttpClient in the process.</p>
+<ol>
+<li><strong>RunPod &amp; Ops opens</strong> (<code>/admin/ops</code>). <code>RunPodComputerCard.OnAfterRenderAsync</code> (l.282) → <code>LoadAsync</code> → GET <code>.../runpod/computer</code> → <code>RunPodComputerService.GetOverviewAsync</code> (l.219) + <code>RunPodComputerEndpoints.FillAsync</code> (l.83). Network: GET <code>/billing/balance</code> (reads <code>balanceAmount</code>), GET <code>/account/limits</code> (<code>spendRate.current</code>), GET <code>/catalog/gpus?product=POD&amp;cloud=SECURE&amp;include=AVAILABILITY</code> (<code>id, name, memory, price.secure, availability</code>). The card then re-reads every 15 s with POST <code>.../refresh</code> while a computer runs.
+</li>
+<li><strong>Start</strong> (<code>btn-runpod-start</code>). <code>RunPodComputerCard.StartAsync</code> (l.356): POST <code>.../settings</code> <code>{"idleMinutes":15}</code>, then POST <code>.../start</code> <code>{"cardId":"&lt;gpu id&gt;"}</code> → <code>RunPodComputerService.StartAsync</code> (l.292). Checks: key saved, no open computer row, card offered (GET <code>/catalog/gpus</code> again), balance covers one hour (GET <code>/billing/balance</code>), month cap (<code>CapRefusalAsync</code> l.425). Template: GET <code>/catalog/templates?source=official&amp;search=comfyui</code>, first whose name has "ComfyUI" and image has "comfyui"; on 403, <code>RunPod:FallbackImage</code>. <strong>The rent:</strong> <code>RunPodPodApi.CreatePodAsync</code> (l.231) → POST <code>/pods</code>:
+</li>
+</ol>
+<pre><code class="language-json">   { "name":"trstudio-comfyui-1224-1405", "image":"&lt;template image&gt;",
+     "gpu":{"id":"&lt;card id&gt;","count":1,"minCudaVersion":"12.8"},
+     "cloud":"SECURE", "disk":&lt;ContainerDiskGb&gt;, "ports":["8188/http"],
+     "env":{"COMFYUI_PASSWORD":"&lt;comfy-pw&gt;","FILEBROWSER_PASSWORD":"&lt;random&gt;"},
+     "startSsh":false, "startJupyter":false, "stopAt":"&lt;now + max(idle,45) min&gt;" }</code></pre>
+<p>Back: <code>id, status, cost, gpu.id, startedAt, stopAt</code> (<code>RunPodPodApi.ToPod</code> l.407). The app then inserts a <code>RunPodComputer</code> row with the pod id and the sealed password (l.370-376). Money is spent from here on.</p>
+<ol>
+<li><strong>Wait for ComfyUI</strong> (no button). <code>RunPodComputerWatcher.ExecuteAsync</code> (l.32) every 20 s, and the card's 15 s refresh, both call <code>RunPodComputerService.RefreshAsync</code> (l.439): GET <code>/pods/{id}</code>; when <code>RUNNING</code>, <code>ProbeComfyAsync</code> (l.762) does GET <code>{comfy}/queue</code> (20 s). The first 2xx joins the computer to the ComfyUI server list: <code>ComfyServerStore.SaveRunPodAsync</code> (l.291), then <code>ComfyServerService.TestAsync</code> reads <code>/system_stats</code>, <code>/queue</code>, <code>/models</code>, <code>/models/{folder}</code> and keeps the file list in <code>ComfyServer.LastTestJson</code>. If the pod's <code>stopAt</code> drifts, PATCH <code>/pods/{id}</code> <code>{"stopAt":"..."}</code>.
+</li>
+<li><strong>"Ready to install"</strong> (a line, <code>data-testid="ready-to-install"</code>). <code>RentedLines.ShowsReadyToInstall</code> (<code>TrStudio.Models/Contracts/RentedLines.cs</code> l.44): state Running, ComfyUI answers, not installing, files in &lt; files wanted. Counts from <code>RunPodComputerEndpoints.FillAsync</code> l.93-113.
+</li>
+<li><strong>Install video models</strong> (Model Library, <code>btn-install-video-models</code>). <code>AdminModels.InstallVideoModelsAsync</code> (l.955) → POST <code>/api/v1/admin/installs/video-models/{serverId}</code> → <code>SetupEndpoints.StartVideoModelsAsync</code> (<code>TrStudio.InProcess/Routes/SetupEndpoints.cs</code> l.196) → <code>ModelInstallService.StartVideoModelsAsync</code> (l.158): <code>RentedVideoModels.For("h3")</code> gives the 4 H3 files (61.7 GB); GET <code>{comfy}/object_info/MiniMaxH3ImageToVideo</code> checks the node exists; one <code>ModelInstall</code> row per file. The second button <code>btn-install-wan-models</code> adds <code>?model=wan</code> (6 Wan files + RealVisXL, 44.9 GB).
+</li>
+<li><strong>Each file</strong> (one at a time). <code>ModelInstallService.RunDownloadAsync</code> (l.368) → <code>ServerModelInstaller.RunOnRunPodAsync</code> (l.163). Every command is POST <code>/pods/{id}/exec</code> <code>{"command":[...],"timeoutSeconds":20,"env":{...}}</code> (<code>RunPodPodApi.ExecAsync</code> l.295): find the models folder; place <code>/tmp/trstudio/fetch.sh</code> (the script's text travels as a private value of the call); start <code>["sh","/tmp/trstudio/fetch.sh","&lt;models&gt;/&lt;folder&gt;","&lt;file&gt;","&lt;url&gt;"]</code> with the Hugging Face key as a private value of the call when a key is saved; then every 2 s a look command that answers <code>DONE &lt;bytes&gt;</code>, <code>RUN &lt;bytes&gt;</code> or <code>FAIL &lt;log tail&gt;</code>. No new bytes for 60 s: stop and start again, 5 times at most. On DONE, <code>ConfirmAsync</code> (l.499) does GET <code>{comfy}/models/{folder}</code> and needs the file name in the list.
+</li>
+<li><strong>File rows</strong> (Model Library queue). <code>AdminModels.LoadQueueAsync</code> (l.605) → GET <code>/api/v1/admin/installs</code>, again every 2 s (<code>FollowQueueAsync</code> l.743). "All files are in: N of N" when every wanted row is completed.
+</li>
+<li><strong>The shot</strong> (Video Studio, Image → Video, rented server, <code>generate-btn</code>). <code>VideoStudio.LoadRentedModelsAsync</code> (l.554) → GET <code>.../video-models/{serverId}</code> → <code>RentedVideoModels.Available</code>. <code>GenerateAsync</code> (l.954) → <code>GenerateRentedAsync</code> (l.1022) → POST <code>.../video</code> <code>{"serverId":"...","model":"h3","prompt":"...","spokenLine":"..."}</code> → <code>RunPodComputerEndpoints.MakeVideoAsync</code> (l.71) → <code>RentedClips.StartAsync</code> (<code>TrStudio.Engine/Domain/Comfy/RentedClips.cs</code> l.27) → <code>RentedVideoGraph.Create</code> (l.36) builds the workflow in code → <code>ComfyUiProvider.RunAsync</code> (l.363): GET <code>{comfy}/queue</code> until empty, then POST <code>{comfy}/prompt</code> with the workflow and a name for this caller ("trstudio-" and the job); back comes ComfyUI's number for the job, which every later look uses.
+</li>
+<li><strong>Wait for the clip.</strong> <code>ComfyUiProvider.WaitForRentedPromptAsync</code> (l.551) every 5 s: <code>ComfyApiClient.ProbeRentedPromptAsync</code> (l.295) GET <code>{comfy}/history/{prompt_id}</code> (reads <code>status.status_str</code>, <code>status.completed</code>, <code>outputs</code>), else GET <code>/queue</code>. Lost for 2 minutes = failed. <strong>No overall time limit.</strong> The screen asks GET <code>.../video/{runId}</code> every 3 s.
+</li>
+<li><strong>Clip on disk.</strong> <code>ComfyApiClient.DownloadAsync</code> (l.413) GET <code>{comfy}/view?filename=..&amp;subfolder=..&amp;type=output</code> → <code>ComfyAssetIo.SaveAsync</code> (l.77) writes <code>{assets root}/{userId}/comfyui/{jobId}-{assetId}.mp4</code> and a <code>GeneratedAsset</code> row. Video Studio adds it to the timeline.
+</li>
+<li><strong>Stop</strong> (<code>btn-runpod-stop</code>). <code>RunPodComputerCard.StopAsync</code> (l.385) → POST <code>.../stop</code> → <code>RunPodComputerService.StopAsync</code> (l.579) → <code>StopRowAsync</code> (l.706): GET <code>/pods/{id}</code>, then <code>RemovePodAsync</code> (l.727) → <code>RunPodPodApi.TerminateAsync</code> (l.281) DELETE <code>/pods/{id}</code> (404 counts as gone) → <code>EndAsync</code> (l.740) writes end time, cost (<code>CostOf</code> l.828 = price × hours, the app's own clock), clears the password, records spend.
+</li>
+<li><strong>Check account</strong> (<code>btn-runpod-check-account</code>). <code>RunPodComputerCard.CheckAccountAsync</code> (l.191) → GET <code>.../account</code> → <code>RunPodComputerService.CheckAccountAsync</code> (l.632): GET <code>/pods</code>, <code>/account/limits</code>, <code>/billing/balance</code>, <code>/network-volumes</code>, <code>/global-volumes</code>. Shown as "Balance · Pods · Volumes · Spend rate".
+</li>
+<li><strong>Money-limit stop</strong> (no button). <code>MoneyLimitStop.CheckAsync</code> (<code>TrStudio.Engine/Domain/RunPod/Pods/MoneyLimitStop.cs</code> l.46), called by the watcher every 20 s and by the refresh route every 15 s: when <code>CostSoFar &gt;= Limit</code> (<code>RunPod:MoneyLimitDollars</code>, default 3.00) it calls <code>StopAsync</code> with the line "Money limit reached ($X): the rented computer was stopped."
+</li>
+<li><strong>All files failed</strong> (no button). <code>ModelInstallService.CheckAllFailedAsync</code> (l.454) → <code>AllFailedStop.AllFailed</code> (l.51): after <code>RunPod:AllFailedStopSeconds</code> (60) it stops the computer unless <strong>Keep running</strong> is pressed.
+</li>
+</ol>
+<p>Cartoon reels sends its talking shots through the same <code>RentedClips.StartAsync</code> (step 8), from <code>CartoonMaker.MakeRentedAsync</code> (l.695), with a first picture drawn <strong>on the local ComfyUI</strong> first (<code>CartoonMaker.FirstPictureAsync</code> l.649) and uploaded with POST <code>{comfy}/upload/image</code> (<code>ComfyUiProvider.UploadPicturesAsync</code> l.463).</p>
+<h2 id="set-up-on-the-windows-laptop"><a id="2-set-up-on-the-windows-laptop"></a>2. Set-up on the Windows laptop<a class="anchor-link" href="#set-up-on-the-windows-laptop">#</a></h2>
+<p>What the laptop has (checked 24 Dec): Visual Studio Community 2026 18.12 with the ASP.NET and web workload and the .NET MAUI workload; .NET SDKs 9.0.321 and 11.0.101 (no 10.0 SDK, but 11.0 builds the <code>net10.0</code> projects, proved); .NET runtimes 8, 9, 10.0.16 and 11; the TrBlazeUI package feed with its sign-in in <code>%APPDATA%\NuGet\NuGet.Config</code>. <strong>Nothing is missing for this walk.</strong> Missing only for 9 unit tests outside this code: <code>ffmpeg</code>.</p>
+<ul>
+<li><strong>Step 1.</strong> On the Mac mini: commit and push today's work. The laptop's copy (<code>C:\1MyCode\TrStudio</code>) is at 30 November and has none of this code.
+</li>
+<li><strong>Step 2.</strong> On the laptop, in <code>C:\1MyCode\TrStudio</code>: <code>git pull</code>.
+</li>
+<li><strong>Step 3.</strong> Open <code>TrStudio.slnx</code> in Visual Studio 2026.
+</li>
+<li><strong>Step 4.</strong> In Solution Explorer, right-click <code>tests/TrStudio.TestHost</code> → <strong>Set as Startup Project</strong>.
+</li>
+<li><strong>Step 5.</strong> In the green Start button's list, pick the profile <strong>RentedCardStandIn</strong> (<code>tests/TrStudio.TestHost/Properties/launchSettings.json</code>). It passes <code>--TestHost:StandIn=true --TestHost:SignIn=unreachable</code> and serves <code>http://localhost:5099</code>.
+</li>
+<li><strong>Step 6.</strong> Put the breakpoints of section 3.
+</li>
+<li><strong>Step 7.</strong> Press <strong>F5</strong>. The first build restores packages (about a minute). The browser opens <code>http://localhost:5099/test/walk</code>, which connects RunPod with a fake key, switches the stand-in on, signs you in as owner (<code>owner-walk</code>) and opens <strong>RunPod &amp; Ops</strong>.
+</li>
+<li><strong>Step 8.</strong> Walk: pick <strong>NVIDIA RTX A5000</strong>, <strong>Start</strong>, wait for "Ready to install" (about 15 s); <strong>Model Library</strong> → Destination <strong>RunPod · NVIDIA RTX A5000</strong> → <strong>Install video models</strong> (4 of 4), then <strong>Only for a Wan shot: install the Wan files</strong> (11 of 11: Video Studio needs it, see section 6); <strong>Video Studio</strong> → Image → Video → the RunPod server → <strong>MiniMax H3</strong> → type a prompt and a spoken line → <strong>Generate</strong>; back to <strong>RunPod &amp; Ops</strong> → <strong>Stop</strong> → <strong>Check account</strong>.
+</li>
+<li><strong>Step 9.</strong> The money-limit stop: <strong>Start</strong> again, wait for "Ready to install", then open <code>http://localhost:5099/test/walk?limit=0.0001</code> in the same tab. Within about 20 s the app stops the computer by itself. (A limit set before Start does not work: Start is held off when the limit is below the try's cost, picture 09a.)
+</li>
+</ul>
+<p>What the test host is, and what you are and are not stepping through:</p>
+<ul>
+<li>It is the web host the browser tests use (<code>tests/TrStudio.TestHost/Program.cs</code>): the same <code>TrStudioUI</code> screens, the same in-process engine, the same SQLite store. Blazor Server, so the Razor code runs in this process too: breakpoints in <code>TrStudioUI</code>, <code>TrStudio.InProcess</code> and <code>TrStudio.Engine</code> all hit.
+</li>
+<li><strong>Database:</strong> none to install. Each start makes a new folder <code>tests\.artifacts\testhost-data\&lt;new id&gt;\</code>; <code>EngineHost</code> creates and migrates the SQLite file there on start (<code>SqliteDatabaseMigrator.MigrateDatabase</code>, called from <code>EngineHost</code>, l.194). Each F5 is a fresh, empty library.
+</li>
+<li><strong>Settings:</strong> no settings file to make. RunPod's port address, cards and image are read from <code>src/TrStudio/appsettings.template.json</code> (<code>TestHostSettings.AppSetting</code>); the rest is set in <code>Program.cs</code> (<code>ExtraSettings</code>, l.92-110).
+</li>
+<li><strong>The stand-in</strong> is the one the browser tests use, not a second one. <code>TestRunPodPodApi</code> replaces <code>IRunPodPodApi</code> (registered in <code>Program.cs</code> l.81), so <strong><code>RunPodPodApi</code> is never called</strong> and no request leaves the machine. <code>TestRentedComputer</code> answers the exec commands and serves a pretend ComfyUI at <code>/test/pod/{pod}/8188/...</code>; those ComfyUI calls are real HTTP through the real <code>ComfyApiClient</code>, <code>ComfyPasswordHandler</code> and <code>ComfyUiProvider</code>. To see what RunPod would have received, break in <code>TestRunPodPodApi.CreatePodAsync</code> and <code>TestRunPodPodApi.ExecAsync</code> (l.65) instead of <code>RunPodPodApi.SendAsync</code>.
+</li>
+<li>The one-click page is <code>tests/TrStudio.TestHost/Components/Pages/Walk.razor</code> (new today, test-only). It calls the host's own test endpoints <code>/test/seed/admin-registry</code>, <code>/test/rented-computer?on=true</code>, <code>/test/money-limit</code>, <code>/test/session</code>, the same ones the browser tests call.
+</li>
+</ul>
+<p><strong>What cannot work on Windows, and what to do:</strong></p>
+<ul>
+<li><strong>The first picture of a cartoon or film shot is drawn on a local ComfyUI</strong> (with the flux2-klein model), not on the rented computer. There is no ComfyUI on the laptop. Point the app on the laptop at the Mac mini's ComfyUI:
+<ul>
+<li>On the mini: start ComfyUI listening on the network, <code>python main.py --listen 0.0.0.0 --port 8188</code>, with the picture models in place. The mini is <code>192.168.1.24</code> today.
+</li>
+<li><strong>Cartoon reels</strong> uses the default ComfyUI server of the server list (<code>CartoonMaker.ServerAsync</code> l.315, never a RunPod one): in the app, <strong>Hardware &amp; Setup → ComfyUI servers → Add</strong> <code>http://192.168.1.24:8188</code>, and make it the default.
+</li>
+<li><strong>Film steps</strong> (<code>Film:Comfy</code>) refuse anything but a loopback address: <code>FilmHttp.Local</code> throws "Film steps need a model on this computer. Use a loopback address." For those, open a tunnel on the laptop so the mini's ComfyUI appears as <code>localhost:8188</code>: <code>ssh -N -L 8188:localhost:8188 &lt;your user&gt;@192.168.1.24</code> (needs Remote Login switched on in the mini's sharing settings). The tunnel also works for Hardware &amp; Setup (<code>http://localhost:8188</code>).
+</li>
+</ul>
+</li>
+<li><strong>Export MP4</strong> writes nothing on a build that is not the Mac (<code>MauiProgram.cs</code>, <code>#if MACCATALYST</code> around the export folder). The test host uses <code>NoClipExport</code> anyway.
+</li>
+<li><strong>The warning when the app is closed with a computer running</strong> is Mac only (<code>src/TrStudio/Platforms/MacCatalyst/RunPodCloseWarning.cs</code>).
+</li>
+</ul>
+<p><strong>A real paid run from Windows later (not done today):</strong></p>
+<ul>
+<li>The test host cannot rent: <code>TestRunPodPodApi</code> refuses <code>CreatePodAsync</code> unless the stand-in is on, and <code>RunPod:ApiAddress</code> is a closed port. A real run is the desktop app <code>src/TrStudio</code> (profile <strong>Windows Machine</strong>). It builds on Windows (proved today) but was not started there; "builds and runs on Windows" is still a deferred row (REQ-FN-102).
+</li>
+<li>It needs <code>src/TrStudio/appmanager.local.json</code> (sign-in settings, git-ignored; the template stands beside it) and the settings file <code>src/TrStudio/appsettings.json</code> (git-ignored, put into the build) for <code>RunPod:MoneyLimitDollars</code> and the rest.
+</li>
+<li>The RunPod key and the Hugging Face key go in through the app's own screen: <strong>RunPod &amp; Ops → ComfyUI computer on RunPod</strong> → the key box and <strong>Connect</strong>; the <strong>Hugging Face key</strong> box and <strong>Save</strong>. Both are kept in the SQLite table <code>ProviderKey</code> (rows <code>RunPod</code> and <code>HuggingFace</code>), sealed with AES-GCM by <code>AesGcmKeyStore</code>; the AES key lives in MAUI SecureStorage (<code>SecureStorageKeyProtector</code>, name <code>trstudio.keystore.unlock.v1</code>): the Keychain on the Mac, DPAPI for the signed-in Windows user on Windows. A key saved on the Mac does not travel: on Windows it is typed again.
+</li>
+</ul>
+<h2 id="the-breakpoints-in-the-order-you-hit-them"><a id="3-the-breakpoints-in-the-order-you-hit-them"></a>3. The breakpoints, in the order you hit them<a class="anchor-link" href="#the-breakpoints-in-the-order-you-hit-them">#</a></h2>
+<p>Put a condition on the first one (<code>aRequest.RequestUri.AbsolutePath.Contains("runpod") || aRequest.RequestUri.AbsolutePath.Contains("installs")</code>): the screens poll every 2 to 15 s.</p>
+<table>
+<thead><tr><th>#</th><th>File</th><th>Class.Method (line today)</th><th>Look at</th><th>Next stop</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><code>TrStudio.InProcess/InProcessEngineHandler.cs</code></td><td><code>InProcessEngineHandler.SendAsync</code> (l.46)</td><td><code>aRequest.Method</code>, <code>aRequest.RequestUri</code>; in <code>AnswerAsync</code> the matched route</td><td>catches every screen call</td></tr>
+<tr><td>1</td><td><code>TrStudioUI/Pages/Admin/RunPodComputerCard.razor</code></td><td><code>StartAsync</code> (l.356)</td><td><code>objCardId</code>, <code>PlanOverLimit</code></td><td>2</td></tr>
+<tr><td>2</td><td><code>TrStudio.Engine/Domain/RunPod/Pods/RunPodComputerService.cs</code></td><td><code>StartAsync</code> (l.292); stop again at l.340 (template) and l.368 (the rent)</td><td><code>vGpu</code>, <code>vBalance</code>, <code>vTemplate.Image</code>, <code>vCreate</code> (its <code>Env</code> holds the ComfyUI password: do not show it while sharing), <code>vPod.Id</code></td><td>3</td></tr>
+<tr><td>3</td><td><code>tests/TrStudio.TestHost/TestRunPodPodApi.cs</code> (stand-in) / <code>Domain/RunPod/Pods/RunPodPodApi.cs</code> (real run only)</td><td><code>CreatePodAsync</code>; real run: <code>RunPodPodApi.SendAsync</code> (l.326), every call to RunPod</td><td><code>aCreate</code>; real: <code>aMethod</code>, <code>aPath</code>, <code>vResponse.StatusCode</code></td><td>4</td></tr>
+<tr><td>4</td><td><code>TrStudio.Engine/Domain/RunPod/Pods/RunPodComputerWatcher.cs</code></td><td><code>ExecuteAsync</code> (l.42)</td><td><code>vComputer</code></td><td>5</td></tr>
+<tr><td>5</td><td><code>RunPodComputerService.cs</code></td><td><code>RefreshAsync</code> (l.439); l.479 address, l.485 join</td><td><code>vPod.Status</code>, <code>vAddress</code>, <code>vAnswers</code>, <code>vRow.ServerId</code></td><td>6</td></tr>
+<tr><td>6</td><td><code>RunPodComputerService.cs</code></td><td><code>ProbeComfyAsync</code> (l.762)</td><td><code>aAddress</code>, <code>vQueue.StatusCode</code> (401 = password not added)</td><td>7</td></tr>
+<tr><td>7</td><td><code>TrStudio.Engine/Domain/Comfy/ComfyServerPasswords.cs</code></td><td><code>ComfyPasswordHandler.SendAsync</code> (l.62)</td><td><code>aRequest.RequestUri</code>, whether a password was found</td><td>8</td></tr>
+<tr><td>8</td><td><code>TrStudio.Engine/Infrastructure/ComfyServers/ComfyServerStore.cs</code></td><td><code>SaveRunPodAsync</code> (l.291); <strong>fault 1 repaired today: l.316</strong>, the DELETE of the last computer's file rows</td><td><code>vExisting.RunPodPodId</code>, <code>aPodId</code>, <code>vServerId</code></td><td>9</td></tr>
+<tr><td>9</td><td><code>TrStudio.InProcess/Routes/RunPodComputerEndpoints.cs</code></td><td><code>FillAsync</code> (l.83); <strong>fault 1, the count: l.97 and l.108</strong></td><td><code>vServer.LastTestedUtc</code>, <code>vWanted</code>, <code>vIn</code>, <code>aSpeed.Mbps</code></td><td>10</td></tr>
+<tr><td>10</td><td><code>TrStudio.Models/Contracts/RentedLines.cs</code></td><td><code>ShowsReadyToInstall</code> (l.44)</td><td><code>aComputer.State</code>, <code>aFilesIn</code>, <code>aFilesTotal</code></td><td>11</td></tr>
+<tr><td>11</td><td><code>TrStudioUI/Pages/Admin/AdminModels.razor</code></td><td><code>InstallVideoModelsAsync</code> (l.955)</td><td><code>aModel</code> (null = H3, "wan"), <code>vProblem</code></td><td>12</td></tr>
+<tr><td>12</td><td><code>TrStudio.Engine/Infrastructure/Install/ModelInstallService.cs</code></td><td><code>StartVideoModelsAsync</code> (l.158); <strong>fault 2 repaired today: l.170</strong> <code>RentedVideoModels.For(aModel)</code></td><td><code>aModel</code>, <code>vFiles.Count</code> (4 for H3, 7 for Wan), <code>vReason</code></td><td>13</td></tr>
+<tr><td>13</td><td><code>ModelInstallService.cs</code></td><td><code>RunDownloadAsync</code> (l.368)</td><td><code>vItem.FileName</code>, <code>vItem.TotalBytes</code>, whether a key was found (do not show it)</td><td>14</td></tr>
+<tr><td>14</td><td><code>TrStudio.Engine/Infrastructure/Install/ServerModelInstaller.cs</code></td><td><code>RunOnRunPodAsync</code> (l.163); l.174 find folder, l.206 start</td><td><code>vModels</code>, the look's <code>Stdout</code>, <code>vStart.ExitCode</code></td><td>15</td></tr>
+<tr><td>15</td><td><code>tests/TrStudio.TestHost/TestRentedComputer.cs</code> (stand-in)</td><td><code>Exec</code> (l.68)</td><td><code>aCommand</code>: the exact command RunPod would run</td><td>16</td></tr>
+<tr><td>16</td><td><code>ServerModelInstaller.cs</code></td><td><code>RunOnRunPodAsync</code> loop: l.238 (reads DONE/RUN/FAIL), l.281 (stall restart)</td><td><code>vBytes</code>, <code>vLastBytes</code>, <code>vMovedAt</code>, <code>vRestarts</code></td><td>17</td></tr>
+<tr><td>17</td><td><code>ServerModelInstaller.cs</code></td><td><code>ConfirmAsync</code> (l.499)</td><td><code>aFolder</code>, <code>vListed</code></td><td>18</td></tr>
+<tr><td>18</td><td><code>TrStudioUI/Pages/Video/VideoStudio.razor</code></td><td><code>LoadRentedModelsAsync</code> (l.554), then <code>GenerateRentedAsync</code> (l.1022)</td><td><code>vModels</code> (empty after H3 only, section 6), <code>vRequest</code></td><td>19</td></tr>
+<tr><td>19</td><td><code>TrStudio.Engine/Domain/Comfy/RentedClips.cs</code></td><td><code>StartAsync</code> (l.27)</td><td><code>vServer.Address</code>, <code>vServer.RunPodPodId</code>, <code>aShot</code></td><td>20</td></tr>
+<tr><td>20</td><td><code>TrStudio.Engine/Domain/Comfy/RentedVideoGraph.cs</code></td><td><code>Create</code> (l.36); l.70 the H3 prompt text</td><td><code>vSpeech</code>, <code>vGraph</code></td><td>21</td></tr>
+<tr><td>21</td><td><code>TrStudio.Engine/Providers/ComfyUiProvider.cs</code></td><td><code>RunAsync</code> (l.363); l.391 POST <code>/prompt</code></td><td><code>aExecution.Server</code>, <code>aExecution.PromptId</code></td><td>22</td></tr>
+<tr><td>22</td><td><code>ComfyUiProvider.cs</code></td><td><code>WaitForRentedPromptAsync</code> (l.551)</td><td><code>vProbe.Active</code>, <code>vProbe.End</code>, <code>vLastSeen</code></td><td>23</td></tr>
+<tr><td>23</td><td><code>TrStudio.Engine/Domain/Comfy/ComfyAssetIo.cs</code></td><td><code>SaveAsync</code> (l.77)</td><td><code>vPath</code> (where the clip lands)</td><td>24</td></tr>
+<tr><td>24</td><td><code>RunPodComputerCard.razor</code></td><td><code>StopAsync</code> (l.385)</td><td><code>vResult</code></td><td>25</td></tr>
+<tr><td>25</td><td><code>RunPodComputerService.cs</code></td><td><code>StopRowAsync</code> (l.706) → <code>RemovePodAsync</code> (l.727) → <code>EndAsync</code> (l.740)</td><td><code>vGone</code>, <code>vEnd</code>, <code>vCost</code></td><td>26</td></tr>
+<tr><td>26</td><td><code>RunPodComputerService.cs</code></td><td><code>CheckAccountAsync</code> (l.632)</td><td><code>vCheck.Pods</code>, <code>vCheck.Volumes</code>, <code>vCheck.Balance</code></td><td>27</td></tr>
+<tr><td>27</td><td><code>RunPodComputerCard.razor</code></td><td><strong>fault 3 repaired today:</strong> <code>PlanOverLimit</code> (l.183), used by Start's <code>Disabled</code> (l.102)</td><td><code>PlanPrice</code>, <code>PlanCost</code>, <code>objOverview.MoneyLimit</code></td><td>28</td></tr>
+<tr><td>28</td><td><code>TrStudio.Models/Contracts/RentedPlan.cs</code></td><td><code>Minutes</code> (l.34), <code>Cost</code> (l.41), <code>OverLimit</code> (l.47)</td><td><code>aGb</code>, <code>aMbps</code> (from <code>DownloadSpeedFloor</code>, <code>RunPod:SlowestDownloadMBps</code>)</td><td>29</td></tr>
+<tr><td>29</td><td><code>TrStudio.Engine/Domain/RunPod/Pods/MoneyLimitStop.cs</code></td><td><strong>the money stop:</strong> <code>CheckAsync</code> (l.46)</td><td><code>aComputer.CostSoFar</code>, <code>Limit</code>, <code>objStoppedPod</code></td><td>30 (only after all files fail)</td></tr>
+<tr><td>30</td><td><code>TrStudio.Engine/Domain/RunPod/Pods/AllFailedStop.cs</code></td><td><code>AllFailed</code> (l.51), <code>StopLaterAsync</code> (l.93)</td><td><code>Seconds</code>, <code>Kept</code>, <code>StopsAtUtc</code></td><td>end</td></tr>
+</tbody>
+</table>
+<p>The three faults repaired today (24 Dec), each with its stop above: (1) a new computer showed the last computer's "All files are in: 11 of 11" (stops 8, 9); (2) Install fetched all 11 files, about 117 GB, instead of the 4 H3 files (stop 12); (3) nothing showed the minutes and dollars before Start, and Start was not held when the limit was below the cost (stops 27, 28).</p>
+<h2 id="what-is-a-script-what-is-hard-coded-what-is-a-setting"><a id="4-what-is-a-script-what-is-hard-coded-what-is-a-setting"></a>4. What is a script, what is hard-coded, what is a setting<a class="anchor-link" href="#what-is-a-script-what-is-hard-coded-what-is-a-setting">#</a></h2>
+<p><strong>Nothing of TrStudio's own is installed on the rented computer.</strong> Every command is C# text sent through RunPod's exec call. To change any of it: edit the C# and rebuild. There is no workflow file either.</p>
+<table>
+<thead><tr><th>Kind</th><th>What</th><th>Where</th><th>How it reaches the rented computer / how it is used</th><th>How to change it</th></tr></thead>
+<tbody>
+<tr><td>Script</td><td>Find the ComfyUI models folder (<code>find / -maxdepth 5 ... main.py</code>)</td><td><code>ServerModelInstaller.RunOnRunPodAsync</code> l.174, inline</td><td>POST <code>/pods/{id}/exec</code>, <code>["sh","-c",...]</code>, 25 s</td><td>edit C#, rebuild</td></tr>
+<tr><td>Script</td><td>Place the fetch script</td><td><code>ServerModelInstaller.PlaceCommand</code> l.400</td><td>exec; the script text travels in env <code>TRSTUDIO_FETCH_SCRIPT</code> (an argument may hold at most 4,096 characters; env 16,384); placed once per pod per app run (<code>objPlaced</code>)</td><td>edit C#, rebuild</td></tr>
+<tr><td>Script</td><td>The fetch script <code>/tmp/trstudio/fetch.sh &lt;dir&gt; &lt;name&gt; &lt;url&gt;</code>: HEAD for size; under 64 MiB one <code>curl -C -</code>; otherwise 8 ranged parts, joined; 6 tries; the key reaches curl on stdin (<code>curl -K -</code>)</td><td><code>ServerModelInstaller.FetchScript</code> l.346-397 (constant)</td><td>started by <code>StartCommand</code> l.411; key in env <code>TRSTUDIO_HF_KEY</code> (<code>StartEnv</code> l.416)</td><td>edit C#, rebuild. <code>Streams</code> (8) and <code>OneStreamBelow</code> (64 MiB) in C# change nothing: the script has its own <code>8</code> and <code>67108864</code></td></tr>
+<tr><td>Script</td><td>Look (<code>DONE</code>/<code>RUN</code>/<code>FAIL</code>) every 2 s</td><td><code>RunOnRunPodAsync</code>, local <code>vLookScript</code> l.190</td><td>exec, 20 s</td><td>edit C#, rebuild</td></tr>
+<tr><td>Script</td><td>Stop the download (<code>pkill</code>)</td><td><code>RunOnRunPodAsync</code>, local <code>vStopScript</code> l.191</td><td>exec on stall, give-up, pause, cancel</td><td>edit C#, rebuild</td></tr>
+<tr><td>Image</td><td>RunPod's official "comfyui" template; on 403 <code>runpod/comfyui:4.0.0-comfyuiv0.45.0-cuda12.8</code> with a 50 GB disk</td><td><code>RunPodComputerService.StartAsync</code> l.340-341; setting <code>RunPod:FallbackImage</code></td><td>POST <code>/pods</code> <code>image</code></td><td>template: hard-coded search <code>comfyui</code> and name filter "ComfyUI"; fallback: settings file</td></tr>
+<tr><td>Workflow</td><td>H3 and Wan workflows, built in code; <strong>no JSON file exists</strong></td><td><code>RentedVideoGraph.Create</code> l.36-138</td><td>POST <code>{comfy}/prompt</code></td><td>edit C#, rebuild</td></tr>
+<tr><td>Workflow, filled in</td><td>Prompt → node 2 (with a fixed "Live action film still..." prefix) and H3 node 14; spoken line → H3 node 14 only; seed <code>Random.Shared</code> (l.48), not yours; first picture → node 40 <code>LoadImage</code> (cartoon shots only), else drawn on the pod by nodes 1-6 (RealVisXL, 1024×576, 24 steps)</td><td><code>RentedVideoGraph.Create</code> l.48-75</td><td></td><td></td></tr>
+<tr><td>Hard-coded</td><td>The 11 file names, Hugging Face addresses and sizes (H3: fl2va 40.2, qwen3vl 15.7, video VAE 5.2, audio VAE 0.6 GB; Wan: 2 × 14.3, umt5 6.7, VAE 0.3, 2 LoRA 1.2; RealVisXL 6.9)</td><td><code>TrStudio.Models/Contracts/RentedVideoModels.cs</code></td><td></td><td>should be a settings or JSON file</td></tr>
+<tr><td>Hard-coded</td><td>H3 1024×576, 243 frames, 20 steps, fps 24; Wan 1280×720, 81 frames, 4 steps, fps 16; cartoon shot 576×1024</td><td><code>RentedVideoGraph.Create</code>; <code>CartoonMaker.RentedJob</code></td><td></td><td>should be settings</td></tr>
+<tr><td>Hard-coded</td><td>Port 8188; pod name <code>trstudio-comfyui</code>; <code>cloud: SECURE</code>; disk rule (80 GB card → max(200, base+150), else base+30); first self-stop ≥ 45 min; balance must cover 1 hour</td><td><code>RunPodComputerService.ComfyPort</code>, <code>PodNamePrefix</code>, <code>ContainerDiskGb</code>, <code>StartAsync</code>; <code>RunPodPodApi.CreatePodAsync</code></td><td></td><td></td></tr>
+<tr><td>Hard-coded</td><td>Timings: watcher 20 s (static <code>Interval</code>), card refresh 15 s, ComfyUI probe 20 s, progress 2 s, stall 60 s, 5 restarts, 15 failed looks, shot poll 5 s, job lost after 2 min, <strong>no overall shot limit</strong>, RunPod HTTP 60 s, 429 retried 3 × (cap 60 s), exec 1-25 s</td><td><code>RunPodComputerWatcher</code>, <code>RunPodComputerCard</code> (l.293), <code>ServerModelInstaller</code> (<code>PollInterval</code>, <code>StallLimit</code>, <code>StallRestarts</code>, <code>LookFailuresAllowed</code>), <code>ComfyUiProvider.WaitForRentedPromptAsync</code>, <code>RunPodModule.AddRunPodModule</code>, <code>RunPodPodApi.SendAsync</code></td><td></td><td></td></tr>
+<tr><td>Hard-coded</td><td>The plan's minutes: Start 2.0, Install 0.2, shot 6.5, Stop 0.2</td><td><code>RentedPlan.StartMinutes</code>, <code>InstallMinutes</code>, <code>ShotMinutes</code>, <code>StopMinutes</code></td><td></td><td>measured once each; should be settings</td></tr>
+<tr><td>Setting</td><td><code>RunPod:ApiAddress</code> = <code>https://api.runpod.io/v2</code></td><td><code>RunPodOptions.FromConfiguration</code>; a <code>ProviderKey.BaseUrl</code> row overrides it (<code>DesktopProviderSettings.RefreshAsync</code> l.86)</td><td></td><td><code>src/TrStudio/appsettings.template.json</code>, overridden by <code>appsettings.json</code></td></tr>
+<tr><td>Setting</td><td><code>RunPod:PortAddress</code> = <code>https://{pod}-{port}.proxy.runpod.net</code></td><td><code>RunPodComputerService.ReadSettingsAsync</code> (the database row first)</td><td></td><td>same file</td></tr>
+<tr><td>Setting</td><td><code>RunPod:FallbackCards</code> (6 cards), <code>RunPod:FallbackImage</code></td><td><code>RunPodComputerService.ReadFallbackAsync</code></td><td>used only when the key may not read the catalog</td><td>same file</td></tr>
+<tr><td>Setting</td><td><code>RunPod:MoneyLimitDollars</code> = 3.00 (0 or unreadable = <strong>off, with no warning</strong>)</td><td><code>MoneyLimitStop</code> constructor</td><td></td><td>same file</td></tr>
+<tr><td>Setting</td><td><code>RunPod:AllFailedStopSeconds</code> = 60</td><td><code>AllFailedStop</code> constructor</td><td></td><td>same file</td></tr>
+<tr><td>Setting</td><td><code>RunPod:SlowestDownloadMBps</code> = 120 (lowered in memory when slower is seen; never written back)</td><td><code>DownloadSpeedFloor</code> constructor; <code>RunPodComputerEndpoints.FillAsync</code> l.116</td><td></td><td>same file, by hand</td></tr>
+<tr><td>Setting</td><td><code>Film:RentedTries</code> = 2</td><td><code>CartoonMaker.MakeScenesAsync</code> l.506</td><td></td><td>same file</td></tr>
+<tr><td>Setting</td><td><code>RunPod:IdleMinutes</code> = 15</td><td><code>RunPodComputerService.ReadSettingsAsync</code></td><td></td><td><strong>database only</strong> (<code>AppSetting</code> table), from the idle box on RunPod &amp; Ops</td></tr>
+<tr><td>Setting, dead</td><td><code>RunPod:BaseUrl</code>, <code>RunPod:AutoIdleStop</code>, <code>RunPod:IdleTimeoutSeconds</code></td><td><code>RunPodOptions.FromConfiguration</code></td><td></td><td>cannot be set from the desktop app: <code>DesktopSettings.RunPodKeys</code> lets only 7 RunPod keys through; <code>IdleTimeoutSeconds</code> is used nowhere</td></tr>
+</tbody>
+</table>
+<p>How settings reach the engine in the desktop app: <code>DesktopSettings.Load()</code> reads the template and then <code>appsettings.json</code>, both put into the build, keeps only the keys in its whitelist (<code>DesktopSettings.RunPodKeys</code> and the Film keys), and hands them to the engine in memory (<code>EngineHost</code>, <code>AddInMemoryCollection</code>). <strong>A new RunPod setting that is not added to that whitelist does nothing, silently.</strong></p>
+<h2 id="screen-by-screen"><a id="5-screen-by-screen"></a>5. Screen by screen<a class="anchor-link" href="#screen-by-screen">#</a></h2>
+<p>All pictures are from the test host running on the Windows laptop against the stand-in, unless marked "Mac".</p>
+<h3 id="runpod-ops-admin-ops-the-card-comfyui-computer-on-runpod"><a id="runpod--ops-adminops-the-card-comfyui-computer-on-runpod"></a>RunPod &amp; Ops (<code>/admin/ops</code>), the card "ComfyUI computer on RunPod"<a class="anchor-link" href="#runpod-ops-admin-ops-the-card-comfyui-computer-on-runpod">#</a></h3>
+<p><img src="screenshots/RentedCard-24-Dec/01-ops-before-start.png" alt="Before Start" style="max-width:100%"></p>
+<table>
+<thead><tr><th>Button / line</th><th>test id</th><th>Calls</th></tr></thead>
+<tbody>
+<tr><td>Key box + <strong>Connect</strong></td><td><code>btn-runpod-key-save</code></td><td>POST <code>.../runpod/computer/connect</code> → <code>ProviderSetupService.ConnectAsync("runpod")</code></td></tr>
+<tr><td><strong>Check account</strong></td><td><code>btn-runpod-check-account</code></td><td><code>CheckAccountAsync</code> (l.191) → GET <code>.../account</code> → <code>RunPodComputerService.CheckAccountAsync</code> (l.632)</td></tr>
+<tr><td>Hugging Face key + <strong>Save</strong></td><td><code>btn-huggingface-key-save</code></td><td><code>SaveHfKeyAsync</code> (l.247) → POST <code>.../huggingface-key</code> → <code>HuggingFaceKey.SaveAsync</code> (checks it at <code>huggingface.co/api/whoami-v2</code>, then stores it)</td></tr>
+<tr><td>Graphics card list</td><td><code>select-runpod-card</code></td><td>cards from GET <code>.../runpod/computer</code> (<code>GetOverviewAsync</code>)</td></tr>
+<tr><td>Stop when idle for (minutes)</td><td><code>input-runpod-idle-minutes</code></td><td>saved by Start: POST <code>.../settings</code></td></tr>
+<tr><td><strong>Start</strong></td><td><code>btn-runpod-start</code></td><td><code>StartAsync</code> (l.356) → POST <code>.../start</code> → <code>RunPodComputerService.StartAsync</code> (l.292); disabled by <code>PlanOverLimit</code></td></tr>
+<tr><td>The plan line</td><td><code>text-runpod-plan</code></td><td><code>RentedPlan.Line</code>, worked out in the Razor (l.179-183)</td></tr>
+<tr><td>Money limit line</td><td><code>text-runpod-money-limit</code></td><td><code>objOverview.MoneyLimit</code>, from <code>RunPod:MoneyLimitDollars</code></td></tr>
+<tr><td><strong>Stop</strong></td><td><code>btn-runpod-stop</code></td><td><code>StopAsync</code> (l.385) → POST <code>.../stop</code> → <code>RunPodComputerService.StopAsync</code> (l.579)</td></tr>
+</tbody>
+</table>
+<p>The upper half of the same page ("RunPod control", <strong>Start endpoint</strong>, <strong>Stop</strong>, "scaled to zero") is the <strong>older serverless way</strong> (<code>RunPodOps</code>, <code>RunPodProvider</code>): a different RunPod product, not used by the rented-card way. Its <strong>Stop</strong> has the same test id <code>btn-stop</code> as the computer's Stop in RunPod control.</p>
+<p><img src="screenshots/RentedCard-24-Dec/02-ops-ready-to-install.png" alt="Running, Ready to install" style="max-width:100%"></p>
+<p><img src="screenshots/RentedCard-24-Dec/08-ops-stopped-checked.png" alt="Stopped, account checked" style="max-width:100%"></p>
+<p><img src="screenshots/RentedCard-24-Dec/09-ops-money-limit-stop.png" alt="The app stopped the computer at the money limit" style="max-width:100%"></p>
+<p>Mac: a limit below the try's cost holds Start off, with the plan said in red.</p>
+<p><img src="screenshots/RentedCard-24-Dec/09a-ops-start-held-off.png" alt="Start held off" style="max-width:100%"></p>
+<h3 id="model-library-admin-models"><a id="model-library-adminmodels"></a>Model Library (<code>/admin/models</code>)<a class="anchor-link" href="#model-library-admin-models">#</a></h3>
+<p><img src="screenshots/RentedCard-24-Dec/03-models-before-install.png" alt="Before install" style="max-width:100%"></p>
+<table>
+<thead><tr><th>Button / line</th><th>test id</th><th>Calls</th></tr></thead>
+<tbody>
+<tr><td>Destination, ComfyUI server</td><td><code>select-install-server</code></td><td><code>OnServerPicked</code> (l.943); the two buttons show only for a RunPod server</td></tr>
+<tr><td><strong>Install video models</strong></td><td><code>btn-install-video-models</code></td><td><code>InstallVideoModelsAsync(null)</code> (l.955) → POST <code>/api/v1/admin/installs/video-models/{serverId}</code> → <code>ModelInstallService.StartVideoModelsAsync</code> ("h3", 4 files)</td></tr>
+<tr><td><strong>Only for a Wan shot: install the Wan files</strong></td><td><code>btn-install-wan-models</code></td><td>the same with <code>?model=wan</code> (6 Wan files + RealVisXL)</td></tr>
+<tr><td>"N files, biggest first · X GB will come"</td><td><code>text-install-video-gb</code></td><td><code>H3GbToCome</code> (l.652)</td></tr>
+<tr><td>Install queue rows</td><td></td><td><code>LoadQueueAsync</code> (l.605) → GET <code>/api/v1/admin/installs</code>, every 2 s (<code>FollowQueueAsync</code> l.743)</td></tr>
+<tr><td>"All files are in"</td><td><code>all-files-in</code></td><td><code>AllFilesInCount</code> (l.655), from the queue rows only (the card on RunPod &amp; Ops counts differently, in <code>FillAsync</code>)</td></tr>
+<tr><td><strong>Stop</strong> / <strong>Keep running</strong> (after every file failed)</td><td><code>btn-all-failed-stop</code>, <code>btn-keep-running</code></td><td><code>StopRentedAsync</code> (l.675) / <code>KeepRentedAsync</code> (l.697) → POST <code>.../keep-running</code> → <code>AllFailedStop.KeepRunning</code></td></tr>
+</tbody>
+</table>
+<p><img src="screenshots/RentedCard-24-Dec/04-models-installing.png" alt="Installing" style="max-width:100%"></p>
+<p><img src="screenshots/RentedCard-24-Dec/05-models-all-files-in.png" alt="The 4 H3 files in" style="max-width:100%"></p>
+<p><img src="screenshots/RentedCard-24-Dec/05b-models-wan-files-in.png" alt="All 11 files in" style="max-width:100%"></p>
+<h3 id="video-studio-video-image-video-the-screen-that-sends-a-single-shot"><a id="video-studio-video-image--video-the-screen-that-sends-a-single-shot"></a>Video Studio (<code>/video</code>), Image → Video, the screen that sends a single shot<a class="anchor-link" href="#video-studio-video-image-video-the-screen-that-sends-a-single-shot">#</a></h3>
+<p><img src="screenshots/RentedCard-24-Dec/06-video-before-generate.png" alt="Before Generate" style="max-width:100%"></p>
+<table>
+<thead><tr><th>Button / box</th><th>test id</th><th>Calls</th></tr></thead>
+<tbody>
+<tr><td>ComfyUI server</td><td><code>select-comfy-server</code></td><td><code>OnServerPickedAsync</code> (l.532) → <code>LoadRentedModelsAsync</code> (l.554) → GET <code>.../video-models/{serverId}</code> → <code>RentedVideoModels.Available</code></td></tr>
+<tr><td>Model</td><td><code>field-video-model</code></td><td>offers only models whose files are all on that computer</td></tr>
+<tr><td>Prompt / Spoken line</td><td><code>rented-video-prompt</code>, <code>rented-spoken-line</code></td><td>go into <code>RentedVideoRequest</code></td></tr>
+<tr><td><strong>Generate</strong></td><td><code>generate-btn</code></td><td><code>GenerateAsync</code> (l.954) → <code>GenerateRentedAsync</code> (l.1022) → POST <code>.../video</code> → <code>RunPodComputerEndpoints.MakeVideoAsync</code> → <code>RentedClips.StartAsync</code></td></tr>
+<tr><td><strong>Export MP4</strong></td><td><code>btn-export-mp4</code></td><td><code>ExportAsync</code> → <code>IClipExport.SaveAsync</code> (does nothing in the test host and on Windows)</td></tr>
+</tbody>
+</table>
+<p><img src="screenshots/RentedCard-24-Dec/07-video-clip.png" alt="Clip on the timeline" style="max-width:100%"></p>
+<p>Mac: after <strong>Install video models</strong> alone (H3 only), the rented computer offers <strong>No model available</strong> (see section 6).</p>
+<p><img src="screenshots/RentedCard-24-Dec/06a-video-h3-only-no-model.png" alt="H3 only: no model" style="max-width:100%"></p>
+<h3 id="cartoon-reels-cartoon-reels-the-screen-that-sends-a-reel-s-talking-shots"><a id="cartoon-reels-cartoon-reels-the-screen-that-sends-a-reels-talking-shots"></a>Cartoon reels (<code>/cartoon-reels</code>), the screen that sends a reel's talking shots<a class="anchor-link" href="#cartoon-reels-cartoon-reels-the-screen-that-sends-a-reel-s-talking-shots">#</a></h3>
+<p>Mac picture. <strong>Shots made on</strong> (<code>cartoon-shots-on</code>) chooses <em>This Mac</em> or <em>Rented computer · MiniMax H3 with voice</em>; <strong>Make cartoon</strong> (<code>cartoon-make</code>) → <code>MakeAsync</code> (l.389) → POST <code>/api/v1/cartoon-reels</code> with <code>Rented: true</code> → <code>CartoonEndpoints.MakeAsync</code> → <code>CartoonMaker.MakeAsync</code> (l.120). The first pictures are drawn on the local ComfyUI (<code>FirstPictureAsync</code> l.649); each talking shot then goes to the rented computer through <code>CartoonMaker.MakeRentedAsync</code> (l.695) → <code>RentedClips.StartAsync</code>, <code>Film:RentedTries</code> times at most. With no running computer holding the H3 files, it makes the pictures only and leaves the scenes waiting. A whole cartoon was not walked against the stand-in today: it needs a local ComfyUI for the first pictures.</p>
+<p><img src="screenshots/RentedCard-24-Dec/10-cartoon-reels-rented.png" alt="Cartoon reels" style="max-width:100%"></p>
+<h2 id="an-honest-reading-of-this-code"><a id="6-an-honest-reading-of-this-code"></a>6. An honest reading of this code<a class="anchor-link" href="#an-honest-reading-of-this-code">#</a></h2>
+<p><strong>Counted, not guessed</strong> (24 Dec, <code>wc -l</code> and a grep for type declarations):</p>
+<ul>
+<li>31 files touch the rented-card way: 9,370 lines, 60 classes, records and interfaces (Engine 18 files, 5,147 lines; InProcess 2, 441; Models 4, 391; UI 5, 3,223; desktop 2, 168). Six of them are only partly about it (<code>ModelInstallService</code>, <code>ComfyServerStore</code>, <code>ComfyApiClient</code>, <code>ComfyUiProvider</code>, <code>AdminModels.razor</code>, <code>VideoStudio.razor</code>). <strong>The files that are wholly rented-card code: 4,432 lines.</strong> The older serverless code beside it: another 602 lines.
+</li>
+<li>Unit tests aimed at this code: about 110 tests in 18 files (<code>tests/unit/TrStudio.Tests.Unit/RunPod/</code> 46 in 5 files, <code>ComfyServers/</code> 38 in 8, <code>Cartoons/CartoonRented*</code> 12 in 2, three bUnit page tests 14). The filter used on Windows today (names with RunPod, Rented, ModelInstall, ServerModelInstaller, HuggingFace, MoneyLimit, InstallFaults) matched 132, serverless tests included: 131 passed, 1 skipped.
+</li>
+<li><strong>Named in no test at all:</strong> <code>RunPodComputerWatcher</code>, <code>RunPodModule</code> (the wiring), <code>RunPodComputerEndpoints</code> (the routes, including <code>FillAsync</code>, which holds counting logic), <code>RunPodCommandHost</code>, <code>RunPodCloseWarning</code>, <code>RunPodHttpClient</code>. <code>RunPodComputerCard.razor</code> is rendered only inside <code>AdminOps</code> page tests.
+</li>
+<li><strong>The shell scripts are tested as text, never run.</strong> Tests assert the command arrays and that certain strings are present; no test runs <code>fetch.sh</code>, the look or the stop under <code>sh</code>.
+</li>
+<li>Browser tests against the stand-in: <code>tests/verify/p6-rented-computer.spec.ts</code> 10, <code>p5-rented-downloads.spec.ts</code> 2. Integration tests: none.
+</li>
+</ul>
+<p><strong>What is sound:</strong></p>
+<ul>
+<li>One place talks to RunPod (<code>RunPodPodApi.SendAsync</code>) and one place adds the ComfyUI password (<code>ComfyPasswordHandler</code>): a breakpoint each sees everything.
+</li>
+<li>The computer's row is written right after the rent and before anything else, so Stop can always find a pod the app rented (<code>StartAsync</code> l.370-376).
+</li>
+<li>The keys never travel on a command line: the RunPod key is a header; the Hugging Face key goes in exec env and reaches curl on stdin; error texts have env values replaced by "(hidden)" (<code>RunPodPodApi.ExecAsync</code> l.312-317).
+</li>
+<li>RunPod's own <code>stopAt</code> is set at create and kept up to date, so a computer stops even if TrStudio is closed.
+</li>
+<li>The stand-in is honest about what it replaces: only <code>IRunPodPodApi</code>. Everything above it runs as in the app.
+</li>
+</ul>
+<p><strong>What is tangled, duplicated, dead or weak:</strong></p>
+<ul>
+<li><strong>Two RunPod ways in one code base.</strong> The serverless way (<code>IRunPodClient</code>, <code>RunPodHttpClient</code>, <code>RunPodOps</code>, <code>RunPodProvider</code>, 602 lines) is still registered, mapped and drawn on RunPod &amp; Ops, though no shipped model uses it. It shares <code>RunPodOptions</code> with the pod way, which has two ideas of "configured" (<code>IsConfigured</code>, <code>ComputersConfigured</code>), and <code>DesktopProviderSettings.RefreshAsync</code> copies the pod address into the serverless <code>BaseUrl</code>.
+</li>
+<li><strong>Long methods that do several jobs:</strong> <code>ServerModelInstaller.RunOnRunPodAsync</code> 158 lines (four local functions, shell text built inline), <code>RunPodCommandHost.ProofAsync</code> about 160, <code>RunPodComputerService.StartAsync</code> 114, <code>RunPodComputerService.RefreshAsync</code> 108 (probe, join, stop-at, idle stop and cap stop in one), <code>RentedVideoGraph.Create</code> 103.
+</li>
+<li><strong>Logic in the wrong layer:</strong> the plan and "Start held off" live only in the Razor (<code>RunPodComputerCard.PlanOverLimit</code>); <strong>the engine's <code>StartAsync</code> never checks the plan or the money limit</strong>, so POST <code>.../start</code> or <code>RunPodCommandHost --runpod-proof</code> starts regardless. <code>RunPodComputerEndpoints.FillAsync</code> (a route file) counts files and changes <code>DownloadSpeedFloor</code> inside a GET. "All files are in" is counted two ways on two screens (<code>FillAsync</code> and <code>AdminModels.AllFilesInCount</code>).
+</li>
+<li><strong>A second orchestrator:</strong> <code>RunPodCommandHost.ProofAsync</code> re-does start → install → shot → stop by itself, skipping the install queue, <code>AllFailedStop</code>, the plan and the money check. Untested.
+</li>
+<li><strong>Hidden state:</strong> a process-wide static password map (<code>ComfyServerPasswords</code>) plus an <code>AsyncLocal</code> (<code>ComfyServerScope</code>) decide which ComfyUI a call reaches and with which password. When a call goes to the wrong ComfyUI or gets 401, look there. <code>ComfyRunGate.Shared</code> lets one ComfyUI job run at a time in the whole process, local and rented together. <code>ServerModelInstaller.objPlaced</code> is never cleared.
+</li>
+<li><strong>Money logic with holes:</strong> <code>MoneyLimitStop.CheckAsync</code> marks the pod as stopped <em>before</em> calling Stop and ignores the answer, so if RunPod does not confirm, it never tries that pod again (RunPod's <code>stopAt</code> is then the only stop). A limit that does not parse turns the stop off with no warning. <code>CostSoFar</code> is the app's own clock × list price, not RunPod's bill (24 Dec: app $0.56, balance $0.51). <code>AllFailedStop</code> is one object for the process, not tied to a pod. <code>RefreshAsync</code> has two callers (watcher 20 s, card 15 s) and no lock.
+</li>
+<li><strong>No overall time limit on a rented shot</strong> (<code>WaitForRentedPromptAsync</code>): a job ComfyUI keeps listing bills until the idle stop or the money limit, and every poll renews the idle timer.
+</li>
+<li><strong>Duplicated:</strong> AES-GCM seal/unseal three times (<code>AesGcmKeyStore</code>, <code>ComfyServerStore</code>, <code>RunPodComputerService</code>); dollar formatting three times; the same <code>video-models</code> and Phase 3 routes mapped in both <code>TrStudioApi</code> and <code>TrStudio.InProcess</code>; RunPod setting names spelled in four places.
+</li>
+<li><strong>Dead:</strong> <code>ServerModelInstaller.Streams</code> and <code>OneStreamBelow</code>; <code>RunPodOptions.IdleTimeoutSeconds</code>; the three RunPod settings the whitelist cannot pass.
+</li>
+<li><strong>Strings for states:</strong> "Running", "Stopped", "Starting", "h3", "wan", "completed" as plain text across Engine, Models and UI.
+</li>
+</ul>
+<p><strong>Faults still open:</strong></p>
+<ul>
+<li><strong>Video Studio offers no model after "Install video models" alone.</strong> Since today's change (REQ-UI-208) that button brings the 4 H3 files only, but <code>RentedVideoModels.Available</code> returns nothing unless the RealVisXL picture file is also there, because Video Studio draws its first frame on the rented computer. The Wan button brings it. Cartoon reels is not affected (it checks <code>HasH3</code>). Picture 06a. Also: under the empty Model box the hint text is drawn cut in half.
+</li>
+<li><strong>The spoken words standing twice in the H3 prompt.</strong> By code they go in once: Video Studio's template at <code>RentedVideoGraph.Create</code> l.70; for a cartoon shot, l.73-74 puts the action (<code>CartoonPrompt.Shot</code>) and then the speech (<code>CartoonPrompt.Spoken</code>). They stand twice when the story's action text already quotes the words (reel 06 does), or when the owner types them into Video Studio's Prompt box too. Nothing strips them. What H3 then does was never seen: no clip was made.
+</li>
+<li><strong>The old web API project (<code>src/TrStudioApi</code>) does not start:</strong> <code>DesktopProviderSettings</code> is not registered there. It is out of the solution build.
+</li>
+<li><strong>REQ-UI-193's browser test</strong> (<code>p6-rented-computer.spec.ts</code>, Video Studio lists the rented computer's models) fails when it runs after the Cartoon reels tests on the same test host: that spec leaves another ComfyUI server as the default, and the test then finds 4 clips where it expects 2. On a fresh host it passes (8 of 8 on 23 Dec; 12 of 12 on 24 Dec). The test depends on the order; it was never made independent. Separately, the verifier cannot sign in on the test host, so REQ-UI-208, REQ-UI-209 and REQ-FN-171 stay "Needs re-verify" although their tests pass.
+</li>
+<li>The H3 node takes no voice sample: the voices are H3's own, not the family's.
+</li>
+</ul>
+<p><strong>Five changes that would make it simpler</strong> (none made today):</p>
+<ol>
+<li><strong>Delete the serverless way.</strong> Remove <code>IRunPodClient.cs</code>, <code>RunPodHttpClient.cs</code>, <code>RunPodOps.cs</code>, <code>Providers/RunPodProvider.cs</code>, <code>IRunPodOps.cs</code>, their registrations in <code>DependencyInjection/RunPodModule.cs</code>, the route in <code>TrStudio.InProcess/Routes/Phase3Endpoints.cs</code>, the "RunPod control" half of <code>AdminOps.razor</code>, the serverless half of <code>RunPodOptions.cs</code>, and their tests (<code>RunPodOpsTests</code>, <code>RunPodProviderTests</code>).
+</li>
+<li><strong>Move the money rules into the engine.</strong> <code>RunPodComputerService.StartAsync</code> refuses when <code>RentedPlan.OverLimit</code> is true; <code>MoneyLimitStop.CheckAsync</code> marks the pod only after a confirmed stop; <code>RunPodComputerCard.razor</code> only shows the refusal. Files: <code>RunPodComputerService.cs</code>, <code>MoneyLimitStop.cs</code>, <code>RentedPlan.cs</code>, <code>RunPodComputerCard.razor</code>, <code>RunPodCommandHost.cs</code>.
+</li>
+<li><strong>Make the scripts real files and test them.</strong> Put <code>fetch.sh</code>, the look and the stop as embedded <code>.sh</code> resources next to <code>ServerModelInstaller.cs</code>, delete the dead <code>Streams</code>/<code>OneStreamBelow</code> or pass them in, and add one test that runs the scripts under <code>sh</code> against a local folder. Files: <code>ServerModelInstaller.cs</code>, a new <code>Scripts/</code> folder, <code>ServerModelInstallerTests.cs</code>.
+</li>
+<li><strong>Put the model list and the workflow in a JSON file.</strong> Move the 11 files, sizes, addresses and the shot sizes/steps out of <code>RentedVideoModels.cs</code> and <code>RentedVideoGraph.cs</code> into one JSON file read at start, and fix <code>Available</code> so H3 does not need the picture model when a first picture is given. Files: <code>RentedVideoModels.cs</code>, <code>RentedVideoGraph.cs</code>, <code>RunPodComputerEndpoints.cs</code> (<code>FillAsync</code>), <code>AdminModels.razor</code>.
+</li>
+<li><strong>Split <code>RunPodComputerService</code> (878 lines) and <code>RunOnRunPodAsync</code>.</strong> One class for start/stop/account, one for the refresh loop (with one lock and one caller: the watcher), one for the download loop; move the counting out of <code>RunPodComputerEndpoints.FillAsync</code> into the engine; replace <code>RunPodCommandHost.ProofAsync</code> by calls to the same services. Files: <code>RunPodComputerService.cs</code>, <code>RunPodComputerWatcher.cs</code>, <code>ServerModelInstaller.cs</code>, <code>RunPodComputerEndpoints.cs</code>, <code>RunPodCommandHost.cs</code>.
+</li>
+</ol>
+<h2 id="the-history-in-ten-lines"><a id="7-the-history-in-ten-lines"></a>7. The history in ten lines<a class="anchor-link" href="#the-history-in-ten-lines">#</a></h2>
+<table>
+<thead><tr><th>When</th><th>What happened</th><th>Cost</th><th>Why no clip</th></tr></thead>
+<tbody>
+<tr><td>22 Dec, 09:10–12:00</td><td>Model test on the RTX PRO 6000, four rentals</td><td>$3.54 (balance)</td><td>One H3 clip and no Wan clip: a picture model stalled, a Wan run outlasted the app's wait. Not a reel shot.</td></tr>
+<tr><td>23 Dec, 00:48–01:35</td><td>Video Studio by clicks</td><td>$1.68 (balance)</td><td>Two clips were made (H3 10.1 s, Wan 5.1 s). The last clips the rented card made.</td></tr>
+<tr><td>Try 1, 23 Dec 18:11–20:10</td><td>Reel 06, two computers</td><td>$1.09</td><td>Hugging Face downloads at 0.1–0.5 MB/s without a key; stopped.</td></tr>
+<tr><td>Try 2, 23 Dec 22:09–22:37</td><td>Reel 06, one shot, with the key</td><td>$0.45 (balance)</td><td>Every download refused (HTTP 422): the 870-character key made the command argument longer than RunPod's 4,096.</td></tr>
+<tr><td>Try 3, 23 Dec 22:40–23:55</td><td>Second try after the fix</td><td>$0.89 (balance)</td><td>All 11 files in at 100–900 MB/s; the shot was refused: "This model needs a picture (image) and none was given."</td></tr>
+<tr><td>Try 4, 24 Dec 01:11</td><td>Third try</td><td>$0</td><td>Not started: the Mac's screen was locked.</td></tr>
+<tr><td>Try 5, 24 Dec 09:56–10:35</td><td>Fourth try, limit $0.55</td><td>$0.51 (balance), $0.56 (app)</td><td>A new computer showed the last one's "All files are in", 4 minutes lost; 11 files (117 GB) queued instead of 4; 120 MB/s; the app stopped itself at the limit before the shot.</td></tr>
+<tr><td>24 Dec, 10:29–11:05</td><td>The three faults of try 5 repaired, without money</td><td>$0</td><td></td></tr>
+<tr><td>24 Dec</td><td><strong>Parked by the owner.</strong> The next work is talking shots and pictures through TechieRag on the Mac mini.</td><td></td><td></td></tr>
+</tbody>
+</table>
+<p>Reel 06's five tries cost $2.94 by the balance and made no clip.</p>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

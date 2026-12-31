@@ -162,6 +162,14 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Notes / interactions:** the tier selector swaps the provider underneath (Fast=Mac, High=RunPod, Premium=HeyGen); cost estimate shown before render; provenance stamped on export. **Empty/loading/error:** character empty-state; render `Progress` with live eta; `Alert` on safety block.
 
+#### This Mac (TechieRag) (owner, 29 Dec 2026; BRD-368)
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| Where it runs | one more choice button `btn-techierag` "This Mac (TechieRag)" beside the existing choices, today Local and Paid (REQ-UI-159). The older Fast · High · Premium wording above (tier control, BRD-30) was replaced by Local and Paid on the owner's word of 27 Nov 2026 and is kept here as written; the owner's 29 Dec words "beside Fast, High and Premium" mean beside Local and Paid today | nothing is removed | picked → the model list holds only MiniMax H3 · This Mac (TechieRag) |
+| Choice line | `text-tier-detail` | "Made on this Mac by TechieRag from the character's kept picture and kept voice. A script longer than 15 seconds is made in parts of whole sentences and joined in order. About 15 minutes for each part." | — |
+| Progress line | `avatar-techierag-line` | which part is being made and its step, e.g. "Part 2 of 3: denoise 14 of 30", or "Waiting for the one before: …" | failure → TechieRag's plain line (BRD-370) |
+
 ### Screen: Character library (/avatar/characters)
 
 **Mockup:** [docs/mockups/character-library.html](./mockups/character-library.html) · **Role(s):** Creator · **BRD:** BRD-27, BRD-55 · **REQ:** REQ-UI-011
@@ -189,6 +197,16 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | LoRA | select | no | an installed LoRA |
 
 **Notes / interactions:** identity lock = reference set + seed/embedding (+ optional LoRA); realism flag scopes model + safety class. **Empty/loading/error:** empty-state CTA; skeleton cards while loading.
+
+#### This Mac (TechieRag) (owner, 29 Dec 2026; BRD-365)
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| New Character · Picture model | one more `Select` item "SD-Turbo · This Mac (TechieRag)" | today's default model stays the default | — |
+| Price line | `text-picture-techierag` | "The picture is made by SD-Turbo on this Mac (TechieRag). Nothing is paid and nothing leaves this Mac." | — |
+| Progress line | `character-techierag-line` | TechieRag's fetch or drawing step, "Waiting for the one before: …", then "Made by SD-Turbo on this Mac in N seconds." | failure → TechieRag's plain line |
+
+The picture is kept as the character's picture like any other; a kept picture is never replaced (BRD-337). A new picture that follows a kept picture is not yet given by TechieRag (TR-RAG-008).
 
 ### Screen: Image studio (/image)
 
@@ -227,6 +245,17 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Phase 2 (Venice, BRD-93 to BRD-117):** Venice rows in the model list, offered only where their row allows; cloud notice; Venice's reason on failure.
 
+#### This Mac (TechieRag) (owner, 29 Dec 2026; BRD-364, BRD-370, BRD-371)
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| Model | one more `Select` item "SD-Turbo · This Mac (TechieRag)" | today's default model stays the default | — |
+| Where it is made | plain line `image-techierag-where` in place of the ComfyUI server picker | "Made inside TrStudio on this Mac by TechieRag; no ComfyUI server is used." | shown only while SD-Turbo is picked |
+| Progress | line `image-techierag-line` + `Button` `btn-techierag-cancel` | the fetch, then the drawing steps, or "Waiting for the one before: …"; at the end "Made by SD-Turbo on this Mac in N seconds." | Cancel stops a fetch at once; a picture already being drawn finishes (about ten seconds) |
+| Result tile | `result-server` | "Made on This Mac (TechieRag)" | — |
+
+Size is a multiple of 64 (512 × 512 at first); steps 4 at first. A refusal names what is wrong, in one line (BRD-370).
+
 ### Screen: Voice studio (/voice)
 
 **Mockup:** [docs/mockups/voice-studio.html](./mockups/voice-studio.html) · **Role(s):** Creator · **BRD:** BRD-22..26, BRD-62 · **REQ:** REQ-UI-030
@@ -259,7 +288,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 ### Screen: Video studio (/video)
 
-**Phase 3 additions (17 Nov 2026, marked `data-tf-phase="3"`):** a **Make a clip longer** card (`card-join-extend`): join finished clips end to end on this Mac (`select-join-clips`, `btn-join-clips`, the result length `text-joined-length`) and extend a clip with Venice (`select-extend-clip`, `select-extend-seconds`, `btn-extend-clip`). Error: fewer than two clips, or a clip over 15 s to extend, is refused in plain words.
+**Phase 3 (`data-tf-phase="3"`):** **Make a clip longer** (`card-join-extend`): join clips on this Mac (`select-join-clips`, `btn-join-clips`, `text-joined-length`) or extend one with Venice (`select-extend-clip`, `select-extend-seconds`, `btn-extend-clip`). Fewer than two clips, or extending one over 15 s, is refused.
 
 **Mockup:** [docs/mockups/video-studio.html](./mockups/video-studio.html) · **Role(s):** Creator · **BRD:** BRD-42..46, BRD-30 · **REQ:** REQ-UI-040
 
@@ -277,25 +306,51 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Export | `Button` ("Export MP4") | platform format | — |
 | Model picker (phase 2) | `Select` + `Badge` | rows for mode and character (BRD-105..108) | — |
 | Model limits (phase 2) | `Select`s | row's allowed values (BRD-109) | — |
-| Venice render (phase 2) | `Progress` | render progress (BRD-106) | failure → `Alert` |
+| Venice render (phase 2) | `Progress` | progress (BRD-106) | failure → `Alert` |
+| RunPod computer, Image→Video (BRD-327) | `Select` + 2× `Textarea` | `field-video-model`: complete sets; `rented-video-prompt`; `rented-spoken-line` (H3); hides frames, controls, post-processing | `render-progress`; no set → `retry-video-models` |
 
 **Fields:**
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| Mode | tabs (Image to video / Text to video) | yes | — |
+| Mode | tabs | yes | — |
 | Prompt | textarea | yes | 1 to 2,000 characters |
-| First / last frame | file | yes for Image to video | PNG or JPEG |
+| Spoken line | textarea | H3 on RunPod | not empty |
+| First / last frame | file | Image to video, except on RunPod | PNG or JPEG |
 | Duration | select | yes | values the model allows |
 | Aspect | select | yes | values the model allows |
-| Tier | radio (Fast / High / Premium) | yes | tier allowed by the licence |
+| Tier | radio | yes | allowed by the licence |
 | Model (phase 2) | select | yes | rows for the mode |
-| Character (phase 2) | select | no | an existing character |
+| Character (phase 2) | select | no | existing |
 | Resolution (phase 2) | select | yes | values the picked row allows |
 
-**Notes / interactions:** add audio from Voice studio; stitching for longer sequences. **Empty/loading/error:** timeline placeholder; render progress with eta.
+**Notes / interactions:** add audio from Voice studio. **Empty/loading/error:** timeline placeholder; render progress with eta.
 
-**Phase 2 (Venice, BRD-93 to BRD-117):** registry-driven model list filtered by mode and character; limits follow the picked row.
+#### This Mac (TechieRag) (owner, 29 Dec 2026; BRD-366, BRD-367, BRD-370, BRD-371)
+
+**Model list:** one more item "MiniMax H3 · This Mac (TechieRag)"; the other models stay. It is picked at first for a talking shot (a character with a kept voice sample is picked); another can still be picked. Picking it shows the panel `techierag-shot` in place of the prompt:
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| Direction | `Textarea` `techierag-direction` | placeholder "Scene, action, camera. Put the spoken line in quotes, and name the people Picture 1, Picture 2." | Make is off while it is empty |
+| Pictures of the people | a tick per character with saved pictures (`techierag-picture-…`) | up to 9 pictures; the first and last frame picked on the left come first | — |
+| Voice samples (none to three) | a tick per character's kept voice (`techierag-voice-…`) + file pick `techierag-voice-file` | "Each 2 to 15 seconds, 15 seconds together. Without one, TechieRag makes the sound itself." | at most three |
+| Seconds (up to 15) | number `techierag-seconds` | the shot's length | — |
+| Width × height (multiples of 32) | two numbers `techierag-width`, `techierag-height` | 480 × 864 at first | — |
+| Make | `Button` `generate-btn` reads "Make" | starts the shot | — |
+| Status | line `techierag-line` + `Button` `btn-techierag-cancel` | each stage TechieRag reports (fetch, text encoder, denoise, video VAE, FFmpeg) with its count; while another heavy job runs: "Waiting for the one before: Cartoon "<title>", scene <n>. It starts by itself when that one is finished." | Cancel stops the shot at TechieRag's next step; a refusal or engine failure is one plain line (BRD-370) |
+
+**Fields:**
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| Direction | textarea | yes | not empty |
+| Pictures of the people | ticks | no | up to 9 |
+| Voice samples | ticks + file | no | up to 3; each 2 to 15 s, 15 s together |
+| Seconds | number | yes | 1 to 15 |
+| Width × height | two numbers | yes | multiples of 32 |
+
+The MP4 plays in the app's player. The pictures guide the look; they are not the exact first and last frame (TR-RAG-010).
 
 ### Screen: Prompt studio (/prompt-studio)
 
@@ -445,7 +500,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 ### Screen: Account & spend (/account)
 
-**Mockup:** [docs/mockups/account.html](./mockups/account.html) · **Role(s):** Creator · **BRD:** BRD-52, BRD-58, BRD-59, BRD-75 · **REQ:** REQ-UI-060
+**Mockup:** [docs/mockups/account.html](./mockups/account.html) · **Role(s):** Creator · **BRD:** BRD-52, BRD-58, BRD-59, BRD-75, BRD-249 · **REQ:** REQ-UI-060, REQ-UI-157
 
 **Layout (one line):** profile card (from AppManager); spend KPI cards (RunPod / closed-API / total vs cap); license/tier card; usage table.
 
@@ -454,6 +509,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Region | TrBlazeUI control | Shows / binds | States |
 |--------|-------------------|---------------|--------|
 | Profile | `Card` + `Avatar` | name/email (AppManager `userId`) | — |
+| Library size | Profile text | Current user's library size in MB on this Mac | Omit if unavailable |
 | Spend KPIs | 3× `Card` + `Progress` | RunPod $, closed-API $, total vs monthly cap | over cap → `Progress` danger |
 | License | `Card` + `Badge` | subscription/tier from AppManager LicenseSvc | gated → upgrade `Button` |
 | Usage table | `DataTable` | recent jobs (model/cost/duration/outcome) | empty → message |
@@ -535,6 +591,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Pagination | `Pagination` (footer under the table) | "Showing 1–8 of 42 models" + Prev / page numbers / Next | active page highlighted |
 | Install queue | `Card` + `Progress` + `Button`s (Pause/Resume/Cancel) | resumable downloads with speed + destination | paused → warn `Badge`; done → ok |
 | Destination | `Card` + note | local disk vs RunPod network volume free space; >10 GB defaults to volume | over free disk → `Alert` (Warning) |
+| Video set (BRD-324) | `Button` in Destination | `btn-install-video-models`: H3, Wan and start-picture files, one at a time | only with a RunPod computer picked; off while the set installs |
 | Registry hand-off | `Alert` (Info) | installed models still need a Registry row before creators see them | — |
 
 **Fields:**
@@ -547,6 +604,19 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 | Destination | select | yes | a folder with enough free disk |
 
 **Notes / interactions:** browses/installs only from sources enabled on the **Model Sources** screen (BRD-82); downloads are resumable with size/VRAM/licence shown before install (BRD-11); big models default to the RunPod network volume. **Empty/loading/error:** no-sources empty state; per-row install progress; disk-exceeded alert.
+
+#### This Mac (TechieRag) (owner, 29 Dec 2026; BRD-363)
+
+A card `card-techierag-models`, headed "This Mac (TechieRag)" with a "2 models" badge, sits above the model sources (Find a model and the results), shown with or without an enabled source.
+
+| Region | TrBlazeUI control | Shows / binds | States |
+|--------|-------------------|---------------|--------|
+| Picture row `row-techierag-picture` | name, `Button` Get / Cancel | "Picture model · SD-Turbo" | fetching → Cancel |
+| Talking-shot row `row-techierag-shot` | name, `Button` Get / Cancel | "Talking-shot model · MiniMax H3" | fetching → Cancel |
+| Each row | `Progress` + line `text-techierag-…-line` | the file being fetched and its MB so far; "Ready" when the files are in place | a stopped fetch carries on next time; failure → the plain line |
+| Each row | line `text-techierag-…-folder` | "Folder: ~/Library/Application Support/TechieRag/models/media/sd-turbo" or "…/media/MiniMax-H3" | always shown |
+
+Get uses the Hugging Face key saved on RunPod & Ops, if any; TechieRag sends it only to Hugging Face. SD-Turbo is about 4.9 GB and MiniMax H3 about 134 GB; the row shows their MB only once Get is pressed, because TechieRag does not yet say beforehand what is in place (TR-RAG-011).
 
 ### Screen: Admin — Model & Provider Registry (/admin/registry)
 
@@ -642,6 +712,7 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 |--------|-------------------|---------------|--------|
 | Spend guardrails | 3× `Card` + `Progress` | RunPod $, closed-API $, total vs monthly cap | near cap → danger + `Alert` |
 | RunPod control | `Card` + `Switch` (auto-idle-stop) + `Button` (start/stop) | endpoint state (scale-to-zero) | cold-start → `Badge` "starting" |
+| ComfyUI computer (BRD-321) | `Card` + `Input` + `Select` + `Button`s | key, `btn-runpod-check-account`, card, idle minutes, Start, Stop | `text-runpod-account`: result or failure; `text-runpod-stop-problem`: removal not confirmed |
 | Worker health | `Card` + `Badge`s | worker status, queue depth, error rate | — |
 | Generation log | `DataTable` | who/model/params/cost/duration/outcome | filter; reproduce action |
 
@@ -682,6 +753,18 @@ Each screen has a mockup in `docs/mockups/` styled like TrBlazeUI, and an entry 
 
 **Notes / interactions:** toggling on requires explicit confirmation; the screen makes the non-disableable floors visible so the boundary is unambiguous; the toggle is hidden/disabled in multi-user/SaaS mode (FeatureSvc). **Empty/loading/error:** disabled state with an explanatory note when not in personal mode.
 
+## Left out, and why
+
+| Screen | Left out | Why |
+|---|---|---|
+| / | the landing page (src/TrStudioUI/Pages/Home.razor) | A welcome line and one card per sidebar group, each linking to screens that have mockups; it has no fields or controls of its own |
+| /admin/setup | Name, for example Mini | The server form's placeholder wording; the mockup draws the Server name field (10 Dec 2026) |
+| /admin/setup | Address, as typed | The server form's placeholder wording; the mockup draws the ComfyUI address field (10 Dec 2026) |
+| /admin/setup | Speech check address (optional) | Shown only when no server with a helper is picked; the mockup draws the Local voice card with a helper (10 Dec 2026) |
+| /admin/ops | Address of a port on a RunPod computer | Settings of the RunPod computer card, filled once; the mockup draws the card running (10 Dec 2026) |
+| /admin/ops | Cards to try (RunPod's ids, comma between) | Shown only when the key may not read RunPod's lists; the mockup draws the list read from RunPod (10 Dec 2026) |
+| /admin/ops | ComfyUI image | Shown only when the key may not read RunPod's lists; the mockup draws the list read from RunPod (10 Dec 2026) |
+
 ## Click-through flow
 
 ```mermaid
@@ -701,6 +784,7 @@ flowchart LR
   AV --> G["Gallery"]
   AV --> PR["Projects"]
   AV --> LB["Library"]
+  AV --> CR["Cartoon reels"]
   AV --> AC["Account & spend"]
   G --> CMP["Comparison"]
   CMP --> G

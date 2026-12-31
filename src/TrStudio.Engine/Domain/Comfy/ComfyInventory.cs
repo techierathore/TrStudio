@@ -30,6 +30,12 @@ public sealed class ComfyInventory
     public bool HasFile(string aClassType, string aInput, string aFile)
         => objFiles.TryGetValue($"{aClassType}|{aInput}", out var vFiles) && vFiles.Contains(aFile);
 
+    /// <summary>Whether ComfyUI lists choices (files) for this node's input at all.</summary>
+    /// <param name="aClassType">The node's class_type.</param>
+    /// <param name="aInput">The input name.</param>
+    /// <returns>True when a list of choices is known.</returns>
+    public bool HasChoices(string aClassType, string aInput) => objFiles.ContainsKey($"{aClassType}|{aInput}");
+
     /// <summary>Reads an <c>/object_info</c> answer.</summary>
     /// <param name="aObjectInfoJson">The JSON ComfyUI returned.</param>
     /// <returns>The inventory.</returns>

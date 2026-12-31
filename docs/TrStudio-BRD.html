@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout">
   <nav class="side">
     <h1>TrStudio — Business Requirements</h1>
-    <div class="sub">Last rendered: 2026-11-27</div>
+    <div class="sub">Last rendered: 2026-12-25</div>
     <div class="group">Contents</div>
     <ol>
         <li><a href="#summary">1. Summary</a></li>
@@ -130,7 +130,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   </nav>
   <main>
     <h1>TrStudio — Business Requirements</h1>
-    <div class="subtitle">Rendered 2026-11-27 &middot; source <code>TrStudio-BRD.md</code></div>
+    <div class="subtitle">Rendered 2026-12-25 &middot; source <code>TrStudio-BRD.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -194,7 +194,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 <li><strong>Hindi UI</strong> — Hindi is <strong>voice + captions only</strong>; the UI stays English.
 </li>
-<li><strong>TechieRag is not extended to image/video</strong> — it is text/LLM/RAG only.
+<li><s><strong>TechieRag is not extended to image/video</strong> — it is text/LLM/RAG only.</s> Changed 2026-12-25: the published TechieRag also makes pictures and talking shots on the Mac itself (its package TechieRag.Media); TrStudio's use of it is phase 5, BRD-363 to BRD-372.
 </li>
 </ul>
 <h3 id="product-background">Product background<a class="anchor-link" href="#product-background">#</a></h3>
@@ -481,7 +481,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Requirements:</strong> BRD-47, BRD-48, BRD-49, BRD-50, BRD-51, BRD-52, BRD-81</p>
 <h4 id="f-text-text-script-character-bible-techierag"><a id="f-text-text-script--character-bible-techierag"></a>F-TEXT: Text, script &amp; character bible (TechieRag)<a class="anchor-link" href="#f-text-text-script-character-bible-techierag">#</a></h4>
 <p><strong>Personas:</strong> Creator · <strong>Phase:</strong> 4 / 5</p>
-<p>The text/LLM/RAG layer, provided by the <strong>TechieRag</strong> library (text only — not the image path). Script generation/expansion from a brief (EN/HI); caption/subtitle text from Whisper transcripts; a <strong>RAG-backed character bible</strong> (persona voice/wording consistency) stored in PgVector on the same Postgres instance; token-budget tracking for text-LLM spend.</p>
+<p>The text/LLM/RAG layer, provided by the <strong>TechieRag</strong> library (changed 2026-12-25: pictures and talking shots now also come from TechieRag, through its TechieRag.Media package, phase 5 BRD-363 to BRD-372). Script generation/expansion from a brief (EN/HI); caption/subtitle text from Whisper transcripts; a <strong>RAG-backed character bible</strong> (persona voice/wording consistency) stored in PgVector on the same Postgres instance; token-budget tracking for text-LLM spend.</p>
 <table>
 <thead><tr><th>Screen</th><th>Route</th><th>Description</th></tr></thead>
 <tbody>
@@ -834,11 +834,11 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 <h2 id="development-status"><a id="7-development-status"></a>7. Development status<a class="anchor-link" href="#development-status">#</a></h2>
 <p>Written by the status gate after every build, verify and handoff; not by hand.</p>
-<p><strong>Snapshot as of 2026-11-27.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-Checklist.md</code>.</p>
+<p><strong>Snapshot as of 2026-12-25.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-Checklist.md</code>.</p>
 <table>
 <thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
 <tbody>
-<tr><td>UI / Pages</td><td>25</td><td>25</td><td>0</td><td>Done</td></tr>
+<tr><td>UI / Pages</td><td>25</td><td>23</td><td>2</td><td>Partial</td></tr>
 <tr><td>Functional requirements</td><td>56</td><td>51</td><td>5</td><td>Partial</td></tr>
 <tr><td>RAG / AI requirements (→ /techierag)</td><td>3</td><td>3</td><td>0</td><td>Done</td></tr>
 <tr><td>Non-functional</td><td>9</td><td>9</td><td>0</td><td>Done</td></tr>
@@ -865,7 +865,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   Api --&gt; HeyGen[/"HeyGen API (Premium)"/]
   Api --&gt; Aggr[/"Aggregator (fal.ai / Replicate / WaveSpeed)"/]
   Api --&gt; AppMgr[/"AppManager (identity &amp; licensing)"/]
-  Api --&gt; Rag["TechieRag (text / RAG)"]</pre>
+  Api --&gt; Rag["TechieRag (text / RAG, pictures, talking shots)"]</pre>
 </div>
 <h3 id="component-sketch">Component sketch<a class="anchor-link" href="#component-sketch">#</a></h3>
 <div class="diagram">
@@ -882,7 +882,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   UI["TrStudio — one role-based app (TrBlazeUI via TrStudioUI)"] --&gt; API["TrStudioApi (provider abstraction, registry, orchestrator)"]
   API --&gt; SQL[("PostgreSQL + PgVector")]
   API --&gt; Queue["Hangfire queue (Postgres)"]
-  API --&gt; Rag["TechieRag (text / RAG)"]
+  API --&gt; Rag["TechieRag (text / RAG, pictures, talking shots)"]
   API --&gt; Prov["Providers: Onnx / ComfyUI / HeyGen / ClosedApi"]
   API --&gt; AppMgr[/"AppManager (external)"/]</pre>
 </div>
@@ -896,7 +896,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 <li><strong>"No Python" is not a constraint</strong> — managed/hidden Python workers (isolated env) are fine; the <em>end user</em> never touches a terminal.
 </li>
-<li><strong>Credentials needed at build/run</strong> (not blocking docs): GitHub PAT (<code>read:packages</code>) for TechieRag NuGet; HeyGen API key; AppManager API key/secret.
+<li><strong>Credentials needed at build/run</strong> (not blocking docs): GitHub PAT (<code>read:packages</code>) for the TechieRag feed on GitHub Packages, which carries TechieRag and TechieRag.Media; HeyGen API key; AppManager API key/secret.
 </li>
 <li><strong>Confirm reuse libraries</strong> (TechieRag, TrBlazeUI) against their real packages at Phase 1 before depending on them.
 </li>
@@ -921,7 +921,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </li>
 <li><strong>TrBlazeUI</strong> — .NET 10 Blazor component library (Tailwind v4 + shadcn/ui); <code>TrStudioUI</code> builds on it.
 </li>
-<li><strong>TechieRag</strong> — .NET 10 RAG + LLM NuGet library (PgVector store, ONNX embeddings, LLM/tool-calling); text only.
+<li><strong>TechieRag</strong> — .NET 10 RAG + LLM NuGet library (SQLite store, ONNX embeddings, LLM/tool-calling; PostgreSQL and Qdrant in separate packages); changed 2026-12-25: its package TechieRag.Media also makes pictures (stable-diffusion.cpp) and talking shots (MiniMax H3) on a Mac with Apple Silicon.
 </li>
 <li><strong>AppManager</strong> — external identity/licensing/feature/payment/support service; child-app integration; <strong>not</strong> the app DB.
 </li>

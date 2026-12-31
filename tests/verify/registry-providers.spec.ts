@@ -51,7 +51,10 @@ test('REQ-UI-128 REQ-UI-116 REQ-UI-115 REQ-UI-125 Registry shows connected provi
   await expect(page.getByRole('button', { name: /Add model/ })).toHaveCount(0);
   await expect(page.getByTestId('switch-only-usable')).toHaveCount(0);
   await expect(page.getByTestId('provider-card-heygen')).toBeVisible();
-  await expect(page.getByTestId('provider-card-runpod')).toBeVisible();
+  // 11 Dec 2026 (BRD-328): ComfyUI and RunPod are computers, not providers; their models are only shown.
+  await expect(page.getByTestId('provider-card-runpod')).toHaveCount(0);
+  await expect(page.getByTestId('provider-card-comfyui')).toHaveCount(0);
+  await expect(page.getByTestId('card-computer-models')).toBeVisible();
   const text = await page.getByTestId('content').innerText();
   expect(text).not.toMatch(/Stub Echo|Stub Voice|provider not connected|Params schema|Only what I can use now/);
   // The top bar: group and screen, never the app's name as a step.
@@ -61,23 +64,26 @@ test('REQ-UI-128 REQ-UI-116 REQ-UI-115 REQ-UI-125 Registry shows connected provi
   await page.screenshot({ path: 'tests/.artifacts/night-23nov/registry-1280.png', fullPage: true });
 });
 
-test('REQ-UI-129 Add provider lists the known providers then Custom and asks only what each needs', async ({ page, request }) => {
+test('REQ-UI-194 REQ-UI-129 Add provider lists the known providers then Custom and asks only what each needs', async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openSession(page, request);
   await page.goto('/admin/registry');
   await settle(page);
+  // The computers' models are there to look at only: the card holds nothing to press.
+  await expect(page.getByTestId('card-computer-models')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('card-computer-models').getByRole('button')).toHaveCount(0);
   await page.getByTestId('btn-add-provider').click();
   await page.waitForURL(/\/admin\/registry\/provider\/new$/);
   await settle(page);
   const choices = await page.getByTestId('provider-list').locator('[data-testid^="choose-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-  expect(choices.slice(0, 5)).toEqual(['choose-venice', 'choose-heygen', 'choose-fal', 'choose-runpod', 'choose-comfyui']);
+  expect(choices.slice(0, 3)).toEqual(['choose-venice', 'choose-heygen', 'choose-fal']);
+  expect(choices).not.toContain('choose-runpod');
+  expect(choices).not.toContain('choose-comfyui');
   expect(choices[choices.length - 1]).toBe('choose-custom');
   await page.screenshot({ path: 'tests/.artifacts/night-23nov/add-provider-1280.png', fullPage: true });
 
   const expectations: [string, string[], string[]][] = [
     ['venice', ['field-provider-key'], ['field-provider-address', 'field-provider-endpoint']],
-    ['runpod', ['field-provider-endpoint', 'field-provider-key'], ['field-provider-address']],
-    ['comfyui', ['field-provider-address'], ['field-provider-key']],
     ['custom', ['field-provider-name', 'field-provider-address', 'field-provider-key'], ['field-provider-endpoint']],
   ];
   for (const [key, shown, hidden] of expectations) {
@@ -151,6 +157,26 @@ test('REQ-UI-133 the text model for scripts and captions is chosen in one place'
   await settle(page);
   await expect(page.getByTestId('card-text-model')).toBeVisible();
   await expect(page.getByTestId('card-text-model')).toContainText('Text model for scripts and captions');
+});
+
+test('REQ-UI-133 only chat models of a connected provider are listed, and none shows as chosen until one is saved', async ({ page, request }) => {
+  await request.post('/test/seed/admin-registry'); // Venice connected (a made-up key) with one chat model, and picture models beside it
+  await openSession(page, request);
+  const box = page.locator('[data-testid="field-text-model"][role="combobox"], [data-testid="field-text-model"] button').first();
+  await page.goto('/admin/registry');
+  await settle(page);
+  await expect(box).toContainText('Choose a text model');
+  await expect(box).not.toContainText('Llama');
+  await box.click();
+  await expect(page.getByRole('option').first()).toBeVisible(); // the list opens a moment after the press
+  const options = await page.getByRole('option').allInnerTexts();
+  for (const option of options) expect(option).toContain('— Venice');
+  expect(options.join('\n')).not.toMatch(/FLUX|HeyGen|Wan/i);
+  await page.getByRole('option', { name: /Llama 3\.3 70B/ }).first().click();
+  await settle(page);
+  await page.goto('/admin/registry');
+  await settle(page);
+  await expect(box, 'the saved model is still chosen after coming back').toContainText('Llama 3.3 70B');
 });
 
 for (const width of [1280, 390]) {

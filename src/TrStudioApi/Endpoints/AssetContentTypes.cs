@@ -21,6 +21,11 @@ public static class AssetContentTypes
             ".gif" => "image/gif",
             ".mp4" => "video/mp4",
             ".webm" => "video/webm",
+            ".mov" => "video/quicktime",
+            ".mkv" => "video/x-matroska",
+            ".flac" => "audio/flac",
+            ".ogg" => "audio/ogg",
+            ".m4a" => "audio/mp4",
             ".wav" => "audio/wav",
             ".mp3" => "audio/mpeg",
             _ => "application/octet-stream"

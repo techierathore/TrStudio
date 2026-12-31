@@ -8,4 +8,5 @@
 set -euo pipefail
 BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/image-studio" -o /dev/null
+curl -sf -X POST "$BASE/test/seed/comfy-servers" -o /dev/null
 echo "seeded image-studio on $BASE"

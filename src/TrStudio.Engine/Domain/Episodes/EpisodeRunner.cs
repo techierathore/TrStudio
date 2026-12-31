@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TrStudio.Engine.Domain.Characters;
+using TrStudio.Engine.Domain.Comfy;
+using TrStudio.Engine.Infrastructure.ComfyServers;
 using TrStudio.Engine.Domain.Cost;
 using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Domain.Registry;
@@ -26,7 +28,7 @@ namespace TrStudio.Engine.Domain.Episodes;
 /// loses nothing: the next press of Make episode carries on from the first unfinished call. A call whose
 /// job is still known is looked at before anything is sent again, so a finished call is never paid twice.
 /// </summary>
-public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
+public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions cJson = new(JsonSerializerDefaults.Web);
 
@@ -157,47 +159,66 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
 
         vRun.StartedUtc = DateTime.UtcNow;
         vRun.FinishedUtc = null;
+        var vRunServer = await ReadRunServerAsync(vRun.EpisodeRunId).ConfigureAwait(false);
+        using var vServerScope = vRunServer is null ? null : ComfyServerScope.Enter(vRunServer);
         try
         {
             var vScript = JsonSerializer.Deserialize<EpisodeScriptFile>(vRun.ScriptJson, cJson)
                 ?? throw new InvalidOperationException("The stored script could not be read.");
             var vPart = vScript.Parts[0];
-            var vModel = await objServices.GetRequiredService<IModelCatalogService>().ListKnownAsync(aStop).ConfigureAwait(false) is { } vKnown
+            // Film shots are not a catalogue model (BRD-287): such a run is a Local run with no video model to look up.
+            var vFilmShot = LocalEpisodeMaker.IsFilm(vRun);
+            var vModel = vFilmShot ? null : await objServices.GetRequiredService<IModelCatalogService>().ListKnownAsync(aStop).ConfigureAwait(false) is { } vKnown
                 ? vKnown.FirstOrDefault(aModel => aModel.Id == vRun.VideoModelId) ?? throw new InvalidOperationException("The video model is no longer in TrStudio. Pick another one.")
                 : throw new InvalidOperationException("The models could not be read.");
 
-            var vPictures = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
-            if (vModel.TakesReferencePicture || vModel.Task == GenerationTaskType.ImageToVideo)
+            var vLocal = vFilmShot || vModel!.ProviderKind == ProviderKind.ComfyUi;
+            IReadOnlyList<string> vVoiceProblems = Array.Empty<string>();
+            if (vLocal)
             {
-                vRun.State = EpisodeStates.Characters;
-                await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
-                vPictures = await CharacterPicturesAsync(vRun, vScript, aStop).ConfigureAwait(false);
+                // Local (BRD-279 to BRD-284): pictures, voices, shot pictures and clips, one call after another on this Mac.
+                vVoiceProblems = await objServices.GetRequiredService<LocalEpisodeMaker>().MakeAsync(vRun, vScript, aStop, TakePlan(vRun.EpisodeRunId)?.OnlyShot).ConfigureAwait(false);
             }
-
-            vRun.State = EpisodeStates.Running;
-            await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
-            Guid? vLastFrame = null;
-            foreach (var vTake in vRun.Takes.OrderBy(aTake => aTake.TakeIndex))
+            else
             {
-                aStop.ThrowIfCancellationRequested();
-                if (vTake.State is EpisodeStates.Succeeded or EpisodeStates.Skipped)
+                var vPictures = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+                if (vModel!.TakesReferencePicture || vModel.Task == GenerationTaskType.ImageToVideo)
                 {
-                    continue;
+                    vRun.State = EpisodeStates.Characters;
+                    await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
+                    vPictures = await CharacterPicturesAsync(vRun, vScript, aStop).ConfigureAwait(false);
                 }
 
-                await MakeTakeAsync(vRun, vTake, vModel, vPictures, vLastFrame, aStop).ConfigureAwait(false);
-                vRun.CostUsd = vRun.Takes.Sum(aTake => aTake.CostUsd) + await CharacterCostAsync(vRun, vScript).ConfigureAwait(false);
+                vRun.State = EpisodeStates.Running;
                 await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
+                Guid? vLastFrame = null;
+                foreach (var vTake in vRun.Takes.OrderBy(aTake => aTake.TakeIndex))
+                {
+                    aStop.ThrowIfCancellationRequested();
+                    if (vTake.State is EpisodeStates.Succeeded or EpisodeStates.Skipped)
+                    {
+                        continue;
+                    }
+
+                    await MakeTakeAsync(vRun, vTake, vModel!, vPictures, vLastFrame, aStop).ConfigureAwait(false);
+                    vRun.CostUsd = vRun.Takes.Sum(aTake => aTake.CostUsd) + await CharacterCostAsync(vRun, vScript).ConfigureAwait(false);
+                    await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
+                }
             }
 
             vRun.State = EpisodeStates.Joining;
             await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
-            await JoinAsync(vRun, vScript, vPart, aStop).ConfigureAwait(false);
+            var vMusicNote = await JoinAsync(vRun, vScript, vPart, vLocal, aStop).ConfigureAwait(false);
             var vSkipped = vRun.Takes.Where(aTake => aTake.State == EpisodeStates.Skipped).ToList();
             vRun.State = EpisodeStates.Succeeded;
-            vRun.Message = vSkipped.Count == 0
+            vRun.Message = vSkipped.Count == 0 && vVoiceProblems.Count == 0 && vMusicNote is null
                 ? null
-                : "Left out after two tries: " + string.Join("; ", vSkipped.Select(aTake => $"shot(s) {string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>())} — {aTake.Note}"));
+                : string.Join(" ", new[]
+                {
+                    vSkipped.Count == 0 ? null : "Left out after two tries: " + string.Join("; ", vSkipped.Select(aTake => $"shot(s) {string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>())} — {aTake.Note}")),
+                    vVoiceProblems.Count == 0 ? null : LocalEpisodeMaker.ProblemsText(vVoiceProblems),
+                    vMusicNote
+                }.Where(aPart => aPart is not null));
             vRun.FinishedUtc = DateTime.UtcNow;
             await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
             return true;
@@ -223,6 +244,29 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
             objLogger.LogWarning(vException, "Episode {RunId} stopped", aRunId);
             await EndAsync(vRun, EpisodeStates.Failed, "Stopped by an error: " + vException.Message + " Press Make episode to carry on; finished shots are kept.").ConfigureAwait(false);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// REQ-FN-165, REQ-FN-167: reads the server of a run, which is then made inside its scope of the ComfyUI server it was started on (the pictures' jobs, the film shots,
+    /// the Local voice and the speech check follow it). A run started from a screen already carries it; one carried on after a restart,
+    /// or started by the command, reads it from the run.
+    /// </summary>
+    private async Task<ComfyServerContext?> ReadRunServerAsync(Guid aRunId)
+    {
+        if (ComfyServerScope.Current is not null || objServices.GetService<IComfyServerStore>() is not { } vStore)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await vStore.ResolveAsync(await vStore.GetRunServerAsync(aRunId, CancellationToken.None).ConfigureAwait(false), CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception vException) when (vException is not OperationCanceledException)
+        {
+            objLogger.LogWarning(vException, "The server of episode {RunId} could not be read", aRunId);
+            return null;
         }
     }
 
@@ -462,7 +506,7 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
     }
 
     /// <summary>Joins the kept clips with the hook and closing cards; writes the MP4 and the text file (BRD-263).</summary>
-    private async Task JoinAsync(EpisodeRun aRun, EpisodeScriptFile aScript, EpisodePartInfo aPart, CancellationToken aStop)
+    private async Task<string?> JoinAsync(EpisodeRun aRun, EpisodeScriptFile aScript, EpisodePartInfo aPart, bool aLocal, CancellationToken aStop)
     {
         var vComposer = objServices.GetService<IEpisodeComposer>();
         if (vComposer is null || !vComposer.IsAvailable)
@@ -470,31 +514,41 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
             throw new InvalidOperationException("This computer cannot join the shots yet.");
         }
 
+        // BRD-291: no black card before or after the shots; the hook and the closing line are drawn over the first and last shot.
         var vSegments = new List<EpisodeSegment>();
-        if (aPart.Hook.Length > 0)
-        {
-            vSegments.Add(EpisodeSegment.Card(aPart.Hook, EpisodePlanner.HookSeconds));
-        }
-
         var vMade = new HashSet<int>();
-        foreach (var vTake in aRun.Takes.OrderBy(aTake => aTake.TakeIndex).Where(aTake => aTake.State == EpisodeStates.Succeeded && aTake.AssetId is not null))
+        IReadOnlyList<EpisodeVoice>? vVoices = null;
+        IReadOnlyDictionary<int, double>? vShotSeconds = null;
+        if (aLocal)
         {
-            var vClip = await objAssets.GetAsync(vTake.AssetId!.Value, aRun.UserId, aStop).ConfigureAwait(false);
-            if (vClip is null || !File.Exists(vClip.StoragePath))
+            var vJoin = await objServices.GetRequiredService<LocalEpisodeMaker>()
+                .BuildJoinAsync(aRun, 0, aStop).ConfigureAwait(false);
+            vSegments.AddRange(vJoin.Segments);
+            vMade.UnionWith(vJoin.MadeShots);
+            vVoices = vJoin.Voices;
+            vShotSeconds = vJoin.ShotSeconds;
+        }
+        else
+        {
+            foreach (var vTake in aRun.Takes.OrderBy(aTake => aTake.TakeIndex).Where(aTake => aTake.State == EpisodeStates.Succeeded && aTake.AssetId is not null))
             {
-                // The clip was deleted from Gallery: make it again next time.
-                vTake.State = EpisodeStates.Pending;
-                vTake.AssetId = null;
-                vTake.JobId = null;
-                vTake.Attempts = 0;
-                await objRepository.UpdateTakeAsync(vTake, CancellationToken.None).ConfigureAwait(false);
-                throw new InvalidOperationException($"the clip of call {vTake.TakeIndex} is no longer in the library; it will be made again");
-            }
+                var vClip = await objAssets.GetAsync(vTake.AssetId!.Value, aRun.UserId, aStop).ConfigureAwait(false);
+                if (vClip is null || !File.Exists(vClip.StoragePath))
+                {
+                    // The clip was deleted from Gallery: make it again next time.
+                    vTake.State = EpisodeStates.Pending;
+                    vTake.AssetId = null;
+                    vTake.JobId = null;
+                    vTake.Attempts = 0;
+                    await objRepository.UpdateTakeAsync(vTake, CancellationToken.None).ConfigureAwait(false);
+                    throw new InvalidOperationException($"the clip of call {vTake.TakeIndex} is no longer in the library; it will be made again");
+                }
 
-            vSegments.Add(EpisodeSegment.Clip(vClip.StoragePath, vTake.Seconds));
-            foreach (var vShot in JsonSerializer.Deserialize<List<int>>(vTake.ShotsJson) ?? new List<int>())
-            {
-                vMade.Add(vShot);
+                vSegments.Add(EpisodeSegment.Clip(vClip.StoragePath, vTake.Seconds));
+                foreach (var vShot in JsonSerializer.Deserialize<List<int>>(vTake.ShotsJson) ?? new List<int>())
+                {
+                    vMade.Add(vShot);
+                }
             }
         }
 
@@ -503,9 +557,26 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
             throw new InvalidOperationException("no shot could be made, so there is nothing to join");
         }
 
-        if (aPart.ClosingLine.Length > 0)
+        // REQ-UI-188: one tune made on Local (ACE-Step in ComfyUI) under the whole file; kept when a stopped run carries on. A tune that cannot be made leaves the episode without it, and says so.
+        EpisodeMusic? vMusic = null;
+        string? vMusicNote = null;
+        if (aRun.Music && aLocal)
         {
-            vSegments.Add(EpisodeSegment.Card(aPart.ClosingLine, EpisodePlanner.ClosingSeconds));
+            var vMaker = objServices.GetService<EpisodeMusicMaker>();
+            if (vMaker is null)
+            {
+                vMusicNote = "no music: the music maker is not available in this build.";
+            }
+            else
+            {
+                var vCalls = (await objRepository.ListCallsAsync(aRun.EpisodeRunId, aRun.UserId, CancellationToken.None).ConfigureAwait(false)).ToList();
+                var vTune = await vMaker.EnsureAsync(aRun, vCalls, vSegments.Sum(aSegment => aSegment.Seconds), aStop).ConfigureAwait(false);
+                vMusicNote = vTune.Note;
+                if (vTune.Path is not null)
+                {
+                    vMusic = new EpisodeMusic(vTune.Path, SpeechWindows(aRun, aPart, vMade, vShotSeconds));
+                }
+            }
         }
 
         var (vWidth, vHeight) = EpisodeOrientation.Size(aRun.Orientation);
@@ -513,7 +584,7 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
         var vAssetId = Guid.NewGuid();
         var vStoragePath = Path.Combine(vAssetsRoot, SafeFolder(aRun.UserId), "episodes", $"{vAssetId:N}.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(vStoragePath)!);
-        var vResult = await vComposer.ComposeAsync(new EpisodeComposition(vSegments, EpisodePlanner.Overlays(aPart, vMade, aRun.Captions), vWidth, vHeight, vStoragePath), aStop).ConfigureAwait(false);
+        var vResult = await vComposer.ComposeAsync(new EpisodeComposition(vSegments, EpisodePlanner.Overlays(aPart, vMade, aRun.Captions, vShotSeconds), vWidth, vHeight, vStoragePath, vVoices, vMusic), aStop).ConfigureAwait(false);
         if (!vResult.Ok || !File.Exists(vStoragePath))
         {
             throw new InvalidOperationException("the shots are made and kept, but joining them failed: " + (vResult.Problem ?? vComposer.Name + " wrote no file"));
@@ -537,15 +608,15 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
 
         var vFolder = EpisodeOutput.Folder(objConfiguration);
         Directory.CreateDirectory(vFolder);
-        var vName = EpisodeOutput.FileName(aRun.Title, aRun.PartNumber, aRun.Resolution);
+        var vName = EpisodeOutput.UniqueName(vFolder, EpisodeOutput.FileName(aRun.Title, aRun.PartNumber, aRun.Resolution, aRun.Language), aRun.EpisodeRunId, aRun.OutputPath);
         var vOutput = Path.Combine(vFolder, vName + ".mp4");
         File.Copy(vStoragePath, vOutput, true);
-        await File.WriteAllTextAsync(Path.Combine(vFolder, vName + ".txt"), EpisodeDescription.For(aScript, aPart), CancellationToken.None).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(vFolder, vName + ".txt"), EpisodeDescription.For(aScript, aPart, aRun.Language), CancellationToken.None).ConfigureAwait(false);
 
         // BRD-271: the table of every call, with its totals, beside the MP4 as a .csv.
         var vFinished = DateTime.UtcNow;
         var vTable = await CallTableAsync(aRun, vFinished).ConfigureAwait(false);
-        await File.WriteAllTextAsync(Path.Combine(vFolder, vName + ".csv"), EpisodeCallTable.ToCsv(aRun, vTable.Rows, vTable.Totals, "Venice"), CancellationToken.None).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(vFolder, vName + ".csv"), EpisodeCallTable.ToCsv(aRun, vTable.Rows, vTable.Totals, aLocal ? "Local" : "Venice"), CancellationToken.None).ConfigureAwait(false);
 
         aRun.ResultAssetId = vAssetId;
         aRun.OutputPath = vOutput;
@@ -553,6 +624,37 @@ public sealed class EpisodeRunner : IHostedService, IAsyncDisposable
         aRun.Height = vResult.Height;
         aRun.DurationSeconds = vResult.DurationSeconds;
         aRun.FileBytes = new FileInfo(vOutput).Length;
+        return vMusicNote;
+    }
+
+    /// <summary>The stretches of the finished file where someone speaks: each made shot that has a line, from where it starts to where it ends.</summary>
+    /// <param name="aRun">The run (its takes are one per shot on Local).</param>
+    /// <param name="aPart">The part.</param>
+    /// <param name="aMade">The shots that are in the file.</param>
+    /// <param name="aShotSeconds">Each made shot's seconds, or null when the file has the script's own.</param>
+    /// <returns>The stretches, in order.</returns>
+    public static IReadOnlyList<(double Start, double End)> SpeechWindows(EpisodeRun aRun, EpisodePartInfo aPart, IReadOnlySet<int> aMade, IReadOnlyDictionary<int, double>? aShotSeconds)
+    {
+        var vWindows = new List<(double Start, double End)>();
+        var vAt = 0.0;
+        foreach (var vTake in aRun.Takes.OrderBy(aTake => aTake.TakeIndex))
+        {
+            var vNumber = (JsonSerializer.Deserialize<List<int>>(vTake.ShotsJson) ?? new List<int>()).FirstOrDefault();
+            if (!aMade.Contains(vNumber))
+            {
+                continue;
+            }
+
+            var vSeconds = aShotSeconds is not null && aShotSeconds.TryGetValue(vNumber, out var vOwn) ? vOwn : vTake.Seconds;
+            if (aPart.Shots.FirstOrDefault(aShot => aShot.ShotNumber == vNumber) is { } vShot && vShot.Lines.Count > 0)
+            {
+                vWindows.Add((vAt, vAt + vSeconds));
+            }
+
+            vAt += vSeconds;
+        }
+
+        return vWindows;
     }
 
     /// <summary>The run's calls with their records and totals (BRD-271).</summary>

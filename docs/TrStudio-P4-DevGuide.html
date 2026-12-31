@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio — Developer Guide, phase 4</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>TrStudio — Developer Guide, phase 4</h1>
+    <div class="subtitle">Rendered 2026-12-25 &middot; source <code>TrStudio-P4-DevGuide.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#architecture-cheat-sheet">Architecture cheat-sheet</a></li>
+        <li><a href="#roles-and-menu-map">Roles and menu map</a></li>
+        <li><a href="#screen-by-screen-code-map">Screen-by-screen code map</a></li>
+        <li class="h3"><a href="#compare-pictures-compare-pictures-and-compare-video-compare-video">Compare pictures (/compare/pictures) and Compare video (/compare/video)</a></li>
+        <li class="h3"><a href="#episodes-episodes">Episodes (/episodes)</a></li>
+        <li><a href="#cross-cutting-flows">Cross-cutting flows</a></li>
+        <li class="h3"><a href="#price-and-balance-before-sending-req-ui-171-req-ui-172-new-in-phase-4">Price and balance before sending (REQ-UI-171, REQ-UI-172, new in phase 4)</a></li>
+        <li class="h3"><a href="#configuration-logging-errors">Configuration, logging, errors</a></li>
+        <li><a href="#known-issues">Known issues</a></li>
+      </ol>
+    </div>
+<table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td>App</td><td>TrStudio</td></tr>
+<tr><td>Kind</td><td>app</td></tr>
+<tr><td>Size</td><td>Small</td></tr>
+<tr><td>Phase</td><td>4 of 5</td></tr>
+<tr><td>Verified on</td><td>2026-12-25</td></tr>
+<tr><td>Date</td><td>2026-12-25</td></tr>
+</tbody>
+</table>
+<h2 id="architecture-cheat-sheet">Architecture cheat-sheet<a class="anchor-link" href="#architecture-cheat-sheet">#</a></h2>
+<p>Phase 4 adds three screens: Compare pictures and Compare video (one shared component, <code>CompareModels</code>) and Episodes. The app shape is phase 3's: a screen calls <code>/api/v1/...</code> through the named <code>TrStudioApi</code> client (<code>src/TrStudio/MauiProgram.cs:77</code>), and <code>InProcessEngineHandler</code> answers in the same process.</p>
+<div class="diagram">
+  <div class="dt">
+    <button data-zout title="Zoom out">&minus;</button>
+    <span class="zlabel">100%</span>
+    <button data-zin title="Zoom in">+</button>
+    <button data-fit title="Fit to width">Fit</button>
+    <button data-one title="Actual size">1:1</button>
+    <button data-fs title="Fullscreen">&#9166;</button>
+    <button data-pop title="Open in new tab">&#8599;</button>
+  </div>
+  <pre class="mermaid">flowchart LR
+  UI["CompareModels / Episodes"] --&gt; H["InProcessEngineHandler"] --&gt; R["ComparisonEndpoints, EpisodeEndpoints"] --&gt; Svc["Domain/Compare, Domain/Episodes, JobOrchestrator"] --&gt; Data["ComparisonStore, EpisodeRepository"] --&gt; DB[("TrStudio.db (SQLite)")]
+  Svc --&gt; Prov["Venice or ComfyUI"]</pre>
+</div>
+<table>
+<thead><tr><th>Layer</th><th>Project or folder</th><th>What lives here</th></tr></thead>
+<tbody>
+<tr><td>UI</td><td><code>src/TrStudioUI/Pages/Compare</code>, <code>Pages/Episodes</code></td><td><code>CompareModels.razor</code> (both compare routes); <code>Episodes.razor</code> with <code>EpisodeScreenRules.cs</code>, <code>RunCardRules.cs</code>, <code>SpeechCheckRules.cs</code></td></tr>
+<tr><td>Routes</td><td><code>src/TrStudio.InProcess/Routes</code></td><td><code>ComparisonEndpoints.cs</code>, <code>EpisodeEndpoints.cs</code></td></tr>
+<tr><td>Services</td><td><code>src/TrStudio.Engine/Domain/Compare</code>, <code>Domain/Episodes</code>, <code>Domain/Jobs</code></td><td><code>ModelComparisonService</code>, <code>EpisodeService</code>, <code>EpisodeRunner</code>, <code>LocalEpisodeMaker</code>, <code>EpisodeScriptReader</code>, <code>JobOrchestrator</code> (balance check)</td></tr>
+<tr><td>Data access</td><td><code>Domain/Compare/ComparisonStore.cs</code>, <code>Infrastructure/Data/EpisodeRepository.cs</code></td><td>Dapper</td></tr>
+<tr><td>Database</td><td><code>src/TrStudioDb/SqliteScripts</code></td><td><code>1770_ModelComparison.sql</code>, <code>1780_Episodes.sql</code>, <code>1790_CallRecord.sql</code>, <code>1810_LocalEpisode.sql</code></td></tr>
+<tr><td>Test host</td><td><code>tests/TrStudio.TestHost</code></td><td>Never shipped; serves the same screens headless; sample data from <code>tests/verify/seed/*.sh</code></td></tr>
+</tbody>
+</table>
+<h2 id="roles-and-menu-map">Roles and menu map<a class="anchor-link" href="#roles-and-menu-map">#</a></h2>
+<table>
+<thead><tr><th>Role</th><th>Test user</th><th>Menu items and the screen each opens</th></tr></thead>
+<tbody>
+<tr><td>Owner</td><td>test host, sign-in mode <code>fake</code> (user 4242)</td><td>Studios → Episodes (<code>/episodes</code>, <code>src/TrStudioUI/Navigation/TrStudioNavSets.cs:33</code>), Compare pictures (<code>/compare/pictures</code>, <code>:41</code>), Compare video (<code>/compare/video</code>, <code>:42</code>)</td></tr>
+<tr><td>Creator</td><td>test host <code>POST /test/session?role=Creator</code></td><td>The same three Studios items (<code>TrStudioNavSets.cs:20-47</code>)</td></tr>
+<tr><td>Operator</td><td>test host <code>POST /test/session?role=Operator</code></td><td>None of these; the management menu only, landing on <code>/admin/setup/hardware</code> (<code>:14</code>)</td></tr>
+</tbody>
+</table>
+<p>Screens were seen running as the Owner only. The Creator and Operator rows come from the navigation code.</p>
+<h2 id="screen-by-screen-code-map">Screen-by-screen code map<a class="anchor-link" href="#screen-by-screen-code-map">#</a></h2>
+<h3 id="compare-pictures-compare-pictures-and-compare-video-compare-video"><a id="compare-pictures-comparepictures-and-compare-video-comparevideo"></a>Compare pictures (<code>/compare/pictures</code>) and Compare video (<code>/compare/video</code>)<a class="anchor-link" href="#compare-pictures-compare-pictures-and-compare-video-compare-video">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-compare-pictures.png" alt="Compare pictures" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-compare-pictures-mobile.png">390 wide</a> · <img src="screenshots/TrStudio/owner-compare-video.png" alt="Compare video" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-compare-video-mobile.png">390 wide</a></p>
+<p>Seen running on 25 Dec (test host, headless, Owner, sample data): both render at 1280 and 390 wide, in light and dark; 56 controls checked on each. Both routes are one line each (<code>ComparePictures.razor:6</code>, <code>CompareVideo.razor:6</code>) and hand <code>Kind</code> to <code>src/TrStudioUI/Pages/Compare/CompareModels.razor</code>. Controls: prompt <code>field-prompt</code> (<code>:53</code>), model ticks <code>chip-model-{n}</code> (<code>:61</code>, at most 4, <code>ToggleModel</code> <code>:339</code>), price <code>quote-total</code> (<code>:72</code>), balance <code>ProviderBalanceLine</code> (<code>:77</code>), Start <code>btn-start</code> (<code>:80</code>), slots <code>card-slot-{a..d}</code> (<code>:92</code>) with <code>making-{x}</code> (<code>:98</code>) and <code>failed-{x}</code> (<code>:102</code>), ratings <code>btn-rate-{x}-{1..5}</code> (<code>:127</code>), reveal <code>reveal-{x}</code> (<code>:132</code>), saved table <code>table-saved</code> (<code>:155</code>) with Open <code>btn-open-saved</code> (<code>:168</code>) and Delete <code>btn-delete-saved-{n}</code> (<code>:169</code>). With fewer than two connected models, <code>card-empty</code> (<code>:40</code>) links to <code>/admin/registry</code> (<code>link-registry</code>, <code>:44</code>). There is no <code>.razor.cs</code>.</p>
+<p><strong>Call chain:</strong> <code>CompareModels.razor:StartAsync</code> (<code>:394</code>) → <code>POST /api/v1/comparisons</code> (<code>ComparisonEndpoints.StartAsync</code>, <code>src/TrStudio.InProcess/Routes/ComparisonEndpoints.cs:40</code>) → <code>ModelComparisonService.StartAsync</code> (<code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:162</code>) → <code>JobOrchestrator.SubmitAsync</code> per slot (<code>:191</code>) → <code>ComparisonStore.InsertAsync</code> (<code>src/TrStudio.Engine/Domain/Compare/ComparisonStore.cs:87</code>) → <code>ModelComparison</code>, <code>ModelComparisonSlot</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Compare/CompareModels.razor:220</code></td><td><code>CanStart</code></td><td><code>objChosen.Count</code>, <code>objPrompt</code>, <code>objQuote</code></td><td>true only with 2 to 4 models, a prompt and a price</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:149</code></td><td><code>QuoteAsync</code></td><td><code>vQuote.TotalUsd</code></td><td>the sum of each model's price</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:170</code></td><td><code>StartAsync</code></td><td><code>vConfirmed</code> against <code>vQuote.TotalUsd</code></td><td>equal within 0.005; otherwise a 409 (<code>ComparisonEndpoints.cs:51-53</code>)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Jobs/JobOrchestrator.cs:208</code></td><td><code>SubmitAsync</code></td><td><code>vPrice</code>, <code>vAmount</code></td><td>price above balance throws <code>BalanceShortException</code> (<code>:211</code>); nothing is sent</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:200</code></td><td><code>StartAsync</code> catch</td><td><code>vSlot.State</code></td><td>"Failed" with the reason, for a refused or failed job</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:263</code></td><td><code>RateAsync</code></td><td>every slot's <code>Rating</code></td><td>revealed only when none is null</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Compare/ModelComparisonService.cs:397</code></td><td><code>ViewOf</code></td><td><code>aRow.Revealed</code></td><td><code>ModelName</code>, <code>PriceUsd</code>, <code>DurationMs</code> stay null until true</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Compare/CompareModels.razor:440</code></td><td><code>FollowAsync</code></td><td><code>objView.Making</code></td><td>polls every 2.5 seconds while true</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> <code>QuoteAsync</code> adds the prices (<code>ModelComparisonService.cs:149</code>); each price comes from <code>ComparisonPriceSource.PriceAsync</code> (<code>:45-63</code>), Venice by <code>EstimateCostAsync</code>, others by <code>ICostEstimator</code>. The real cost replaces the estimate once the job log has one (<code>:370-373</code>). Best is the highest rating, ties to the lowest letter (<code>ListAsync</code>, <code>:282</code>). <code>StartLabel</code> (<code>CompareModels.razor:223-225</code>) puts the total on the button.</p>
+<ul>
+<li><strong>Rate:</strong> <code>RateAsync</code> (<code>CompareModels.razor:484</code>) → <code>POST /api/v1/comparisons/{id}/slots/{slot}/rating</code> (<code>ComparisonEndpoints.cs:75</code>) → <code>ModelComparisonService.RateAsync</code> (<code>:243</code>) → <code>ComparisonStore.UpdateSlotAsync</code> (<code>:129</code>), <code>SetRevealedAsync</code> (<code>:143</code>).
+</li>
+<li><strong>Open saved:</strong> <code>OpenAsync</code> (<code>CompareModels.razor:469</code>) → <code>GET /api/v1/comparisons/{id}</code> (<code>ComparisonEndpoints.cs:64</code>) → <code>ModelComparisonService.GetAsync</code> (<code>:222</code>).
+</li>
+<li><strong>Delete saved (REQ-FN-136):</strong> <code>DeleteSavedAsync</code> (<code>CompareModels.razor:280</code>) after <code>ConfirmDeleteDialog</code> → <code>DELETE /api/v1/comparisons/{id}</code> (<code>ComparisonEndpoints.cs:97</code>) → <code>LibraryDeletionService.DeleteComparisonAsync</code> (<code>src/TrStudio.Engine/Domain/Library/LibraryDeletionService.cs:161</code>) → <code>ComparisonStore.DeleteAsync</code> (<code>:167</code>); a picture is kept while a character or another comparison uses it (<code>LibraryDeletionService.cs:175-176</code>).
+</li>
+</ul>
+<h3 id="episodes-episodes">Episodes (<code>/episodes</code>)<a class="anchor-link" href="#episodes-episodes">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-episodes-p4.png" alt="Episodes" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-episodes-p4-mobile.png">390 wide</a></p>
+<p>Seen running on 25 Dec (Owner, sample data): renders at 1280 and 390 wide, light and dark; 109 controls checked. Not reached (need a Local episode with a ready ComfyUI): <code>film-look</code>, <code>select-comfy-server</code>, <code>select-episode-talking</code>. Film steps are <a href="TrStudio-P5-DevGuide.html#episodes--film-steps-episodes">phase 5's</a>. Phase-4 controls in <code>src/TrStudioUI/Pages/Episodes/Episodes.razor</code>: <code>btn-pick-file</code> (<code>:55</code>), <code>btn-pick-folder</code> (<code>:60</code>), <code>select-episode-model</code> (<code>:92</code>), <code>btn-horizontal</code>/<code>btn-vertical</code> (<code>:262-264</code>), <code>btn-resolution-*</code> (<code>:284-291</code>) or Local <code>text-local-size</code> (<code>:272</code>), <code>check-music</code> (<code>:307</code>), <code>select-episode-language</code> (<code>:320</code>), <code>text-episode-price</code> (<code>:344</code>), <code>text-episode-balance</code> (<code>:355</code>), <code>btn-make-episode</code> (<code>:368</code>), <code>btn-stop-episode</code> (<code>:381</code>). Run cards (<code>:403</code>) show <code>text-run-cost</code> (<code>:413</code>), <code>take-waiting-comfyui</code> (<code>:432</code>), <code>table-episode-calls</code> (<code>:488</code>), <code>episode-player</code> (<code>:530</code>) and <code>btn-show-in-finder</code> (<code>:540</code>).</p>
+<p><strong>Call chain:</strong> <code>Episodes.razor:MakeAsync</code> (<code>:859</code>) → <code>POST /api/v1/episodes</code> (<code>EpisodeEndpoints.StartAsync</code>, <code>src/TrStudio.InProcess/Routes/EpisodeEndpoints.cs:94</code>) → <code>EpisodeService.StartAsync</code> (<code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:378</code>) → <code>EpisodeRepository.InsertAsync</code> (<code>src/TrStudio.Engine/Infrastructure/Data/EpisodeRepository.cs:38</code>) → <code>EpisodeRunner.RunAsync</code> (<code>src/TrStudio.Engine/Domain/Episodes/EpisodeRunner.cs:152</code>) → Local: <code>LocalEpisodeMaker.MakeAsync</code> (<code>LocalEpisodeMaker.cs:156</code>, chosen at <code>EpisodeRunner.cs:175</code>); paid: <code>MakeTakeAsync</code> (<code>:379</code>) → <code>JobOrchestrator.SubmitAsync</code> → <code>EpisodeRun</code>, <code>EpisodeTake</code>, <code>EpisodeCall</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeScript.cs:149</code></td><td><code>Read</code></td><td><code>vFaults</code></td><td>empty for a good script; any fault turns Make off</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Episodes/Episodes.razor:588</code></td><td><code>CanMake</code></td><td><code>objFiles.Count</code>, <code>objRead.Faults</code>, model</td><td>true only with a script, no faults, a model and no quote problem</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:311</code></td><td><code>QuoteAsync</code></td><td><code>vPrice</code></td><td>Venice's estimate per shot length and resolution; 0 for anything else</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:353</code></td><td><code>QuoteAsync</code></td><td><code>vQuote.Balance</code></td><td>the provider's balance; the shortfall is total minus balance</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Jobs/JobOrchestrator.cs:208</code></td><td><code>SubmitAsync</code></td><td><code>vPrice</code>, <code>vAmount</code></td><td>above the balance → <code>BalanceShortException</code>; the run pauses (REQ-UI-172)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeRunner.cs:413</code></td><td><code>MakeTakeAsync</code></td><td><code>aTake.Attempts</code></td><td>0, then 1; stops at <code>MaxAttempts</code> 2 (<code>:66</code>)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeRunner.cs:451</code></td><td><code>MakeTakeAsync</code></td><td><code>aTake.State</code></td><td>Skipped after the second failure (REQ-FN-145)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeRunner.cs:198</code></td><td><code>RunAsync</code></td><td><code>vTake.State</code></td><td>Succeeded and Skipped takes are passed over on carry-on (REQ-FN-146)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeRunner.cs:109</code></td><td><code>Stop</code></td><td><code>vEntry.Stop</code></td><td>cancelled; the run ends Stopped</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Episodes/Episodes.razor:984</code></td><td><code>PollAsync</code></td><td>delay</td><td>2 seconds while busy, else 6</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> paid price per call <code>EpisodeService.cs:306-318</code>, pictures <code>:333-349</code>, total <code>:323</code>, <code>:348</code>; Local price is 0 (<code>:872</code>). Film time estimate <code>EpisodeService.cs:902-921</code> with the measured rates. Money, m:ss length and MB size: <code>EpisodeScreenRules.cs:50</code>, <code>:55-64</code>, <code>:69-70</code>. Finished size: <code>EpisodePlanner.Size</code> (<code>EpisodePlanner.cs:21-23</code>), Vertical 1080 × 1920.</p>
+<ul>
+<li><strong>Read a script:</strong> <code>OnFilesPickedAsync</code> (<code>Episodes.razor:748</code>) → <code>POST /api/v1/episodes/read</code> (<code>EpisodeEndpoints.cs:35</code>) → <code>EpisodeService.Read</code> (<code>EpisodeService.cs:108</code>) → <code>EpisodeScriptReader.Read</code> (<code>EpisodeScript.cs:135</code>); then the quote is fetched.
+</li>
+<li><strong>Stop:</strong> <code>StopAsync</code> (<code>Episodes.razor:950</code>) → <code>POST /api/v1/episodes/stop</code> (<code>EpisodeEndpoints.cs:178</code>) → <code>EpisodeRunner.Stop</code> (<code>EpisodeRunner.cs:109</code>). A job already sent is picked up later, not paid twice (<code>:381-393</code>).
+</li>
+<li><strong>Progress and calls:</strong> <code>LoadRunsAsync</code> (<code>Episodes.razor:964</code>) → <code>GET /api/v1/episodes</code> (<code>EpisodeEndpoints.cs:184</code>) → <code>EpisodeService.CallTableAsync</code> (<code>:477</code>) → <code>EpisodeCallTable.Rows</code> (<code>EpisodeCallTable.cs:177</code>).
+</li>
+<li><strong>Show in Finder:</strong> <code>RevealAsync</code> (<code>Episodes.razor:999</code>) → <code>IFileReveal</code> (<code>FinderFileReveal</code>, <code>MauiProgram.cs:67</code>).
+</li>
+</ul>
+<h2 id="cross-cutting-flows">Cross-cutting flows<a class="anchor-link" href="#cross-cutting-flows">#</a></h2>
+<p>The other 30 routes in the code are not phase-4 screens. Most are mapped in <a href="TrStudio-P3-DevGuide.html#screen-by-screen-code-map">phase 3's guide</a> and the phase-5 changes in <a href="TrStudio-P5-DevGuide.html">phase 5's guide</a>. Phase 4 also changed some earlier screens (Character library, Hardware &amp; Setup, Image and Video studio, ComfyUI import, Model Library); those keep their entries in phase 3's guide.</p>
+<p>Sign-in, start-up, the in-process route handler and the job runner have not changed since phase 3: see <a href="TrStudio-P3-DevGuide.html#cross-cutting-flows">phase 3's Cross-cutting flows</a>.</p>
+<h3 id="price-and-balance-before-sending-req-ui-171-req-ui-172-new-in-phase-4">Price and balance before sending (REQ-UI-171, REQ-UI-172, new in phase 4)<a class="anchor-link" href="#price-and-balance-before-sending-req-ui-171-req-ui-172-new-in-phase-4">#</a></h3>
+<p>Each screen gets a price, shows it beside the provider's balance, and the job runner refuses any call that costs more than the balance.</p>
+<p><strong>Call chain:</strong> screen quote → <code>ProviderBalanceLine</code> (<code>src/TrStudioUI/Components/ProviderBalanceLine.razor:43</code>) → <code>IProviderBalanceReader</code> (registered in <code>src/TrStudio.Engine/DependencyInjection/CostModule.cs:33</code>) → <code>JobOrchestrator.SubmitAsync</code> (<code>JobOrchestrator.cs:205-211</code>)</p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudio.Engine/Domain/Jobs/JobOrchestrator.cs:208</code></td><td><code>SubmitAsync</code></td><td><code>vPrice &gt; vAmount</code></td><td>false; true throws <code>BalanceShortException</code> before anything is saved or sent</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:353</code></td><td><code>QuoteAsync</code></td><td><code>vQuote.Balance</code></td><td>read once per quote</td></tr>
+</tbody>
+</table>
+<h3 id="configuration-logging-errors">Configuration, logging, errors<a class="anchor-link" href="#configuration-logging-errors">#</a></h3>
+<p>Errors reach the screens as plain one-line notices. A refused compare slot keeps the refusal's words as its failure reason (<code>ModelComparisonService.cs:200-204</code>).</p>
+<h2 id="known-issues">Known issues<a class="anchor-link" href="#known-issues">#</a></h2>
+<ul>
+<li>REQ-UI-171: Compare shows the balance of only the first ticked model's provider (<code>CompareModels.razor:77</code>), but the price covers every ticked model. Logged; row set to Needs re-verify.
+</li>
+<li>REQ-FN-151: the Local size line is fixed text, "1280 x 704, finished at 1920 x 1080" (<code>EpisodeContracts.cs:185</code>, <code>Episodes.razor:1053</code>), shown for Vertical too (<code>:272</code>). Logged on the row.
+</li>
+<li>REQ-FN-148: a paid video model that is not Venice is priced at 0 (<code>EpisodeService.cs:311-313</code>). Today only Venice video models are paid, so this does not show yet. Logged on the row.
+</li>
+<li>Compare: when a model's price is above the balance, Start stays on; the slot then shows "Failed" with the reason and is saved, instead of a refusal before sending (<code>ModelComparisonService.cs:200</code>). Nothing is sent, so REQ-UI-172 holds.
+</li>
+<li>Compare: a failed result can be rated and counts toward the reveal (<code>ModelComparisonService.cs:256</code>, <code>:263</code>). The UI design allows this ("rated as 1 only if the creator chooses").
+</li>
+<li>Episodes: REQ-UI-166's "otherwise the paid service" is not automatic; Make stays off until a paid model is picked (<code>Episodes.razor:589</code>, <code>:831-836</code>).
+</li>
+<li>REQ-FN-163 (Needs re-verify): the stray "{" the checklist describes is no longer in the code (<code>Episodes.razor:316-330</code>). The two-language picker was not seen on screen, because the sample script has one language.
+</li>
+<li>REQ-FN-129 and REQ-NFR-028 (Needs re-verify) are not on these three screens.
+</li>
+<li>Not seen running: the Creator's and Operator's views (read from the navigation code), and the three Episodes pickers that need a Local episode with a ready ComfyUI.
+</li>
+</ul>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

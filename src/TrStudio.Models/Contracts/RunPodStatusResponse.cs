@@ -7,10 +7,13 @@ namespace TrStudio.Models.Contracts;
 /// </summary>
 public class RunPodStatusResponse
 {
-    /// <summary>Whether a RunPod API key and endpoint id are configured.</summary>
+    /// <summary>Whether RunPod is connected: a key is saved and RunPod accepted it (BRD-329).</summary>
     public bool Configured { get; set; }
 
-    /// <summary>Coarse worker state label: <c>not-configured</c>, <c>idle</c>, <c>ready</c>, <c>running</c> or <c>cold</c>.</summary>
+    /// <summary>Whether a serverless endpoint id is saved too; without one there is no endpoint to report on or control.</summary>
+    public bool HasEndpoint { get; set; }
+
+    /// <summary>Coarse worker state label: <c>not-configured</c>, <c>no-endpoint</c>, <c>idle</c>, <c>ready</c>, <c>running</c> or <c>cold</c>.</summary>
     public string WorkerState { get; set; } = "not-configured";
 
     /// <summary>Whether the endpoint has scaled to zero and the next job pays a cold-start penalty.</summary>

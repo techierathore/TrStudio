@@ -1,0 +1,146 @@
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@using System.Net.Http.Json
+@using TrStudio.Models
+@using TrStudio.Models.Contracts
+
+@*
+    Model Library's TechieRag part (REQ-RAG-009, BRD-363, owner 29 Dec 2026): the two models TechieRag gives on this
+    Mac, the picture model (SD-Turbo) and the talking-shot model (MiniMax H3), each with Get. Get asks TechieRag to
+    fetch the model's files from Hugging Face into its own model folder (with the saved Hugging Face key, if any;
+    TechieRag sends it only there); the row shows the file being fetched and its bytes so far, says Ready when TechieRag
+    finishes, and shows the folder. A stopped fetch carries on from where it stopped the next time. TechieRag does not
+    yet say before Get whether the files are already in place (TR-RAG-011), so the row says nothing about them until Get.
+*@
+
+<Card data-testid="card-techierag-models">
+    <CardContent Class="pt-6">
+        <div class="flex-between">
+            <h3 class="card-h3" style="margin:0">This Mac (TechieRag)</h3>
+            <Badge Variant="BadgeVariant.Outline" data-testid="badge-techierag">2 models</Badge>
+        </div>
+        <p class="page-sub" style="margin:6px 0 10px">
+            Pictures and talking shots made inside TrStudio on this Mac. Get fetches a model's files once; files already in place are kept.
+        </p>
+        @foreach (var vRow in objRows)
+        {
+            var vFetch = vRow.Fetch;
+            var vBusy = vFetch is { IsOver: false };
+            <div class="rag-row" data-testid="row-techierag-@vRow.Model">
+                <div class="find-line">
+                    <b class="find-name" data-testid="text-techierag-@vRow.Model-name">@vRow.Name</b>
+                    @if (vBusy)
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => CancelAsync(vRow.Model))" data-testid="@($"btn-techierag-{vRow.Model}-cancel")">Cancel</Button>
+                    }
+                    else
+                    {
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => GetAsync(vRow.Model))" data-testid="@($"btn-techierag-{vRow.Model}-get")">Get</Button>
+                    }
+                </div>
+                @if (vFetch is not null)
+                {
+                    @if (vBusy)
+                    {
+                        <Progress Value="@TrStudioUI.Services.TechieRagClient.Percent(vFetch)" data-testid="@($"progress-techierag-{vRow.Model}")" />
+                    }
+                    <div class="page-sub" style="margin:4px 0 0" data-testid="text-techierag-@vRow.Model-line">@Line(vFetch)</div>
+                }
+                <div class="page-sub rag-folder" style="margin:2px 0 0" data-testid="text-techierag-@vRow.Model-folder">Folder: @vRow.Folder</div>
+            </div>
+        }
+        @if (objError is not null)
+        {
+            <div class="page-sub" style="margin-top:6px" data-testid="text-techierag-error">@objError</div>
+        }
+    </CardContent>
+</Card>
+
+<style>
+    .rag-row { padding: 10px 0; border-top: 1px solid var(--border); }
+    .rag-folder { overflow-wrap: anywhere; font-size: 13px; }
+</style>
+
+@code {
+    private readonly CancellationTokenSource objClosed = new();
+    private List<TechieRagModelView> objRows = new();
+    private string? objError;
+    private bool objPolling;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <summary>Ready when done; the file and bytes while fetching; the plain line otherwise.</summary>
+    private static string Line(TechieRagJobView aFetch) => aFetch.State switch
+    {
+        "done" => "Ready",
+        _ => aFetch.Line,
+    };
+
+    private HttpClient Client() => HttpClientFactory.CreateClient("TrStudioApi");
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            objRows = (await Client().GetFromJsonAsync<List<TechieRagModelView>>($"{ApiRoutes.TechieRag}/models", objClosed.Token)) ?? new();
+            objError = null;
+        }
+        catch (Exception vError) when (vError is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            objError = "TechieRag's models could not be read just now.";
+        }
+
+        if (objRows.Any(aRow => aRow.Fetch is { IsOver: false }))
+        {
+            _ = PollAsync();
+        }
+    }
+
+    private async Task GetAsync(string aModel)
+    {
+        await Client().PostAsync($"{ApiRoutes.TechieRag}/models/{aModel}/get", null, objClosed.Token);
+        await LoadAsync();
+    }
+
+    private async Task CancelAsync(string aModel)
+    {
+        await Client().PostAsync($"{ApiRoutes.TechieRag}/models/{aModel}/cancel", null, objClosed.Token);
+        await LoadAsync();
+    }
+
+    private async Task PollAsync()
+    {
+        if (objPolling)
+        {
+            return;
+        }
+
+        objPolling = true;
+        try
+        {
+            while (!objClosed.IsCancellationRequested)
+            {
+                await Task.Delay(1000, objClosed.Token);
+                await LoadAsync();
+                await InvokeAsync(StateHasChanged);
+                if (!objRows.Any(aRow => aRow.Fetch is { IsOver: false }))
+                {
+                    break;
+                }
+            }
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        finally
+        {
+            objPolling = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        objClosed.Cancel();
+        objClosed.Dispose();
+    }
+}

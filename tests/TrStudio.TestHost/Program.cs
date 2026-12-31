@@ -48,6 +48,8 @@ var vFileSignIn = TestHostSettings.SignInFor(vBuilder.Configuration["TestHost:Si
 var vSignIn = new SignInModeHolder(vFileSignIn);
 var vFakeAppManager = new FakeAppManager();
 var vVeniceDelay = new TestVeniceDelay();
+var vFilmFixture = FilmFixture.Address(vBuilder.Configuration["urls"]);
+var vLiveFilm = vBuilder.Configuration["TestHost:FilmWriter"] is not null;
 var vHost = EngineHost.Create(new EngineHostOptions
 {
     // TEST ONLY: the engine's AppManager calls pass a switch that hands them to the stand-in AppManager
@@ -75,6 +77,8 @@ var vHost = EngineHost.Create(new EngineHostOptions
         }
         // TEST ONLY: RunPod is a stand-in endpoint resting scaled to zero (the admin-ops mockup's state); no call reaches the network.
         aServices.AddSingleton<TrStudio.Engine.Domain.RunPod.IRunPodClient, TestRunPodClient>();
+        // TEST ONLY: the RunPod computer's pod API as the RunPod & Ops mockup draws it (balance and cards); it never starts a computer.
+        aServices.AddSingleton<TrStudio.Engine.Domain.RunPod.Pods.IRunPodPodApi>(new TestRunPodPodApi(vBuilder.Configuration));
         aServices.AddSingleton<TrStudio.Engine.Workers.Install.InstallDownloader>();
         aServices.AddSingleton(aProvider => new TestInstallDownloader(aProvider.GetRequiredService<TrStudio.Engine.Workers.Install.InstallDownloader>()));
         aServices.AddSingleton<TrStudio.Engine.Domain.Install.IInstallDownloader>(aProvider => aProvider.GetRequiredService<TestInstallDownloader>());
@@ -89,7 +93,23 @@ var vHost = EngineHost.Create(new EngineHostOptions
         ? new Dictionary<string, string?>()
         : new Dictionary<string, string?> { ["AppManager:BaseUrl"] = "http://127.0.0.1:9/" })
     {
-        ["Rag:SyntheticFallback"] = "true"
+        // TEST ONLY (BRD-329): RunPod's port address, cards and image as the app's settings file gives them; its API address is a
+        // stand-in (--TestHost:RunPodAddress=<this host>/test/runpod-api), else a closed port, so no key ever leaves this machine.
+        ["RunPod:ApiAddress"] = vBuilder.Configuration["TestHost:RunPodAddress"] ?? "http://127.0.0.1:9/",
+        ["RunPod:PortAddress"] = TestHostSettings.AppSetting(vVerifyFolder, "RunPod", "PortAddress"),
+        ["RunPod:FallbackCards"] = TestHostSettings.AppSetting(vVerifyFolder, "RunPod", "FallbackCards"),
+        ["RunPod:FallbackImage"] = TestHostSettings.AppSetting(vVerifyFolder, "RunPod", "FallbackImage"),
+        ["Rag:SyntheticFallback"] = "true",
+        ["Film:Writer"] = vBuilder.Configuration["TestHost:FilmWriter"] ?? vFilmFixture,
+        ["Film:Comfy"] = vBuilder.Configuration["TestHost:FilmComfy"] ?? vFilmFixture,
+        ["Film:Model"] = vLiveFilm ? vBuilder.Configuration["TestHost:FilmModel"] : "fixture",
+        // TEST ONLY: nothing listens on port 9, so no spec reaches the owner's speech check (8191), local voice (8190) or ComfyUI (8188)
+        // unless it points them at its own stand-in; a spec gets a real speech check only through /test/speech-check-address.
+        [TrStudio.Engine.Providers.LocalVoice.SpeechCheckClient.SettingKey] = "http://127.0.0.1:9/",
+        ["LocalVoice:BaseUrl"] = "http://127.0.0.1:9/",
+        // TEST ONLY (owner brief of 1 Dec 2026): the Local proof leaves its MP4, .txt and .csv where the owner names
+        // (--TestHost:EpisodesFolder=…/Movies/TrStudio); unset, finished episodes stay in the test data folder.
+        [TrStudio.Engine.Domain.Episodes.EpisodeOutput.FolderKey] = vBuilder.Configuration["TestHost:EpisodesFolder"]
     }
 });
 await vHost.StartAsync();
@@ -105,6 +125,8 @@ vBuilder.Services.AddHttpClient("TrStudioApi", aClient => aClient.BaseAddress = 
     .AddHttpMessageHandler(() => new TestOutageHandler(vOutage));
 
 var vApp = vBuilder.Build();
+if (!vLiveFilm) FilmFixture.Map(vApp);
+TestRentedComputer.Map(vApp);
 
 vApp.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 vApp.UseAntiforgery();
@@ -118,6 +140,31 @@ vApp.MapPost("/test/session", (string? role, string? userId, EngineHost aHost) =
     // userId: sign in as the seeds' user (4242) to see what a seed made; default a per-role test user.
     aHost.Sessions.SignIn(vToken, string.IsNullOrWhiteSpace(userId) ? $"test-{vRole}".ToLowerInvariant() : userId, null, vRole);
     return Results.Ok(new { token = vToken, dataFolder = aHost.DataFolder });
+});
+
+// TEST ONLY (owner brief of 4 Dec 2026, BRD-292): put a character on Character library with a given look, as the owner would after
+// changing it on the character's screen; Character library's own Create needs a paid picture model, which a Local-only Mac lacks.
+vApp.MapPost("/test/character", async (string name, string look, string? userId, EngineHost aHost) =>
+{
+    var vCharacters = aHost.Services.GetRequiredService<TrStudio.Models.Services.ICharacterService>();
+    var vUser = string.IsNullOrWhiteSpace(userId) ? "test-owner" : userId;
+    var vExisting = (await vCharacters.ListAsync(vUser)).FirstOrDefault(aCharacter => string.Equals(aCharacter.Name, name, StringComparison.OrdinalIgnoreCase));
+    var vRequest = new TrStudio.Models.Contracts.CharacterUpsertRequest { Name = name, Description = look, Realism = TrStudio.Models.Enums.CharacterRealism.Photoreal, IsAdult = true };
+    var vSaved = vExisting is null ? await vCharacters.CreateAsync(vRequest, vUser) : await vCharacters.UpdateAsync(vExisting.CharacterId, vRequest, vUser);
+    return Results.Ok(new { characterId = vSaved?.CharacterId, name, look });
+});
+
+// TEST ONLY (phase 5, BRD-337): keeps a made-up picture (the request's body, a PNG) as a character's picture, as the Character library
+// would after making one; Cartoon reels takes the kept picture as it is.
+vApp.MapPost("/test/character-picture", async (Guid characterId, string userId, HttpRequest aRequest, EngineHost aHost) =>
+{
+    using var vBytes = new MemoryStream();
+    await aRequest.Body.CopyToAsync(vBytes);
+    var vId = Guid.NewGuid();
+    var vPath = await aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Storage.IAssetStorage>().SaveAsync(Path.Combine(userId, "characters", $"{vId:N}.png"), vBytes.ToArray());
+    await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>().InsertAsync(new TrStudio.Models.Entities.GeneratedAsset { AssetId = vId, UserId = userId, Kind = "image", StoragePath = vPath, CreatedUtc = DateTime.UtcNow });
+    await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>().SetReferenceAssetsAsync(characterId, System.Text.Json.JsonSerializer.Serialize(new[] { vId.ToString("D") }), userId);
+    return Results.Ok(new { assetId = vId });
 });
 
 // TEST ONLY: switch what the build's sign-in settings look like: "none" (a build without them),
@@ -136,6 +183,9 @@ vApp.MapPost("/test/sign-in-mode", (string? mode) =>
     return Results.Ok(new { configured = vSignIn.Current.IsConfigured, realSettings = vFileSignIn.IsConfigured });
 });
 
+// TEST ONLY (BRD-329): RunPod's balance call, which Connect uses to check a key. Any key is accepted here.
+vApp.MapGet("/test/runpod-api/billing/balance", () => Results.Ok(new { balanceAmount = 15.00, billingMode = "PREPAID" }));
+
 // TEST ONLY: make one engine route unreachable for the screens (path=/api/v1/...), or clear it (no path).
 vApp.MapPost("/test/outage", (string? path) =>
 {
@@ -149,6 +199,22 @@ vApp.MapGet("/test/registry-model", async (string id, EngineHost aHost) =>
     var vRepo = aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>();
     var vModel = await vRepo.GetAsync(id);
     return Results.Ok(new { exists = vModel is not null, modelId = vModel?.Id, displayName = vModel?.DisplayName, model = vModel });
+});
+
+// TEST ONLY (night run of 2 Dec 2026): the engine's own go-live gate for a saved ComfyUI model, which refuses unless its
+// pinned version passed a test. Models saved before the save made a tested model live at once are made live through it.
+vApp.MapPost("/test/comfy-go-live", async (string id, EngineHost aHost) =>
+{
+    var vPipeline = aHost.Services.GetRequiredService<TrStudio.Models.Services.IComfyPipelineService>();
+    try
+    {
+        var vModel = await vPipeline.GoLiveAsync(id);
+        return Results.Ok(new { modelId = vModel.Id, ready = vModel.IsReady });
+    }
+    catch (InvalidOperationException vException)
+    {
+        return Results.Conflict(new { modelId = id, error = vException.Message });
+    }
 });
 
 // TEST ONLY: what the stand-in AppManager saw, and a server-side revoke of every token it issued.
@@ -533,7 +599,8 @@ vApp.MapPost("/test/seed/prompt-studio", async (EngineHost aHost) =>
         }
     }
 
-    foreach (var vChatId in new[] { "gpt-4o-chat", "claude-sonnet-chat" })
+    // TEST ONLY (REQ-UI-149): the Llama row gets a key too, so it can be picked and its label checked.
+    foreach (var vChatId in new[] { "gpt-4o-chat", "claude-sonnet-chat", "llama-3-70b-chat" })
     {
         if (await vRegistry.GetAsync(vChatId) is not null && string.IsNullOrEmpty(await vKeyStore.RetrieveAsync(vChatId)))
         {
@@ -699,13 +766,222 @@ vApp.MapPost("/test/seed/compare-video", async (EngineHost aHost) =>
     return Results.Ok(new { seeded = "compare-video" });
 });
 
+// TEST ONLY (REQ-UI-177, owner brief of 4 Dec 2026): one episode with talking shots being made, for the signed-in test user: shot 1
+// done, shot 2 running, shot 3 (the one at 768 x 1344) waiting, so the run card's "Shot n of m (ComfyUI, size)" can be read.
+vApp.MapPost("/test/seed/episodes-h3", async (string? userId, EngineHost aHost) =>
+{
+    var vUser = string.IsNullOrWhiteSpace(userId) ? "test-owner" : userId;
+    var vRepository = aHost.Services.GetRequiredService<TrStudio.Engine.Domain.Episodes.IEpisodeRepository>();
+    var vNow = DateTime.UtcNow;
+    var vRun = new TrStudio.Engine.Domain.Episodes.EpisodeRun
+    {
+        EpisodeRunId = Guid.NewGuid(), UserId = vUser, RunKey = "seed-h3-" + Guid.NewGuid().ToString("N"), SeriesKey = "lekhak-3011",
+        Title = "The Tea Stall (H3 seed)", PartNumber = 1, ScriptJson = "{}", Orientation = "vertical", VideoModelId = "comfyui-film-shots",
+        Resolution = "480x864", Voice = "local", Talking = "h3", TalkingSize = "480x864", BigShot = 3, State = "Running",
+        CreatedUtc = vNow.AddMinutes(-30), StartedUtc = vNow.AddMinutes(-30)
+    };
+    vRun.Takes.Add(new() { EpisodeRunId = vRun.EpisodeRunId, TakeIndex = 1, UserId = vUser, ShotsJson = "[1]", Prompt = "seed", Seconds = 8, ModelSeconds = 8, State = "Succeeded", Attempts = 1 });
+    vRun.Takes.Add(new() { EpisodeRunId = vRun.EpisodeRunId, TakeIndex = 2, UserId = vUser, ShotsJson = "[2]", Prompt = "seed", Seconds = 7, ModelSeconds = 7, State = "Running", Attempts = 1, Note = "Shot 2 of 3 · ComfyUI, 480 × 864, 175 frames · started 12:43, about 20 min" });
+    vRun.Takes.Add(new() { EpisodeRunId = vRun.EpisodeRunId, TakeIndex = 3, UserId = vUser, ShotsJson = "[3]", Prompt = "seed", Seconds = 8, ModelSeconds = 8, State = "Pending" });
+    await vRepository.InsertAsync(vRun);
+    return Results.Ok(new { seeded = "episodes-h3", runId = vRun.EpisodeRunId });
+});
+
+// TEST ONLY (REQ-UI-181, REQ-UI-182, owner brief of 4 Dec 2026): one FINISHED talking-shot draft at 480 x 864 for the signed-in test
+// user, with nobody in its shots (so no character picture is needed) and no voice: three shots of 4 seconds, each with its clip
+// (a copy of the sample clip in the library) and its call, and a finished file. Make this shot again and Make final can then be
+// pressed and run end to end against a stand-in ComfyUI.
+vApp.MapPost("/test/seed/episodes-h3-draft", async (string? userId, EngineHost aHost) =>
+{
+    var vUser = string.IsNullOrWhiteSpace(userId) ? "test-owner" : userId;
+    var vServices = aHost.Services;
+    var vRepository = vServices.GetRequiredService<TrStudio.Engine.Domain.Episodes.IEpisodeRepository>();
+    var vAssets = vServices.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>();
+    var vShots = Enumerable.Range(1, 3).Select(aNumber => new TrStudio.Engine.Domain.Episodes.EpisodeShotInfo
+    {
+        ShotNumber = aNumber, Seen = $"A tea stall at dawn, shot {aNumber}.", Characters = Array.Empty<string>(), Spoken = string.Empty, Seconds = 4
+    }).ToArray();
+    var vScript = new TrStudio.Engine.Domain.Episodes.EpisodeScriptFile
+    {
+        Title = "The Draft Stall", SeriesId = 4181, Language = "English", Premise = "A stall at dawn.",
+        Parts = new[] { new TrStudio.Engine.Domain.Episodes.EpisodePartInfo { PartNumber = 1, Hook = "The stall opens.", ClosingLine = "Tomorrow, again.", Shots = vShots } }
+    };
+    var vNow = DateTime.UtcNow;
+    var vRun = new TrStudio.Engine.Domain.Episodes.EpisodeRun
+    {
+        EpisodeRunId = Guid.NewGuid(), UserId = vUser, RunKey = "seed-h3-draft-" + Guid.NewGuid().ToString("N"), SeriesKey = "lekhak-4181",
+        Title = vScript.Title, PartNumber = 1, ScriptJson = System.Text.Json.JsonSerializer.Serialize(vScript, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+        Orientation = "vertical", VideoModelId = "comfyui-film-shots", Resolution = "480x864", Voice = "none", Talking = "h3", TalkingSize = "480x864",
+        State = "Succeeded", CreatedUtc = vNow.AddMinutes(-40), StartedUtc = vNow.AddMinutes(-40), FinishedUtc = vNow.AddMinutes(-2),
+        Width = 1080, Height = 1920, DurationSeconds = 12
+    };
+    Directory.CreateDirectory(SeedMedia.Target);
+    foreach (var vShot in vShots)
+    {
+        var vFile = Path.Combine(SeedMedia.Target, $"draft-{vRun.EpisodeRunId:N}-{vShot.ShotNumber}.mp4");
+        File.Copy(Path.Combine(SeedMedia.Source, "sample-clip.mp4"), vFile, true);
+        var vAssetId = Guid.NewGuid();
+        await vAssets.InsertAsync(new TrStudio.Models.Entities.GeneratedAsset
+        {
+            AssetId = vAssetId, JobId = Guid.Empty, UserId = vUser, Kind = "video", StoragePath = vFile, Width = 480, Height = 864,
+            ParamsJson = "{\"seconds\":4}", ModelId = "comfyui-film-shots", ProvenanceJson = "{}", CreatedUtc = vNow.AddMinutes(-30)
+        });
+        vRun.Takes.Add(new() { EpisodeRunId = vRun.EpisodeRunId, TakeIndex = vShot.ShotNumber, UserId = vUser, ShotsJson = $"[{vShot.ShotNumber}]", Prompt = vShot.Seen, Seconds = 4, ModelSeconds = 4, State = "Succeeded", Attempts = 1, AssetId = vAssetId });
+    }
+
+    await vRepository.InsertAsync(vRun);
+    foreach (var vTake in vRun.Takes)
+    {
+        await vRepository.AddCallAsync(new TrStudio.Engine.Domain.Episodes.EpisodeCall
+        {
+            EpisodeRunId = vRun.EpisodeRunId, UserId = vUser, JobId = Guid.Empty, Kind = "video", TakeIndex = vTake.TakeIndex, Attempt = 1,
+            Label = $"Shot {vTake.TakeIndex} clip (ComfyUI, 480 × 864)", StepKey = $"clip:{vTake.TakeIndex}:1", ModelId = "ComfyUI film shots 480x864",
+            SentUtc = vNow.AddMinutes(-39), ReceivedUtc = vNow.AddMinutes(-30), DurationMs = 540000, PeakMemoryGb = 10.5m, Outcome = "succeeded",
+            AssetId = vTake.AssetId, CreatedUtc = vNow.AddMinutes(-39)
+        });
+    }
+
+    return Results.Ok(new { seeded = "episodes-h3-draft", runId = vRun.EpisodeRunId });
+});
+
+// TEST ONLY (REQ-UI-200, REQ-UI-201): one made-up cartoon as docs/mockups/cartoon-reels.html draws it: its scenes, the finished film (the
+// sample clip of the library) and the box that makes one scene again. Run twice, it stays one cartoon.
+vApp.MapPost("/test/seed/cartoon-reels", async (string? userId, EngineHost aHost) =>
+{
+    var vUser = string.IsNullOrWhiteSpace(userId) ? "test-owner" : userId;
+    var vRepository = aHost.Services.GetRequiredService<TrStudio.Engine.Domain.Cartoons.ICartoonRepository>();
+    if ((await vRepository.ListAsync(vUser)).Any(aReel => aReel.StoryKey == "seed-cartoon"))
+    {
+        return Results.Ok(new { seeded = "cartoon-reels" });
+    }
+
+    Directory.CreateDirectory(SeedMedia.Target);
+    var vFile = Path.Combine(SeedMedia.Target, $"cartoon-{Guid.NewGuid():N}.mp4");
+    File.Copy(Path.Combine(SeedMedia.Source, "sample-clip.mp4"), vFile, true);
+    var vAssetId = Guid.NewGuid();
+    await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IAssetRepository>().InsertAsync(new TrStudio.Models.Entities.GeneratedAsset
+    {
+        AssetId = vAssetId, JobId = Guid.Empty, UserId = vUser, Kind = "video", StoragePath = vFile, Width = 1080, Height = 1920, ParamsJson = "{}", ProvenanceJson = "{}", CreatedUtc = DateTime.UtcNow
+    });
+    var vStory = TrStudio.Engine.Domain.Cartoons.CartoonStoryReader.Read("""
+        {"title":"The Lost Kite","language":"English","scenes":[
+          {"people":["Gopi"],"place":"A rooftop.","action":"Gopi looks for his kite.","lines":[["Gopi","Where is my red kite?"]]},
+          {"people":["Gopi","Tara"],"place":"The same rooftop.","action":"Tara walks in with the kite.","lines":[["Tara","Here is your kite."]]}]}
+        """, "kite.json").Story;
+    var vWeb = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+    await vRepository.InsertAsync(new TrStudio.Engine.Domain.Cartoons.CartoonReel
+    {
+        CartoonReelId = Guid.NewGuid(), UserId = vUser, StoryKey = "seed-cartoon", Title = "The Lost Kite", SourceText = "seed", FileName = "kite.json",
+        StoryJson = System.Text.Json.JsonSerializer.Serialize(vStory, vWeb),
+        ScenesJson = System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            new TrStudio.Engine.Domain.Cartoons.CartoonSceneState { Number = 1, State = TrStudio.Models.Contracts.CartoonStates.Done },
+            new TrStudio.Engine.Domain.Cartoons.CartoonSceneState { Number = 2, State = TrStudio.Models.Contracts.CartoonStates.Failed, Note = "The clip said other words." }
+        }, vWeb),
+        State = TrStudio.Models.Contracts.CartoonStates.Failed, Message = "Scene 2 could not be made right. The earlier video is kept.",
+        ResultAssetId = vAssetId, OutputPath = vFile, DurationSeconds = 4, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow
+    });
+    return Results.Ok(new { seeded = "cartoon-reels" });
+});
+
+// TEST ONLY (REQ-UI-180, BRD-297): points the speech check at a stand-in on this computer (a spec's own small server on
+// 127.0.0.1), so the owner's speech check at 8191 is never asked. Never in the shipped app.
+vApp.MapPost("/test/speech-check-address", async (string address, EngineHost aHost) =>
+{
+    if (!Uri.TryCreate(address, UriKind.Absolute, out var vUri) || !vUri.IsLoopback)
+    {
+        return Results.BadRequest(new { error = "Only an address on this computer (127.0.0.1 or localhost) is accepted." });
+    }
+
+    await aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Data.IAppSettingStore>().SetAsync(TrStudio.Engine.Providers.LocalVoice.SpeechCheckClient.SettingKey, address);
+    return Results.Ok(new { address });
+});
+
+// TEST ONLY: the addresses a spec may change (ComfyUI, local voice, speech check), read before the spec
+// changes them (GET) and put back after (POST, body = the object GET gave), so one spec's fakes never leak into the next.
+// A value never set comes back as the shipped default for the speech check and as blank for the others.
+var vTestAddressKeys = new[]
+{
+    TrStudio.Engine.Infrastructure.Data.AppSettingStore.ComfyUiBaseUrlKey, TrStudio.Engine.Infrastructure.Data.AppSettingStore.LocalVoiceBaseUrlKey,
+    TrStudio.Engine.Providers.LocalVoice.SpeechCheckClient.SettingKey
+};
+var vTestFilmKeys = new[] { "Film:Comfy", "Film:Writer" };
+// TEST ONLY: forgets the measured minutes per second of every shot size (a stand-in's quick runs are kept as a rate), so the
+// estimate shown before a run starts is the shipped one.
+vApp.MapPost("/test/h3-rates/clear", async (EngineHost aHost) =>
+{
+    var vStore = aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Data.IAppSettingStore>();
+    foreach (var vSize in TrStudio.Engine.Domain.Film.Clips.ClipPlan.Sizes)
+    {
+        await vStore.SetAsync(TrStudio.Engine.Domain.Film.Clips.ClipPlan.RateKey(vSize.Key), string.Empty);
+    }
+
+    return Results.Ok();
+});
+vApp.MapPost("/test/addresses/snapshot", async (EngineHost aHost) =>
+{
+    var vStore = aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Data.IAppSettingStore>();
+    var vMap = new Dictionary<string, string>();
+    foreach (var vKey in vTestAddressKeys)
+    {
+        vMap[vKey] = await vStore.GetAsync(vKey) ?? string.Empty;
+    }
+
+    // The film's ComfyUI and writer are read from the settings on every call, so a spec's stand-in counts at once.
+    var vSettings = aHost.Services.GetRequiredService<IConfiguration>();
+    foreach (var vKey in vTestFilmKeys)
+    {
+        vMap[vKey] = vSettings[vKey] ?? string.Empty;
+    }
+
+    return Results.Ok(vMap);
+});
+vApp.MapPost("/test/addresses/restore", async (Dictionary<string, string> aMap, EngineHost aHost) =>
+{
+    var vStore = aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Data.IAppSettingStore>();
+    foreach (var vKey in vTestAddressKeys.Where(aMap.ContainsKey))
+    {
+        var vValue = aMap[vKey];
+        await vStore.SetAsync(vKey, vValue);
+    }
+
+    var vSettings = aHost.Services.GetRequiredService<IConfiguration>();
+    foreach (var vKey in vTestFilmKeys.Where(aMap.ContainsKey))
+    {
+        vSettings[vKey] = aMap[vKey];
+    }
+
+    return Results.Ok(new { restored = aMap.Count });
+});
+
+// TEST ONLY (REQ-UI-180): writes the speech check's verdicts on the clip calls of the newest "The Draft Stall" run of the user (the finished
+// H3 draft seed): shot 1 right, shot 2 differs ("दूद उबल गया"), shot 3 left unchecked.
+vApp.MapPost("/test/seed/speech-notes", async (string? userId, EngineHost aHost) =>
+{
+    var vUser = string.IsNullOrWhiteSpace(userId) ? "test-owner" : userId;
+    var vRepository = aHost.Services.GetRequiredService<TrStudio.Engine.Domain.Episodes.IEpisodeRepository>();
+    var vRun = (await vRepository.ListAsync(vUser, 50, CancellationToken.None)).Where(aRun => aRun.Title == "The Draft Stall").OrderByDescending(aRun => aRun.CreatedUtc).First();
+    foreach (var vCall in await vRepository.ListCallsAsync(vRun.EpisodeRunId, vUser, CancellationToken.None))
+    {
+        vCall.Note = vCall.StepKey switch
+        {
+            "clip:1:1" => new TrStudio.Models.Contracts.SpeechCheckNote(TrStudio.Models.Contracts.SpeechCheckNote.Right, 96, "x").ToText(),
+            "clip:2:1" => new TrStudio.Models.Contracts.SpeechCheckNote(TrStudio.Models.Contracts.SpeechCheckNote.Differs, 50, "दूद उबल गया").ToText(),
+            _ => vCall.Note
+        };
+        await vRepository.UpdateCallAsync(vCall, CancellationToken.None);
+    }
+
+    return Results.Ok(new { runId = vRun.EpisodeRunId });
+});
+
 // TEST ONLY (REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166): the Episodes sample data
 // (docs/mockups/episodes.html) for user 4242: the Venice reference-to-video row switched on, one episode
 // part being made (call 1 done, call 2 waiting) and one finished part whose video is a clip of the Gallery
 // seed. Each is added once. Called by tests/verify/seed/episodes.sh.
-vApp.MapPost("/test/seed/episodes", async (EngineHost aHost) =>
+vApp.MapPost("/test/seed/episodes", async (string? userId, EngineHost aHost) =>
 {
-    const string cUserId = "4242";
+    var cUserId = string.IsNullOrWhiteSpace(userId) ? "4242" : userId;
     var vServices = aHost.Services;
     await SeedGalleryAsync(vServices);
     await SeedMedia.FillAsync(vServices, cUserId);
@@ -714,6 +990,26 @@ vApp.MapPost("/test/seed/episodes", async (EngineHost aHost) =>
     {
         vReference.IsEnabled = true;
         await vRegistry.UpsertAsync(vReference);
+    }
+
+    // The mockup opens on "Local (ComfyUI on Mini)" (9 Dec 2026): a ComfyUI image-to-video model, so Local is offered and picked
+    // first; its server is the stand-in ComfyUI the comfy-servers seed saves (called after this one by episodes.sh).
+    if (await vRegistry.GetAsync("seed-local-wan") is null)
+    {
+        await vRegistry.UpsertAsync(new TrStudio.Models.Entities.RegistryModel
+        {
+            Id = "seed-local-wan",
+            DisplayName = "Wan 2.2 image to video (ComfyUI)",
+            Task = GenerationTaskType.ImageToVideo,
+            ProviderKind = ProviderKind.ComfyUi,
+            Tier = GenerationTier.Fast,
+            License = "Test",
+            SafetyClass = SafetyClass.SyntheticDefault,
+            IsEnabled = true,
+            IsReady = true,
+            Cost = new TrStudio.Models.Entities.ModelCost { Kind = "api-call" },
+            Params = new List<TrStudio.Models.Entities.ModelParamSpec> { new() { Key = "prompt", Type = "text", Label = "Prompt" } }
+        });
     }
 
     var vRepository = vServices.GetRequiredService<TrStudio.Engine.Domain.Episodes.IEpisodeRepository>();
@@ -729,7 +1025,7 @@ vApp.MapPost("/test/seed/episodes", async (EngineHost aHost) =>
     {
         EpisodeRunId = Guid.NewGuid(),
         UserId = cUserId,
-        RunKey = "seed-" + aPart,
+        RunKey = "seed-" + cUserId + "-" + aPart,
         SeriesKey = "lekhak-42",
         Title = "The Tea Stall",
         PartNumber = aPart,
@@ -1021,8 +1317,39 @@ vApp.MapPost("/test/seed/admin-hardware", async (EngineHost aHost, HttpRequest a
     var vConnector = aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Setup.ComfyUiConnector>();
     var vSelf = aRequest.Scheme + "://" + aRequest.Host.Value;
     var vConnected = await vConnector.ConnectAsync(vSelf);
+    await SeedComfyServersAsync(aHost, vSelf);
     return Results.Ok(new { seeded = "admin-hardware", comfyConnected = vConnected.Connected });
 });
+
+// TEST ONLY (REQ-UI-192, REQ-FN-165, REQ-FN-166): the mockup's two ComfyUI servers, "Mini" (the default, with a helper) and
+// "MacBook" (no helper), both at this host's own stand-in ComfyUI, so the servers table and every "ComfyUI server" pick show.
+// Idempotent: a server already there by name is left as it is. Called by the Hardware, Image studio, ComfyUI import and Model Library seeds.
+vApp.MapPost("/test/seed/comfy-servers", async (EngineHost aHost, HttpRequest aRequest) =>
+{
+    await SeedComfyServersAsync(aHost, aRequest.Scheme + "://" + aRequest.Host.Value);
+    return Results.Ok(new { seeded = "comfy-servers" });
+});
+
+static async Task SeedComfyServersAsync(EngineHost aHost, string aSelf)
+{
+    var vStore = aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.ComfyServers.IComfyServerStore>();
+    var vHave = await vStore.ListAsync();
+    foreach (var (vName, vHelper) in new[] { ("Mini", (string?)aSelf), ("MacBook", (string?)null) })
+    {
+        if (vHave.Any(aServer => string.Equals(aServer.Name, vName, StringComparison.OrdinalIgnoreCase)))
+        {
+            continue;
+        }
+
+        var vSaved = await vStore.SaveAsync(new TrStudio.Models.Contracts.ComfyServerSaveRequest { Name = vName, Address = aSelf, HelperAddress = vHelper, HelperKey = vHelper is null ? null : "test-only-helper-key" });
+        if (vName == "Mini" && vSaved.Server is { } vMini)
+        {
+            await vStore.MakeDefaultAsync(vMini.ServerId);
+            // Tested once, as the owner would, so the card shows the default server answering (the stand-in ComfyUI answers).
+            await aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.ComfyServers.ComfyServerService>().TestAsync(vMini.ServerId);
+        }
+    }
+}
 
 // TEST ONLY (served at the root so the seeded address stays short): a stand-in ComfyUI status answer for the Hardware seed (the real app connects a ComfyUI that
 // runs on its own; none runs on the test host).
@@ -1286,8 +1613,16 @@ vApp.MapPost("/test/seed/admin-ops", async (EngineHost aHost) =>
 // mapper. v3 carries the sandbox-smoke verdict the engine's offline fallback writes ("Passed"), so the
 // screen draws it known-good. No registry model is created, so no studio or registry screen changes.
 // Idempotent. Called by tests/verify/seed/admin-comfy.sh.
-vApp.MapPost("/test/seed/admin-comfy", async (EngineHost aHost) =>
+vApp.MapPost("/test/seed/admin-comfy", async (EngineHost aHost, string? comfy) =>
 {
+    // TEST ONLY (2 Dec 2026): with ?comfy=<address>, connect the ComfyUI that really runs there (a read of /system_stats,
+    // as Hardware & Setup does), so the From ComfyUI card is in the Connected state its mockup draws. Nothing is faked:
+    // a ComfyUI that does not answer stays Not connected.
+    if (!string.IsNullOrWhiteSpace(comfy))
+    {
+        await aHost.Services.GetRequiredService<TrStudio.Engine.Infrastructure.Setup.ComfyUiConnector>().ConnectAsync(comfy);
+    }
+
     const string cUserId = "4242";
     const string cName = "sdxl_portrait.api.json";
     var vServices = aHost.Services;
@@ -1741,7 +2076,15 @@ static async Task SeedGalleryAsync(IServiceProvider vServices)
         ("Arjun headshot — studio grey", "image", "sdxl-1-0-base", null, 1024, 1024, 0, "Product Explainers", "Headshot of Arjun, studio grey backdrop, soft key light", vRun.AddDays(-4), null),
         ("Sweet-box hero shot — Diwali", "image", "flux-1-dev-gguf", 5570, 1536, 1024, 0, "Diwali Promo", "Mithai spread in an open sweet box, festive table, top light", vRun.AddDays(-5), null),
         ("Diya lantern still", "image", "venice-z-image-turbo", 284913, 1024, 1024, 0, "Diwali Promo", "A glowing brass diya lantern on a marble table", vRun.AddDays(-6), 0.01m),
-        ("Emma promo voice-over", "audio", "xtts-v2", null, null, null, 12, "Product Explainers", "en", vRun.AddDays(-7), null)
+        ("Emma promo voice-over", "audio", "xtts-v2", null, null, null, 12, "Product Explainers", "en", vRun.AddDays(-7), null),
+        // REQ-UI-168 (Gallery cluster E): the mockup draws twenty tiles and anchors "card-18" on the Kavya portrait,
+        // so the grid is seeded past eighteen tiles for the render check to find it.
+        ("Take 12 — FLUX.1-dev GGUF", "image", "flux-1-dev-gguf", 3112, 1024, 1024, 0, "Diwali Promo", "Diya row on a rangoli floor, warm dusk light", vRun.AddDays(-8), null),
+        ("Take 15 — FLUX.1-dev GGUF", "image", "flux-1-dev-gguf", 3115, 1024, 1024, 0, "Diwali Promo", "Marigold garland on a brass plate, soft top light", vRun.AddDays(-9), null),
+        ("Take 16 — Z-Image Turbo", "image", "venice-z-image-turbo", 28491, 1024, 1024, 0, "Product Explainers", "Handloom saree fold, studio light", vRun.AddDays(-10), null),
+        ("Kavya portrait — studio light", "image", "sdxl-1-0-base", null, 1024, 1024, 0, "Diwali Promo", "Portrait of Kavya, studio light, festive saree", vRun.AddDays(-11), null),
+        ("Ravi portrait — warm light", "image", "sdxl-1-0-base", null, 1024, 1024, 0, "Hindi Shorts", "Portrait of Ravi, warm window light", vRun.AddDays(-12), null),
+        ("Meera portrait — soft grey", "image", "sdxl-1-0-base", null, 1024, 1024, 0, "Product Explainers", "Portrait of Meera, soft grey backdrop", vRun.AddDays(-13), null)
     };
 
     var vJobs = vServices.GetRequiredService<TrStudio.Models.Repositories.IJobRepository>();

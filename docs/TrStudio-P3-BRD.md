@@ -69,7 +69,7 @@ Sign-in goes to AppManager with the application id and one API key built into th
 
 Owner decision 6B (14 Nov 2026). The refresh token is kept the same way as the user's keys (ADR-020); 30 days is the app's own limit, because the AppManager guide does not state a refresh token's lifetime.
 
-- **BRD-153** — A ticked "Remember me" keeps the sign-in on this computer for 30 days, protected for this user. *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
+- **BRD-153** — A ticked "Remember me" keeps the sign-in on this computer for 30 days, protected for this user. The box's label is just "Remember me"; the 30 days are not shown (owner, 10 Dec 2026). *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
   - *Acceptance:* When a user ticks Remember me and signs in on Login, then the refresh token is kept encrypted for 30 days and never in plain text.
 - **BRD-154** — With a kept sign-in, the next open signs in without asking. *Screen:* Login · *Mockup:* [mockup](mockups/login.html)
   - *Acceptance:* When the app opens on Login with a kept sign-in, then it signs in with the kept token and asks for no email or password.
@@ -116,7 +116,7 @@ Generation and provider polling run as jobs inside the app, kept in the local da
 
 Every key is entered on Registry & providers and kept in the local database, protected by the operating system for the signed-in user.
 
-- **BRD-140** — RunPod, HeyGen, closed-API and text-model keys are entered on Registry & providers. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+- **BRD-140** — HeyGen, closed-API and text-model keys are entered on Registry & providers; the RunPod key is entered on RunPod & Ops (changed 11 Dec 2026, BRD-329). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin saves a RunPod key on Registry & providers, then RunPod is listed as configured with the key masked.
 - **BRD-141** — Keys are protected by the operating system for the signed-in user. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin saves a key on Registry & providers, then the database holds only ciphertext whose unlock key the operating system keeps for that user.
@@ -244,9 +244,9 @@ Owner, 22 Nov 2026, testing the Mac app again (screenshots in `docs/screenshots/
   - *Acceptance:* When an admin opens Hardware & Setup with 113 GB free, then no disk warning and no Network volume step show.
 - **BRD-203** — The user menu and every list or menu opens fully inside the window at every zoom level; no screen ever scrolls sideways. *Screen:* Admin — Hardware & guided setup · *Mockup:* [mockup](mockups/admin-hardware.html)
   - *Acceptance:* When a signed-in user opens the user menu at 200% zoom on Hardware & Setup, then the whole menu is inside the window and the page cannot scroll sideways.
-- **BRD-204** — Registry & Providers shows the connected providers, each with its models, and one button, Add provider; no switch, and no model whose provider is not connected. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+- **BRD-204** — Registry & Providers shows the connected online services, each with its models, and one button, Add provider; no switch, and no model whose provider is not connected (the computers' models are listed under them, to look at only, BRD-328). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin opens Registry & Providers with Venice connected, then Venice shows with its models, one Add provider button shows, and no switch shows.
-- **BRD-205** — Add provider is a screen of its own listing Venice, HeyGen, fal.ai, RunPod, ComfyUI and, last, Custom; for a known provider the app fills in the address and the user enters only what it needs (a key; RunPod: endpoint id and key; ComfyUI: the address it answers on); only Custom asks for an address. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
+- **BRD-205** — Add provider is a screen of its own listing Venice, HeyGen, fal.ai and, last, Custom (changed 11 Dec 2026, BRD-328: RunPod is set up on RunPod & Ops, ComfyUI on Hardware & Setup); for a known provider the app fills in the address and the user enters only a key; only Custom asks for an address. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
   - *Acceptance:* When an admin picks Venice on Admin — Provider, then only a key field shows and no address field.
 - **BRD-206** — One button, Connect, saves the key, tests the connection and, when the test passes, switches the provider on; a failed test says why in plain words and nothing is switched on. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
   - *Acceptance:* When an admin enters a wrong Venice key and presses Connect on Admin — Provider, then a plain line says why the test failed and Venice stays off.
@@ -254,11 +254,11 @@ Owner, 22 Nov 2026, testing the Mac app again (screenshots in `docs/screenshots/
   - *Acceptance:* When an admin opens Add model on a connected Venice on Admin — Provider, then it asks only name, what it makes and provider model id, with Advanced closed.
 - **BRD-208** — Opening a connected provider from Registry & Providers gives the same screen: change the key, test again, add or remove its models, disconnect. *Screen:* Admin — Provider · *Mockup:* [mockup](mockups/admin-provider.html)
   - *Acceptance:* When an admin opens connected Venice from Registry & Providers, then Admin — Provider shows its key field, Connect, its models and Disconnect.
-- **BRD-209** — The text model for scripts and captions is chosen in one place on Registry & Providers, from the chat models of connected providers only. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+- **BRD-209** — The text model for scripts and captions is chosen in one place on Registry & Providers, from the chat models of connected providers only. A model shows as chosen only when it is saved; until then none is shown as chosen (changed 23 Dec 2026). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin opens the text model chooser on Registry & Providers, then it lists only chat models of connected providers.
 - **BRD-210** — Every Cancel in a confirm dialog or side panel is a real button that closes it and changes nothing. *Screen:* Admin — Content policy (NSFW) · *Mockup:* [mockup](mockups/admin-policy.html)
   - *Acceptance:* When the owner presses Cancel in a confirm dialog on Content policy, then the dialog closes and no setting changes.
-- **BRD-211** — A model the app knows of enters a user's list only when that user adds or ticks it; nothing appears on its own when a key is saved. *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
+- **BRD-211** — A model the app knows of enters a user's list only when that user adds or ticks it; nothing appears on its own when a key is saved. The models of a ComfyUI server or a RunPod computer are the exception: they appear on their own (changed 11 Dec 2026, BRD-327). *Screen:* Admin — Model & Provider Registry · *Mockup:* [mockup](mockups/admin-registry.html)
   - *Acceptance:* When an admin connects Venice and ticks no model on Admin — Provider, then Registry & Providers lists no Venice model.
 - **BRD-212** — One user's models, provider keys and library never show for another user of this Mac: each signed-in user has a library of their own; the library that exists today stays with the owner (the first Owner sign-in). *Screen:* Setup required · *Mockup:* [mockup](mockups/setup-required.html)
   - *Acceptance:* When a second user signs in on this Mac after the owner, then none of the owner's models, keys, pictures or clips show.
@@ -296,7 +296,7 @@ Deferred on 14 Nov 2026, each with its reason. No row of the first version waits
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-30.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
+**Snapshot as of 2026-12-23.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P3-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
@@ -306,7 +306,7 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Image studio | 4 | 4 | 0 | Done |
 | Video studio | 5 | 4 | 1 | Partial |
 | Admin — RunPod & ops | 1 | 0 | 1 | In progress |
-| Admin — Model & Provider Registry | 12 | 11 | 1 | Partial |
+| Admin — Model & Provider Registry | 12 | 9 | 3 | Partial |
 | Avatar studio | 12 | 11 | 1 | Partial |
 | Character library | 2 | 1 | 1 | Partial |
 | Non-functional | 11 | 11 | 0 | Done |

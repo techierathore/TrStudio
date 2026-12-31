@@ -2,6 +2,10 @@ import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import * as http from 'http';
 import { execFileSync } from 'child_process';
 import * as path from 'path';
+import { connectServer, saveServerAddress } from './comfy-server-form';
+
+// Test fixture: a port on this machine that nothing listens on.
+const closedPort = 'http://localhost:9';
 
 // REQ-FN-009 and REQ-FN-010 (ADR-029): Hardware and guided setup connects a ComfyUI that already runs, by its address.
 // REQ-NFR-010 (ADR-030): Content policy "Keep log rows for N days". Runs against the test host only; no AppManager
@@ -45,6 +49,7 @@ async function noOverlapOrSideScroll(page: Page, cardTestId: string) {
 test('REQ-FN-009 connecting a running ComfyUI shows its version, keeps the address, and a silent address keeps nothing', async ({ page, request }) => {
   const fake = http.createServer((req, res) => {
     if (req.url === '/system_stats') { res.setHeader('content-type', 'application/json'); res.end('{"system":{"comfyui_version":"0.3.44"},"devices":[]}'); }
+    else if (req.url === '/queue') { res.setHeader('content-type', 'application/json'); res.end('{"queue_running":[],"queue_pending":[]}'); }
     else { res.statusCode = 404; res.end(); }
   });
   await new Promise<void>((ok) => fake.listen(0, '127.0.0.1', () => ok()));
@@ -61,22 +66,19 @@ test('REQ-FN-009 connecting a running ComfyUI shows its version, keeps the addre
     await expect(page.locator('.setup-step', { hasText: 'Managed ComfyUI' })).toHaveCount(0);
     await expect(page.locator('.setup-step', { hasText: 'ONNX Runtime' })).toBeVisible();
 
-    await page.getByTestId('input-comfyui-address').fill('http://127.0.0.1:9');
-    await page.getByTestId('btn-connect-comfyui').click();
-    await expect(page.getByTestId('text-comfyui-result')).toContainText('Nothing answered at http://127.0.0.1:9', { timeout: 20000 });
+    await saveServerAddress(page, closedPort);
+    await expect(page.getByTestId('text-comfyui-result')).toContainText(`Nothing answered at ${closedPort}`, { timeout: 20000 });
     await expect(page.getByTestId('badge-comfyui-connected')).toHaveText('Not connected');
 
-    await page.getByTestId('input-comfyui-address').fill(address);
-    await page.getByTestId('btn-connect-comfyui').click();
-    await expect(page.getByTestId('text-comfyui-result')).toHaveText(`Connected to ComfyUI 0.3.44 at ${address}.`, { timeout: 20000 });
+    await connectServer(page, address, '0.3.44');
     await expect(page.getByTestId('badge-comfyui-connected')).toHaveText('Connected');
     await page.screenshot({ path: 'tests/.artifacts/verify/hardware-comfyui-desktop.png', fullPage: true });
     await noOverlapOrSideScroll(page, 'card-comfyui-address');
 
     // kept: a fresh page load shows the address and says it is connected
     await page.reload();
-    await expect(page.getByTestId('text-comfyui-result')).toContainText('Connected to ComfyUI 0.3.44', { timeout: 30000 });
-    await expect(page.getByTestId('input-comfyui-address')).toHaveValue(address);
+    await expect(page.getByTestId('badge-comfyui-connected')).toHaveText('Connected', { timeout: 30000 });
+    await expect(page.getByTestId('table-comfy-servers')).toContainText(address);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/setup/hardware');

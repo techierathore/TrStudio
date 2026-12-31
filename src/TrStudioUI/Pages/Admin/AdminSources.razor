@@ -8,7 +8,8 @@
     Admin Model sources (REQ-UI-074, docs/mockups/admin-sources.html). The configured open-model
     sources (name, type, base URL, status Badge, enabled Switch) in one card with a search box and
     "＋ Add source"; a row click or "＋ Add source" opens the add / edit panel beside the list (name,
-    type, base URL, write-only API token, enabled Switch, Test connection / Save / Cancel). An info
+    type, base URL, write-only API token, enabled Switch, Save and test / Cancel / Delete). Picking
+    Hugging Face or Civitai fills in its address; Delete asks first (REQ-UI-198). An info
     Alert separates open-file Sources from closed generation Providers. Draws only the sources the
     engine returns from /admin/sources; with none it says so.
 *@
@@ -129,7 +130,7 @@
                         <Field>
                             <FieldLabel>Type</FieldLabel>
                             <FieldContent>
-                                <Select @bind-Value="objEditKind" TValue="string" Class="w-full">
+                                <Select Value="@objEditKind" ValueChanged="@((string? aValue) => OnKindPicked(aValue))" TValue="string" Class="w-full">
                                     <SelectTrigger data-testid="field-type"><SelectValue Placeholder="Select type" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem Value="@("HuggingFace")" Text="Hugging Face" TValue="string">Hugging Face</SelectItem>
@@ -176,7 +177,7 @@
                                 <div data-testid="test-fail">
                                     <Alert Variant="AlertVariant.Danger" AccentBorder="true">
                                         <LucideIcon Name="circle-alert" Size="16" />
-                                        <AlertTitle>Connection failed</AlertTitle>
+                                        <AlertTitle>@objFailTitle</AlertTitle>
                                         <AlertDescription>@objTestResult</AlertDescription>
                                     </Alert>
                                 </div>
@@ -184,9 +185,9 @@
                         }
 
                         <div class="flex-row" style="margin-top:8px;flex-wrap:wrap">
-                            <Button Variant="ButtonVariant.Outline" OnClick="TestConnectionAsync" data-testid="btn-test-connection">Test connection</Button>
-                            <Button OnClick="SaveSourceAsync" data-testid="btn-save">Save</Button>
+                            <Button OnClick="SaveAndTestAsync" Disabled="objBusy" data-testid="btn-save-test">@(objBusy ? "Testing…" : "Save and test")</Button>
                             <Button Variant="ButtonVariant.Outline" OnClick="CloseSheet" data-testid="btn-cancel">Cancel</Button>
+                            <Button Variant="ButtonVariant.Outline" Class="src-delete" Disabled="@(objEditId is null || objBusy)" OnClick="@(() => objConfirmDelete = true)" data-testid="btn-delete-source">Delete</Button>
                         </div>
                     </div>
                 </CardContent>
@@ -194,6 +195,24 @@
         }
     </div>
 </div>
+
+@* REQ-UI-198: Delete asks first. *@
+<AlertDialog Open="objConfirmDelete" OpenChanged="@(aOpen => objConfirmDelete = aOpen)">
+    <AlertDialogContent>
+        <div data-testid="dialog-delete-source">
+            <AlertDialogHeader>
+                <AlertDialogTitle>Delete @(DeleteName)?</AlertDialogTitle>
+                <AlertDialogDescription>Models already downloaded stay.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter Class="gap-2">
+                <Button Variant="ButtonVariant.Outline" OnClick="@(() => objConfirmDelete = false)" data-testid="btn-delete-cancel">Cancel</Button>
+                <AlertDialogAction AsChild>
+                    <Button Variant="ButtonVariant.Destructive" OnClick="DeleteSourceAsync" data-testid="btn-delete-confirm">Delete</Button>
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </div>
+    </AlertDialogContent>
+</AlertDialog>
 
 @*
     Layout (REQ-UI-074, docs/mockups/admin-sources.html): the sources card and the info alert in one
@@ -251,6 +270,11 @@
     .src-empty {
         text-align: center;
         padding: 24px 16px;
+    }
+
+    .src-layout .src-delete {
+        color: var(--destructive);
+        margin-left: auto;
     }
 
     .src-link {
@@ -311,6 +335,13 @@
 
     private string? objTestResult;
     private bool objTestOk;
+    private string objFailTitle = "Connection failed";
+    private bool objBusy;
+    private bool objConfirmDelete;
+    private ModelSourceDefaults objDefaults = new();
+
+    /// <summary>The name the delete question shows: the saved one, not what is being typed.</summary>
+    private string DeleteName => objRows.FirstOrDefault(aRow => aRow.SourceId == objEditId)?.Name ?? objEditName;
 
     /// <summary>The sources narrowed by the header search text (name or base URL).</summary>
     private List<SourceRow> FilteredSources => string.IsNullOrWhiteSpace(objSearch)
@@ -333,6 +364,7 @@
         }
 
         var vHasSession = await AuthSession.EnsureLoadedAsync();
+        await LoadDefaultsAsync(vHasSession);
         await LoadSourcesAsync(vHasSession);
         objLoading = false;
         StateHasChanged();
@@ -367,13 +399,40 @@
         }
     }
 
+    /// <summary>Reads the addresses Hugging Face and Civitai start with (REQ-UI-198).</summary>
+    /// <param name="aHasSession">Whether a signed-in session is present.</param>
+    private async Task LoadDefaultsAsync(bool aHasSession)
+    {
+        if (!aHasSession)
+        {
+            return;
+        }
+
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objDefaults = await vClient.GetFromJsonAsync<ModelSourceDefaults>($"{ApiRoutes.Sources}/defaults") ?? new();
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            // Without them the address box starts empty and is typed by hand.
+        }
+    }
+
+    /// <summary>A type was picked: its address is filled in unless the user typed one of their own.</summary>
+    private void OnKindPicked(string? aKind)
+    {
+        objEditKind = aKind;
+        objEditBaseUrl = objDefaults.AddressAfterPick(objEditBaseUrl, ParseKind(aKind));
+    }
+
     private void OpenAddSheet()
     {
         objIsNew = true;
         objEditId = null;
         objEditName = string.Empty;
         objEditKind = "HuggingFace";
-        objEditBaseUrl = string.Empty;
+        objEditBaseUrl = objDefaults.For(ModelSourceKind.HuggingFace);
         objEditToken = string.Empty;
         objEditEnabled = true;
         objTestResult = null;
@@ -399,45 +458,114 @@
         objSheetOpen = true;
     }
 
-    /// <summary>Persists the add/edit via POST (new) or PUT (existing), then reloads the list.</summary>
-    private async Task SaveSourceAsync()
+    /// <summary>
+    /// The panel's one button (REQ-UI-198): saves the source (POST when new, PUT otherwise), tests the stored
+    /// connection, and reloads the list so the row shows the result at once. The panel stays open with the result.
+    /// </summary>
+    private async Task SaveAndTestAsync()
     {
-        var vRequest = new ModelSourceUpsertRequest
+        objTestResult = null;
+        if (string.IsNullOrWhiteSpace(objEditName) || string.IsNullOrWhiteSpace(objEditBaseUrl))
         {
-            SourceId = objEditId,
-            Name = objEditName,
-            Kind = ParseKind(objEditKind),
-            BaseUrl = objEditBaseUrl,
-            ApiToken = string.IsNullOrWhiteSpace(objEditToken) ? null : objEditToken,
-            IsEnabled = objEditEnabled
-        };
+            Fail("Not saved", "Type a name and a base URL.");
+            return;
+        }
 
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        const string NotSaved = "The source could not be saved. Check that no other source has this name.";
+        objBusy = true;
         try
         {
-            var vResponse = objEditId is null
+            var vRequest = new ModelSourceUpsertRequest
+            {
+                SourceId = objEditId,
+                Name = objEditName.Trim(),
+                Kind = ParseKind(objEditKind),
+                BaseUrl = objEditBaseUrl.Trim(),
+                ApiToken = string.IsNullOrWhiteSpace(objEditToken) ? null : objEditToken,
+                IsEnabled = objEditEnabled
+            };
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vSaved = objEditId is null
                 ? await vClient.PostAsJsonAsync(ApiRoutes.Sources, vRequest)
                 : await vClient.PutAsJsonAsync($"{ApiRoutes.Sources}/{objEditId}", vRequest);
-
-            if (vResponse.IsSuccessStatusCode)
+            if (!vSaved.IsSuccessStatusCode)
             {
-                objSheetOpen = false;
-                ToastService.Success($"\"{objEditName}\" saved. Tokens are stored write-only.", "Model source");
-                await LoadSourcesAsync(true);
+                Fail("Not saved", NotSaved);
+                return;
+            }
+
+            var vStored = await vSaved.Content.ReadFromJsonAsync<ModelSource>();
+            objEditId = vStored?.SourceId ?? objEditId;
+            objIsNew = false;
+            objEditToken = string.Empty;
+            await TestStoredAsync(vClient);
+            await LoadSourcesAsync(true);
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            Fail("Not saved", NotSaved);
+        }
+        finally
+        {
+            objBusy = false;
+        }
+    }
+
+    /// <summary>Tests the saved connection; the engine keeps the result on the source.</summary>
+    private async Task TestStoredAsync(HttpClient aClient)
+    {
+        var vResponse = await aClient.PostAsync($"{ApiRoutes.Sources}/{objEditId}/test-connection", content: null);
+        var vResult = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<SourceTestConnectionResponse>() : null;
+        if (vResult is { Reachable: true })
+        {
+            objTestOk = true;
+            objTestResult = "Connected — the source is reachable.";
+            return;
+        }
+
+        Fail("Connection failed", vResult?.Message ?? "Saved, but the connection test could not run. Press Save and test again.");
+    }
+
+    private void Fail(string aTitle, string aMessage)
+    {
+        objTestOk = false;
+        objFailTitle = aTitle;
+        objTestResult = aMessage;
+    }
+
+    /// <summary>Deletes the source being edited, after the confirm (REQ-UI-198).</summary>
+    private async Task DeleteSourceAsync()
+    {
+        objConfirmDelete = false;
+        if (objEditId is not { } vId)
+        {
+            return;
+        }
+
+        var vName = DeleteName;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.DeleteAsync($"{ApiRoutes.Sources}/{vId}");
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                ToastService.Error($"\"{vName}\" could not be deleted.", "Model source");
                 return;
             }
         }
-        catch
+        catch (Exception vException) when (vException is HttpRequestException or InvalidOperationException)
         {
-            // Fall through to the optimistic local update while the write endpoint is wiring.
+            ToastService.Error($"\"{vName}\" could not be deleted.", "Model source");
+            return;
         }
 
-        ApplyOptimistic(vRequest);
-        objSheetOpen = false;
-        ToastService.Success($"\"{objEditName}\" saved. Tokens are stored write-only.", "Model source");
+        objRows.RemoveAll(aRow => aRow.SourceId == vId);
+        CloseSheet();
+        ToastService.Success($"\"{vName}\" deleted.", "Model source");
+        await LoadSourcesAsync(true);
     }
 
-    /// <summary>Flips a source's enabled Switch through a PUT round-trip (optimistic on failure).</summary>
+    /// <summary>Flips a source's enabled Switch through a PUT round-trip, then reloads the list.</summary>
     private async Task ToggleEnabledAsync(SourceRow aRow, bool aEnabled)
     {
         aRow.Enabled = aEnabled;
@@ -458,75 +586,11 @@
         }
         catch
         {
-            // Optimistic local flip already applied; the write endpoint is still wiring.
+            // The reload below shows what is really saved.
         }
 
+        await LoadSourcesAsync(true);
         ToastService.Show($"\"{aRow.Name}\" {(aEnabled ? "enabled" : "disabled")}.", "Model source");
-    }
-
-    /// <summary>Probes the source reachability, reporting an ok Badge or a fail Alert in the sheet.</summary>
-    private async Task TestConnectionAsync()
-    {
-        objTestResult = null;
-
-        if (objEditId is null)
-        {
-            objTestOk = false;
-            objTestResult = "Save the source first, then test its stored connection.";
-            return;
-        }
-
-        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-        try
-        {
-            var vResponse = await vClient.PostAsync($"{ApiRoutes.Sources}/{objEditId}/test-connection", content: null);
-            if (vResponse.IsSuccessStatusCode)
-            {
-                objTestOk = true;
-                objTestResult = "Connected — the source is reachable.";
-                return;
-            }
-
-            objTestOk = false;
-            objTestResult = $"Unreachable (HTTP {(int)vResponse.StatusCode}). Check the base URL and token.";
-        }
-        catch
-        {
-            objTestOk = false;
-            objTestResult = "The connection test could not run. Try again in a moment.";
-        }
-    }
-
-    private void ApplyOptimistic(ModelSourceUpsertRequest aRequest)
-    {
-        var vRow = objRows.FirstOrDefault(aRow => aRow.SourceId == objEditId);
-        if (vRow is null)
-        {
-            objRows.Add(MapRow(new ModelSource
-            {
-                SourceId = objEditId ?? Guid.NewGuid(),
-                Name = aRequest.Name,
-                Kind = aRequest.Kind,
-                BaseUrl = aRequest.BaseUrl,
-                HasToken = aRequest.ApiToken is not null,
-                IsEnabled = aRequest.IsEnabled,
-                Status = "pending"
-            }));
-        }
-        else
-        {
-            objRows.Remove(vRow);
-            objRows.Add(MapRow(new ModelSource
-            {
-                SourceId = vRow.SourceId,
-                Name = aRequest.Name,
-                Kind = aRequest.Kind,
-                BaseUrl = aRequest.BaseUrl,
-                HasToken = aRequest.ApiToken is not null || vRow.TokenHint.Contains("••"),
-                IsEnabled = aRequest.IsEnabled,
-                Status = vRow.Status
-            }));
-        }
     }
 
     private static SourceRow MapRow(ModelSource aSource)

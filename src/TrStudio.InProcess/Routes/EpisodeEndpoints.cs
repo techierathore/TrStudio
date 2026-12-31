@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
+using TrStudio.Engine.Domain.Comfy;
 using TrStudio.Engine.Domain.Episodes;
+using TrStudio.Engine.Infrastructure.ComfyServers;
 using TrStudio.InProcess.Hosting;
 using TrStudio.Models;
 
@@ -25,6 +27,8 @@ public static class EpisodeEndpoints
         vGroup.MapPost("", StartAsync).WithName("MakeEpisode");
         vGroup.MapPost("stop", StopAsync).WithName("StopEpisode");
         vGroup.MapGet("", ListAsync).WithName("ListEpisodes");
+        vGroup.MapPost("{runId:guid}/remake", RemakeAsync).WithName("MakeShotAgain");
+        vGroup.MapPost("{runId:guid}/final", FinalAsync).WithName("MakeEpisodeFinal");
         return aApp;
     }
 
@@ -39,13 +43,7 @@ public static class EpisodeEndpoints
         return Task.FromResult(Results.Ok(vView));
     }
 
-    private static async Task<IResult> OptionsAsync(ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
-    {
-        var vUserId = UserId(aUser);
-        return vUserId is null ? Results.Unauthorized() : Results.Ok(await aService.OptionsAsync(vUserId, aCancellationToken));
-    }
-
-    private static async Task<IResult> QuoteAsync(EpisodeRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
+    private static async Task<IResult> OptionsAsync(ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, Guid? server, CancellationToken aCancellationToken)
     {
         var vUserId = UserId(aUser);
         if (vUserId is null)
@@ -53,6 +51,32 @@ public static class EpisodeEndpoints
             return Results.Unauthorized();
         }
 
+        // REQ-FN-165: the options are read for the ComfyUI server picked (the default when none): its ComfyUI, and its helper's voice and speech check.
+        var vServer = await aServers.ResolveAsync(server, aCancellationToken);
+        using var vScope = vServer is null ? null : ComfyServerScope.Enter(vServer);
+        var vView = await aService.OptionsAsync(vUserId, aCancellationToken);
+        var vList = await aServers.ListAsync(aCancellationToken);
+        vView.Servers = vList.Select(aServer => new EpisodeServerOption(aServer.ServerId, aServer.Name, aServer.IsDefault, aServer.HasHelper)).ToList();
+        vView.ServerId = vServer?.ServerId;
+        vView.LocalLabel = vServer is null ? "Local (ComfyUI)" : $"Local (ComfyUI on {vServer.Name})";
+        vView.ServerNote = vServer is null
+            ? "No ComfyUI server is saved. Add one on Hardware & Setup."
+            : vServer.HasHelper
+                ? $"Talking shots are made in ComfyUI on this Mac. The voice and the speech check run on {vServer.Name} through its helper. The finished MP4 goes to Movies/TrStudio on this Mac."
+                : $"Talking shots are made in ComfyUI on this Mac. {vServer.Name} has no TrStudio helper, so the voice and the speech check run on this Mac too.";
+        return Results.Ok(vView);
+    }
+
+    private static async Task<IResult> QuoteAsync(EpisodeRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, CancellationToken aCancellationToken)
+    {
+        var vUserId = UserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vPicked = await aServers.ResolveAsync(aRequest?.ComfyServerId, aCancellationToken);
+        using var vScope = vPicked is null ? null : ComfyServerScope.Enter(vPicked);
         try
         {
             return Results.Ok(await aService.QuoteAsync(aRequest ?? new EpisodeRequest(), vUserId, aCancellationToken));
@@ -67,7 +91,7 @@ public static class EpisodeEndpoints
         }
     }
 
-    private static async Task<IResult> StartAsync(EpisodeRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
+    private static async Task<IResult> StartAsync(EpisodeRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, CancellationToken aCancellationToken)
     {
         var vUserId = UserId(aUser);
         if (vUserId is null)
@@ -75,10 +99,71 @@ public static class EpisodeEndpoints
             return Results.Unauthorized();
         }
 
+        // The runs are made in tasks started inside this scope, so every call of the run goes to the server picked (REQ-FN-165, REQ-FN-167).
+        var vPicked = await aServers.ResolveAsync(aRequest?.ComfyServerId, aCancellationToken);
+        using var vScope = vPicked is null ? null : ComfyServerScope.Enter(vPicked);
         try
         {
             var vIds = await aService.StartAsync(aRequest ?? new EpisodeRequest(), vUserId, aCancellationToken);
+            var vServerId = ComfyServerScope.Current?.ServerId;
+            foreach (var vRunId in vIds)
+            {
+                await aServers.SetRunServerAsync(vRunId, vServerId, aCancellationToken);
+            }
+
             return Results.Ok(new { runIds = vIds });
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+        catch (InvalidOperationException vException)
+        {
+            return Results.Json(new { error = vException.Message }, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    /// <summary>Make this shot again (BRD-298): the body names the shot and says what was wrong in it.</summary>
+    private static async Task<IResult> RemakeAsync(Guid runId, RemakeShotRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, CancellationToken aCancellationToken)
+    {
+        var vUserId = UserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vPicked = await aServers.ResolveAsync(await aServers.GetRunServerAsync(runId, aCancellationToken), aCancellationToken);
+        using var vScope = vPicked is null ? null : ComfyServerScope.Enter(vPicked);
+        try
+        {
+            await aService.RemakeShotAsync(runId, aRequest?.Shot ?? 0, aRequest?.Note, vUserId, aCancellationToken);
+            return Results.Ok(new { runId });
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+        catch (InvalidOperationException vException)
+        {
+            return Results.Json(new { error = vException.Message }, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    /// <summary>Make final (BRD-299): every shot again at 768 x 1344, or carry on a stopped final.</summary>
+    private static async Task<IResult> FinalAsync(Guid runId, ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, CancellationToken aCancellationToken)
+    {
+        var vUserId = UserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var vPicked = await aServers.ResolveAsync(await aServers.GetRunServerAsync(runId, aCancellationToken), aCancellationToken);
+        using var vScope = vPicked is null ? null : ComfyServerScope.Enter(vPicked);
+        try
+        {
+            await aService.MakeFinalAsync(runId, vUserId, aCancellationToken);
+            return Results.Ok(new { runId });
         }
         catch (ArgumentException vException)
         {
@@ -96,7 +181,7 @@ public static class EpisodeEndpoints
         return Task.FromResult(vUserId is null ? Results.Unauthorized() : Results.Ok(new { stopped = aService.Stop(vUserId) }));
     }
 
-    private static async Task<IResult> ListAsync(ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
+    private static async Task<IResult> ListAsync(ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, CancellationToken aCancellationToken)
     {
         var vUserId = UserId(aUser);
         if (vUserId is null)
@@ -109,6 +194,10 @@ public static class EpisodeEndpoints
         foreach (var (vRun, vIndex) in vRuns.Select((aRun, aIndex) => (aRun, aIndex)))
         {
             var vView = ToView(vRun);
+            // REQ-FN-165: the run card names the server the run was made on.
+            var vRunServer = await aServers.ResolveAsync(await aServers.GetRunServerAsync(vRun.EpisodeRunId, aCancellationToken), aCancellationToken);
+            vView["serverName"] = vRunServer?.Name;
+            vView["serverLabel"] = vRunServer is null ? null : $"Local (ComfyUI on {vRunServer.Name})";
             if (vIndex < 6)
             {
                 // BRD-271: every call with its record while it works, and the table's totals at the end.
@@ -117,6 +206,7 @@ public static class EpisodeEndpoints
                 vView["totals"] = vTotals;
                 vView["resolution"] = vRun.Resolution;
                 vView["csvPath"] = vRun.OutputPath is null ? null : Path.ChangeExtension(vRun.OutputPath, ".csv");
+                vView["finalEstimate"] = await aService.FinalEstimateAsync(vRun, aCancellationToken);
             }
 
             vViews.Add(vView);
@@ -135,8 +225,16 @@ public static class EpisodeEndpoints
         ["message"] = aRun.Message,
         ["orientation"] = aRun.Orientation,
         ["videoModelId"] = aRun.VideoModelId,
+        ["isLocal"] = EpisodeService.IsLocalRun(aRun),
+        ["shots"] = EpisodeService.ShotsOf(aRun),
+        ["talking"] = aRun.Talking,
+        ["talkingSize"] = aRun.TalkingSize,
+        ["bigShot"] = aRun.BigShot,
         ["styleName"] = aRun.StyleName,
         ["captions"] = aRun.Captions,
+        ["music"] = aRun.Music,
+        ["language"] = aRun.Language,
+        ["checkedAs"] = EpisodeLanguages.CheckedAsNote(aRun.Language),
         ["costUsd"] = aRun.CostUsd,
         ["resultAssetId"] = aRun.ResultAssetId,
         ["outputPath"] = aRun.OutputPath,
@@ -163,4 +261,14 @@ public static class EpisodeEndpoints
 
     private static string? UserId(ClaimsPrincipal aUser)
         => aUser.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? aUser.FindFirst("sub")?.Value;
+}
+
+/// <summary>What Make this shot again sends: the shot and what was wrong in it (BRD-298).</summary>
+public sealed class RemakeShotRequest
+{
+    /// <summary>The shot's number.</summary>
+    public int Shot { get; set; }
+
+    /// <summary>What was wrong, in the creator's words; it goes into that shot's description.</summary>
+    public string? Note { get; set; }
 }

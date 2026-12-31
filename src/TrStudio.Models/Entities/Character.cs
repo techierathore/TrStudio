@@ -54,6 +54,15 @@ public class Character
     /// <summary>Whether the persona is an adult (18+); required for the owner-only NSFW scope (BRD-80).</summary>
     public bool IsAdult { get; set; } = true;
 
+    /// <summary>The photo this character was made from (REQ-UI-183, BRD-301), or null. A photo-made character, its photo and its voice sample stay on Local providers (REQ-NFR-029).</summary>
+    public Guid? PhotoAssetId { get; set; }
+
+    /// <summary>The voice sample, 2 to 15 seconds, the Local voice copies for this character's lines (REQ-UI-184, BRD-302), or null.</summary>
+    public Guid? VoiceSampleAssetId { get; set; }
+
+    /// <summary>The length of the voice sample in seconds, or null when there is none.</summary>
+    public double? VoiceSampleSeconds { get; set; }
+
     /// <summary>UTC timestamp when the character was created.</summary>
     public DateTime CreatedUtc { get; set; }
 

@@ -32,6 +32,32 @@ public class LocalAssetStorage : IAssetStorage
     /// <inheritdoc />
     public async Task<string> SaveAsync(string aRelativePath, byte[] aContent, CancellationToken aCancellationToken = default)
     {
+        var vFullPath = Prepare(aRelativePath);
+        await File.WriteAllBytesAsync(vFullPath, aContent, aCancellationToken).ConfigureAwait(false);
+        return vFullPath;
+    }
+
+    /// <inheritdoc />
+    public async Task<string> SaveAsync(string aRelativePath, Stream aContent, CancellationToken aCancellationToken = default)
+    {
+        var vFullPath = Prepare(aRelativePath);
+        try
+        {
+            await using var vFile = new FileStream(vFullPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true);
+            await aContent.CopyToAsync(vFile, 1 << 20, aCancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Half a file is no file.
+            TryDelete(vFullPath);
+            throw;
+        }
+
+        return vFullPath;
+    }
+
+    private string Prepare(string aRelativePath)
+    {
         var vFullPath = Path.GetFullPath(Path.Combine(objRootPath, aRelativePath));
         if (!vFullPath.StartsWith(Path.GetFullPath(objRootPath), StringComparison.Ordinal))
         {
@@ -44,7 +70,6 @@ public class LocalAssetStorage : IAssetStorage
             Directory.CreateDirectory(vDirectory);
         }
 
-        await File.WriteAllBytesAsync(vFullPath, aContent, aCancellationToken).ConfigureAwait(false);
         return vFullPath;
     }
 

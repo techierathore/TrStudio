@@ -50,11 +50,18 @@ public sealed class FinderFileReveal : IFileReveal
         {
             try
             {
-                var vTop = UIApplication.SharedApplication.ConnectedScenes.OfType<UIWindowScene>()
-                    .SelectMany(aScene => aScene.Windows).FirstOrDefault(aWindow => aWindow.IsKeyWindow)?.RootViewController;
+                var vWindows = UIApplication.SharedApplication.ConnectedScenes.OfType<UIWindowScene>().SelectMany(aScene => aScene.Windows).ToList();
+                var vTop = (vWindows.FirstOrDefault(aWindow => aWindow.IsKeyWindow) ?? vWindows.FirstOrDefault())?.RootViewController;
                 while (vTop?.PresentedViewController is { } vPresented)
                 {
                     vTop = vPresented;
+                }
+
+                if (vTop is ClipPlayerController)
+                {
+                    // A second press while the player opens: one player is enough.
+                    vShown.TrySetResult(true);
+                    return;
                 }
 
                 if (vTop is null)
@@ -63,7 +70,7 @@ public sealed class FinderFileReveal : IFileReveal
                     return;
                 }
 
-                // AVPlayer reads the file as it plays, so an 8-minute episode of 600 MB opens at once and can be seeked.
+                // AVPlayer reads the file as it plays, so a film of any size opens at once and can be seeked.
                 var vPlayer = new AVPlayer(NSUrl.FromFilename(aPath));
                 var vView = new ClipPlayerController(vPlayer, string.IsNullOrWhiteSpace(aTitle) ? Path.GetFileNameWithoutExtension(aPath) : aTitle);
                 vTop.PresentViewController(vView, true, () =>
@@ -146,6 +153,17 @@ internal sealed class ClipPlayerController : UIViewController
     {
         base.ViewDidAppear(aAnimated);
         BecomeFirstResponder();
+    }
+
+    /// <inheritdoc />
+    public override void ViewDidDisappear(bool aAnimated)
+    {
+        base.ViewDidDisappear(aAnimated);
+        if (IsBeingDismissed)
+        {
+            // However it was closed, nothing plays on unseen; full screen only covers this view and plays on.
+            objPlayer.Pause();
+        }
     }
 
     [Export("closeClip")]

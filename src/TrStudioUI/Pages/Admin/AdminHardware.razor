@@ -42,16 +42,30 @@
         </p>
     </div>
 
-    @if (objNothingConnected)
+    @if (objTechieRagReady)
+    {
+        @* Codex review of 30 Dec 2026, finding 8: TechieRag working on this Mac is said, not "Nothing is connected yet". *@
+        <div data-testid="techierag-ready-line">
+            <Alert Variant="AlertVariant.Info" AccentBorder="true">
+                <LucideIcon Name="circle-check" Size="16" />
+                <AlertDescription>
+                    TechieRag works on this Mac: pictures and talking shots are made here, with no ComfyUI and no online key.
+                    See its models in <a href="/admin/models" class="hw-link" data-testid="link-models">Model Library</a>.
+                </AlertDescription>
+            </Alert>
+        </div>
+    }
+
+    @if (TrStudioUI.Services.LandingResolver.NothingWorks(!objNothingConnected, objComfyConnected, objTechieRagReady))
     {
         @* Owner run 22 Nov 2026: sign-in opens here only while nothing is connected, so say what to do next. *@
         <div data-testid="next-step-line">
             <Alert Variant="AlertVariant.Info" AccentBorder="true">
                 <LucideIcon Name="info" Size="16" />
                 <AlertDescription>
-                    Nothing is connected yet. Add a provider on
-                    <a href="/admin/registry" class="hw-link" data-testid="link-registry">Registry &amp; Providers</a>
-                    to start making pictures and clips.
+                    Nothing is connected yet. To make pictures on your own computer, fill in <b>ComfyUI servers</b> below and press Save and test.
+                    To use an online service instead, add its key on
+                    <a href="/admin/registry" class="hw-link" data-testid="link-registry">Registry &amp; Providers</a>.
                 </AlertDescription>
             </Alert>
         </div>
@@ -122,6 +136,8 @@
         </Card>
     }
 
+    <FilmSettingsCard />
+
     <Card data-testid="card-guided-setup">
         <CardContent Class="pt-6">
             <div class="flex-between">
@@ -164,21 +180,134 @@
     </Card>
 
 
-    @* ComfyUI on Mac (owner decision 17B, ADR-029): the sandboxed Mac app connects to a ComfyUI that runs on its own. *@
+    @* ComfyUI servers (REQ-UI-192, BRD-314, ADR-054): the list of ComfyUI machines; one is the default. Addresses and keys are typed here, never written in the app. *@
     <Card data-testid="card-comfyui-address">
         <CardContent Class="pt-6">
             <div class="flex-between">
-                <h3 class="setup-step-title" style="font-size:15px">ComfyUI</h3>
-                <Badge @key="objComfyConnected" Variant="BadgeVariant.Outline" Class="@(objComfyConnected ? "badge-ok" : "badge-warn")" data-testid="badge-comfyui-connected">@(objComfyConnected ? "Connected" : "Not connected")</Badge>
+                <h3 class="setup-step-title" style="font-size:15px">ComfyUI servers</h3>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <Badge @key="objComfyConnected" Variant="BadgeVariant.Outline" Class="@(objComfyConnected ? "badge-ok" : "badge-warn")" data-testid="badge-comfyui-connected">@(objComfyConnected ? "Connected" : "Not connected")</Badge>
+                    <Button Variant="ButtonVariant.Outline" OnClick="StartAddServer" data-testid="btn-add-server">Add a server</Button>
+                </div>
             </div>
             <p class="kpi-lbl" style="margin:6px 0 8px">
-                On Mac, ComfyUI runs on its own (its own installer, or a RunPod worker). Enter the address it answers on.
+                Each ComfyUI that runs on its own machine. Type the address it answers on. The default is pre-chosen wherever a ComfyUI server is asked for.
+            </p>
+            @if (objServers.Count == 0)
+            {
+                <p class="muted" style="font-size:13px" data-testid="text-no-servers">No ComfyUI server is saved yet. Press Add a server.</p>
+            }
+            else
+            {
+                <div style="overflow-x:auto;max-width:100%;min-width:0">
+                <table class="w-full server-table" style="font-size:13px" data-testid="table-comfy-servers">
+                    <thead><tr style="text-align:left"><th>Server</th><th>Address</th><th>Helper</th><th>Last tested</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var vServer in objServers)
+                        {
+                            var vKey = ServerKey(vServer);
+                            <tr data-testid="@($"row-server-{vKey}")">
+                                <td><b>@vServer.Name</b> @if (vServer.IsDefault) { <Badge Variant="BadgeVariant.Outline" Class="badge-brand" data-testid="badge-server-default">Default</Badge> }</td>
+                                <td class="muted" style="overflow-wrap:anywhere">@vServer.Address</td>
+                                <td>
+                                    @if (vServer.RunPodPodId.Length > 0)
+                                    {
+                                        @* BRD-322: a RunPod computer; a stopped one is Stopped, not an error. *@
+                                        <Badge Variant="BadgeVariant.Outline" Class="@(vServer.IsStopped ? null : "badge-ok")" data-testid="@($"badge-runpod-{vKey}")">@(vServer.IsStopped ? "RunPod · Stopped" : "RunPod · Running")</Badge>
+                                    }
+                                    else
+                                    {
+                                        <Badge Variant="BadgeVariant.Outline" Class="@(vServer.HasHelper ? "badge-ok" : null)" data-testid="@($"badge-helper-{vKey}")">@(vServer.HasHelper ? "Helper" : "No helper")</Badge>
+                                    }
+                                </td>
+                                <td class="muted" data-testid="@($"text-server-state-{vKey}")">
+                                    @if (!vServer.IsStopped && vServer.LastTest is { } vLast)
+                                    {
+                                        <Badge @key="vLast.Reached" Variant="BadgeVariant.Outline" Class="@(vLast.Reached ? "badge-ok" : "badge-warn")">@(vLast.Reached ? "Answers" : vLast.NetworkBlocked ? "Blocked by macOS" : "No answer")</Badge>
+                                    }
+                                    <span style="display:block">@(vServer.LastTestedUtc is { } vWhen ? vWhen.ToLocalTime().ToString("d MMM HH:mm") : "not yet")</span>
+                                </td>
+                                <td class="server-actions" style="text-align:right">
+                                    <Button Variant="ButtonVariant.Outline" Disabled="@objServerBusy" OnClick="@(() => TestServerAsync(vServer))" data-testid="@($"btn-test-server-{vKey}")">Test</Button>
+                                    <Button Variant="ButtonVariant.Ghost" OnClick="@(() => StartEditServer(vServer))" data-testid="@($"btn-edit-server-{vKey}")">Edit</Button>
+                                    @if (!vServer.IsDefault)
+                                    {
+                                        <Button Variant="ButtonVariant.Ghost" OnClick="@(() => MakeDefaultAsync(vServer))" data-testid="@($"btn-default-server-{vKey}")">Make default</Button>
+                                        <Button Variant="ButtonVariant.Ghost" OnClick="@(() => RemoveServerAsync(vServer))" data-testid="@($"btn-remove-server-{vKey}")">Remove</Button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                </div>
+            }
+            @* The form is always shown under the list (the mockup): it adds a server, or changes the one whose Edit was pressed. *@
+            <div style="margin-top:12px;display:grid;gap:8px;max-width:560px;min-width:0;border:1px solid var(--border);border-radius:10px;padding:12px" data-testid="form-server">
+                <Input @bind-Value="objFormName" Placeholder="Name, for example Mini" AriaLabel="Server name" data-testid="input-server-name" />
+                <Input @bind-Value="objComfyAddress" Placeholder="ComfyUI address, as typed" AriaLabel="ComfyUI address" Class="comfy-address-input" data-testid="input-comfyui-address" />
+                <Input @bind-Value="objFormHelperAddress" Placeholder="Helper address (optional)" AriaLabel="Helper address" data-testid="input-helper-address" />
+                <Input @bind-Value="objFormHelperKey" Type="InputType.Password" Placeholder="@(objFormHasKey ? "Helper key kept; type a new one to replace it" : "Helper key (optional)")" AriaLabel="Helper key" data-testid="input-helper-key" />
+                <div style="display:flex;gap:8px">
+                    <Button OnClick="SaveServerAsync" Disabled="@objComfyBusy" data-testid="btn-connect-comfyui">@(objComfyBusy ? "Checking…" : "Save and test")</Button>
+                    <Button Variant="ButtonVariant.Outline" OnClick="CancelServerForm" data-testid="btn-cancel-server">Cancel</Button>
+                </div>
+            </div>
+            <p class="muted" style="font-size:13px;margin:6px 0 0;min-width:0;max-width:100%;overflow-wrap:anywhere" title="@objComfyResult" data-testid="text-comfyui-result">@objComfyResult</p>
+            @if (objTest?.NetworkBlocked == true || objServers.Any(aServer => !aServer.IsStopped && aServer.LastTest?.NetworkBlocked == true))
+            {
+                @* REQ-UI-196: macOS keeps the app off the home network until the person allows it; this opens the switch. *@
+                <div data-testid="alert-network-blocked" style="margin-top:10px">
+                    <Alert Variant="AlertVariant.Warning" AccentBorder="true">
+                        <LucideIcon Name="circle-alert" Size="16" />
+                        <AlertTitle>macOS is blocking TrStudio from your home network</AlertTitle>
+                        <AlertDescription>
+                            Press the link, switch <b>TrStudio</b> on, come back and press Test.
+                            <a href="x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork" class="hw-link" data-testid="btn-open-network-settings">Open Local Network settings</a>
+                        </AlertDescription>
+                    </Alert>
+                </div>
+            }
+            @if (objTest is { } vTest)
+            {
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px" data-testid="grid-server-test">
+                    <div data-testid="text-server-version"><div class="kpi-lbl">ComfyUI</div>@(vTest.Reached ? vTest.Version : "no answer")</div>
+                    <div data-testid="text-server-machine"><div class="kpi-lbl">Machine</div>@(vTest.Chip.Length == 0 && vTest.MemoryGb is null ? "not told" : $"{vTest.Chip} {(vTest.MemoryGb is { } vGb ? $"· {vGb:0} GB" : "")}")</div>
+                    <div data-testid="text-server-models"><div class="kpi-lbl">Models</div>@(vTest.Models.Count == 0 ? "none listed" : string.Join(" · ", vTest.Models.Select(aPair => $"{aPair.Key} {aPair.Value}")))</div>
+                    <div data-testid="text-server-queue"><div class="kpi-lbl">Queue</div>@vTest.Running running · @vTest.Waiting waiting</div>
+                </div>
+                <p class="muted" style="font-size:13px;margin:6px 0 0" data-testid="text-server-tested">Last tested @(vTest.TestedUtc?.ToLocalTime().ToString("d MMM HH:mm") ?? "now")@(vTest.HasHelper ? (vTest.HelperAnswers ? " · its helper answers" : " · its helper does not answer: " + vTest.HelperMessage) : " · no helper")</p>
+            }
+            @if (objServerModels.Count > 0)
+            {
+                <p style="font-size:13px;margin:10px 0 0" data-testid="text-server-picker-models"><b>Ready to pick in TrStudio:</b> @string.Join(" · ", objServerModels.Select(aModel => aModel.DisplayName))</p>
+            }
+            <MusicModelNote @key="objServerModelsStamp" />
+        </CardContent>
+    </Card>
+
+    @* Local voice (BRD-277, BRD-284): sits beside ComfyUI and is called at its own address. *@
+    <Card data-testid="card-local-voice">
+        <CardContent Class="pt-6">
+            <div class="flex-between">
+                <h3 class="setup-step-title" style="font-size:15px">Local voice</h3>
+                <Badge @key="objVoiceConnected" Variant="BadgeVariant.Outline" Class="@(objVoiceConnected ? "badge-ok" : "badge-warn")" data-testid="badge-local-voice-connected">@(objVoiceConnected ? "Connected" : "Not connected")</Badge>
+            </div>
+            <p class="kpi-lbl" style="margin:6px 0 8px">
+                An open voice model that runs on this Mac turns each shot's spoken line into speech. Enter the address it answers on.
             </p>
             <div class="comfy-address-row">
-                <Input @bind-Value="objComfyAddress" Placeholder="http://127.0.0.1:8188" AriaLabel="ComfyUI address" Class="comfy-address-input" data-testid="input-comfyui-address" />
-                <Button OnClick="ConnectComfyUiAsync" Disabled="@objComfyBusy" data-testid="btn-connect-comfyui">@(objComfyBusy ? "Checking…" : "Connect")</Button>
+                <Input @bind-Value="objVoiceAddress" Placeholder="Local voice address, as typed" AriaLabel="Local voice address" Class="comfy-address-input" data-testid="input-local-voice-address" />
+                <Input @bind-Value="objSpeechAddress" Placeholder="Speech check address (optional)" AriaLabel="Speech check address" Class="comfy-address-input" data-testid="input-speech-check-address" />
+                <Button OnClick="ConnectLocalVoiceAsync" Disabled="@objVoiceBusy" data-testid="btn-connect-local-voice">@(objVoiceBusy ? "Checking…" : "Connect")</Button>
             </div>
-            <p class="kpi-lbl" style="margin:6px 0 0" data-testid="text-comfyui-result">@objComfyResult</p>
+            <p class="kpi-lbl" style="margin:6px 0 0" data-testid="text-local-voice-result">@objVoiceResult</p>
+            @* BRD-297: the speech check that starts with the Local voice *@
+            @if (!string.IsNullOrEmpty(objSpeechCheckMessage))
+            {
+                <p class="kpi-lbl" style="margin:4px 0 0" data-testid="text-speech-check">@objSpeechCheckMessage</p>
+            }
+            <LanguageVoicePanel />
         </CardContent>
     </Card>
 
@@ -207,6 +336,7 @@
     private bool objApiDown;
     private bool objLowDisk;
     private bool objNothingConnected;
+    private bool objTechieRagReady;
 
     /// <summary>
     /// Free space under which the disk counts as low (owner run 22 Nov 2026). The app's own work (pictures,
@@ -215,7 +345,7 @@
     private const double LowDiskGb = 20.0;
     private double objFreeDiskGb;
     private double objTotalDiskGb;
-    private string objComfyAddress = "http://127.0.0.1:8188";
+    private string objComfyAddress = string.Empty;
     private bool objComfyConnected;
 
     /// <summary>0: the hardware is missing something; 1: ready, but local models need ComfyUI connected; 2: can run now.</summary>
@@ -235,6 +365,13 @@
         1 => "The hardware is ready, but in this app local models run through ComfyUI. Connect ComfyUI below.",
         _ => "This Mac is missing something needed to run models on its own; the cards below say what.",
     };
+    private string objVoiceAddress = string.Empty;
+    private string objSpeechAddress = string.Empty;
+    private bool objVoiceConnected;
+    private bool objVoiceBusy;
+    private string objSpeechCheckMessage = string.Empty;
+    private string objVoiceResult = "Checking for a kept local voice address…";
+
     private bool objComfyBusy;
     private string objComfyResult = "Checking for a kept ComfyUI address…";
 
@@ -288,10 +425,12 @@
         await TryLoadCapabilitiesAsync(vHasSession);
         await TryLoadSetupAsync(vHasSession);
         await TryLoadComfyUiAsync(vHasSession);
+        await TryLoadLocalVoiceAsync(vHasSession);
         if (vHasSession)
         {
             // The next-step line shows only while no provider key is saved and switched on.
             objNothingConnected = !await LandingResolver.AnyProviderConnectedAsync(HttpClientFactory.CreateClient("TrStudioApi"));
+            objTechieRagReady = await LandingResolver.TechieRagReadyAsync(HttpClientFactory.CreateClient("TrStudioApi"));
         }
 
         objCapabilitiesLoading = false;
@@ -299,58 +438,182 @@
     }
 
 
-    /// <summary>Loads the kept ComfyUI address and checks that it still answers (<c>GET /api/v1/admin/setup/comfyui</c>).</summary>
+    /// <summary>Loads the ComfyUI servers (<c>GET /api/v1/admin/comfy-servers</c>); the badge says whether the default one was reached when last tested.</summary>
     /// <param name="aHasSession">Whether a signed-in session is present.</param>
     private async Task TryLoadComfyUiAsync(bool aHasSession)
     {
         if (!aHasSession)
         {
-            objComfyResult = "Sign in as an administrator to connect ComfyUI.";
+            objComfyResult = "Sign in as an administrator to manage ComfyUI servers.";
+            return;
+        }
+
+        objComfyResult = string.Empty;
+        await LoadServersAsync();
+    }
+
+    private async Task LoadServersAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objServers = await vClient.GetFromJsonAsync<List<ComfyServerView>>(ApiRoutes.ComfyServers) ?? new();
+            // One truth (REQ-UI-197): ComfyUI is connected when any saved server answered when last asked.
+            objComfyConnected = objServers.Any(aServer => !aServer.IsStopped && aServer.LastTest?.Reached == true);
+            var vModels = await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new();
+            objServerModels = vModels.Where(aModel => aModel.ServerIds.Count > 0).ToList();
+            objServerModelsStamp++;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            objComfyResult = "Couldn't reach the app to read the ComfyUI servers.";
+        }
+    }
+
+    /// <summary>Loads the kept local voice address and checks that the server still answers (<c>GET /api/v1/admin/setup/local-voice</c>).</summary>
+    /// <param name="aHasSession">Whether a signed-in session is present.</param>
+    private async Task TryLoadLocalVoiceAsync(bool aHasSession)
+    {
+        if (!aHasSession)
+        {
+            objVoiceResult = "Sign in as an administrator to connect the local voice.";
             return;
         }
 
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResult = await vClient.GetFromJsonAsync<ComfyUiConnectResult>($"{ApiRoutes.Setup}/comfyui");
+            var vResult = await vClient.GetFromJsonAsync<LocalVoiceConnectResult>($"{ApiRoutes.Setup}/local-voice");
             if (vResult is not null)
             {
-                ApplyComfyResult(vResult);
-                // On open the field shows the KEPT address even when it does not answer now, so the
-                // field and the message name the same address (19 Nov 2026 verify).
-                if (!string.IsNullOrWhiteSpace(vResult.Address))
-                {
-                    objComfyAddress = vResult.Address;
-                }
+                ApplyVoiceResult(vResult);
             }
         }
         catch
         {
-            objComfyResult = "Couldn't reach the app to check ComfyUI.";
+            objVoiceResult = "Couldn't reach the app to check the local voice.";
         }
     }
 
-    /// <summary>Connects to the ComfyUI at the typed address (<c>POST /api/v1/admin/setup/comfyui</c>); a failure keeps nothing.</summary>
-    private async Task ConnectComfyUiAsync()
+    /// <summary>Connects to the local voice at the typed address (<c>POST /api/v1/admin/setup/local-voice</c>).</summary>
+    private async Task ConnectLocalVoiceAsync()
     {
-        objComfyBusy = true;
-        objComfyResult = "Checking the address…";
+        objVoiceBusy = true;
+        objVoiceResult = "Checking the address…";
         StateHasChanged();
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.Setup}/comfyui", new ComfyUiConnectRequest { Address = objComfyAddress ?? string.Empty });
+            var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.Setup}/local-voice", new LocalVoiceConnectRequest { Address = objVoiceAddress ?? string.Empty, SpeechCheckAddress = string.IsNullOrWhiteSpace(objSpeechAddress) ? null : objSpeechAddress });
             vResponse.EnsureSuccessStatusCode();
-            var vResult = await vResponse.Content.ReadFromJsonAsync<ComfyUiConnectResult>();
+            var vResult = await vResponse.Content.ReadFromJsonAsync<LocalVoiceConnectResult>();
             if (vResult is not null)
             {
-                ApplyComfyResult(vResult);
+                ApplyVoiceResult(vResult);
             }
         }
         catch
         {
-            objComfyConnected = false;
-            objComfyResult = "Couldn't reach the app to check ComfyUI. Try again.";
+            objVoiceConnected = false;
+            objVoiceResult = "Couldn't reach the app to check the local voice. Try again.";
+        }
+        finally
+        {
+            objVoiceBusy = false;
+        }
+    }
+
+    /// <summary>Shows a connect or check result; the field keeps the address that was checked.</summary>
+    private void ApplyVoiceResult(LocalVoiceConnectResult aResult)
+    {
+        objVoiceConnected = aResult.Connected;
+        objVoiceResult = aResult.Message;
+        objSpeechCheckMessage = aResult.SpeechCheckMessage;
+        if (!string.IsNullOrWhiteSpace(aResult.SpeechCheckAddress))
+        {
+            objSpeechAddress = aResult.SpeechCheckAddress;
+        }
+
+        if (!string.IsNullOrWhiteSpace(aResult.Address))
+        {
+            objVoiceAddress = aResult.Address;
+        }
+    }
+
+    private List<ComfyServerView> objServers = new();
+    private List<CatalogModelResponse> objServerModels = new();
+    private int objServerModelsStamp;
+    private ComfyServerTestResult? objTest;
+    private bool objServerForm;
+    private bool objServerBusy;
+    private bool objFormHasKey;
+    private Guid? objFormId;
+    private string objFormName = string.Empty;
+    private string objFormHelperAddress = string.Empty;
+    private string objFormHelperKey = string.Empty;
+
+    private static string ServerKey(ComfyServerView aServer) =>
+        new string(aServer.Name.ToLowerInvariant().Select(aChar => char.IsLetterOrDigit(aChar) ? aChar : '-').ToArray()).Trim('-');
+
+    private void StartAddServer()
+    {
+        objFormId = null;
+        objFormName = string.Empty;
+        objComfyAddress = string.Empty;
+        objFormHelperAddress = string.Empty;
+        objFormHelperKey = string.Empty;
+        objFormHasKey = false;
+        objServerForm = true;
+    }
+
+    private void StartEditServer(ComfyServerView aServer)
+    {
+        objFormId = aServer.ServerId;
+        objFormName = aServer.Name;
+        objComfyAddress = aServer.Address;
+        objFormHelperAddress = aServer.HelperAddress;
+        objFormHelperKey = string.Empty;
+        objFormHasKey = aServer.HasHelperKey;
+        objServerForm = true;
+    }
+
+    private void CancelServerForm() => StartAddServer();
+
+    /// <summary>Saves the server typed in the form (<c>POST /api/v1/admin/comfy-servers</c>), then tests it.</summary>
+    private async Task SaveServerAsync()
+    {
+        objComfyBusy = true;
+        objComfyResult = "Saving…";
+        StateHasChanged();
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.ComfyServers, new ComfyServerSaveRequest
+            {
+                ServerId = objFormId,
+                Name = objFormName,
+                Address = objComfyAddress ?? string.Empty,
+                HelperAddress = string.IsNullOrWhiteSpace(objFormHelperAddress) ? null : objFormHelperAddress,
+                HelperKey = string.IsNullOrWhiteSpace(objFormHelperKey) ? null : objFormHelperKey
+            });
+            var vResult = await vResponse.Content.ReadFromJsonAsync<ComfyServerSaveResult>();
+            if (vResult is null || !vResult.Saved || vResult.Server is null)
+            {
+                objComfyResult = vResult?.Message ?? "The server was not saved.";
+                return;
+            }
+
+            StartAddServer();
+            await LoadServersAsync();
+            var vSaved = objServers.FirstOrDefault(aServer => aServer.ServerId == vResult.Server.ServerId);
+            if (vSaved is not null)
+            {
+                await TestServerAsync(vSaved);
+            }
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            objComfyResult = "Couldn't reach the app to save the server. Try again.";
         }
         finally
         {
@@ -358,15 +621,51 @@
         }
     }
 
-    /// <summary>Shows a connect or check result; the address field keeps the kept address on success.</summary>
-    private void ApplyComfyResult(ComfyUiConnectResult aResult)
+    /// <summary>Asks the server for its own report (<c>POST .../{id}/test</c>).</summary>
+    private async Task TestServerAsync(ComfyServerView aServer)
     {
-        objComfyConnected = aResult.Connected;
-        objComfyResult = aResult.Message;
-        if (!string.IsNullOrWhiteSpace(aResult.Address) && (aResult.Connected || string.IsNullOrWhiteSpace(objComfyAddress)))
+        objServerBusy = true;
+        objComfyResult = $"Testing {aServer.Name}…";
+        StateHasChanged();
+        try
         {
-            objComfyAddress = aResult.Address;
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsync($"{ApiRoutes.ComfyServers}/{aServer.ServerId:D}/test", null);
+            vResponse.EnsureSuccessStatusCode();
+            objTest = await vResponse.Content.ReadFromJsonAsync<ComfyServerTestResult>();
+            objComfyResult = objTest?.Message ?? string.Empty;
+            await LoadServersAsync();
         }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            objTest = null;
+            objComfyResult = "Couldn't reach the app to test the server. Try again.";
+        }
+        finally
+        {
+            objServerBusy = false;
+        }
+    }
+
+    private async Task MakeDefaultAsync(ComfyServerView aServer)
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.PostAsync($"{ApiRoutes.ComfyServers}/{aServer.ServerId:D}/default", null);
+        objComfyResult = vResponse.IsSuccessStatusCode ? $"{aServer.Name} is now the default." : "Could not change the default.";
+        await LoadServersAsync();
+    }
+
+    private async Task RemoveServerAsync(ComfyServerView aServer)
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        var vResponse = await vClient.DeleteAsync($"{ApiRoutes.ComfyServers}/{aServer.ServerId:D}");
+        objComfyResult = vResponse.IsSuccessStatusCode ? $"{aServer.Name} was removed." : "Could not remove it.";
+        if (objTest is not null && vResponse.IsSuccessStatusCode)
+        {
+            objTest = null;
+        }
+
+        await LoadServersAsync();
     }
 
     /// <summary>

@@ -66,6 +66,12 @@ public class GenerationLogEntry
     /// <summary>The provider's balance in US dollars just after the answer; null when the provider gives none (BRD-272).</summary>
     public decimal? BalanceAfterUsd { get; set; }
 
+    /// <summary>The most memory the Mac used while a local ComfyUI call ran, in gigabytes (RAM total minus free, sampled every 2 s); null for any other call.</summary>
+    public decimal? PeakMemoryGb { get; set; }
+
+    /// <summary>The most graphics memory torch held while a local ComfyUI call ran, in gigabytes; null when not measured.</summary>
+    public decimal? PeakVramGb { get; set; }
+
     /// <summary>UTC timestamp when the entry was written.</summary>
     public DateTime CreatedUtc { get; set; }
 }

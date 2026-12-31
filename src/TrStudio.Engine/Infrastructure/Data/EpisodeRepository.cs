@@ -12,13 +12,18 @@ public sealed class EpisodeRepository : IEpisodeRepository
     private const string RunColumns =
         "\"EpisodeRunId\", \"UserId\", \"RunKey\", \"SeriesKey\", \"Title\", \"PartNumber\", \"ScriptJson\", \"Orientation\", " +
         "\"VideoModelId\", \"PictureModelId\", \"Resolution\", \"StyleName\", \"StyleText\", \"Captions\", \"State\", \"Message\", " +
-        "\"CostUsd\", \"ResultAssetId\", \"OutputPath\", \"Width\", \"Height\", \"DurationSeconds\", \"FileBytes\", \"CreatedUtc\", \"StartedUtc\", \"FinishedUtc\"";
+        "\"CostUsd\", \"ResultAssetId\", \"OutputPath\", \"Width\", \"Height\", \"DurationSeconds\", \"FileBytes\", \"CreatedUtc\", \"StartedUtc\", \"FinishedUtc\", " +
+        "\"KeepFaceModelId\", \"Voice\", \"Talking\", \"TalkingSize\", \"BigShot\", \"Language\", \"Music\"";
+
+    private const string CallColumns =
+        "\"EpisodeRunId\", \"CallIndex\", \"UserId\", \"JobId\", \"Kind\", \"TakeIndex\", \"Attempt\", \"Label\", \"CreatedUtc\", " +
+        "\"StepKey\", \"AssetId\", \"ModelId\", \"SentUtc\", \"ReceivedUtc\", \"DurationMs\", \"PeakMemoryGb\", \"Outcome\", \"Note\", \"AudioSeconds\"";
 
     private const string TakeColumns =
         "\"EpisodeRunId\", \"TakeIndex\", \"UserId\", \"ShotsJson\", \"Prompt\", \"Seconds\", \"ModelSeconds\", \"CharactersJson\", " +
         "\"State\", \"Attempts\", \"JobId\", \"AssetId\", \"CostUsd\", \"Note\", \"StartedUtc\", \"FinishedUtc\"";
 
-    private readonly IDbConnectionFactory objConnectionFactory;
+        private readonly IDbConnectionFactory objConnectionFactory;
 
     /// <summary>Initialises the repository.</summary>
     /// <param name="aConnectionFactory">Factory producing open connections.</param>
@@ -32,7 +37,7 @@ public sealed class EpisodeRepository : IEpisodeRepository
     {
         var vRunSql = $"INSERT INTO \"EpisodeRun\" ({RunColumns}) VALUES (@EpisodeRunId, @UserId, @RunKey, @SeriesKey, @Title, @PartNumber, @ScriptJson, @Orientation, " +
             "@VideoModelId, @PictureModelId, @Resolution, @StyleName, @StyleText, @Captions, @State, @Message, @CostUsd, @ResultAssetId, @OutputPath, @Width, @Height, " +
-            "@DurationSeconds, @FileBytes, @CreatedUtc, @StartedUtc, @FinishedUtc)";
+            "@DurationSeconds, @FileBytes, @CreatedUtc, @StartedUtc, @FinishedUtc, @KeepFaceModelId, @Voice, @Talking, @TalkingSize, @BigShot, @Language, @Music)";
         var vTakeSql = $"INSERT INTO \"EpisodeTake\" ({TakeColumns}) VALUES (@EpisodeRunId, @TakeIndex, @UserId, @ShotsJson, @Prompt, @Seconds, @ModelSeconds, " +
             "@CharactersJson, @State, @Attempts, @JobId, @AssetId, @CostUsd, @Note, @StartedUtc, @FinishedUtc)";
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
@@ -94,7 +99,8 @@ public sealed class EpisodeRepository : IEpisodeRepository
         const string vSql =
             "UPDATE \"EpisodeRun\" SET \"State\" = @State, \"Message\" = @Message, \"CostUsd\" = @CostUsd, \"ResultAssetId\" = @ResultAssetId, " +
             "\"OutputPath\" = @OutputPath, \"Width\" = @Width, \"Height\" = @Height, \"DurationSeconds\" = @DurationSeconds, \"FileBytes\" = @FileBytes, " +
-            "\"StartedUtc\" = @StartedUtc, \"FinishedUtc\" = @FinishedUtc, \"Captions\" = @Captions, \"StyleName\" = @StyleName, \"StyleText\" = @StyleText " +
+            "\"StartedUtc\" = @StartedUtc, \"FinishedUtc\" = @FinishedUtc, \"Captions\" = @Captions, \"StyleName\" = @StyleName, \"StyleText\" = @StyleText, " +
+            "\"ScriptJson\" = @ScriptJson, \"RunKey\" = @RunKey, \"Orientation\" = @Orientation, \"Resolution\" = @Resolution, \"TalkingSize\" = @TalkingSize, \"BigShot\" = @BigShot " +
             "WHERE \"EpisodeRunId\" = @EpisodeRunId AND \"UserId\" = @UserId";
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         await vConnection.ExecuteAsync(new CommandDefinition(vSql, aRun, cancellationToken: aCancellationToken)).ConfigureAwait(false);
@@ -104,7 +110,7 @@ public sealed class EpisodeRepository : IEpisodeRepository
     public async Task UpdateTakeAsync(EpisodeTake aTake, CancellationToken aCancellationToken = default)
     {
         const string vSql =
-            "UPDATE \"EpisodeTake\" SET \"State\" = @State, \"Attempts\" = @Attempts, \"JobId\" = @JobId, \"AssetId\" = @AssetId, \"CostUsd\" = @CostUsd, " +
+            "UPDATE \"EpisodeTake\" SET \"State\" = @State, \"Seconds\" = @Seconds, \"Attempts\" = @Attempts, \"JobId\" = @JobId, \"AssetId\" = @AssetId, \"CostUsd\" = @CostUsd, " +
             "\"Note\" = @Note, \"StartedUtc\" = @StartedUtc, \"FinishedUtc\" = @FinishedUtc " +
             "WHERE \"EpisodeRunId\" = @EpisodeRunId AND \"TakeIndex\" = @TakeIndex AND \"UserId\" = @UserId";
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
@@ -135,10 +141,23 @@ public sealed class EpisodeRepository : IEpisodeRepository
     public async Task AddCallAsync(EpisodeCall aCall, CancellationToken aCancellationToken = default)
     {
         // The next place in the run; one run makes one call at a time, so no two calls race for a place.
-        const string vSql =
-            "INSERT INTO \"EpisodeCall\" (\"EpisodeRunId\", \"CallIndex\", \"UserId\", \"JobId\", \"Kind\", \"TakeIndex\", \"Attempt\", \"Label\", \"CreatedUtc\") " +
+        var vSql =
+            $"INSERT INTO \"EpisodeCall\" ({CallColumns}) " +
             "VALUES (@EpisodeRunId, (SELECT COALESCE(MAX(\"CallIndex\"), 0) + 1 FROM \"EpisodeCall\" WHERE \"EpisodeRunId\" = @EpisodeRunId), " +
-            "@UserId, @JobId, @Kind, @TakeIndex, @Attempt, @Label, @CreatedUtc)";
+            "@UserId, @JobId, @Kind, @TakeIndex, @Attempt, @Label, @CreatedUtc, @StepKey, @AssetId, @ModelId, @SentUtc, @ReceivedUtc, @DurationMs, @PeakMemoryGb, @Outcome, @Note, @AudioSeconds)";
+        using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
+        await vConnection.ExecuteAsync(new CommandDefinition(vSql, aCall, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+        aCall.CallIndex = await vConnection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT COALESCE(MAX(\"CallIndex\"), 0) FROM \"EpisodeCall\" WHERE \"EpisodeRunId\" = @EpisodeRunId", new { aCall.EpisodeRunId }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateCallAsync(EpisodeCall aCall, CancellationToken aCancellationToken = default)
+    {
+        const string vSql =
+            "UPDATE \"EpisodeCall\" SET \"JobId\" = @JobId, \"AssetId\" = @AssetId, \"ModelId\" = @ModelId, \"SentUtc\" = @SentUtc, \"ReceivedUtc\" = @ReceivedUtc, " +
+            "\"DurationMs\" = @DurationMs, \"PeakMemoryGb\" = @PeakMemoryGb, \"Outcome\" = @Outcome, \"Note\" = @Note, \"AudioSeconds\" = @AudioSeconds, \"StepKey\" = @StepKey, \"Label\" = @Label " +
+            "WHERE \"EpisodeRunId\" = @EpisodeRunId AND \"CallIndex\" = @CallIndex AND \"UserId\" = @UserId";
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         await vConnection.ExecuteAsync(new CommandDefinition(vSql, aCall, cancellationToken: aCancellationToken)).ConfigureAwait(false);
     }
@@ -146,9 +165,7 @@ public sealed class EpisodeRepository : IEpisodeRepository
     /// <inheritdoc />
     public async Task<IReadOnlyList<EpisodeCall>> ListCallsAsync(Guid aRunId, string aUserId, CancellationToken aCancellationToken = default)
     {
-        const string vSql =
-            "SELECT \"EpisodeRunId\", \"CallIndex\", \"UserId\", \"JobId\", \"Kind\", \"TakeIndex\", \"Attempt\", \"Label\", \"CreatedUtc\" " +
-            "FROM \"EpisodeCall\" WHERE \"EpisodeRunId\" = @aRunId AND \"UserId\" = @aUserId ORDER BY \"CallIndex\"";
+        var vSql = $"SELECT {CallColumns} FROM \"EpisodeCall\" WHERE \"EpisodeRunId\" = @aRunId AND \"UserId\" = @aUserId ORDER BY \"CallIndex\"";
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         return (await vConnection.QueryAsync<EpisodeCall>(new CommandDefinition(vSql, new { aRunId, aUserId }, cancellationToken: aCancellationToken)).ConfigureAwait(false)).ToList();
     }

@@ -1,4 +1,4 @@
-﻿namespace TrStudio;
+namespace TrStudio;
 
 public partial class App : Application
 {
@@ -9,6 +9,11 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		return new Window(new MainPage()) { Title = "TrStudio" };
+		var vWindow = new Window(new MainPage()) { Title = "TrStudio" };
+#if MACCATALYST
+		// BRD-323: closing TrStudio with a RunPod computer running warns the owner (RunPod still stops it at the idle time).
+		RunPodCloseWarning.Watch(vWindow, activationState?.Context.Services);
+#endif
+		return vWindow;
 	}
 }

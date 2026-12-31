@@ -8,10 +8,10 @@
 
 @*
     Admin — Provider (owner run of 22 Nov 2026, point 3; BRD-205 to BRD-208). A screen of its own, never a
-    side panel. "new" lists the providers the app knows (Venice, HeyGen, fal.ai, RunPod, ComfyUI) and, last,
+    side panel. "new" lists the online services the app knows (Venice, HeyGen, fal.ai) and, last,
     Custom. A known provider's address is the app's own: the user enters only what that provider needs (a
-    key; RunPod: its endpoint id and the key; ComfyUI: the address it answers on). Only Custom asks for an
-    address. One button, Connect, saves, tests and, when the test passes, switches the provider on; a failed
+    key; RunPod: its address, typed, and the key (BRD-321, 10 Dec 2026); ComfyUI: the address it answers on). Custom also asks
+    for a name. One button, Connect, saves, tests and, when the test passes, switches the provider on; a failed
     test says why in plain words (BRD-206). Then the provider's models: Venice's own list to tick, the app's
     known models of this provider to tick, and Add model for one that is not listed, with its settings filled
     by the app and editable only under a closed "Advanced" (BRD-207). Opening a connected provider gives the
@@ -36,7 +36,7 @@
         else
         {
             <div class="provider-list" data-testid="provider-list">
-                @foreach (var vProvider in objProviders.Where(aProvider => !aProvider.Key.StartsWith("custom-", StringComparison.Ordinal)))
+                @foreach (var vProvider in objProviders.Where(aProvider => aProvider.Key is not ("comfyui" or "runpod") && !aProvider.Key.StartsWith("custom-", StringComparison.Ordinal)))
                 {
                     var vKey = vProvider.Key;
                     <button type="button" class="provider-choice" @onclick="@(() => Navigation.NavigateTo($"/admin/registry/provider/{vKey}"))" data-testid="@($"choose-{vKey}")">
@@ -116,7 +116,7 @@
                         <Field>
                             <FieldLabel>@(Needs == "address" ? "Address it answers on" : "Address")</FieldLabel>
                             <FieldContent>
-                                <Input @bind-Value="objAddress" Placeholder="@(Needs == "address" ? "http://127.0.0.1:8188" : "https://api.example.com/v1")" data-testid="field-provider-address" />
+                                <Input @bind-Value="objAddress" Placeholder="@(Needs == "address" ? "Address, as typed" : "https://api.example.com/v1")" data-testid="field-provider-address" />
                             </FieldContent>
                         </Field>
                     }
@@ -439,6 +439,13 @@
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
+        // REQ-UI-194: your own computers are not providers; an old link goes to the screen that manages them.
+        if (ProviderKey is "comfyui" or "runpod")
+        {
+            Navigation.NavigateTo(ProviderKey == "runpod" ? "/admin/ops" : "/admin/setup/hardware", replace: true);
+            return;
+        }
+
         objResult = null;
         objConfirmDisconnect = false;
         objAddProblem = null;

@@ -13,9 +13,9 @@ namespace TrStudio.Dev;
 /// </summary>
 public static class DesktopDevSession
 {
-    /// <summary>True only in DEBUG builds.</summary>
+    /// <summary>True only in DEBUG builds and in the Release screen-check build (TrStudioTestLibraries), which is never installed.</summary>
     public static bool IsEnabled =>
-#if DEBUG
+#if DEBUG || TRSTUDIO_TEST_LIBRARIES
         true;
 #else
         false;

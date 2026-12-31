@@ -24,9 +24,21 @@ public static class AvatarModelFilter
     /// <param name="aModels">The catalog the studio read (connected models only).</param>
     /// <param name="aChoice">"Local" or "Paid", as chosen on the switch.</param>
     public static IReadOnlyList<CatalogModelResponse> ModelsFor(IEnumerable<CatalogModelResponse> aModels, string aChoice)
-        => TierModels.ForChoice(aModels.Where(aModel => aModel.IsEnabled && IsAvatarModel(aModel)), aChoice)
+        => aChoice == TechieRagChoice
+            ? aModels.Where(aModel => aModel.Id == TechieRagModels.ShotId).ToList()
+            : TierModels.ForChoice(aModels.Where(aModel => aModel.IsEnabled && IsAvatarModel(aModel)), aChoice)
             .OrderBy(aModel => aModel.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    /// <summary>BRD-368 (owner, 29 Dec 2026): the added choice on Avatar studio; Local and Paid stay as they are.</summary>
+    public const string TechieRagChoice = "This Mac (TechieRag)";
+
+    /// <summary>The choices Avatar studio offers, in order: Local, Paid, then This Mac (TechieRag).</summary>
+    public static readonly string[] Choices = [.. TierModels.Choices, TechieRagChoice];
+
+    /// <summary>The line under the choices for This Mac (TechieRag).</summary>
+    public const string TechieRagDetail =
+        "Made on this Mac by TechieRag from the character's kept picture and kept voice. A script longer than 15 seconds is made in parts of whole sentences and joined in order. About 15 minutes for each part.";
 
     /// <summary>The preview shape class for an aspect choice.</summary>
     /// <param name="aAspect">9:16, 16:9 or 1:1.</param>

@@ -58,7 +58,8 @@ public class ComfyParamMapper
                 Values = vMapping.Values,
                 Min = vMapping.Min,
                 Max = vMapping.Max,
-                Label = vMapping.Label ?? vInput.InputName
+                Label = vMapping.Label ?? vInput.InputName,
+                NodeInput = vMapping.ParamKey
             });
         }
 

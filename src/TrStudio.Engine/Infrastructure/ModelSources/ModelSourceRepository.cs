@@ -47,10 +47,11 @@ public class ModelSourceRepository : IModelSourceRepository, IModelSourceTokenSt
     /// <inheritdoc />
     public async Task<IReadOnlyList<ModelSource>> ListAsync(CancellationToken aCancellationToken = default)
     {
-        const string Sql = SelectColumns + " ORDER BY \"CreatedUtc\"";
+        // Guid.Empty is the queue's internal FK for public RunPod files, never a configurable source.
+        const string Sql = SelectColumns + " WHERE \"ModelSourceId\" <> @aInternal ORDER BY \"CreatedUtc\"";
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         var vRows = await vConnection.QueryAsync<ModelSource>(
-            new CommandDefinition(Sql, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+            new CommandDefinition(Sql, new { aInternal = Guid.Empty }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
         return vRows.ToList();
     }
 

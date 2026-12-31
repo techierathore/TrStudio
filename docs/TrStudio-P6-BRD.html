@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio — Business Requirements — Phase 6: ComfyUI servers and RunPod</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>TrStudio — Business Requirements — Phase 6: ComfyUI servers and RunPod</h1>
+    <div class="subtitle">Rendered 2026-12-24 &middot; source <code>TrStudio-P6-BRD.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#summary">1. Summary</a></li>
+        <li><a href="#screens-and-flow">2. Screens and flow</a></li>
+        <li><a href="#requirements">3. Requirements</a></li>
+        <li class="h3"><a href="#owner-brief-of-9-dec-2026-later-trstudio-on-one-mac-comfyui-and-the-talking-video-program-on-another-machine-runpod-for-real">Owner brief of 9 Dec 2026, later: TrStudio on one Mac, ComfyUI and the talking-video program on another machine; RunPod for real</a></li>
+        <li class="h3"><a href="#owner-test-of-11-dec-2026-services-you-rent-a-key-for-and-computers-that-bring-their-own-models">Owner test of 11 Dec 2026: services you rent a key for, and computers that bring their own models</a></li>
+        <li><a href="#non-functional-requirements">4. Non-functional requirements</a></li>
+        <li><a href="#development-status">5. Development status</a></li>
+        <li><a href="#where-the-rest-lives">6. Where the rest lives</a></li>
+      </ol>
+    </div>
+<table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td>App</td><td>TrStudio</td></tr>
+<tr><td>Kind</td><td>app</td></tr>
+<tr><td>Size</td><td>Medium</td></tr>
+<tr><td>Phase</td><td>6 of 6</td></tr>
+<tr><td>Status</td><td>Draft</td></tr>
+<tr><td>Date</td><td>2026-12-20</td></tr>
+</tbody>
+</table>
+<h2 id="summary"><a id="1-summary"></a>1. Summary<a class="anchor-link" href="#summary">#</a></h2>
+<p>TrStudio can use another computer for ComfyUI, voice and speech checks. An operator adds the server and tests it. Creators pick where each job runs. These requirements moved from phase 4 on 20 Dec 2026 with their original numbers and test results.</p>
+<blockquote>
+<p><strong>Parked, 24 Dec 2026, by the owner's decision.</strong> The rented-card (RunPod computer) way, BRD-321 onward, is not worked on further; its code stays as it is, nothing is deleted. The next work is talking shots and pictures through TechieRag on the Mac mini. How the code works and where it is weak: <code>docs/TrStudio-Debugging-RunPod-Video.md</code>.</p>
+</blockquote>
+<h2 id="screens-and-flow"><a id="2-screens-and-flow"></a>2. Screens and flow<a class="anchor-link" href="#screens-and-flow">#</a></h2>
+<p>This phase changes controls on existing screens. Their designs remain in <a href="TrStudio-UIDesign.html">phase 1</a> and <a href="TrStudio-P4-UIDesign.html">phase 4</a>.</p>
+<table>
+<thead><tr><th>Screen</th><th>Route</th><th>Role</th><th>Mockup</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td>Admin — Hardware &amp; setup (phase 1)</td><td><code>/admin/setup</code></td><td>Operator</td><td><a href="mockups/admin-hardware.html">mockup</a></td><td>server name, address, helper, key, default, test result</td></tr>
+<tr><td>Admin — Model Sources (phase 1)</td><td><code>/admin/sources</code></td><td>Operator</td><td><a href="mockups/admin-sources.html">mockup</a></td><td>source, address, connection result</td></tr>
+<tr><td>Admin — Model Library (phase 1)</td><td><code>/admin/models</code></td><td>Operator</td><td><a href="mockups/admin-models.html">mockup</a></td><td>search, model address, file, destination server, Install video models, progress</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry (phase 1)</td><td><code>/admin/registry</code></td><td>Operator</td><td><a href="mockups/admin-registry.html">mockup</a></td><td>online services, installed models per server</td></tr>
+<tr><td>Admin — RunPod &amp; ops (phase 1)</td><td><code>/admin/ops</code></td><td>Operator</td><td><a href="mockups/admin-ops.html">mockup</a></td><td>key, account check, balance, card, cost, idle stop, monthly cap</td></tr>
+<tr><td>Image studio (phase 1)</td><td><code>/image</code></td><td>Creator</td><td><a href="mockups/image-studio.html">mockup</a></td><td>server, model, run card</td></tr>
+<tr><td>Video studio (phase 1)</td><td><code>/video</code></td><td>Creator</td><td><a href="mockups/video-studio.html">mockup</a></td><td>server, model, prompt, spoken line, run card</td></tr>
+<tr><td>Admin — ComfyUI import &amp; debug (phase 1)</td><td><code>/admin/comfy/import</code></td><td>Operator</td><td><a href="mockups/admin-comfy.html">mockup</a></td><td>server, workflow</td></tr>
+<tr><td>Episodes (phase 4)</td><td><code>/episodes</code></td><td>Creator</td><td><a href="mockups/episodes.html">mockup</a></td><td>server, talking video model, voice</td></tr>
+</tbody>
+</table>
+<h2 id="requirements"><a id="3-requirements"></a>3. Requirements<a class="anchor-link" href="#requirements">#</a></h2>
+<h3 id="owner-brief-of-9-dec-2026-later-trstudio-on-one-mac-comfyui-and-the-talking-video-program-on-another-machine-runpod-for-real">Owner brief of 9 Dec 2026, later: TrStudio on one Mac, ComfyUI and the talking-video program on another machine; RunPod for real<a class="anchor-link" href="#owner-brief-of-9-dec-2026-later-trstudio-on-one-mac-comfyui-and-the-talking-video-program-on-another-machine-runpod-for-real">#</a></h3>
+<p>Source: the owner's words of 9 Dec 2026. "I should be able to manage any ComfyUI server from TrStudio... any ComfyUI in the network: if I have access to that ComfyUI, if I am able to connect to it, I should be able to manage it." TrStudio is installed on the MacBook and connects to the ComfyUI on the Mac mini; a model to download goes to the connected ComfyUI on the mini. "I don't want anything to be hardcoded": a server is "ComfyUI at the address the owner typed", for example 10.10.10.2. "Hold off the RunPod changes until I provide you the key": BRD-321 to BRD-324 wait for the key. Rules for the helper, the installed app, addresses in code and the usage guide are in section 4 (BRD-317, BRD-319, BRD-320, BRD-325).</p>
+<ul>
+<li><strong>BRD-314</strong> — Hardware &amp; Setup keeps a list of ComfyUI servers, with Add, Edit, Remove and Make default; each has a name, the address the owner types, and, if it has one, a TrStudio helper address and key. Test reads the server's own report and shows its ComfyUI version, the machine's chip and memory, how many models are in each folder (checkpoints, loras, vae, upscale_models and the rest), the queue (running and waiting) and when it was last tested. The single address kept today becomes the first entry and the default. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator presses Test on a ComfyUI server on Hardware &amp; Setup, then its version, chip, memory, models per folder and queue show.
+</li>
+</ul>
+</li>
+<li><strong>BRD-315</strong> — Each ComfyUI job has a "ComfyUI server" pick, with the default chosen at first, on Image studio, Video studio, ComfyUI import and Episodes; the job goes to that server and its run card names it; Episodes says "Local (ComfyUI on &lt;server name&gt;)"; the app's self-check and Hardware &amp; Setup ask the saved addresses, never a fixed one. The film shots of Cartoon reels and Episodes are the exception: they are made in the ComfyUI on this Mac whatever server is picked (changed 23 Dec 2026). <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks the server named Mini on Image studio and presses Generate, then the job runs on Mini and the run card names it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-316</strong> — Installing a model asks which server: that server's TrStudio helper downloads the file straight into that server's ComfyUI models folder (the folder chosen), and a broken download carries on where it stopped; the install queue shows progress, speed and the server's name; at the end the app asks ComfyUI for that folder's list and confirms the file is there. A server with no helper, or a helper that does not answer: nothing is downloaded, never onto the app's own Mac, and the screen says "&lt;server&gt; has no TrStudio helper; nothing was downloaded. Install the helper (Usage guide) or put the file yourself into &lt;models folder&gt;/&lt;folder&gt;." <em>Screen:</em> Admin — Model Library · <em>Mockup:</em> <a href="mockups/admin-models.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator installs a model to a server on Model Library, then that server's helper downloads it into its ComfyUI folder, and ComfyUI lists it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-318</strong> — A talking episode started with a server that has a helper chosen reaches the Local voice and the speech check through that helper; the film shots are made in the ComfyUI on this Mac, and the finished MP4 and its text file are in Movies/TrStudio (changed 23 Dec 2026: the helper no longer makes video). <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/episodes.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a talking episode with a helper server chosen on Episodes, then its lines are spoken and checked on that server and the MP4 lands in Movies/TrStudio.
+</li>
+</ul>
+</li>
+<li><strong>BRD-321</strong> — A RunPod computer started from TrStudio (owner, 10 Dec 2026): the RunPod provider on RunPod &amp; Ops (its key kept sealed by the macOS Keychain like every provider key) shows the account's balance and the graphics cards RunPod offers for a computer, each with its price per hour and how available it is, all read from RunPod; Start runs RunPod's official ComfyUI image on the card picked, with no storage that outlives the computer. The card shows the computer's state (starting, running, stopped), its price per hour, how long it has run and what it has cost so far, and Stop, which removes the computer so nothing keeps billing. Where the RunPod key may not read RunPod's lists, the cards to try, the image and the port address come from the app's settings file (changed 11 Dec 2026, BRD-329); no price is written in the app. Changed 23 Dec 2026: Check account reads the balance, the pods, the volumes and the spend rate from RunPod again; when RunPod does not confirm the removal, the card says so and Stop can be pressed again. A card in the settings file may carry its memory ("id|GB"), and the list includes the RTX PRO 6000 with 96 GB; that card gets a temporary disk of at least 200 GB, room for both video sets, and no volume. <em>Screen:</em> Admin — RunPod &amp; ops · <em>Mockup:</em> <a href="mockups/admin-ops.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator presses Start, Check account or Stop on RunPod &amp; Ops, then the state and cost, the account's balance, pods and volumes, or the confirmed removal show.
+</li>
+</ul>
+</li>
+<li><strong>BRD-322</strong> — The RunPod computer is one more ComfyUI server: once its ComfyUI answers, it appears in the ComfyUI server list as "RunPod · &lt;card&gt;", is tested like any other server, and can be picked in Image studio, Video studio and ComfyUI import; a stopped computer shows as Stopped, not as an error. One picture and one short video are made on it through TrStudio. Changed 23 Dec 2026: the wait for a job there has no fixed length. It lasts as long as the computer's ComfyUI still names the job; 2 minutes with no confirmation end it, and the screen says so. <em>Screen:</em> Admin — Hardware &amp; setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator presses Test on the RunPod server on Hardware &amp; Setup, then its card and models show, and a job there is waited for while ComfyUI names it.
+</li>
+</ul>
+</li>
+<li><strong>BRD-323</strong> — Money guards for the RunPod computer: one left idle (no job and no use) is stopped by TrStudio after the minutes set on RunPod &amp; Ops (15 at first), and RunPod itself stops it at that time when TrStudio is closed; its running cost counts toward the monthly cap, and nothing starts while the cap is reached; before Start the screen shows the price per hour and the balance; closing TrStudio with a computer running warns. <em>Screen:</em> Admin — RunPod &amp; ops · <em>Mockup:</em> <a href="mockups/admin-ops.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a RunPod computer stays idle for the set minutes on RunPod &amp; Ops, then it is stopped and the card says why.
+</li>
+</ul>
+</li>
+<li><strong>BRD-324</strong> — A model is put onto the RunPod computer from inside TrStudio: Install on Model Library with the RunPod server picked downloads the file straight into the computer's ComfyUI models folder through RunPod's own run-a-command call (no TrStudio helper runs there), with progress, and ComfyUI's list confirms it. Changed 23 Dec 2026: with the RunPod computer under Destination, one button, Install video models, installs the public files of MiniMax H3, Wan 2.2 14B (with its four-step LoRAs) and the start-picture model, one at a time, with no model source needed; a download that stops moving is noticed and started again by itself where it stopped. A character made from a photo is never sent to RunPod (BRD-313). Talking shots are made in ComfyUI on this Mac, with one exception: invented people typed as text may talk on the RunPod computer from Video studio (BRD-327). <em>Screen:</em> Admin — Model Library · <em>Mockup:</em> <a href="mockups/admin-models.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator presses Install video models on Model Library with the RunPod computer picked, then every file downloads onto it and its ComfyUI lists it.
+</li>
+</ul>
+</li>
+</ul>
+<p>Later (owner, 10 Dec 2026): a self-starting RunPod endpoint built from GitHub (the worker in this repository, topic D of 9 Dec) needs the owner's steps on GitHub, so it is not built now.</p>
+<h3 id="owner-test-of-11-dec-2026-services-you-rent-a-key-for-and-computers-that-bring-their-own-models">Owner test of 11 Dec 2026: services you rent a key for, and computers that bring their own models<a class="anchor-link" href="#owner-test-of-11-dec-2026-services-you-rent-a-key-for-and-computers-that-bring-their-own-models">#</a></h3>
+<p>Source: the owner's test of the installed app on the MacBook (screenshots in <code>docs/screenshots/11-Dec-Owner-Test/</code>). The owner's words: "Registry and providers should only be used for services like HeyGen or Venice or fal.ai, the API giving services. For infrastructure based services like RunPod or ComfyUI, it should automatically take all the models which are available on those places... It should be shown there just to see what all models are installed, but it shouldn't have the option for adding a model there."</p>
+<ul>
+<li><strong>BRD-327</strong> — A ComfyUI server saved on Hardware &amp; Setup, and a running RunPod computer, bring their own models into every model picker with no hand step: pictures, video, voice and music. TrStudio reads the file list each time the server is tested, when the app starts and after a download. A file TrStudio knows how to run becomes a model in the pickers; the others are only listed as installed. A model leaves when no saved server holds it. A helper brings no video model (changed 23 Dec 2026). Changed 23 Dec 2026: on Video studio, Image → Video with a RunPod computer picked lists only the sets that are complete on that computer: MiniMax H3 (10 s with voice) and Wan 2.2 14B (4 steps, 720p, 5 s). The creator types a Prompt and, for H3, a Spoken line. The computer makes the first frame from the prompt, so no picture of the creator's is sent. <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/episodes.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks a server on Video studio, Image studio or Episodes, then its models show with no other step, and a RunPod computer films the typed prompt.
+</li>
+</ul>
+</li>
+<li><strong>BRD-328</strong> — Registry &amp; Providers is only for online services that give a key (Venice, HeyGen, fal.ai and Custom). ComfyUI and RunPod cannot be added there. Under the services it shows, to look at only, the models installed on each ComfyUI server and RunPod computer, with no Add, tick or Disconnect. <em>Screen:</em> Admin — Model &amp; Provider Registry · <em>Mockup:</em> <a href="mockups/admin-registry.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator opens Registry &amp; Providers, then each saved server's installed models are listed with nothing to add or remove, and Add provider offers no ComfyUI and no RunPod.
+</li>
+</ul>
+</li>
+<li><strong>BRD-329</strong> — The RunPod key is pasted on RunPod &amp; Ops, on that screen, and Connect there saves and tests it. The screen fills the rest itself: the port address, the cards to try and the ComfyUI image come from the app's settings file and are not asked for. A card is already listed; Start works with nothing typed. <em>Screen:</em> Admin — RunPod &amp; ops · <em>Mockup:</em> <a href="mockups/admin-ops.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator pastes the RunPod key on RunPod &amp; Ops and presses Connect, then the balance shows and Start needs nothing else typed.
+</li>
+</ul>
+</li>
+<li><strong>BRD-330</strong> — When macOS keeps TrStudio off the home network, a server's Test says so in plain words, with one button that opens the macOS setting where it is allowed. A first Test made while macOS is still asking is tried again for a short while. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When macOS refuses TrStudio the local network and an operator presses Test on Hardware &amp; Setup, then the screen says macOS is blocking it and offers Open Local Network settings.
+</li>
+</ul>
+</li>
+<li><strong>BRD-331</strong> — ComfyUI's state is one thing, shown the same everywhere: Connected when any saved server answered its last test, and every server's own row says whether it answered. A server that answers becomes the default when the default never answered. <em>Screen:</em> Admin — Hardware &amp; guided setup · <em>Mockup:</em> <a href="mockups/admin-hardware.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator opens Hardware &amp; Setup and one saved server answers, then it reads Connected and each row says whether it answered.
+</li>
+</ul>
+</li>
+<li><strong>BRD-332</strong> — Model Sources has one button, Save and test; the row shows the test's result at once; a source can be deleted after a confirm; picking Hugging Face or Civitai fills in its address. A status dot never touches its word. <em>Screen:</em> Admin — Model sources · <em>Mockup:</em> <a href="mockups/admin-sources.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator picks Hugging Face on Model Sources and presses Save and test, then the filled address saves and the row reads Connected.
+</li>
+</ul>
+</li>
+<li><strong>BRD-333</strong> — Model Library searches the picked source by name and lists what it finds with each model's files; a box takes a model's address instead. Either one fills Install. <em>Screen:</em> Admin — Model Library · <em>Mockup:</em> <a href="mockups/admin-models.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When an operator searches a source on Model Library, or pastes a model's address there, then its files are listed and Install downloads the picked one to the chosen server.
+</li>
+</ul>
+</li>
+</ul>
+<h2 id="non-functional-requirements"><a id="4-non-functional-requirements"></a>4. Non-functional requirements<a class="anchor-link" href="#non-functional-requirements">#</a></h2>
+<table>
+<thead><tr><th>Id</th><th>Area</th><th>Requirement</th><th>Measure</th></tr></thead>
+<tbody>
+<tr><td>BRD-317</td><td>The TrStudio helper on a server machine</td><td>The helper (<code>tools/trstudio-worker</code>) is one plain-Python program. The addresses it listens on, its port and the networks it answers are values in the helper's own settings file, asked at install with a suggestion and changeable later, never an environment variable; the same file says how ComfyUI is told to listen. A key is required on every call. It starts at login and restarts if it stops (launchd)</td><td>When a machine whose network is not in the settings file, or a call without the key, reaches the helper, then it is refused.</td></tr>
+<tr><td>BRD-319</td><td>The installed Mac app reaches servers on the network</td><td>The installed Mac app carries the local-network usage line, so macOS asks once and then allows reaching servers on the network; the installed app copied to another Mac opens and works there</td><td>When the owner presses Test on a server for the first time on the MacBook, then macOS asks to allow local network, and after Allow, Test answers.</td></tr>
+<tr><td>BRD-320</td><td>No address in the code</td><td>No address is written into the code; defaults are empty, and examples sit only in settings examples, placeholders and documents</td><td>When the source is searched for a literal IP address, then none is found outside settings examples and test fixtures.</td></tr>
+<tr><td>BRD-325</td><td>The usage guide's two-machine test</td><td>The usage guide has one owner's test "TrStudio on the MacBook, the mini as its server" with every value written out: the address typed (for example 10.10.10.2:8188), the helper port, where the key is kept, 4x-UltraSharp into upscale_models, a Bhojpuri scene, and a RunPod part (10 Dec 2026). Every fixed loopback address in the guide becomes "the chosen server's address"</td><td>When the owner follows the guide's MacBook-and-mini test, then every value to type is written out and no step names a fixed address.</td></tr>
+<tr><td>BRD-326</td><td>Only TrStudio uses the RunPod account</td><td>Owner, 10 Dec 2026: "this should be running through TrStudio only, not through any other application outside it." The RunPod computer's ComfyUI answers only with a password TrStudio makes for it and keeps sealed; only ComfyUI's port is opened (no file browser, no SSH); the RunPod key lives only in TrStudio's Keychain-sealed store, never in a file, a log, a test or an environment variable; tests reach RunPod only through TrStudio's own code, and after every test run the account shows no computer and nothing billing</td><td>When a call reaches the RunPod computer without TrStudio's password, then it is refused, and after a test run RunPod &amp; Ops shows no computer.</td></tr>
+</tbody>
+</table>
+<h2 id="development-status"><a id="5-development-status"></a>5. Development status<a class="anchor-link" href="#development-status">#</a></h2>
+<p>Written by the status gate after every build, verify and handoff; not by hand.</p>
+<p><strong>Snapshot as of 2026-12-24.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P6-Checklist.md</code>.</p>
+<table>
+<thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Admin — Hardware &amp; guided setup</td><td>4</td><td>3</td><td>1</td><td>Partial</td></tr>
+<tr><td>Image studio</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Model Library</td><td>3</td><td>2</td><td>1</td><td>Partial</td></tr>
+<tr><td>Episodes</td><td>2</td><td>2</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — RunPod &amp; ops</td><td>3</td><td>3</td><td>0</td><td>Done</td></tr>
+<tr><td>Non-functional</td><td>5</td><td>5</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Model &amp; Provider Registry</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>Admin — Model sources</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+</tbody>
+</table>
+<h2 id="where-the-rest-lives"><a id="6-where-the-rest-lives"></a>6. Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>
+<p><a href="TrStudio-BRD.html">Shared requirements</a> · <a href="TrStudio-P4-BRD.html">Phase 4</a> · <a href="TrStudio-Architecture.html">Architecture</a> · <a href="TrStudio-UsageGuide.html">Usage guide</a>.</p>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

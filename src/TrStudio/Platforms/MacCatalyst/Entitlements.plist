@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
     <!-- See https://aka.ms/maui-publish-app-store#add-entitlements for more information about adding entitlements.-->
@@ -16,6 +16,29 @@
              in the web view (Prompt Studio attach, the twin's files, the studios' uploads, Episodes) opened nothing. -->
         <key>com.apple.security.files.user-selected.read-only</key>
         <true/>
+        <!-- ADR-077, BRD-363 to BRD-372: TechieRag's pictures and shots read its model folder in the real home
+             (139 GB already on the Mac mini), and a stopped fetch carries on there, so it is read-write. -->
+        <key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+        <array>
+            <string>/Library/Application Support/TechieRag/models/</string>
+        </array>
+        <!-- ADR-077, BRD-370: TechieRag's talking-shot engine reads voices and writes the MP4 through FFmpeg in /opt/homebrew. -->
+        <key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
+        <array>
+            <string>/opt/homebrew/</string>
+        </array>
+        <!-- A fixed read-only exception (not an App Store app). -->
+        <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+        <array>
+            <!-- BRD-337, BRD-348: the add-character and add-cartoon commands read the owner's finished pictures, voice clips and films here; they write nothing there. -->
+            <string>/FamilyCartoon/</string>
+        </array>
+        <!-- Decision 15 as changed 10 Dec 2026: the installed app is signed with the Personal Team like Debug, and
+             carries the Keychain access group, so a provider key and "Remember me" can be kept (owner fault of 10 Dec). -->
+        <key>keychain-access-groups</key>
+        <array>
+            <string>$(AppIdentifierPrefix)com.techierathore.trstudio</string>
+        </array>
     </dict>
 </plist>
 

@@ -137,6 +137,7 @@ tr.sel td{background:var(--sel)}
     <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
     <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
     <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
+    <a href="cartoon-reels.html" data-testid="nav-cartoon-reels" data-tf-phase="5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Cartoon reels</a>
   </nav>
   <div class="navgroup">Workspace</div>
   <nav class="nav">
@@ -176,11 +177,18 @@ tr.sel td{background:var(--sel)}
               <option data-tf-phase="2">Z-Image Turbo — Cloud · Venice</option>
               <option data-tf-phase="2">Nano Banana Pro — Cloud · Venice</option>
               <option data-tf-phase="2">Krea v2 Large (takes a reference picture) — Cloud · Venice</option>
+              <!-- Added 29 Dec 2026 (owner; BRD-364): SD-Turbo made by TechieRag on this Mac is one more model; the default above stays -->
+              <option data-testid="option-techierag-sdturbo">SD-Turbo · This Mac (TechieRag)</option>
             </select>
             <div class="row" style="margin-top:6px" data-tf-phase="2" data-tf-state="venice-picked"><span class="badge brand" data-testid="badge-cloud-venice">Cloud · Venice</span><span class="muted" style="font-size:13px">shown when a Venice model is picked</span></div>
             <div class="alert" style="margin-top:6px;font-size:13px" data-tf-phase="2" data-tf-state="venice-picked" data-testid="alert-sent-to-venice">Your prompt and pictures are sent to Venice.</div>
             <div class="muted" style="font-size:13px;margin-top:6px" data-tf-phase="2" data-testid="model-filter-note">Only models that can do this task are listed: a reference picture keeps models that take one; a drawn mask hides Venice models.</div>
             <div class="muted" style="font-size:13px;margin-top:6px">Controls below match the model you picked</div>
+            <!-- Added 9 Dec 2026, later (BRD-315): a ComfyUI model's job goes to the server picked here, the default at first; the run card names it -->
+            <label class="label" for="img-server" style="margin-top:10px">ComfyUI server</label>
+            <select class="select" id="img-server" aria-label="ComfyUI server" data-testid="select-comfy-server"><option selected>Mini (default)</option><option>This MacBook</option></select>
+            <!-- Added 29 Dec 2026 (owner; BRD-364): with SD-Turbo · This Mac (TechieRag) picked, this line takes the place of the ComfyUI server picker -->
+            <div class="muted" style="font-size:13px;margin-top:10px" data-tf-state="techierag-picked" data-testid="image-techierag-where">Made inside TrStudio on this Mac by TechieRag; no ComfyUI server is used.</div>
           </div>
 
           <div class="card" data-testid="card-parameters">
@@ -238,6 +246,8 @@ tr.sel td{background:var(--sel)}
                 </button>
               </div>
               <div class="prog" style="margin-top:8px" data-tf-state="generating" data-testid="progress"><i style="width:64%"></i></div>
+              <!-- Added 29 Dec 2026 (BRD-364, BRD-371): TechieRag's fetch, drawing steps or waiting line, with Cancel -->
+              <div class="row" style="margin-top:8px" data-tf-state="techierag-picked"><span class="muted" style="font-size:13px" data-testid="image-techierag-line">Drawing: step 2 of 4</span><span class="spacer"></span><button class="btn outline" type="button" onclick="alert('Cancel: done in the built app')" data-testid="btn-techierag-cancel">Cancel</button></div>
               <div class="err" style="margin-top:8px" data-tf-phase="2" data-tf-state="error" data-testid="alert-venice-failed">Venice refused this prompt: content policy violation (CONTENT_POLICY_VIOLATION). Try rewording it.</div>
           </div>
 
@@ -270,6 +280,7 @@ tr.sel td{background:var(--sel)}
                 <div class="restile rA" style="width:96px;height:96px;flex:none"><img alt="Result picture" data-testid="result-picture" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2796%27 height=%2796%27%3E%3Crect width=%2796%27 height=%2796%27 fill=%27%237c3aed%27 fill-opacity=%27.25%27/%3E%3C/svg%3E" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>
                 <div>
                   <div style="font-weight:600;font-size:14px" data-testid="badge-284913">Seed 284913</div>
+                  <div class="muted" style="font-size:13px" data-tf-state="made-on-server" data-testid="result-server">Made on Mini</div>
                   <div class="muted" style="font-size:13px">Made with Venice</div>
                   <button class="btn outline" style="margin-top:6px" data-testid="btn-show-in-finder"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.3 10H20a2 2 0 0 1 1.9 2.6l-1.8 6A2 2 0 0 1 18.2 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Show in Finder</span></button>
                 </div>
@@ -278,6 +289,7 @@ tr.sel td{background:var(--sel)}
                 <div class="restile rB" style="width:96px;height:96px;flex:none"><img alt="Result picture" data-testid="result-picture" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2796%27 height=%2796%27%3E%3Crect width=%2796%27 height=%2796%27 fill=%27%237c3aed%27 fill-opacity=%27.25%27/%3E%3C/svg%3E" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>
                 <div>
                   <div style="font-weight:600;font-size:14px" data-testid="badge-284914">Seed 284914</div>
+                  <div class="muted" style="font-size:13px" data-tf-state="made-on-server" data-testid="result-server">Made on Mini</div>
                   <div class="muted" style="font-size:13px">Made with Venice</div>
                   <button class="btn outline" style="margin-top:6px" data-testid="btn-show-in-finder"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.3 10H20a2 2 0 0 1 1.9 2.6l-1.8 6A2 2 0 0 1 18.2 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Show in Finder</span></button>
                 </div>
@@ -286,7 +298,8 @@ tr.sel td{background:var(--sel)}
                 <div class="restile rC" style="width:96px;height:96px;flex:none"><img alt="Result picture" data-testid="result-picture" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2796%27 height=%2796%27%3E%3Crect width=%2796%27 height=%2796%27 fill=%27%237c3aed%27 fill-opacity=%27.25%27/%3E%3C/svg%3E" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>
                 <div>
                   <div style="font-weight:600;font-size:14px" data-testid="badge-284915">Seed 284915</div>
-                  <div class="muted" style="font-size:13px">Made with Venice</div>
+                  <!-- Changed 29 Dec 2026 (BRD-364): a picture made by TechieRag names This Mac (TechieRag) -->
+                  <div class="muted" style="font-size:13px" data-tf-state="made-on-server" data-testid="result-server">Made on This Mac (TechieRag)</div>
                   <button class="btn outline" style="margin-top:6px" data-testid="btn-show-in-finder"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.3 10H20a2 2 0 0 1 1.9 2.6l-1.8 6A2 2 0 0 1 18.2 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Show in Finder</span></button>
                 </div>
               </div>
@@ -332,7 +345,13 @@ tr.sel td{background:var(--sel)}
         </div>
 
       </div>
-    </div>
+    
+  <!-- Added 9 Dec 2026: fields the built page has that this mockup did not draw (tf-mockup-check source) -->
+  <div class="card" data-tf-state="more-fields" data-testid="card-more-fields">
+    <h3 style="margin:0">More settings</h3>
+      <div style="margin-top:8px"><label class="param-label">Name</label><input class="input" aria-label="Name" value="Tea stall morning" data-testid="field-extra-name"></div>
+  </div>
+</div>
   </div>
 </div>
 <script>

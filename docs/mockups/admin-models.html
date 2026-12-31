@@ -151,6 +151,31 @@ tr.sel td{background:var(--sel)}
     <p class="sub">Browse and install open models from your enabled sources — Hugging Face and Civitai.</p>
   </div>
 
+  <!-- Added 29 Dec 2026 (owner; BRD-363): the two models TechieRag gives on this Mac, shown with or without an enabled source. Get fetches the files once into TechieRag's model folder; a stopped fetch carries on. Nothing about the files shows until Get (TR-RAG-011). -->
+  <div class="card" style="margin-bottom:14px" data-testid="card-techierag-models">
+    <div class="row"><h3 style="margin:0">This Mac (TechieRag)</h3><span class="spacer"></span><span class="badge" data-testid="badge-techierag">2 models</span></div>
+    <p class="muted" style="font-size:13px;margin:6px 0 10px">Pictures and talking shots made inside TrStudio on this Mac. Get fetches a model's files once; files already in place are kept.</p>
+    <div class="qitem" data-testid="row-techierag-picture">
+      <div class="row" style="gap:8px"><b data-testid="text-techierag-picture-name">Picture model · SD-Turbo</b><span class="spacer"></span><button class="btn outline" style="padding:5px 10px;font-size:13px" type="button" onclick="alert('Get: done in the built app')" data-testid="btn-techierag-picture-get">Get</button></div>
+      <div class="muted" style="font-size:13px;margin-top:4px" data-testid="text-techierag-picture-line">Ready</div>
+      <div class="muted" style="font-size:13px;margin-top:2px;overflow-wrap:anywhere" data-testid="text-techierag-picture-folder">Folder: ~/Library/Application Support/TechieRag/models/media/sd-turbo</div>
+    </div>
+    <div class="qitem" data-testid="row-techierag-shot">
+      <div class="row" style="gap:8px"><b data-testid="text-techierag-shot-name">Talking-shot model · MiniMax H3</b><span class="spacer"></span><button class="btn outline" style="padding:5px 10px;font-size:13px" type="button" onclick="alert('Cancel: done in the built app')" data-testid="btn-techierag-shot-cancel">Cancel</button></div>
+      <div class="prog" style="margin:8px 0 4px" data-testid="progress-techierag-shot"><i style="width:38%"></i></div>
+      <div class="muted" style="font-size:13px;margin-top:4px" data-testid="text-techierag-shot-line">Fetching Ref2VA/transformer: 51,200 of 134,000 MB.</div>
+      <div class="muted" style="font-size:13px;margin-top:2px;overflow-wrap:anywhere" data-testid="text-techierag-shot-folder">Folder: ~/Library/Application Support/TechieRag/models/media/MiniMax-H3</div>
+    </div>
+  </div>
+
+  <!-- Added 11 Dec 2026 (BRD-333): search the picked source, or paste a model's address. -->
+  <div class="card" style="margin-bottom:14px" data-testid="card-find-model">
+    <h3 style="margin:0 0 6px">Find a model</h3>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><select class="select" style="max-width:180px" aria-label="Source to search" data-testid="select-find-source" data-tf-sample><option>Hugging Face</option><option>Civitai</option></select><input class="input" style="max-width:320px" placeholder="Search by name, for example ultrasharp" data-testid="input-find-query"><button class="btn brand" type="button" data-testid="btn-find-search">Search</button></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input class="input" style="max-width:508px" placeholder="Or paste a model's address" aria-label="A model's address" data-testid="input-model-address"><button class="btn outline" type="button" data-testid="btn-address-look">Show its files</button></div>
+    <div data-tf-state="found" data-testid="list-found-models" style="margin-top:10px"><div class="row"><b>Kim2091/UltraSharp</b><span class="spacer"></span><button class="btn outline" data-testid="btn-found-files">Show files</button></div><div class="row"><span>4x-UltraSharp.pth · 67 MB</span><span class="spacer"></span><button class="btn brand" data-testid="btn-found-pick">Pick</button></div></div>
+  </div>
+
   <div class="filters">
     <input class="input" style="max-width:260px" placeholder="Search models… e.g. avatar, sdxl, tts" data-testid="field-search-models-e-g-avatar">
     <div class="seg">
@@ -238,31 +263,61 @@ tr.sel td{background:var(--sel)}
         <div class="qitem">
           <div class="row" style="gap:8px"><span class="t">Hunyuan-Avatar</span><span class="spacer"></span><span class="badge brand" data-testid="badge-downloading">downloading</span></div>
           <div class="prog" style="margin:8px 0 4px" data-testid="progress"><i style="width:62%"></i></div>
-          <div class="row" style="font-size:13px;color:var(--muted)"><span>14.9 / 24.0 GB · 62% · 41 MB/s</span><span class="spacer"></span><span>→ RunPod network volume</span></div>
+          <div class="row" style="font-size:13px;color:var(--muted)"><span>14.9 / 24.0 GB · 62% · 41 MB/s</span><span class="spacer"></span><span data-testid="text-queue-server">→ Mini · ComfyUI models/checkpoints</span></div>
           <div class="row" style="margin-top:8px"><button class="btn outline" style="padding:5px 10px;font-size:13px" onclick="alert('Pause: done in the built app')" data-testid="btn-pause">Pause</button><button class="btn ghost" style="padding:5px 10px;font-size:13px" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel">Cancel</button></div>
         </div>
         <div class="qitem">
           <div class="row" style="gap:8px"><span class="t">SDXL refiner</span><span class="spacer"></span><span class="badge warn" data-testid="badge-paused">paused</span></div>
           <div class="prog" style="margin:8px 0 4px" data-testid="progress-2"><i style="width:46%;opacity:.55"></i></div>
-          <div class="row" style="font-size:13px;color:var(--muted)"><span>2.8 / 6.1 GB · resumable</span><span class="spacer"></span><span>→ local disk</span></div>
+          <div class="row" style="font-size:13px;color:var(--muted)"><span>2.8 / 6.1 GB · resumable</span><span class="spacer"></span><span>→ Mini · ComfyUI models/checkpoints</span></div>
           <div class="row" style="margin-top:8px"><button class="btn outline" style="padding:5px 10px;font-size:13px" data-act="Resume" onclick="/* shows Working then Done: page script */" data-testid="btn-resume">Resume</button><button class="btn ghost" style="padding:5px 10px;font-size:13px" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel-2">Cancel</button></div>
         </div>
         <div class="qitem">
           <div class="row" style="gap:8px"><span class="t">MuseTalk</span><span class="spacer"></span><span class="badge ok" data-testid="badge-completed">completed</span></div>
-          <div class="muted" style="font-size:13px;margin-top:4px">1.8 GB · local disk · verified checksum</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">1.8 GB · Mini · ComfyUI lists it in its folder · verified checksum</div>
+        </div>
+        <!-- 23 Dec 2026 (BRD-324): the video set on a RunPod computer. One file downloads at a time; the others wait. -->
+        <div data-tf-state="video-set-installing">
+          <!-- 23 Dec 2026 (BRD-360): the rented computer's cost stays in sight above the video files while they come. -->
+          <p class="muted" role="status" style="font-size:13px;margin:8px 0 0" data-testid="text-install-cost">Rented computer · $2.69 an hour · ran 0:09 · $0.404 so far</p>
+          <div class="qitem">
+            <div class="row" style="gap:8px"><span class="t" style="overflow-wrap:anywhere;min-width:0">minimax_h3_fl2va_pruned_bf16.safetensors</span><span class="spacer"></span><span class="badge brand" data-testid="badge-downloading">downloading</span></div>
+            <div class="row" style="font-size:13px;color:var(--muted);margin-top:4px;flex-wrap:wrap"><span>12.4 GB · 88 MB/s</span><span class="spacer"></span><span data-testid="text-queue-server">→ RunPod · RTX PRO 6000 · ComfyUI models/diffusion_models</span></div>
+          </div>
+          <div class="qitem">
+            <div class="row" style="gap:8px"><span class="t" style="overflow-wrap:anywhere;min-width:0">wan_2.1_vae.safetensors</span><span class="spacer"></span><span class="badge brand" data-testid="badge-queued">queued</span></div>
+            <div class="muted" style="font-size:13px;margin-top:4px">Waiting · 254 MB · → RunPod · RTX PRO 6000 · ComfyUI models/vae</div>
+          </div>
+          <!-- 23 Dec 2026 (BRD-360): a file slower than 2 MB/s for two minutes says so in one plain line with the speed. -->
+          <div class="qitem" data-tf-state="video-file-slow">
+            <div class="row" style="gap:8px"><span class="t" style="overflow-wrap:anywhere;min-width:0">qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors</span><span class="spacer"></span><span class="badge brand" data-testid="badge-downloading-2">downloading</span></div>
+            <div class="row" style="font-size:13px;color:var(--muted);margin-top:4px;flex-wrap:wrap"><span>0.1 / 15.7 GB · 1% · 0.1 MB/s</span><span class="spacer"></span><span>→ RunPod · RTX PRO 6000 · ComfyUI models/text_encoders</span></div>
+            <div class="muted" role="status" style="font-size:13px" data-testid="text-install-error">Slow download: 0.1 MB/s for over 2 minutes. The rented computer is billed meanwhile: stop it on RunPod &amp; Ops if it stays this slow.</div>
+          </div>
         </div>
       </div>
 
+      <!-- Changed 9 Dec 2026, later (BRD-316): a model installs onto a ComfyUI server, downloaded by that server's TrStudio helper straight into its ComfyUI models folder; never onto this Mac when the server has no helper -->
       <div class="card" data-testid="card-destination">
         <h3>Destination</h3>
-        <div class="kv"><span class="muted">Local disk free</span><b>412 GB</b></div>
-        <div class="kv"><span class="muted">RunPod network volume</span><b>1.2 TB free</b></div>
-        <p class="muted" style="font-size:13px;margin:8px 0 0">Models over 10 GB install to the RunPod network volume by default; local (Mac) models stay on disk. Downloads resume automatically after interruption.</p>
+        <label class="label" for="dest-server">ComfyUI server</label>
+        <select class="select" id="dest-server" aria-label="ComfyUI server" data-testid="select-install-server"><option selected>Mini (default) · helper answers</option><option>This MacBook · no helper</option><option data-tf-sample>RunPod · RTX PRO 6000</option></select>
+        <!-- 23 Dec 2026 (BRD-324): only with a RunPod computer picked; needs no model source. -->
+        <div data-tf-state="runpod-picked">
+          <p class="muted" style="font-size:13px;margin:10px 0 6px">H3, Wan and RealVisXL · 11 public files. Each goes into its own ComfyUI folder on RunPod · RTX PRO 6000.</p>
+          <button class="btn brand" type="button" style="width:100%;justify-content:center" onclick="alert('Install video models: done in the built app')" data-testid="btn-install-video-models">Install video models</button>
+        </div>
+        <label class="label" for="dest-folder" style="margin-top:8px">Folder</label>
+        <select class="select" id="dest-folder" aria-label="Models folder" data-testid="select-install-folder"><option selected>checkpoints</option><option>loras</option><option>vae</option><option>upscale_models</option></select>
+        <div class="kv" style="margin-top:8px"><span class="muted">Free on Mini</span><b>412 GB</b></div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">The server's TrStudio helper downloads the file into its ComfyUI models folder. A broken download carries on where it stopped; at the end ComfyUI is asked to list the folder.</p>
       </div>
 
-      <div class="alert warn" data-tf-state="over-disk" data-testid="alert-warn"><b>FLUX.1 [dev] exceeds free local disk.</b> 23.8 GB needed, 12 GB headroom reserved — install to the RunPod network volume, or free space in <a href="admin-hardware.html" style="color:inherit;font-weight:600" data-testid="link-hardware-setup">Hardware &amp; Setup</a>.</div>
+      <div class="alert danger" data-tf-state="no-helper" data-testid="alert-no-helper"><b>This MacBook has no TrStudio helper; nothing was downloaded.</b> Install the helper (Usage guide) or put the file yourself into &lt;models folder&gt;/upscale_models.</div>
 
-      <div class="alert" data-testid="alert-info">Restrictive licenses are flagged <span class="badge warn" style="vertical-align:middle" data-testid="badge-amber">amber</span>. Installed models still need a registry row before creators can use them — <a href="admin-registry.html" style="color:inherit;font-weight:600" data-testid="link-registry-providers">Registry &amp; Providers →</a></div>
+      <div class="alert warn" data-tf-state="over-disk" data-testid="alert-warn"><b>FLUX.1 [dev] exceeds the free space on Mini.</b> 23.8 GB needed, 12 GB headroom reserved — pick another server, or free space; see <a href="admin-hardware.html" style="color:inherit;font-weight:600" data-testid="link-hardware-setup">Hardware &amp; Setup</a>.</div>
+
+      <div class="alert" data-testid="alert-info">Restrictive licenses are flagged <span class="badge warn" style="vertical-align:middle" data-testid="badge-amber">amber</span>. A downloaded model shows in the model pickers by itself. Online services are on <a href="admin-registry.html" style="color:inherit;font-weight:600" data-testid="link-registry-providers">Registry &amp; Providers →</a></div>
     </div>
   </div>
 </div>

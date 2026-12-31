@@ -155,4 +155,38 @@ public class TierModelsTests
         Assert.True(vRow.IsEnabled);
         Assert.Equal("mistral-31-24b", vRow.ChatModel);
     }
+
+    /// <summary>REQ-UI-149 (UAT 2026-11-30): a Gemma 4 row saved text-only gets the picture flag when ticked again; no page visit needed.</summary>
+    [Fact(DisplayName = "REQ-UI-149 GemmaRowSavedTextOnlyTakesPictureAfterTickAgain")]
+    public async Task GemmaRowSavedTextOnlyTakesPictureAfterTickAgain()
+    {
+        var vVenice = new FakeVeniceHandler();
+        vVenice.Json("models", """
+            {"data":[
+              {"id":"google-gemma-4-26b-a4b-it","type":"text","model_spec":{"name":"Google Gemma 4 26B A4B Instruct","capabilities":{"supportsVision":true}}}
+            ]}
+            """).Json("rate_limits", "{\"data\":{}}");
+        await using var vEngine = await DesktopEngine.StartAsync(aConfigure: aServices =>
+            aServices.AddHttpClient(VeniceClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => vVenice));
+        var vServices = vEngine.Host.Services;
+        await vServices.GetRequiredService<IKeyStore>().StoreAsync("Venice", VeniceTestKit.StoredKey);
+        var vKeys = vServices.GetRequiredService<IProviderKeyRepository>();
+        await vKeys.SetBaseUrlAsync("Venice", VeniceTestKit.StoredBaseUrl);
+        await vKeys.SetEnabledAsync("Venice", true);
+        var vRegistry = vServices.GetRequiredService<IRegistryRepository>();
+        await vRegistry.UpsertAsync(new TrStudio.Models.Entities.RegistryModel
+        {
+            Id = "venice-chat-google-gemma-4-26b-a4b-it", DisplayName = "Google Gemma 4 26B A4B Instruct", Task = GenerationTaskType.TextChat,
+            ProviderKind = ProviderKind.TextLlm, Tier = GenerationTier.Fast, License = "Commercial", SafetyClass = SafetyClass.SyntheticDefault,
+            IsEnabled = true, IsReady = true, AddedByUser = true, Endpoint = "https://api.venice.ai/api/v1",
+            ChatModel = "google-gemma-4-26b-a4b-it", VisionCapable = false,
+        });
+
+        var vSetup = vServices.GetRequiredService<TrStudio.Engine.Domain.Registry.ProviderSetupService>();
+        var (vRow, vProblem) = await vSetup.AddModelAsync("venice", new TrStudio.Models.Contracts.ProviderModelAddRequest { ProviderModelId = "google-gemma-4-26b-a4b-it" });
+
+        Assert.True(vRow is not null, vProblem);
+        Assert.True(vRow!.VisionCapable);
+        Assert.True((await vRegistry.GetAsync(vRow.Id))!.VisionCapable);
+    }
 }

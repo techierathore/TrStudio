@@ -26,4 +26,12 @@ public interface IConsentRepository
     /// <param name="aCancellationToken">Token to cancel the operation.</param>
     /// <returns><c>true</c> when at least one granted-consent row exists; otherwise <c>false</c>.</returns>
     Task<bool> HasGrantedConsentAsync(string aUserId, string aSubjectReference, ConsentModality aModality, CancellationToken aCancellationToken = default);
+
+    /// <summary>The latest record (granted or withdrawn) for a subject and modality, or null when there is none.</summary>
+    /// <param name="aUserId">Owning user.</param>
+    /// <param name="aSubjectReference">The subject.</param>
+    /// <param name="aModality">Face or voice.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>Whether it grants, and when it was recorded; or null.</returns>
+    Task<(bool Granted, DateTime CreatedUtc)?> LatestAsync(string aUserId, string aSubjectReference, ConsentModality aModality, CancellationToken aCancellationToken = default);
 }

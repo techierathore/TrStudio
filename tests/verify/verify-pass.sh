@@ -25,9 +25,8 @@ bash $U/tf-verify-boot.sh stop --port 5099 >/dev/null 2>&1 || true
 bash $U/tf-verify-boot.sh start --head web --project tests/TrStudio.TestHost/TrStudio.TestHost.csproj --port 5099 | tail -1
 # put the stand-in sign-in in the mode the screen tools use
 fake() { curl -sf -X POST "$BASE/test/sign-in-mode?mode=fake" -o /dev/null; }
-LOGIN=(--login-path /login --user verify-owner@trstudio.test --password fake-mode-any-password)
 fake
-bash $U/tf-verify-screens.sh --list tests/.artifacts/verify/list.json --base "$BASE" "${LOGIN[@]}" | tail -1 || true
+bash $U/tf-verify-screens.sh --list tests/.artifacts/verify/list.json --base "$BASE" | tail -1 || true
 
 ROUTES="$(python3 -c "import json;print(','.join(s['route'] for s in json.load(open('tests/.artifacts/verify/list.json'))['screens']))")"
 bash $U/tf-assets.sh --base "$BASE" --paths "$ROUTES" --json-out tests/.artifacts/verify/assets.json | tail -1 || true
@@ -39,7 +38,7 @@ for s in json.load(open('tests/.artifacts/verify/list.json'))['screens']:
     m = os.path.basename(s.get('mockup') or '').removesuffix('.html')
     if m: print(f\"{m}={s['route']}\")")
 fake
-bash $U/tf-mockup-parity.sh --base "$BASE" "${SCREENS[@]}" "${LOGIN[@]}" --json-out tests/.artifacts/verify/parity.json | tail -2 || true
+bash $U/tf-mockup-parity.sh --base "$BASE" "${SCREENS[@]}" --json-out tests/.artifacts/verify/parity.json | tail -2 || true
 
 bash $U/tf-verify-verdict.sh TrStudio --apply --started "$STARTED" | tail -25
 bash $U/tf-verify-emit.sh TrStudio --started "$STARTED" | tail -2

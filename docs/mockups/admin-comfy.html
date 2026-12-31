@@ -156,6 +156,35 @@ tr.sel td{background:var(--sel)}
   <div class="work">
     <!-- LEFT: import -->
     <div class="grid">
+      <!-- Added 1 Dec 2026 (BRD-278): a workflow can come from the connected ComfyUI, in its own format -->
+      <div class="card" data-testid="card-from-comfyui">
+        <div class="row"><h3 style="margin:0">From ComfyUI</h3><span class="spacer"></span><span class="badge ok" data-testid="badge-from-comfyui-connected">Connected</span></div>
+        <p class="muted" style="font-size:13px;margin:6px 0 8px">Templates and saved workflows from the ComfyUI server picked here. Its own format is turned into the one TrStudio runs.</p>
+        <!-- Added 9 Dec 2026, later (BRD-315): import, test runs and debug go to the server picked, the default at first -->
+        <label class="label" for="comfy-server">ComfyUI server</label>
+        <select class="select" id="comfy-server" style="margin-bottom:8px" aria-label="ComfyUI server" data-testid="select-comfy-server"><option selected>Mini (default)</option><option>This MacBook</option></select>
+        <div class="col" data-testid="list-from-comfyui">
+          <div class="muted" style="font-size:13px;font-weight:600">Templates</div>
+          <label class="row" data-tf-sample><input type="radio" name="fromc" checked> Wan 2.2 image to video</label>
+          <label class="row" data-tf-sample><input type="radio" name="fromc"> Qwen image edit</label>
+          <div class="muted" style="font-size:13px;font-weight:600;margin-top:6px">Saved workflows</div>
+          <label class="row" data-tf-sample><input type="radio" name="fromc"> my-character-picture</label>
+        </div>
+        <button class="btn outline" style="width:100%;margin-top:8px;justify-content:center" data-act="Import" onclick="/* shows Working then Done: page script */" data-testid="btn-import-from-comfyui">Import from ComfyUI</button>
+      </div>
+
+      <!-- Added 1 Dec 2026 (BRD-278): swap a model file or sampler for one this ComfyUI holds -->
+      <div class="card" data-testid="card-change-a-value">
+        <h3>Change a value</h3>
+        <p class="muted" style="font-size:13px;margin:0 0 8px">Pick a model file or sampler this ComfyUI holds.</p>
+        <label class="label">Text encoder</label>
+        <select class="select" data-testid="select-change-encoder"><option>umt5_xxl_fp16.safetensors</option><option>umt5_xxl_fp8_e4m3fn_scaled.safetensors</option></select>
+        <div class="alert warn" style="margin:6px 0 8px;font-size:13px" data-testid="alert-known-fail-encoder">The fp8 umt5 text encoder is known to fail on a Mac. Use the fp16 one.</div>
+        <label class="label">Sampler</label>
+        <select class="select" data-testid="select-change-sampler"><option>euler</option><option>uni_pc</option></select>
+        <div class="alert warn" style="margin:6px 0 0;font-size:13px" data-testid="alert-known-fail-sampler">The uni_pc sampler is known to fail on a Mac. Use euler.</div>
+      </div>
+
       <div class="card" data-testid="card-import-workflow">
         <h3>Import workflow</h3>
         <div class="drop">⬆ Drag &amp; drop <b>workflow_api.json</b><br><span style="font-size:13px">or click to browse</span></div>
@@ -249,6 +278,9 @@ tr.sel td{background:var(--sel)}
         <div class="row"><h3 style="margin:0">Save / version</h3><span class="spacer"></span><span class="badge ok" data-testid="badge-known-good">known-good</span></div>
         <div class="col" style="margin-top:8px">
           <input class="input" placeholder="Model name e.g. sdxl-portrait" data-testid="field-model-name-e-g-sdxl-port">
+          <!-- Added 1 Dec 2026 (BRD-278) -->
+          <label class="label">Use as</label>
+          <select class="select" data-testid="select-use-as"><option>Character picture</option><option>Keep the face</option><option>Local video</option></select>
           <div class="row">
             <select class="select" data-testid="field-15"><option>v3 (current)</option><option>v2</option><option>v1</option></select>
             <button class="btn brand" disabled style="opacity:.5;cursor:not-allowed" onclick="alert('Save as model: done in the built app')" data-testid="btn-save-as-model">Save as model</button>
@@ -257,6 +289,13 @@ tr.sel td{background:var(--sel)}
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Added 9 Dec 2026: fields the built page has that this mockup did not draw (tf-mockup-check source) -->
+  <div class="card" data-tf-state="more-fields" data-testid="card-more-fields">
+    <h3 style="margin:0">More settings</h3>
+      <div style="margin-top:8px"><label class="param-label">Pin this version as known-good</label><span class="tick" role="checkbox" aria-checked="false" aria-label="Pin this version as known-good" data-testid="field-extra-pin-this-version-as-known-good" onclick="this.classList.toggle('on')"></span></div>
+      <div style="margin-top:8px"><label class="param-label">Use</label><span class="tick" role="checkbox" aria-checked="false" aria-label="Use" data-testid="field-extra-use" onclick="this.classList.toggle('on')"></span></div>
   </div>
 </div>
 </div>

@@ -1548,6 +1548,13 @@ h1:focus {
   background: var(--muted-foreground);
   display: inline-block;
   flex: none;
+  /* REQ-UI-198: a dot never touches its word. A Badge is a flex box, which drops the space typed after the dot. */
+  margin-right: 6px;
+}
+
+/* A flex-row already spaces its items. */
+.flex-row > .dot {
+  margin-right: 0;
 }
 
 .dot.ok {
@@ -3332,6 +3339,35 @@ h1:focus {
   gap: 10px;
 }
 
+/* Video studio, TechieRag shot (owner run 29 Dec 2026): the panel ran past the card's right edge and a name ran into the next heading. */
+[data-testid="techierag-shot"] {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+[data-testid="techierag-shot"] .param-label {
+  display: block;
+  margin-top: 10px;
+}
+
+[data-testid="techierag-shot"] .vid-frames > div {
+  min-width: 0;
+}
+
+[data-testid="techierag-shot"] .vid-frames .input {
+  width: 100%;
+  min-width: 0;
+}
+
+.vid-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 14px 4px 0;
+  font-size: 14px;
+}
+
 .vid-track {
   display: flex;
   flex-wrap: wrap;
@@ -3997,3 +4033,73 @@ aside > .shell-sidefoot {
 .ep-cols .stack > * { min-width: 0; }
 .ep-folder { overflow-wrap: anywhere; }
 .asset-too-large { position: absolute; left: 12px; right: 12px; bottom: 12px; font-size: 13px; color: #fff; background: rgba(0, 0, 0, 0.6); padding: 6px 10px; border-radius: 6px; }
+
+/* ComfyUI import & debug, fix cycle 1 (3 Dec 2026): long node lines wrap inside their box; the From ComfyUI list. */
+.comfy-nstat { min-width: 0; }
+.comfy-nstat > span:not(.comfy-ic):not(.comfy-nstat-detail):not(.comfy-nstat-err) { min-width: 0; overflow-wrap: anywhere; }
+.comfy-nstat-detail, .comfy-nstat-err { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.comfy-from-list { gap: 4px; max-height: 260px; overflow-y: auto; min-width: 0; }
+.comfy-from-group { font-weight: 600; margin-top: 4px; }
+.comfy-from-row { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; cursor: pointer; min-width: 0; }
+.comfy-from-row > span { min-width: 0; overflow-wrap: anywhere; }
+.comfy-from-row > input { margin-top: 4px; flex: none; }
+.comfy-page .comfy-work > * { min-width: 0; }
+.comfy-page .comfy-card { overflow-wrap: anywhere; }
+.comfy-map-table input { max-width: 100%; box-sizing: border-box; }
+/* Match-inputs table: fits the narrow middle column at 1280 without sideways scrolling. */
+.comfy-page .comfy-map-table th, .comfy-page .comfy-map-table td { padding-left: 2px; padding-right: 2px; }
+.comfy-page .comfy-map-table th { font-size: 13px; letter-spacing: 0; overflow-wrap: anywhere; }
+.comfy-page .comfy-map-table .comfy-node-sub { font-size: 13px; }
+.comfy-page .comfy-map-table .comfy-mono { font-size: 13px; }
+.comfy-page .flex-between > .badge, .comfy-page .flex-between > span { flex: none; }
+@media (min-width: 1101px) { .comfy-work { grid-template-columns: 280px minmax(0, 1fr) 300px; } }
+.comfy-page .comfy-map-table input { width: 46px; padding-left: 4px; padding-right: 4px; }
+.comfy-page .comfy-map-table td > div.relative { width: 62px; }
+.comfy-page .comfy-map-table td > button[role="switch"] { transform: scale(0.8); width: 44px; margin: 0 -6px; }
+/* Episodes Shape: both choices stay on one row at phone width, as the mockup draws (fix cycle 1). */
+.ep-cols .avatar-seg.ep-shape button { white-space: nowrap; padding-left: 4px; padding-right: 4px; min-width: 0; }
+@media (max-width: 480px) { .ep-cols .avatar-seg.ep-shape button { font-size: 13px; letter-spacing: -0.02em; } }
+.comfy-page [data-testid="field-15"] { padding-left: 8px; padding-right: 8px; white-space: nowrap; min-width: 0; }
+.comfy-page [data-testid="field-15"] > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comfy-page .comfy-mini-alert { padding: 8px 10px; font-size: 13px; line-height: 1.35; }
+
+/* Projects: the line under the history table stays on one row like the mockup (REQ-UI-167) */
+.projlayout .proj-history-hint {
+  margin-top: 10px;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+/* Hardware and Setup ends with the Talking video program pick; room below the page lets its list open under it
+   inside the window on a narrow screen (TrBlazeUI's Select always opens downward). */
+.hw-page {
+  padding-bottom: 180px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* No card's widest content (a long address, a table) widens the page past a narrow window. */
+.hw-page > * {
+  min-width: 0;
+}
+
+/* The ComfyUI servers list on a narrow window: each server is a block of lines, its buttons wrap, nothing runs past the card. */
+@media (max-width: 640px) {
+  .hw-page .server-table thead { display: none; }
+  .hw-page .server-table, .hw-page .server-table tbody, .hw-page .server-table tr, .hw-page .server-table td { display: block; width: 100%; }
+  .hw-page .server-table tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .hw-page .server-table td { overflow-wrap: anywhere; }
+  .hw-page .server-table td.server-actions { text-align: left !important; display: flex; flex-wrap: wrap; gap: 6px; }
+  .hw-page .voice-lang-table thead { display: none; }
+  .hw-page .voice-lang-table table, .hw-page .voice-lang-table tbody, .hw-page .voice-lang-table tr, .hw-page .voice-lang-table td { display: block; width: 100%; }
+  .hw-page .voice-lang-table tr { padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .hw-page .voice-lang-table td { padding: 3px 0; }
+  .hw-page .voice-lang-table td:first-child { font-weight: 600; }
+  .hw-page .p-6 { padding-left: 16px; padding-right: 16px; }
+}
+
+/* Cartoon reels (phase 5, BRD-334) */
+.cartoon-message { margin: 0; color: var(--danger, var(--destructive)); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.cartoon-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.cartoon-scene-name { flex: none; min-width: 68px; font-size: 14px; font-weight: 600; }
+.cartoon-scene-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cartoon-select { width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); }

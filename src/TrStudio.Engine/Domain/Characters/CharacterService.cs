@@ -108,6 +108,14 @@ public class CharacterService : ICharacterService
         vExisting.LoraRef = aRequest.LoraRef;
         vExisting.IdentityEmbedding = aRequest.IdentityEmbedding ?? vExisting.IdentityEmbedding;
         vExisting.SafetyClass = MapSafetyClass(aRequest);
+        if (vExisting.PhotoAssetId is not null)
+        {
+            // REQ-UI-183: made from a real person's photo, it stays marked so, and adult mode never offers it (BRD-80).
+            vExisting.IsRealPerson = true;
+            vExisting.IsAdult = false;
+            vExisting.SafetyClass = SafetyClass.RealPersonGated;
+        }
+
         vExisting.UpdatedUtc = DateTime.UtcNow;
 
         await objRepository.UpdateAsync(vExisting, aUserId, aCancellationToken).ConfigureAwait(false);
@@ -152,6 +160,10 @@ public class CharacterService : ICharacterService
         PhotorealOfRealPerson = aCharacter.PhotorealOfRealPerson,
         DepictsMinor = aCharacter.DepictsMinor,
         IsAdult = aCharacter.IsAdult,
+        FromPhoto = aCharacter.PhotoAssetId is not null,
+        PhotoAssetId = aCharacter.PhotoAssetId,
+        VoiceSampleAssetId = aCharacter.VoiceSampleAssetId,
+        VoiceSampleSeconds = aCharacter.VoiceSampleSeconds,
         CreatedUtc = aCharacter.CreatedUtc,
         UpdatedUtc = aCharacter.UpdatedUtc
     };

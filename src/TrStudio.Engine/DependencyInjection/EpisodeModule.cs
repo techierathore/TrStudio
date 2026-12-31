@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using TrStudio.Engine.Domain.Episodes;
 using TrStudio.Engine.Infrastructure.Data;
+using TrStudio.Engine.Domain.Film.Clips;
 
 namespace TrStudio.Engine.DependencyInjection;
 
@@ -17,6 +18,12 @@ public static class EpisodeModule
         aServices.TryAddSingleton<IDbConnectionFactory, DbConnectionFactory>();
         aServices.TryAddSingleton<IEpisodeRepository, EpisodeRepository>();
         aServices.TryAddSingleton<IEpisodeComposer, FfmpegEpisodeComposer>();
+        aServices.TryAddSingleton<ILocalMemoryProbe, ComfyMemoryProbe>();
+        aServices.TryAddSingleton<IAppSettingStore, AppSettingStore>();
+        // Makes the talking and silent shots of Episodes and Cartoon reels in ComfyUI.
+        aServices.TryAddSingleton<FilmClips>();
+        aServices.TryAddSingleton<LocalEpisodeMaker>();
+        aServices.TryAddSingleton<EpisodeMusicMaker>();
         aServices.TryAddSingleton<EpisodeRunner>();
         aServices.AddSingleton<IHostedService>(aProvider => aProvider.GetRequiredService<EpisodeRunner>());
         aServices.TryAddSingleton<EpisodeService>();

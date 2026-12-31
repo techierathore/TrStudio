@@ -1,4 +1,8 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
+import { connectServer, saveServerAddress } from './comfy-server-form';
+
+// Test fixture: a port on this machine that nothing listens on.
+const closedPort = 'http://localhost:9';
 
 // REQ-FN-010 on Hardware & guided setup (owner run of 17 Nov 2026): the Operator provisions the managed
 // Python environment from the screen, and the row follows the step to its end — before, it stayed at
@@ -34,8 +38,7 @@ test('REQ-FN-010 Hardware & setup on Mac offers no Python step and connecting Co
   await expect(page.locator('.setup-step', { hasText: /Provision.*ComfyUI|managed ComfyUI/i })).toHaveCount(0);
 
   // A closed port: Connect makes one HTTP call, reports it plainly, keeps nothing and starts nothing.
-  await page.getByTestId('input-comfyui-address').fill('http://127.0.0.1:9');
-  await page.getByTestId('btn-connect-comfyui').click();
+  await saveServerAddress(page, closedPort);
   await expect(page.getByTestId('text-comfyui-result')).toContainText(/Nothing answered/, { timeout: 20000 });
   await expect(page.getByTestId('badge-comfyui-connected')).toContainText('Not connected');
   await expect(page.locator('.setup-step', { hasText: /Python/ })).toHaveCount(0);
@@ -50,10 +53,12 @@ test('REQ-NFR-006 closed-API tier shows the routing banner, the local tier does 
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
   await page.waitForLoadState('networkidle');
   const tiers = page.getByTestId('tier-group');
-  await tiers.getByRole('radio', { name: /Fast/ }).click();
+  await tiers.getByRole('radio', { name: /Local/ }).click();
   await expect(page.getByTestId('card-quality-tier').getByTestId('alert-info')).toHaveCount(0);
-  await tiers.getByRole('radio', { name: /Premium/ }).click();
-  const banner = page.getByTestId('card-quality-tier').getByTestId('alert-info');
-  await expect(banner).toBeVisible();
-  await expect(banner).toContainText('paid online service');
+  await expect(page.getByTestId('card-quality-tier').getByTestId('tier-detail')).not.toContainText('paid service');
+  await tiers.getByRole('radio', { name: /Paid/ }).click();
+  // REQ-UI-159: the old alert banner became the tier line under the choice, which names a paid service (whether one is connected or not).
+  const notice = page.getByTestId('card-quality-tier').getByTestId('tier-detail');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('paid service');
 });

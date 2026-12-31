@@ -12,23 +12,32 @@ public static class EpisodeOrientation
     /// <summary>1080 by 1920, for phones.</summary>
     public const string Vertical = "vertical";
 
+    /// <summary>1080 by 1080: a square episode (640 x 640 film shots, owner brief of 4 Dec 2026).</summary>
+    public const string Square = "square";
+
     /// <summary>The finished video's width and height.</summary>
     /// <param name="aOrientation">horizontal or vertical.</param>
     /// <returns>The size in pixels.</returns>
-    public static (int Width, int Height) Size(string? aOrientation)
-        => string.Equals(aOrientation, Vertical, StringComparison.OrdinalIgnoreCase) ? (1080, 1920) : (1920, 1080);
+    public static (int Width, int Height) Size(string? aOrientation) => Normalise(aOrientation) switch
+    {
+        Vertical => (1080, 1920),
+        Square => (1080, 1080),
+        _ => (1920, 1080)
+    };
 
     /// <summary>The aspect the video model is asked for.</summary>
     /// <param name="aOrientation">horizontal or vertical.</param>
     /// <returns>16:9 or 9:16.</returns>
     public static string Aspect(string? aOrientation)
-        => string.Equals(aOrientation, Vertical, StringComparison.OrdinalIgnoreCase) ? "9:16" : "16:9";
+        => Normalise(aOrientation) switch { Vertical => "9:16", Square => "1:1", _ => "16:9" };
 
     /// <summary>The value kept: horizontal unless vertical is asked for.</summary>
     /// <param name="aOrientation">What was asked.</param>
-    /// <returns>horizontal or vertical.</returns>
+    /// <returns>horizontal, vertical or square.</returns>
     public static string Normalise(string? aOrientation)
-        => string.Equals(aOrientation, Vertical, StringComparison.OrdinalIgnoreCase) ? Vertical : Horizontal;
+        => string.Equals(aOrientation, Vertical, StringComparison.OrdinalIgnoreCase) ? Vertical
+            : string.Equals(aOrientation, Square, StringComparison.OrdinalIgnoreCase) ? Square
+            : Horizontal;
 }
 
 /// <summary>One call to the video model: one or more shots in a row, each a timed section of one prompt.</summary>
@@ -165,7 +174,7 @@ public static class EpisodePlanner
         {
             var vEnd = vAt + vShot.Seconds;
             vText.Append(vAt.ToString(CultureInfo.InvariantCulture)).Append('-').Append(vEnd.ToString(CultureInfo.InvariantCulture)).Append("s: ");
-            vText.Append(vShot.Seen.Trim().TrimEnd('.')).Append(". ");
+            vText.Append(ShotDirection.Direct(vShot).Description.TrimEnd('.')).Append(". ");
             vText.AppendLine(Speech(vShot));
             vAt = vEnd;
         }
@@ -193,27 +202,26 @@ public static class EpisodePlanner
         return $"{aShot.SpokenBy.Trim()} says only: \"{vWords}\"";
     }
 
+    /// <summary>The overlay kind of the hook and the closing line: words drawn over the first and the last shot (BRD-291).</summary>
+    public const string TitleKind = "title";
+
     /// <summary>
-    /// What is drawn over the finished video: the hook and the closing line as cards, each shot's
-    /// on-screen text, and (when asked) each spoken line as a caption (BRD-263).
+    /// What is drawn over the finished video: the hook over the start of the first shot and the closing line over the end of the
+    /// last (BRD-291: never a black card, so the video starts and ends on a picture), each shot's on-screen text, and (when asked)
+    /// each spoken line as a caption (BRD-263).
     /// </summary>
     /// <param name="aPart">The part.</param>
     /// <param name="aMadeShots">The shot numbers that are in the video (a skipped shot is not).</param>
     /// <param name="aCaptions">Whether spoken lines are drawn as captions.</param>
+    /// <param name="aShotSeconds">Each shot's seconds when they differ from the script's (Local makes a shot as long as its speech); null for the script's.</param>
     /// <returns>The overlays, in time order.</returns>
-    public static IReadOnlyList<EpisodeOverlay> Overlays(EpisodePartInfo aPart, IReadOnlySet<int> aMadeShots, bool aCaptions)
+    public static IReadOnlyList<EpisodeOverlay> Overlays(EpisodePartInfo aPart, IReadOnlySet<int> aMadeShots, bool aCaptions, IReadOnlyDictionary<int, double>? aShotSeconds = null)
     {
         var vOverlays = new List<EpisodeOverlay>();
         double vAt = 0;
-        if (aPart.Hook.Length > 0)
-        {
-            vOverlays.Add(new EpisodeOverlay(0, HookSeconds, aPart.Hook, "card"));
-            vAt = HookSeconds;
-        }
-
         foreach (var vShot in aPart.Shots.Where(aShot => aShot.Seconds > 0 && aMadeShots.Contains(aShot.ShotNumber)))
         {
-            var vEnd = vAt + vShot.Seconds;
+            var vEnd = vAt + (aShotSeconds is not null && aShotSeconds.TryGetValue(vShot.ShotNumber, out var vOwn) ? vOwn : vShot.Seconds);
             if (!string.IsNullOrWhiteSpace(vShot.OnScreenText))
             {
                 vOverlays.Add(new EpisodeOverlay(vAt, vEnd, vShot.OnScreenText.Trim(), "onscreen"));
@@ -227,9 +235,19 @@ public static class EpisodePlanner
             vAt = vEnd;
         }
 
+        if (vAt <= 0)
+        {
+            return vOverlays;
+        }
+
+        if (aPart.Hook.Length > 0)
+        {
+            vOverlays.Insert(0, new EpisodeOverlay(0, Math.Min(HookSeconds, vAt), aPart.Hook, TitleKind));
+        }
+
         if (aPart.ClosingLine.Length > 0)
         {
-            vOverlays.Add(new EpisodeOverlay(vAt, vAt + ClosingSeconds, aPart.ClosingLine, "card"));
+            vOverlays.Add(new EpisodeOverlay(Math.Max(0, vAt - ClosingSeconds), vAt, aPart.ClosingLine, TitleKind));
         }
 
         return vOverlays;

@@ -32,4 +32,10 @@ public class ModelParamSpec
 
     /// <summary>Human-readable label for the UI control; falls back to <see cref="Key"/> when null.</summary>
     public string? Label { get; set; }
+
+    /// <summary>
+    /// For a ComfyUI model: the workflow input this parameter fills, <c>{NodeId}.{InputName}</c> (e.g. "75:74.text").
+    /// Kept only on the stored workflow version, never on the registry row creators read; null for every other provider.
+    /// </summary>
+    public string? NodeInput { get; set; }
 }

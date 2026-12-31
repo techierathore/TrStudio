@@ -103,4 +103,7 @@ public class RegistryModel
 
     /// <summary>Filled by the engine on listings (never stored): why the row cannot be used, or null when it can.</summary>
     public string? NotConnectedReason { get; set; }
+
+    /// <summary>For a model read from ComfyUI servers (REQ-UI-193): the saved servers that hold it. Empty for every stored row; never saved.</summary>
+    public List<Guid> ServerIds { get; set; } = new();
 }

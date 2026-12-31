@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio — Developer Guide, phase 5</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>TrStudio — Developer Guide, phase 5</h1>
+    <div class="subtitle">Rendered 2026-12-24 &middot; source <code>TrStudio-P5-DevGuide.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#architecture-cheat-sheet">Architecture cheat-sheet</a></li>
+        <li><a href="#roles-and-menu-map">Roles and menu map</a></li>
+        <li><a href="#screen-by-screen-code-map">Screen-by-screen code map</a></li>
+        <li class="h3"><a href="#cartoon-reels-cartoon-reels">Cartoon reels (/cartoon-reels)</a></li>
+        <li class="h3"><a href="#episodes-film-steps-episodes">Episodes — film steps (/episodes)</a></li>
+        <li class="h3"><a href="#admin-hardware-setup-admin-setup-hardware">Admin — Hardware &amp;amp; Setup (/admin/setup/hardware)</a></li>
+        <li class="h3"><a href="#admin-runpod-ops-admin-ops">Admin — RunPod &amp;amp; Ops (/admin/ops)</a></li>
+        <li class="h3"><a href="#admin-model-library-admin-models">Admin — Model Library (/admin/models)</a></li>
+        <li><a href="#cross-cutting-flows">Cross-cutting flows</a></li>
+        <li class="h3"><a href="#the-shared-local-film-path-req-ui-203-new-in-phase-5">The shared local film path (REQ-UI-203, new in phase 5)</a></li>
+        <li class="h3"><a href="#configuration-logging-errors">Configuration, logging, errors</a></li>
+        <li><a href="#known-issues">Known issues</a></li>
+      </ol>
+    </div>
+<table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td>App</td><td>TrStudio</td></tr>
+<tr><td>Kind</td><td>app</td></tr>
+<tr><td>Size</td><td>Small</td></tr>
+<tr><td>Phase</td><td>5 of 5</td></tr>
+<tr><td>Verified on</td><td>2026-12-24</td></tr>
+<tr><td>Date</td><td>2026-12-24</td></tr>
+</tbody>
+</table>
+<h2 id="architecture-cheat-sheet">Architecture cheat-sheet<a class="anchor-link" href="#architecture-cheat-sheet">#</a></h2>
+<p>Phase 5 adds Cartoon reels: a story goes in and a finished cartoon comes out, made on this Mac by ComfyUI, or shot by shot on a rented RunPod computer. Cartoon reels and Episodes share one local film path (<code>Domain/Film</code>). The app shape is phase 3's: the screens call <code>/api/v1/...</code> through the named <code>TrStudioApi</code> client, and <code>InProcessEngineHandler</code> answers in the same process.</p>
+<div class="diagram">
+  <div class="dt">
+    <button data-zout title="Zoom out">&minus;</button>
+    <span class="zlabel">100%</span>
+    <button data-zin title="Zoom in">+</button>
+    <button data-fit title="Fit to width">Fit</button>
+    <button data-one title="Actual size">1:1</button>
+    <button data-fs title="Fullscreen">&#9166;</button>
+    <button data-pop title="Open in new tab">&#8599;</button>
+  </div>
+  <pre class="mermaid">flowchart LR
+  UI["CartoonReels / Episodes / Admin pages"] --&gt; H["InProcessEngineHandler"] --&gt; R["CartoonEndpoints, EpisodeEndpoints, RunPodComputerEndpoints, SetupEndpoints"] --&gt; Svc["Domain/Cartoons, Domain/Film, Domain/RunPod, Domain/Install"] --&gt; Data["Dapper repositories"] --&gt; DB[("TrStudio.db (SQLite)")]
+  Svc --&gt; Comfy["ComfyUI (this Mac or rented)"]</pre>
+</div>
+<table>
+<thead><tr><th>Layer</th><th>Project or folder</th><th>What lives here</th></tr></thead>
+<tbody>
+<tr><td>UI</td><td><code>src/TrStudioUI/Pages/Cartoons</code>, <code>Pages/Episodes</code>, <code>Pages/Admin</code></td><td>The five phase-5 screens</td></tr>
+<tr><td>Routes</td><td><code>src/TrStudio.InProcess/Routes</code></td><td><code>CartoonEndpoints.cs</code>, <code>EpisodeEndpoints.cs</code>, <code>RunPodComputerEndpoints.cs</code>, <code>SetupEndpoints.cs</code></td></tr>
+<tr><td>Cartoon making</td><td><code>src/TrStudio.Engine/Domain/Cartoons</code></td><td><code>CartoonMaker</code>, <code>CartoonStoryReader</code>, <code>CartoonWriter</code>, <code>CartoonWords</code>, <code>FinishedFilms</code>, <code>CartoonCommand</code> (<code>--add-cartoon</code>)</td></tr>
+<tr><td>Shared film steps</td><td><code>src/TrStudio.Engine/Domain/Film</code></td><td><code>FilmPlanner</code>, <code>FilmWriter</code>, <code>FilmPictures</code>, <code>FilmPrompt</code>, <code>FilmLook</code>, <code>FilmProduction</code>, <code>Clips/</code></td></tr>
+<tr><td>Rented computer</td><td><code>src/TrStudio.Engine/Domain/RunPod</code>, <code>Domain/Install</code></td><td><code>RunPodOps</code>, <code>RunPodHttpClient</code>, <code>DownloadPace</code>, install queue</td></tr>
+<tr><td>Database</td><td><code>src/TrStudioDb/SqliteScripts</code></td><td><code>1890_ComfyServer.sql</code>, <code>1900_RunPodComputer.sql</code>, <code>1910_CartoonReel.sql</code></td></tr>
+<tr><td>Test host</td><td><code>tests/TrStudio.TestHost</code></td><td>Never shipped; serves the same screens headless; <code>POST /test/session?role=</code> opens a session</td></tr>
+</tbody>
+</table>
+<h2 id="roles-and-menu-map">Roles and menu map<a class="anchor-link" href="#roles-and-menu-map">#</a></h2>
+<table>
+<thead><tr><th>Role</th><th>Test user</th><th>Menu items and the screen each opens</th></tr></thead>
+<tbody>
+<tr><td>Owner</td><td>test host, sign-in mode <code>fake</code> (user 4242, shown as verify-owner)</td><td>Studios → Episodes (<code>/episodes</code>), Cartoon reels (<code>/cartoon-reels</code>) (<code>src/TrStudioUI/Navigation/TrStudioNavSets.cs:33-34</code>); management switch → Hardware &amp; Setup (<code>/admin/setup/hardware</code>), RunPod &amp; Ops (<code>/admin/ops</code>) (<code>:61-62</code>), Model Library (<code>/admin/models</code>) (<code>:67</code>)</td></tr>
+<tr><td>Operator</td><td>test host <code>POST /test/session?role=Operator</code> (<code>tests/TrStudio.TestHost/Program.cs:136</code>)</td><td>The management menu only (<code>TrStudioNavSets.cs:55</code>); lands on Hardware &amp; Setup (<code>ManagementLandingPath</code>, <code>:14</code>)</td></tr>
+<tr><td>Creator</td><td>test host <code>POST /test/session?role=Creator</code></td><td>Studios only, Episodes and Cartoon reels included (<code>:20-47</code>); <code>/admin/*</code> routes are refused by the route policy check (<code>src/TrStudio.InProcess/InProcessEngineHandler.cs:93</code>)</td></tr>
+</tbody>
+</table>
+<p>Screens were seen running as the Owner only. The Operator and Creator rows are read from the navigation code.</p>
+<h2 id="screen-by-screen-code-map">Screen-by-screen code map<a class="anchor-link" href="#screen-by-screen-code-map">#</a></h2>
+<h3 id="cartoon-reels-cartoon-reels">Cartoon reels (<code>/cartoon-reels</code>)<a class="anchor-link" href="#cartoon-reels-cartoon-reels">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-cartoon-reels.png" alt="Cartoon reels" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-cartoon-reels-mobile.png">390 wide</a></p>
+<p>Seen running on 24 Dec (test host, headless, Owner): it renders at 1280 and 390 wide; 47 controls checked; "No cartoons yet" before any making. A story comes from <code>cartoon-story</code> (<code>src/TrStudioUI/Pages/Cartoons/CartoonReels.razor:62</code>) or a picked file (<code>cartoon-file</code>, <code>:65</code>); <code>cartoon-make</code> (<code>:82</code>) starts or picks up the making. Progress shows in <code>cartoon-progress</code> (<code>:94</code>) and <code>cartoon-scenes</code> (<code>:101</code>); the video plays in <code>cartoon-player</code> (<code>:128</code>) with Show in Finder (<code>cartoon-finder</code>, <code>:133</code>). One scene is made again through <code>cartoon-wrong-scene</code>, <code>cartoon-wrong-text</code> and <code>cartoon-redo</code> (<code>:139</code>, <code>:148</code>, <code>:154</code>). "Shots made on" (<code>cartoon-shots-on</code>, <code>:46</code>) switches to the rented computer and shows <code>cartoon-rented-note</code> (<code>:53</code>). There is no <code>.razor.cs</code>; the logic is in the <code>@code</code> block (<code>:202-456</code>).</p>
+<p><strong>Call chain:</strong> <code>CartoonReels.razor:MakeAsync</code> (<code>:389</code>) → <code>SendAsync</code> (<code>:397</code>) → <code>POST /api/v1/cartoon-reels</code> (<code>CartoonEndpoints.MakeAsync</code>, <code>src/TrStudio.InProcess/Routes/CartoonEndpoints.cs:58</code>) → <code>CartoonMaker.MakeAsync</code> (<code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:120</code>) → <code>CartoonRepository.InsertAsync</code> (<code>src/TrStudio.Engine/Infrastructure/Data/CartoonRepository.cs:20</code>) → <code>CartoonReel</code>; the scenes then run through <code>BeginAsync</code> (<code>CartoonMaker.cs:306</code>) and <code>RunAsync</code> (<code>:322</code>)</p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Cartoons/CartoonReels.razor:389</code></td><td><code>MakeAsync</code></td><td><code>objFileName</code>, <code>objCartoon</code>, <code>Rented</code></td><td>a file name means <code>objFileText</code> is sent; <code>objCartoon</code> from the film look; <code>Rented</code> from <code>objShotsOn</code></td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Cartoons/CartoonReels.razor:406</code></td><td><code>SendAsync</code></td><td><code>vAnswer?.Problem</code></td><td>empty on success; otherwise the one line shown in <code>cartoon-message</code> (<code>:80</code>)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:124</code></td><td><code>MakeAsync</code></td><td><code>vKey</code></td><td>SHA-256 of the trimmed story, prefixed <code>live:</code> when not Cartoon; an unfinished reel with the same key is reused</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:151</code></td><td><code>MakeAsync</code></td><td><code>vMissing</code></td><td>null when every named person is in the Character library</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:156</code></td><td><code>MakeAsync</code></td><td><code>vNoRented</code></td><td>null; <code>PicturesOnly</code> when Rented computer is picked and none runs (REQ-FN-186)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:174</code></td><td><code>MakeAsync</code></td><td><code>vNotReady</code></td><td>null when ComfyUI has the model files and the talking node (REQ-FN-185)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:215</code></td><td><code>MakeAsync</code></td><td><code>vScene.Round</code></td><td>goes up by one only for a Failed scene; the rest go back to Waiting</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Cartoons/CartoonReels.razor:245</code></td><td><code>OnAfterRenderAsync</code></td><td><code>vUnfinished</code></td><td>a Making or Stopped reel opens again on the first render (REQ-FN-178)</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> <code>CartoonMaker.MakeAsync</code> builds the story key (<code>:124</code>); <code>Round</code> (<code>:215</code>) counts the tries. <code>CartoonMaker.View</code> (<code>:919</code>) turns a <code>CartoonReel</code> row into what the screen shows. <code>Word</code> and <code>Look</code> (<code>CartoonReels.razor:431-448</code>) only map states to words and badge colours.</p>
+<ul>
+<li><strong>Add a finished video:</strong> <code>OnFilmPickedAsync</code> (<code>CartoonReels.razor:347</code>) → <code>POST /api/v1/cartoon-reels/films</code> (<code>CartoonEndpoints.AddFilmAsync</code>, <code>:71</code>) → <code>FinishedFilms.AddAsync</code> (<code>src/TrStudio.Engine/Domain/Cartoons/FinishedFilms.cs:69</code>). The same from Terminal: <code>CartoonCommand</code> (<code>--add-cartoon</code>).
+</li>
+<li><strong>Make this scene again:</strong> <code>AgainAsync</code> (<code>CartoonReels.razor:391</code>) → <code>POST /api/v1/cartoon-reels/{reelId}/scenes/{n}/again</code> (<code>CartoonEndpoints.cs:25</code>) → <code>CartoonMaker.AgainAsync</code> (<code>CartoonMaker.cs:232</code>).
+</li>
+<li><strong>Picking up after a close:</strong> <code>OnAfterRenderAsync</code> (<code>CartoonReels.razor:232-248</code>) reopens the first Making or Stopped reel; <code>PollAsync</code> (<code>:270</code>) reloads every 1.5 seconds while one is Making.
+</li>
+</ul>
+<h3 id="episodes-film-steps-episodes"><a id="episodes--film-steps-episodes"></a>Episodes — film steps (<code>/episodes</code>)<a class="anchor-link" href="#episodes-film-steps-episodes">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-episodes.png" alt="Episodes" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-episodes-mobile.png">390 wide</a></p>
+<p>Seen running on 24 Dec (Owner): it renders at 1280 and 390 wide; 109 controls checked. Three pickers belong to a Local episode with a ready ComfyUI and were not reached on the sample data: <code>film-look</code>, <code>select-comfy-server</code>, <code>select-episode-talking</code>. The film steps card is shared with Cartoon reels (<code>src/TrStudioUI/Pages/Cartoons/FilmSteps.razor</code>): cast, places and props (<code>film-subject</code>, <code>:26</code>), shots (<code>film-shot</code>, <code>:42</code>) and one prompt per sequence (<code>film-job</code>, <code>:50</code>). Film look (<code>film-look</code>, <code>src/TrStudioUI/Pages/Cartoons/FilmLookPicker.razor:3</code>) shows only when <code>IsFilm</code> is true (<code>src/TrStudioUI/Pages/Episodes/Episodes.razor:48</code>). Each finished shot has <code>btn-remake-shot-{n}</code> (<code>:456</code>), which opens <code>field-remake-note</code> (<code>:464</code>) and <code>btn-remake-shot-go</code> (<code>:465</code>).</p>
+<p><strong>Call chain:</strong> <code>Episodes.razor:MakeAsync</code> (<code>:859</code>) → <code>POST /api/v1/episodes</code> (<code>EpisodeEndpoints.StartAsync</code>, <code>src/TrStudio.InProcess/Routes/EpisodeEndpoints.cs:94</code>) → <code>EpisodeService.StartAsync</code> (<code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:378</code>) → <code>FilmPlanner.PrepareAsync</code> (<code>src/TrStudio.Engine/Domain/Film/FilmProduction.cs:67</code>, called from <code>LocalEpisodeMaker.Film.cs:35</code>) → <code>EpisodeRepository.InsertAsync</code> (<code>src/TrStudio.Engine/Infrastructure/Data/EpisodeRepository.cs:36</code>) → <code>EpisodeRun</code>, <code>EpisodeTake</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Episodes/Episodes.razor:43</code></td><td>page render</td><td><code>vNewest.RunId</code></td><td>the newest Local run's id, the key its film plan is kept under</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Episodes/Episodes.razor:602</code></td><td><code>IsFilm</code></td><td><code>objTalking</code></td><td>true only when Local, <code>ClipsReady</code> and talking is <code>h3</code></td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Episodes/Episodes.razor:805</code></td><td><code>Request()</code></td><td><code>bigShot</code></td><td>null unless film shots are on and a shot number is picked</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Cartoons/FilmSteps.razor:89</code></td><td><code>OnParametersSetAsync</code></td><td><code>vProgress</code></td><td>"" when nothing runs</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Cartoons/FilmSteps.razor:94</code></td><td><code>OnParametersSetAsync</code></td><td><code>objMessage</code></td><td>the plan's message, such as "Missing picture: …" when a sheet is gone (REQ-FN-184)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Film/FilmPlanner.cs:88</code></td><td><code>ResultAsync</code></td><td><code>vShots</code></td><td>shot numbers 1 to N in story order</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Film/Clips/FilmClips.cs:68</code></td><td><code>Missing</code></td><td><code>vFiles</code></td><td>empty when every model file is in ComfyUI</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:206</code></td><td><code>OptionsAsync</code></td><td><code>vView.ClipsNote</code></td><td>the missing-file line, or the limits text; never shown on the screen (see Known issues)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Data/EpisodeRepository.cs:38</code></td><td><code>InsertAsync</code></td><td><code>aRun.EpisodeRunId</code></td><td>the new run's id</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> <code>FilmPlanner.ResultAsync</code> numbers the shots across the whole film (<code>FilmPlanner.cs:88-90</code>); <code>FilmClips.Missing</code> (<code>FilmClips.cs:51-72</code>) picks which ComfyUI files count (5 for moving shots, 3 for still ones); <code>EpisodeScreenRules.StagingMissing</code> (<code>src/TrStudioUI/Pages/Episodes/EpisodeScreenRules.cs:15</code>) writes the staging line (<code>text-staging-missing</code>, <code>Episodes.razor:335</code>).</p>
+<ul>
+<li><strong>Make this shot again:</strong> <code>RemakeAsync</code> (<code>Episodes.razor:899</code>) → <code>POST /api/v1/episodes/{runId}/remake</code> (<code>EpisodeEndpoints.RemakeAsync</code>, <code>:127</code>) → <code>EpisodeService.RemakeShotAsync</code> (<code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.Remake.cs:66</code>); the note leads the shot's pictures (REQ-UI-205).
+</li>
+<li><strong>Make final:</strong> <code>MakeFinalAsync</code> (<code>Episodes.razor:915</code>) → <code>POST /api/v1/episodes/{runId}/final</code> (<code>EpisodeEndpoints.cs:31</code>) → <code>EpisodeService.MakeFinalAsync</code> (<code>EpisodeService.Remake.cs:117</code>).
+</li>
+</ul>
+<h3 id="admin-hardware-setup-admin-setup-hardware"><a id="admin--hardware--setup-adminsetuphardware"></a>Admin — Hardware &amp; Setup (<code>/admin/setup/hardware</code>)<a class="anchor-link" href="#admin-hardware-setup-admin-setup-hardware">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-admin-hardware.png" alt="Hardware &amp; Setup" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-hardware-mobile.png">390 wide</a></p>
+<p>Seen running on 24 Dec (Owner): it renders at 1280 and 390 wide; 79 controls checked. Phase 5 adds <code>FilmSettingsCard</code> (<code>src/TrStudioUI/Pages/Admin/AdminHardware.razor:125</code>). Its Default look (<code>film-look</code>, <code>src/TrStudioUI/Pages/Cartoons/FilmLookPicker.razor:2</code>) offers Live action and Cartoon; a new install starts on live action because <code>FilmSettings.Cartoon</code> is false (<code>FilmPlan.cs:34</code>). "Camera, lens, move and angle tables" (<code>FilmSettingsCard.razor:12</code>) opens four boxes (<code>:16-23</code>), one <code>name = purpose</code> a line, first filled from <code>FilmChoices</code> (<code>FilmPlan.cs:35-38</code>). Save film settings is <code>film-save</code> (<code>FilmSettingsCard.razor:27</code>). The default ComfyUI server is the row marked Default (<code>badge-server-default</code>, <code>AdminHardware.razor:196</code>), changed with Make default (<code>:221</code>).</p>
+<p><strong>Call chain:</strong> <code>FilmSettingsCard.razor:SaveAsync</code> → <code>POST /api/v1/film-steps/settings</code> (<code>CartoonEndpoints.SaveSettingsAsync</code>, <code>src/TrStudio.InProcess/Routes/CartoonEndpoints.cs:45</code>) → <code>FilmPlanner.SaveSettingsAsync</code> (<code>src/TrStudio.Engine/Domain/Film/FilmProduction.cs:31</code>) → <code>IAppSettingStore.SetAsync("Film:Settings")</code> (<code>AppSettingStore.cs:55</code>) → <code>AppSetting</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Admin/FilmSettingsCard.razor:46</code></td><td><code>OnAfterRenderAsync</code></td><td><code>vSettings.Cartoon</code></td><td>false on a new install; four tables filled</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/FilmSettingsCard.razor:65</code></td><td><code>Parse</code></td><td><code>vRows.TryAdd</code></td><td>false for a name used twice, which shows "use a unique name…" (<code>:66</code>)</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/FilmSettingsCard.razor:75</code></td><td><code>SaveAsync</code></td><td><code>vSettings</code> after <code>Validate()</code></td><td>1 to 64 rows a table, names up to 80 characters, no <code>=</code> in a name</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Cartoons/FilmLookPicker.razor:13</code></td><td><code>ChangeAsync</code></td><td><code>aEvent.Value</code></td><td>"cartoon" gives true, anything else false</td></tr>
+<tr><td><code>src/TrStudio.InProcess/Routes/CartoonEndpoints.cs:49</code></td><td><code>SaveSettingsAsync</code></td><td><code>aSettings.Cartoon</code></td><td>200 with the saved settings; 400 with a message for a bad table (<code>:54</code>)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Film/FilmProduction.cs:34</code></td><td><code>SaveSettingsAsync</code></td><td><code>SettingsKey</code></td><td><code>Film:Settings</code> (<code>:23</code>)</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminHardware.razor:637</code></td><td><code>MakeDefaultAsync</code></td><td><code>vResponse</code></td><td>success, then <code>LoadServersAsync</code> (<code>:639</code>) moves the Default badge</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> none; <code>FilmSettings.Validate</code> (<code>FilmPlan.cs:40-48</code>) checks ranges and characters.</p>
+<ul>
+<li><strong>Default server:</strong> <code>AdminHardware.razor:MakeDefaultAsync</code> (<code>:634</code>) → <code>POST /api/v1/admin/comfy-servers/{id}/default</code> (<code>ComfyServerEndpoints.DefaultAsync</code>, <code>:61</code>) → <code>ComfyServerStore.MakeDefaultAsync</code> (<code>ComfyServerStore.cs:217</code>) → <code>ComfyServer.IsDefault</code> (<code>:226</code>). Cartoon reels ignores a RunPod default and makes its film on this Mac (<code>CartoonMaker.cs:318</code>, REQ-NFR-035).
+</li>
+</ul>
+<h3 id="admin-runpod-ops-admin-ops"><a id="admin--runpod--ops-adminops"></a>Admin — RunPod &amp; Ops (<code>/admin/ops</code>)<a class="anchor-link" href="#admin-runpod-ops-admin-ops">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-admin-ops.png" alt="RunPod &amp; Ops" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-ops-mobile.png">390 wide</a></p>
+<p>Seen running on 24 Dec (Owner, sample data connected): it renders at 1280 and 390 wide; 81 controls checked; the money-limit line reads "$3.00". The phase-5 controls are in <code>RunPodComputerCard</code> (<code>src/TrStudioUI/Pages/Admin/AdminOps.razor:324</code>), shown only while RunPod is connected (<code>:322</code>). The Hugging Face key is <code>input-huggingface-key</code> and <code>btn-huggingface-key-save</code> (<code>RunPodComputerCard.razor:30-33</code>), its state <code>text-huggingface-key</code> (<code>:36</code>). The fixed wait lines are <code>ready-to-install</code> (<code>:75</code>), <code>all-files-in</code> (<code>:79</code>) and <code>money-limit</code> (<code>:127</code>). Before Start, <code>text-runpod-plan</code> (<code>:117</code>), <code>text-runpod-plan-over-limit</code> (<code>:120</code>) and <code>text-runpod-money-limit</code> (<code>:122</code>) show minutes, dollars and the limit; Start is off while the plan costs more than the limit (<code>:102</code>).</p>
+<p><strong>Call chain:</strong> <code>RunPodComputerCard.razor:SaveHfKeyAsync</code> (<code>:247</code>) → <code>POST /api/v1/admin/runpod/computer/huggingface-key</code> (<code>RunPodComputerEndpoints.cs:49</code>) → <code>HuggingFaceKey.SaveAsync</code> (<code>src/TrStudio.Engine/Infrastructure/Install/HuggingFaceKey.cs:62</code>) → <code>AesGcmKeyStore.StoreAsync</code> (<code>AesGcmKeyStore.cs:40</code>) → <code>ProviderKey</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Admin/RunPodComputerCard.razor:249</code></td><td><code>SaveHfKeyAsync</code></td><td><code>vKey</code>, <code>objHfKey</code></td><td>the typed key; the box is emptied at once; never print it</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Install/HuggingFaceKey.cs:76</code></td><td><code>SaveAsync</code></td><td><code>vResponse.StatusCode</code></td><td>200; 401 or 403 gives "Hugging Face does not know this key. Nothing was saved."</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Install/HuggingFaceKey.cs:97</code></td><td><code>SaveAsync</code></td><td><code>StoreName</code></td><td><code>HuggingFace</code>, reached only after Hugging Face answered</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/RunPod/Pods/MoneyLimitStop.cs:31</code></td><td>constructor</td><td><code>Limit</code></td><td>3.00 when the setting is missing; 0 (off) when it is 0</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/RunPod/Pods/MoneyLimitStop.cs:40</code></td><td><code>Reached</code></td><td><code>aCost &gt;= Limit</code></td><td>true once the computer has cost the limit</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/RunPod/Pods/MoneyLimitStop.cs:48</code></td><td><code>CheckAsync</code></td><td><code>PodId</code>, <code>objStoppedPod</code></td><td>each computer is stopped once</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/RunPodComputerCard.razor:183</code></td><td><code>PlanOverLimit</code></td><td><code>PlanCost</code>, <code>MoneyLimit</code></td><td>true only when the limit is above 0 and below the cost</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> <code>RentedPlan.Minutes</code> (<code>RentedPlan.cs:34-35</code>) adds Start 2.0, Install 0.2, download time, the shot 6.5 and Stop 0.2, rounded up to a tenth; <code>DownloadMinutes</code> (<code>:28</code>) is GB × 1000 ÷ MB/s ÷ 60, with the slowest speed seen (<code>RunPodComputerEndpoints.cs:122</code>); <code>RentedPlan.Cost</code> (<code>:41</code>) is minutes × hourly price ÷ 60, rounded up to a cent.</p>
+<ul>
+<li><strong>Money-limit stop:</strong> <code>RunPodComputerWatcher.cs:16</code> → <code>MoneyLimitStop.CheckAsync</code> (<code>MoneyLimitStop.cs:46</code>) → <code>RunPodComputerService.StopAsync</code> (<code>RunPodComputerService.cs:579</code>) → RunPod.
+</li>
+</ul>
+<h3 id="admin-model-library-admin-models"><a id="admin--model-library-adminmodels"></a>Admin — Model Library (<code>/admin/models</code>)<a class="anchor-link" href="#admin-model-library-admin-models">#</a></h3>
+<p><img src="screenshots/TrStudio/owner-admin-models.png" alt="Model Library" style="max-width:100%"> · <a href="screenshots/TrStudio/owner-admin-models-mobile.png">390 wide</a></p>
+<p>Seen running on 24 Dec (Owner): it renders at 1280 and 390 wide; 85 controls checked. Phase 5 adds "Install video models" to the Destination card when a running rented computer is picked (<code>src/TrStudioUI/Pages/Admin/AdminModels.razor:278-282</code>): the GB still to come (<code>text-install-video-gb</code>, <code>:281</code>), then <code>btn-install-video-models</code> (H3, <code>:282</code>), <code>btn-install-wan-models</code> (<code>:283</code>), <code>btn-install-all-video-models</code> (<code>:285</code>) and <code>ready-to-install</code> (<code>:289</code>). The queue shows size and speed through <code>InstallQueueText.Size</code> (<code>:387</code>), a slow line in <code>text-install-error</code> (<code>:398</code>), <code>all-files-in</code> (<code>:344</code>) and <code>money-limit</code> (<code>:348</code>). A refusal from the H3 node check shows in <code>alert-no-helper</code> (<code>:297-300</code>).</p>
+<p><strong>Call chain:</strong> <code>AdminModels.razor:InstallVideoModelsAsync</code> (<code>:957</code>) → <code>POST /api/v1/admin/installs/video-models/{serverId}</code> (<code>SetupEndpoints.StartVideoModelsAsync</code>, <code>src/TrStudio.InProcess/Routes/SetupEndpoints.cs:196</code>) → <code>ModelInstallService.StartVideoModelsAsync</code> (<code>src/TrStudio.Engine/Infrastructure/Install/ModelInstallService.cs:158</code>) → <code>ServerModelInstaller.NoH3NodeReasonAsync</code> (<code>ServerModelInstaller.cs:523</code>) → <code>ModelInstallRepository.InsertAsync</code> (<code>:34</code>) → <code>ModelInstall</code></p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudioUI/Pages/Admin/AdminModels.razor:282</code></td><td>button</td><td><code>aModel</code></td><td>null; no <code>model=</code> is sent and the server installs H3</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Install/ModelInstallService.cs:173</code></td><td><code>StartVideoModelsAsync</code></td><td><code>vReason</code></td><td>null when the node answers; otherwise a 409 with the line (<code>SetupEndpoints.cs:204</code>) and nothing downloaded (REQ-FN-188)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Install/ServerModelInstaller.cs:537</code></td><td><code>NoH3NodeReasonAsync</code></td><td><code>vAnswer.ContainsKey(RentedVideoModels.H3Node)</code></td><td>true gives null; false gives <code>NoH3NodeLine</code> (<code>:550</code>)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Install/ServerModelInstaller.cs:284</code></td><td>poll loop</td><td><code>vPace.BytesPerSecond</code></td><td>the bytes of the last half minute ÷ its seconds; 0 when nothing comes</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Install/DownloadPace.cs:54</code></td><td><code>Add</code></td><td><code>BytesPerSecond</code></td><td>under 2,000,000 counts as slow</td></tr>
+<tr><td><code>src/TrStudio.Engine/Infrastructure/Install/ServerModelInstaller.cs:299</code></td><td>slow check</td><td><code>vSlow</code></td><td>"Slow download: … for over 2 minutes" after <code>SlowLimit</code> (<code>:26</code>)</td></tr>
+<tr><td><code>src/TrStudioUI/Pages/Admin/InstallQueueText.cs:24</code></td><td><code>Size</code></td><td><code>DownloadedBytes</code>, <code>TotalBytes</code></td><td>"0.1 / 15.7 GB · 1% · 0.1 MB/s"; "Waiting · 15.7 GB" for a queued file</td></tr>
+</tbody>
+</table>
+<p><strong>Calculations on this screen:</strong> <code>DownloadPace.Add</code> (<code>DownloadPace.cs:34-59</code>) keeps the readings of the last 30 seconds (<code>:18</code>) and divides the bytes gained by the seconds; <code>InstallQueueText.Percent</code> (<code>:33-36</code>) is done ÷ total × 100, at most 100; <code>RentedVideoModels.GbOf</code> (<code>RentedVideoModels.cs:53</code>) adds the GB to one decimal; <code>InstallQueueText.Cost</code> (<code>:55-67</code>) adds at most one minute to the last cost read.</p>
+<ul>
+<li><strong>Queue:</strong> <code>AdminModels.razor:LoadQueueAsync</code> (<code>:607</code>) → <code>GET /api/v1/admin/installs</code> (<code>SetupEndpoints.cs:63</code>) → <code>ModelInstallRepository.ListAsync</code> (<code>:63</code>) → <code>ModelInstall</code>.
+</li>
+</ul>
+<h2 id="cross-cutting-flows">Cross-cutting flows<a class="anchor-link" href="#cross-cutting-flows">#</a></h2>
+<p>The other 28 routes in the code are not phase-5 screens. Most are mapped in <a href="TrStudio-P3-DevGuide.html#screen-by-screen-code-map">phase 3's guide</a>. No guide yet covers phase 4's screens (Episodes before phase 5, Gallery, Projects, Voice studio, Account, Model Sources, ComfyUI Import, Forgot password, and the <code>/dev/*</code> and <code>/not-found</code> pages).</p>
+<p>Sign-in, start-up, the in-process route handler, the in-app job runner, key protection, joining clips and zoom are unchanged since phase 3: see <a href="TrStudio-P3-DevGuide.html#cross-cutting-flows">phase 3's Cross-cutting flows</a>.</p>
+<h3 id="the-shared-local-film-path-req-ui-203-new-in-phase-5">The shared local film path (REQ-UI-203, new in phase 5)<a class="anchor-link" href="#the-shared-local-film-path-req-ui-203-new-in-phase-5">#</a></h3>
+<p>Cartoon reels and Episodes both use <code>Domain/Film</code>. A story becomes a plan (cast, places, props, sheets, shots), each shot is one ComfyUI job, and the clips are joined. Nothing waits for an approval between steps.</p>
+<p><strong>Call chain:</strong> <code>CartoonMaker.RunAsync</code> (<code>CartoonMaker.cs:322</code>) or <code>LocalEpisodeMaker.Film.cs:35</code> → <code>FilmPlanner.PrepareAsync</code> (<code>src/TrStudio.Engine/Domain/Film/FilmProduction.cs:67</code>) → <code>FilmPlanner.ResultAsync</code> (<code>FilmPlanner.cs:88</code>) → <code>FilmClips.Missing</code> (<code>Clips/FilmClips.cs:51</code>) → ComfyUI on the chosen server</p>
+<table>
+<thead><tr><th>File and line</th><th>Function</th><th>Watch</th><th>Expected value</th></tr></thead>
+<tbody>
+<tr><td><code>src/TrStudio.Engine/Domain/Cartoons/CartoonMaker.cs:174</code></td><td><code>MakeAsync</code></td><td><code>vNotReady</code></td><td>null before anything starts; otherwise one line naming the missing file or node</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Film/FilmProduction.cs:71</code></td><td><code>PrepareAsync</code></td><td><code>vSettings.Cartoon</code></td><td>the creator's look choice, which wins over the story's own style (REQ-UI-204)</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Film/FilmPlanner.cs:88</code></td><td><code>ResultAsync</code></td><td><code>vShots</code></td><td>1 to N in story order</td></tr>
+<tr><td><code>src/TrStudio.Engine/Domain/Film/Clips/FilmClips.cs:68</code></td><td><code>Missing</code></td><td><code>vFiles</code></td><td>empty list</td></tr>
+</tbody>
+</table>
+<h3 id="configuration-logging-errors">Configuration, logging, errors<a class="anchor-link" href="#configuration-logging-errors">#</a></h3>
+<p>Rented tries come from the settings file key <code>Film:RentedTries</code> (2 at first, REQ-FN-187); the money limit for the rented computer is also a settings-file value (REQ-UI-209). Errors reach the screens as plain one-line notices; nothing is logged with a key in it.</p>
+<h2 id="known-issues">Known issues<a class="anchor-link" href="#known-issues">#</a></h2>
+<ul>
+<li>REQ-FN-185: Episodes never shows the line naming a missing ComfyUI file or the talking node. <code>EpisodeService.OptionsAsync</code> fills <code>ClipsNote</code> (<code>src/TrStudio.Engine/Domain/Episodes/EpisodeService.cs:206</code>) but no screen reads it (<code>Episodes.razor:1059</code>); the film choices just disappear (<code>:48</code>, <code>:189</code>). Logged; row set to Needs re-verify.
+</li>
+<li>REQ-UI-208: a file under 1 GB shows two units, e.g. "0.3 / 600 MB" (<code>src/TrStudioUI/Pages/Admin/InstallQueueText.cs:24-25</code>, <code>:99-103</code>). Logged on the row.
+</li>
+<li>REQ-UI-207 (layout): the Hugging Face key box sits under the RunPod key, not beside it (<code>RunPodComputerCard.razor:30-33</code>). Logged as <code>⚠ visual</code>.
+</li>
+<li>Install all video models is the public set and sends no Hugging Face key (<code>ModelInstallService.cs:172</code>, <code>:393-394</code>); its button says "no token" (<code>AdminModels.razor:284</code>). H3 and Wan do sign in.
+</li>
+<li>A money limit in the settings file that cannot be read turns the stop off silently, the same as 0 (<code>MoneyLimitStop.cs:31</code>); the screen then says "Money limit: off."
+</li>
+<li><code>FilmSettingsCard.razor:46-55</code> catches only <code>HttpRequestException</code>; a bad answer (<code>JsonException</code>) is not caught.
+</li>
+<li>The comment at <code>ServerModelInstaller.cs:517</code> says 59 GB of H3 files; the list adds up to 61.7 GB (<code>RentedVideoModels.cs:20-23</code>).
+</li>
+<li>Not seen running: the Operator's and the Creator's views (read from the navigation code), and the three Episodes pickers that need a Local episode with a ready ComfyUI.
+</li>
+</ul>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

@@ -29,11 +29,16 @@ public static class RouteMap
         aApp.MapAvatarEndpoints();
         aApp.MapSequenceEndpoints();
         aApp.MapEpisodeEndpoints();
+        aApp.MapCartoonEndpoints();
+        aApp.MapLanguageMusicEndpoints();
         aApp.MapBalanceEndpoints();
         aApp.MapTwinEndpoints();
         aApp.MapVideoEndpoints();
         aApp.MapSafetyEndpoints();
         aApp.MapComfyEndpoints();
+        aApp.MapComfyServerEndpoints();
+        aApp.MapRunPodComputerEndpoints();
+        aApp.MapTechieRagEndpoints();
         aApp.MapPhase9Endpoints();
         aApp.MapPromptChatEndpoints();
         aApp.MapDesktopProviderEndpoints();

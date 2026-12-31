@@ -9,20 +9,215 @@
 
 How to run and test TrStudio, one desktop app with the engine inside. The first version is for Mac; Windows comes in a later version. The smoke and verify agents and the owner's acceptance testing use the same test users and the same walkthrough below. The end-user manual is the Product Guide (`*productguide TrStudio`); this is the internal run and test reference.
 
+## Owner's test (MacBook and mini)
+
+You test on the MacBook. TrStudio runs there; the mini does the heavy work. Older write-ups of this test: [TrStudio-Owner-Tests-Archive.md](TrStudio-Owner-Tests-Archive.md).
+
+### What works and what is stuck today
+
+"Seen working" means a screenshot shows it, taken on the mini with a new, empty TrStudio. Nothing here has been tried on your MacBook yet.
+
+| Part | State |
+|---|---|
+| Opening the new app and signing in (step 0) | Not yet tried |
+| Adding the mini by its home address (step 1) | Seen working on the mini. From the MacBook: not yet tried |
+| A picture made on the mini (step 2) | Seen working |
+| Adding the mini with its helper (step 3) | Seen working |
+| Adding Hugging Face and putting a model on the mini (step 4) | Seen working. The mini already had this file, so it finishes at once |
+| A talking scene in Hindi (step 5) | Not yet tried since shots are made in ComfyUI on the Mac |
+| The same scene in Bhojpuri (step 5, last part) | Not yet tried since that change |
+| RunPod: connect, start, one picture, stop (step 6) | Seen working. It cost 0.19 USD |
+| A one-minute film with real people (further down) | Not yet tried by you |
+| RunPod: two video clips on the big card, one with a Hindi voice (steps 6b to 6d) | Seen working on the mini, by clicks, on 23 Dec 2026. It cost 1.68 USD |
+
+Two words you will need: **your name** is the round button at the top right. Click it and choose **Switch to Management** (for set-up screens) or **Switch to Creator studio** (for making things).
+
+### Step 0. Put in the new app and sign in
+
+1. Quit TrStudio if it is open (TrStudio › Quit TrStudio).
+2. Open Finder › **Downloads**. Drag **TrStudio** onto **Applications** in the Finder side bar. Click **Replace**.
+3. Open Finder › **Applications** › **TrStudio**.
+4. Email: `your sign-in address`. Password: your own. Tick **Remember me**. Click **Sign in**.
+5. Quit TrStudio and open it again from Applications.
+
+**You should see:** you are still signed in.
+**If not:** if macOS says it cannot open TrStudio, right-click TrStudio › **Open** › **Open**. Anything else, send me a picture of the screen.
+
+### Step 1. Add the mini by its home address
+
+1. Click your name › **Switch to Management** › **Hardware & Setup**.
+2. Under **ComfyUI servers** click **Add a server**.
+3. Name: `Mini (home)`. ComfyUI address: `http://192.168.1.5:8188`. Leave the two helper boxes empty.
+4. Click **Save and test**. If macOS asks to let TrStudio find devices on your local network, click **Allow**.
+
+**You should see:** "Answers" beside Mini (home), "Connected" at the top of the box, and a line "Ready to pick in TrStudio" that names FLUX.2 klein.
+**If not:** if the screen says macOS is blocking TrStudio, click **Open Local Network settings**, switch **TrStudio** on, come back and click **Test**. Anything else, send me a picture of the screen.
+
+### Step 2. Make one picture on the mini
+
+1. Click your name › **Switch to Creator studio** › **Image Studio**.
+2. **ComfyUI server** should read **Mini (home)** and **Model** should read **FLUX.2 klein (Local)**.
+3. In **Prompt** type `a steel kettle on a gas stove, evening light`.
+4. Click **Generate** and wait about two minutes.
+
+**You should see:** a picture of a kettle on the screen.
+**If not:** send me a picture of the screen.
+
+### Step 3. Add the mini with its helper
+
+1. On the mini: Finder › Go › Go to Folder…, type `~/.trstudio-worker/settings.json`, press Return, open the file. Copy the long value after `"key":`, without the quotes.
+2. On the MacBook: click your name › **Switch to Management** › **Hardware & Setup** › **Add a server**.
+3. Name: `Mini`. ComfyUI address: `http://10.10.10.2:8188`. Helper address: `http://10.10.10.2:8192`. Helper key: paste.
+4. Click **Save and test**, then **Make default** beside Mini.
+
+**You should see:** "Helper" and "Answers" beside Mini, and "Apple M5 Pro · 64 GB" below.
+**If not:** send me a picture of the screen.
+
+### Step 4. Put a model on the mini
+
+1. Open **Model Sources** › **Add source**.
+2. Name: `Hugging Face`. The type and the address are already filled in. Click **Save and test**.
+3. Open **Model Library**. Copy this and paste it into **Or paste a model's address**: `https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth`
+4. Click **Show its files**, then **Pick**.
+5. Scroll down to **Destination**. ComfyUI server: **Mini**. Models folder: it fills in as **upscale_models**. Click **Install**.
+
+**You should see:** after step 2, "Connected". After step 5, `4x-UltraSharp.pth` marked **completed** in the Install queue.
+**If not:** send me a picture of the screen.
+
+### Step 5. A talking scene, in Hindi, then in Bhojpuri (on the mini)
+
+Every shot is now made on the Mac you are sitting at, so do this step on the mini.
+
+1. Click your name › **Switch to Creator studio** › **Episodes**.
+2. Click **Pick a file**, open **Downloads** and choose `Ghar-Lautal-Hindi-Bhojpuri-2shots.json`.
+3. **Model**: pick the line that starts with **Local**.
+4. Check these, which fill in by themselves: Picture model **FLUX.2 klein (Local)**, Voice **Local voice**, Talking shots **ComfyUI on this Mac: picture + voice line, its own lip movement**, Language **Hindi**.
+5. Size of the shots: click **480 × 864**.
+6. Read how long it will take, then click **Make episode** and wait. You can use other screens while it works.
+7. When it is finished, change Language to **Bhojpuri** and click the same button, which now reads **Carry on**. If the screen was emptied because you went elsewhere, do steps 2 to 5 again first, with Bhojpuri.
+
+**You should see:** a line with **made in ComfyUI on this Mac**, then the shots being made one by one, and at the end a video you can play on the screen.
+**If not:** send me a picture of the screen.
+
+### Step 6. RunPod: connect, start, one picture, stop
+
+This rents a computer and costs about 0.20 USD.
+
+1. On the mini: Finder › Go › Go to Folder…, type `~/Library/Application Support/RaviRunPod/settings.json`, press Return, open the file. Copy the value after `"ApiKey":`, without the quotes.
+2. On the MacBook: click your name › **Switch to Management** › **RunPod & Ops** › **Connect RunPod**. Paste the key into **RunPod key** and click **Connect**.
+3. In **Graphics card** pick **NVIDIA GeForce RTX 4090**. Click **Start**. If it says none of that card is free, pick another and click **Start**.
+4. Wait about 4 minutes for **Running · ComfyUI answers**.
+5. Open **Model Library**. Paste into **Or paste a model's address**: `https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors`
+6. Click **Show its files**, then **Pick**. Under **Destination** pick the server that starts with **RunPod**. Click **Install** and wait about 2 minutes for **completed**.
+7. Click your name › **Switch to Creator studio** › **Image Studio**. ComfyUI server: the one that starts with **RunPod**. Model: **v1 5 (Local)**. Prompt: `a steel kettle on a gas stove, evening light`. Click **Generate**.
+8. Click your name › **Switch to Management** › **RunPod & Ops**. Click **Stop**.
+
+**You should see:** after step 2, "Connected" and your balance. After step 7, a picture. After step 8, "no computer running" and a line with the time it ran and what it cost.
+**If not:** click **Stop** first if a computer is running, then send me a picture of the screen.
+
+### Step 6b. RunPod: start the big card and put the video models on it
+
+Needs a TrStudio built on 23 December 2026 or later. Steps 6b to 6d took 37 minutes and cost 1.68 USD. RunPod not connected yet: do step 6, points 1 and 2 first.
+
+1. Click your name › **Switch to Management** › **RunPod & Ops**.
+2. **Graphics card**: pick **NVIDIA RTX PRO 6000 Blackwell Server Edition · 96 GB**. Click **Start**.
+3. Wait about 4 minutes for **Running · ComfyUI answers**.
+4. Click **Model Library**. **ComfyUI server** must start with **RunPod**. Click **Install video models**. Wait about 20 minutes.
+
+**You should see:** all 11 files in the **Install queue** marked **completed**.
+**If not:** click **Stop** on **RunPod & Ops**, then send me a picture of the screen.
+
+### Step 6c. RunPod: a clip with a Hindi voice
+
+1. Click your name › **Switch to Creator studio** › **Video Studio**.
+2. **ComfyUI server** starts with **RunPod**. **Model**: **MiniMax H3 · 10 s with voice**. Not there: click **Check again**.
+3. Paste into **Prompt**: `A potter in her forties, a real woman, sits at her wheel in a small workshop, morning light through the door; she lifts her glasses, looks at the wet bowl and smiles.`
+4. Paste into **Spoken line**: `देखो, मिट्टी भी मुस्कुरा रही है।`
+5. Read both boxes, click **Generate**, wait about 6 minutes, click **Export MP4**.
+
+**You should see:** "is ready to play or export.", then "Saved clip… in the folder Exports."
+**If not:** click **Stop** on **RunPod & Ops**, then send me a picture.
+
+### Step 6d. RunPod: a silent 720p clip, then stop
+
+1. Stay in **Video Studio**. **Model**: pick **Wan 2.2 14B · 4 steps · 720p · 5 s**. The prompt stays.
+2. Click **Generate**. Wait about 2 minutes, then click **Export MP4**.
+3. Click your name › **Switch to Management** › **RunPod & Ops**. Click **Stop**.
+4. Click **Check account**.
+
+**You should see:** after point 2, "Saved clip…" with the file name. After point 3, "no computer running" and what it cost. After point 4, "Pods: 0 · Volumes: 0".
+**If not:** click **Stop** again, then send me a picture of the screen.
+
+### Done for you before you start
+
+- Your assistant puts the new TrStudio in the MacBook's Downloads folder, and the file `Ghar-Lautal-Hindi-Bhojpuri-2shots.json` in the mini's Downloads folder.
+- ComfyUI and its helper are running on the mini.
+- The Local voice is started on the mini. If the screen says it is not running, tell me.
+
+### A one-minute film with real people (on the mini)
+
+**Once only: add the talking node to ComfyUI.**
+
+1. On the mini, open **ComfyUI**.
+2. Click **Manager**, then **Install via Git URL**.
+3. Paste `https://github.com/voidash/ComfyUI-talkinghead` and click **OK**.
+4. Quit ComfyUI and open it again.
+
+**You should see:** ComfyUI opens again as before.
+**If not:** send me a picture of the screen.
+
+**Once only: choose the model that writes the shots.**
+
+1. On the mini, open **LM Studio** and switch its local server on.
+2. Open **TrStudio**. Click your name › **Switch to Management** › **Registry & Providers**.
+3. Click **Add provider**, then **Custom**.
+4. Name: `LM Studio`. Address: `http://localhost:1234/v1`. Key: `lm-studio`. Click **Connect**.
+5. Under **Add model**, Name: `Writing model`. In **The provider's id for the text model**, paste the model's full name from LM Studio, for example `qwen/qwen4-35b-a3b`. Click **Add model**.
+6. Click **← Registry & Providers**. Under **Text model for scripts and captions**, pick **Writing model — LM Studio**.
+
+**You should see:** after step 4, "Connected. The provider accepted the key." After step 6, "Text model saved".
+**If not:** "Nothing answered at that address" means LM Studio's local server is off: switch it on and click **Connect** again. Anything else, send me a picture of the screen.
+
+TrStudio now loads and frees this model by itself. Without this choice, load a text model in LM Studio yourself before each film, and use a story file with scenes.
+
+**Make the film.**
+
+1. Open **LM Studio** and check that its local server is on.
+2. Open **ComfyUI** and wait until its page shows.
+3. Open **TrStudio**. Click your name › **Switch to Creator studio** › **Cartoon reels**.
+4. **Film look**: pick **Live action · real people**.
+5. Click **Choose file** and pick your story file (a Lekhak file, or a story file with scenes).
+6. Click **Make cartoon** and wait about 40 minutes for a one-minute film. Leave TrStudio open.
+
+**You should see:** these lines in turn, with your own numbers: "Starting", "Speaking line 1 of 8", "Preparing the cast, places, props and shots", "Making scene 1 of 8" ("try 2" when it is made again), "Joining the scenes", "Making the tune". At the end the film shows **Ready**. If ComfyUI is busy with another job, the film waits up to 30 minutes by itself.
+**If not:** if the Local voice is not running, tell me. For "Film steps need a model on this computer", pick **Writing model — LM Studio** as in step 6 of the part before. For anything else missing or not running, do what the line says. Then click **Make cartoon** again. If it still stops, send me a picture of the screen.
+
+**Watch it and fix one scene.**
+
+1. Click the play button on the film.
+2. If a scene is wrong, pick its number under **Scene**.
+3. Type what is wrong in **What is wrong in this scene?**, for example `The cup is in the wrong hand.`
+4. Click **Make this scene again**.
+
+**You should see:** the film plays with sound. Only that scene is made again, and the old video stays until the new one is ready.
+**If not:** send me a picture of the screen.
+
+**What a talking shot cannot do:** hands do not move, and the person speaking has to face the camera. A cartoon character works when its face is clear and turned to the camera.
+
 ## Test users
 
-Identity comes from AppManager; TrStudio stores only the AppManager `userId`, never a password. Users 1 and 2 were registered by the owner; users 3 and 4 were registered on 18 Nov 2026 through AppManager's public register call (`POST /AuthSvc/register`, application 5) by `node .tfcore/utils/tf-register-test-users.mjs`, which made their passwords. Each password lives in the git-ignored `tests/verify/testsettings.Local.json`, laid over the committed `tests/verify/testsettings.json`; it is never written here. For switching roles in smoke runs, a Debug build of the app opens signed in as `Desktop:DevRole` from the git-ignored `src/TrStudio/appsettings.json`, and the test host serves the developer sign-in page `/dev/session`.
+Identity comes from AppManager; TrStudio keeps only the AppManager `userId`, never a password. The owner registered users 1 and 2; users 3 and 4 were registered on 18 Nov 2026 by `node .tfcore/utils/tf-register-test-users.mjs` (`POST /AuthSvc/register`, application 5). Passwords live only in the git-ignored `tests/verify/testsettings.Local.json`. To switch roles in smoke runs, a Debug build signs in as `Desktop:DevRole` from the git-ignored `src/TrStudio/appsettings.json`; the test host serves `/dev/session`.
 
 | # | User | Password source | AppManager role → TrStudio role | Exists |
 |---|---|---|---|---|
-| 1 | techierathore@gmail.com | `TestUsers:1:Password` in the git-ignored `tests/verify/testsettings.Local.json` | Admin → **Owner** (creator and management screens, all tiers); the owner walkthrough. Never create or overwrite it | yes |
+| 1 | your sign-in address | `TestUsers:1:Password` in the git-ignored `tests/verify/testsettings.Local.json` | Admin → **Owner** (creator and management screens, all tiers); the owner walkthrough. Never create or overwrite it | yes |
 | 2 | tflensdemo@techierathore.com | `TestUsers:2:Password` in the git-ignored `tests/verify/testsettings.Local.json` | Manager → **Operator** (management screens only); the second user, and the unattended-run user for the management screens | yes |
 | 3 | creator@trstudio.test | `TestUsers:3:Password` in the git-ignored `tests/verify/testsettings.Local.json` | User → **Creator**; the creator for the isolation checks | yes (AppManager user 19, role User, 18 Nov 2026) |
 | 4 | premium@trstudio.test | `TestUsers:4:Password` in the git-ignored `tests/verify/testsettings.Local.json` | User → **Creator** with a Premium licence (exercises REQ-FN-014) | yes (AppManager user 20, role User, 18 Nov 2026); no Premium licence yet — the owner assigns it in AppManager |
 
 AppManager has three application roles and TrStudio maps them to its own (owner, 17 Nov 2026; REQ-FN-115): Admin is Owner, Manager is Operator, User is Creator. AppManager sends the role as `applicationRole` when a user signs in.
 
-A verify test never creates, deletes or changes an account on a shared AppManager; the register-creates-an-account path is verified by hand once per release and recorded in the checklist with the date, and the automated row checks only the form's validation and the email-already-in-use path using test user 1. The Register test signs in as test user 1 before it submits anything; the test users are registered only by the owner, with `node .tfcore/utils/tf-register-test-users.mjs`.
+A verify test never creates, deletes or changes an AppManager account. Registering a new account is checked by hand once per release (dated in the checklist); the automated row checks only the form's validation and the email-in-use path with user 1.
 
 **Who lands where** (BRD-84 role landing, BRD-85 first-run gate: setup is complete when at least one model source is enabled and at least one registry model is ready):
 
@@ -32,187 +227,29 @@ A verify test never creates, deletes or changes an account on a shared AppManage
 | Operator (2) | RunPod & ops `/admin/ops` | Hardware & readiness `/admin/setup/hardware`, then guided setup |
 | Creators (3, 4) | Avatar studio `/avatar` | `/setup-required` ("ask your admin") |
 
-Checked on the real Mac app on 18 Nov 2026 with user 3: on this install, which has no enabled model source, user 3 lands on Setup required and user 1 on Hardware & Setup; with a model source turned on for the check, user 3 lands on Avatar studio with only the creator screens, and user 1 on Avatar studio with the switch to the management screens. The source used for the check, "Hugging Face (temporary check)", was turned off again (the app has no way to delete a source).
+Checked on the real Mac app on 18 Nov 2026: with no model source on, user 3 lands on Setup required and user 1 on Hardware & Setup; with one on, user 3 lands on Avatar studio with only creator screens, user 1 on Avatar studio with the switch. The source used, "Hugging Face (temporary check)", was turned off again.
 
 ## Execution guide
 
-Prerequisites: a Mac with full Xcode, the .NET 10 SDK and the .NET MAUI workload; two git-ignored files recreated on every machine: `nuget.config` from `nuget.config.template` plus the private feed token (without it: `NU1101: TechieRag`), and `src/TrStudio/appmanager.local.json` from `src/TrStudio/appmanager.template.json` plus the AppManager address, application id and API key (put into the build). No database server and no API process; no setting is read from an environment variable.
+Prerequisites: full Xcode, the .NET 10 SDK and the MAUI workload; two git-ignored files made on each machine: `nuget.config` from `nuget.config.template` plus the feed token (else `NU1101: TechieRag`), and `src/TrStudio/appmanager.local.json` from `src/TrStudio/appmanager.template.json` plus AppManager's address, application id and key. No database server, no API process, no environment variable.
 
 ```
-dotnet restore TrStudio.slnx
-dotnet build src/TrStudio/TrStudio.csproj -f net10.0-maccatalyst
-open src/TrStudio/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/TrStudio.app
+bash .tfcore/utils/tf-verify-boot.sh start --head maccatalyst --project src/TrStudio/TrStudio.csproj
 ```
 
-On first start the app creates and migrates `TrStudio.db` (plus `TrStudio.vectors.db`) in the user's app data folder; jobs run inside the app. The owner's copy is installed at `/Applications/TrStudio.app` (Debug, signed, 27 Nov 2026). Sign in as user 1. Without the AppManager settings the app still opens and Login says the copy was built without its sign-in settings.
+It builds the Debug app under `tests/.artifacts/build` and opens it on the test library in `tests/verify/testsettings.json` (`Verify:Launch:Arguments`), never the owner's.
+
+On first start the app creates `TrStudio.db` and `TrStudio.vectors.db` in the app data folder; jobs run inside the app. The owner's copy is `/Applications/TrStudio.app`. Without the AppManager settings, Login says the copy was built without its sign-in settings.
 
 **Phase 2 (Venice):** sign in as user 1 or 3, open Registry & providers, add provider `Venice` with address `https://api.venice.ai/api/v1` and the Venice API key (kept in the local database, protected by the Mac Keychain for that user), press Test connection, then add one registry row per Venice model and task.
 
-**Where keys are kept (REQ-UI-104):** keys stay on this computer, in your TrStudio library, protected by this computer's own protection for your user (the macOS Keychain). Registry & Providers no longer says this on the screen; it is said here.
+**Where keys are kept (REQ-UI-104):** in your TrStudio library on this computer, protected by the macOS Keychain for your user.
 
-**Removing a key:** on Registry & providers, a configured provider shows **Remove key**; press it, then **Remove** (or **Keep**). The key's encrypted row is deleted and the provider shows as not configured at once, with no restart (REQ-FN-116, 18 Nov 2026). The one Keychain item that unlocks the stored keys stays (decision 16).
+**Removing a key:** Registry & providers › the provider › **Remove key** › **Remove**. The key is deleted and the provider shows not configured at once (REQ-FN-116); the Keychain item that unlocks keys stays (decision 16).
 
 ## How to test, screen by screen
 
 Screens degrade cleanly where a model, key or service is missing; those steps are marked "needs".
-
-### Owner's test, 23 Nov 2026 — 1. Open and read
-- **Sign in as:** nobody yet
-- **Steps:** 1) Finder › Applications › TrStudio, double-click 2) click once inside the window 3) press Cmd and = twice, then Cmd and − twice
-- **Expected:** the Login card holds only Email, Password with "Forgot password?", "Remember me on this computer for 30 days", Sign in, one line, and "New to TrStudio? Create an account". The words grow with the boxes on Cmd+= and go back on Cmd+−. Free. All eight parts: about 40 minutes, about 0.15 USD
-- **Covers:** REQ-UI-124, REQ-UI-109, REQ-UI-110, REQ-UI-111
-
-### Owner's test, 23 Nov 2026 — 2. Sign in, the top bar, your menu
-- **Sign in as:** user 1
-- **Steps:** 1) type user 1's email and password, leave "Remember me" unticked, click Sign in 2) read the top bar and the page 3) click your first name at the top right 4) press Esc
-- **Expected:** with no provider connected you land on Hardware & Setup with one line, "Nothing is connected yet. Add a provider on Registry & Providers…". The bar reads "Environment › Hardware & Setup". No disk warning (it shows only under 20 GB free) and no "Network volume mount" step. Account and Sign out open fully inside the window; the page never scrolls sideways. Free
-- **Covers:** REQ-FN-120, REQ-UI-125, REQ-UI-126, REQ-UI-127, REQ-UI-113
-
-### Owner's test, 23 Nov 2026 — 3. Registry & Providers, Add provider
-- **Sign in as:** user 1
-- **Steps:** 1) Registry & Providers 2) click Add provider 3) click Venice
-- **Expected:** Registry & Providers says nothing is connected yet and has one button, Add provider, and the "Text model for scripts and captions" card. Add provider lists Venice, HeyGen, fal.ai, RunPod, ComfyUI and, last, Custom. Venice asks only for its key, never an address. Free
-- **Covers:** REQ-UI-128, REQ-UI-129, REQ-UI-133
-
-### Owner's test, 23 Nov 2026 — 4. Venice key and three models
-- **Sign in as:** user 1
-- **Steps:** 1) on Venice, paste your key, click Connect 2) type `sd35` in "Find a model…", tick Venice SD35 3) type `wan-3-0-text`, tick Wan 3.0 4) type `gemma-4`, tick Google Gemma 4 26B A4B Instruct 5) click "← Registry & Providers" 6) "Text model for scripts and captions" shows that Gemma model (picked for you when it is the only one)
-- **Expected:** the list shrinks as you type. "Connected. Venice accepted the key." A wrong key: "Venice refused this key…", Venice stays Not connected, the key shows as Saved. Venice then lists exactly the three models. Free
-- **Covers:** REQ-FN-122, REQ-UI-131, REQ-UI-132, REQ-FN-123, REQ-UI-083, REQ-UI-084
-
-### Owner's test, 23 Nov 2026 — 5. A picture
-- **Sign in as:** user 1
-- **Steps:** 1) Switch to Creator studio › Image Studio, Model "Venice SD35 — Cloud · Venice" (already chosen when it is your only picture model) 2) Prompt `a red apple on a wooden table, soft morning light`, scroll until Generate is fully on view, click Generate 3) wait about 10 seconds 4) Gallery, click the new IMAGE 1:1 card
-- **Expected:** the studio shows "Generating…", then the apple picture is in the result tile (the "batch · 4" badge is only a label; one picture is made). The Gallery card shows the picture and Asset details show "Venice price $0.01". About 0.01 USD
-- **Covers:** REQ-UI-086, REQ-UI-119, REQ-UI-020, REQ-UI-050, REQ-UI-120
-
-### Owner's test, 23 Nov 2026 — 6. A 2-second clip
-- **Sign in as:** user 1
-- **Steps:** 1) Video Studio › Text → Video, Model "Wan 3.0 — Cloud · Venice" 2) lists: Duration 2s, Resolution 480p, Aspect ratio 16:9 3) clear the sample in Prompt, type `a paper boat drifting on a calm pond, gentle ripples`, click Generate from prompt 4) when done, click play on the preview once
-- **Expected:** "Venice: processing · n%", then one press plays the 2-second clip; its Gallery details show "Venice price $0.13". The Quality tier card still names RunPod; the Model list decides. About 0.13 USD
-- **Covers:** REQ-UI-040, REQ-UI-089, REQ-FN-081, REQ-UI-121, REQ-UI-122
-
-### Owner's test, 23 Nov 2026 — 7. A chat reply
-- **Sign in as:** user 1
-- **Steps:** 1) Prompt Studio, Model: Google Gemma 4 26B A4B Instruct, click New chat 2) type `Write one short image prompt for a Diwali poster with a rangoli.` and send
-- **Expected:** a real reply within about 10 seconds; the Model list offers only the text models you ticked. Under 0.01 USD
-- **Covers:** REQ-UI-081, REQ-UI-082
-
-### Owner's test, 23 Nov 2026 — 8. Cancel, look only, sign out
-- **Sign in as:** user 1
-- **Steps:** 1) Switch to Management › Content Policy, click the Unrestricted (NSFW) switch, click Cancel 2) Hardware & Setup, RunPod & Ops, Model Sources, Model Library, ComfyUI Import 3) Switch to Creator studio: Avatar Studio, Characters, Voice Studio, Gallery, Projects, Library, Account 4) click your first name › Sign out, then TrStudio › Quit
-- **Expected:** Cancel is a real button beside "Enable NSFW mode"; it closes the dialog and the switch stays off. Each screen opens without an error and reads at the same size. Free
-- **Covers:** REQ-UI-075, REQ-UI-134, REQ-UI-010, REQ-UI-011, REQ-UI-030, REQ-UI-053, REQ-UI-060, REQ-UI-073 to REQ-UI-076
-
-### My test of 30 Nov
-
-About 30 minutes and about 2.10 USD on your Venice key (1.32 for one Episodes part, under 0.60 for one Avatar Studio render, 0.03 for three pictures, under 0.01 for one chat). Only what is new or changed since your test of 28 Nov.
-
-**1. Registry & Providers: the Venice tile (free)**
-1. Finder › Applications › TrStudio, double-click. Sign in if asked. The app opens where it left off.
-2. Click your name › **Switch to Management**, then side menu › **Registry & Providers**. The Venice tile shows **Manage models** and **Disconnect** beside **Connected**, your models under **Connected models**, and under the name "N models connected · key saved on this Mac".
-3. Click **Disconnect**, then **Cancel**: a question shows first and nothing is disconnected.
-4. Click **Manage models**. The Venice page opens at once; "Refreshing list…" shows for a moment.
-5. Side menu › **Model Sources**, **Model Library**, **ComfyUI Import**, **RunPod & Ops**: each says at its top, in two lines, what it is for and what it needs.
-
-**2. Characters (about 0.01 USD)**
-1. Click your name › **Switch to Creator studio**, side menu › **Characters**. Each tile has **Regenerate**, **Bible** and **Delete**; a click on the picture opens nothing.
-2. On the failed character from an earlier run click **Delete**, then **Delete** in the question. It is gone.
-3. On **Arjun Sharma** click **Regenerate**, pick **Z-Image Turbo**, read the price line (about 0.01 USD), click **Make picture**. The tile shows the new picture.
-4. Click **New Character**: the picture model starts on Z-Image Turbo, the one you used last. Click **Cancel**.
-5. On Arjun click **Bible**: beside **Add a note** a line says what a note is for and that Script-assist sends the notes. Close with ✕.
-
-**3. A style you cannot miss (about 0.02 USD)**
-1. Side menu › **Library**, click **New preset**. **Type** Style preset, **Name** `Pencil sketch`, **Content** `black and white pencil sketch, heavy cross-hatching, no colour`. Click **Save preset**. Every tile and list row now has **Delete**.
-2. On Pencil sketch click **Use in Image Studio**. Image Studio opens with no earlier picture and the chip **Style on: Pencil sketch**.
-3. Model **Venice SD35**, prompt `a tea stall at dawn`, click **Generate**. The picture is a grey pencil drawing; beside it "Style: Pencil sketch".
-4. Click the x on the chip, click **Generate**: the same scene in colour.
-
-**4. Avatar Studio: Render and Export (price shown first, under 0.60 USD)**
-1. Side menu › **Avatar Studio**. On the right, **Where it runs** has two choices only: **Local** and **Paid**. Click **Local**: the line says no ComfyUI answers on this Mac. Click **Paid**: Model lists your Venice video models, each with "(Venice)".
-2. Script: `Hello, this is TrStudio.` Click **Show price**, then **Render**. When done, the clip plays in the preview; no success message shows without a clip.
-3. Click **Export MP4**: the message names the file in Movies/TrStudio; click **Show in Finder**: Finder shows it.
-4. Click the **Multi-shot** tab, open **Quality**: 480p, 720p and 1080p, each with its price once you press **Show Venice's price**. Start nothing.
-
-**5. Delete in Gallery and Compare, the disk line (free)**
-1. Side menu › **Gallery**: every tile has **Delete**. Delete one you do not need: one question, then it is gone.
-2. Side menu › **Compare pictures**: each saved comparison has **Delete**.
-3. Side menu › **Account**: a line says how much disk your library uses.
-
-**6. Prompt Studio: a picture in the chat (under 0.01 USD)**
-1. Side menu › **Prompt Studio**, model **Google Gemma 4 26B A4B Instruct** ("Takes a picture").
-2. Click the attach button (the paper clip): the Mac's Open panel shows. Pick any photo, for example the picture you just exported. It shows in the chat.
-3. Type `Write one image prompt that recreates this picture.` and send. The answer describes your picture.
-4. Pick **Llama 3.3 70B**: the attach button is off; its tip says the model reads text only.
-
-**7. Episodes: a Lekhak part to a finished video with voice (about 1.32 USD, about 4 minutes)**
-1. Side menu › **Episodes**. Model shows **Wan 3.0 reference to video (Venice) · keeps characters the same**; Shape **Horizontal 1920 × 1080**; **Captions** unticked.
-2. Click **Pick a file**, press Cmd+Shift+G, paste `/Volumes/MacD/MyCode/TrStudio/tests/verify/fixtures/the-tea-stall-part-1.json`, press Return twice. "The Tea Stall · Characters: Meera, Ravi · Part 1: 4 shots, 0:10 long, 4 with a spoken line, 1 call(s) to the model".
-3. **Picture model for the characters**: Venice SD35. The price line reads about $1.32 and the button **Make episode — $1.32**. Click it.
-4. On the right: "Making the characters' pictures", then a moving bar on "Shots 1–4", the price so far, and **Stop**. Do not press Stop.
-5. After about 4 minutes: **Done**, the video plays there; Size 1920×1080, Length 0:16, File about 15 MB, Cost $1.32. Play it: "She left ten years ago." on black, "Pune, 6 a.m." on the first shot, Meera and Ravi speak their lines, a narrator says "Some things wait.", then "Will he forgive her?".
-6. Click **Show in Finder**: Movies/TrStudio holds `The Tea Stall - Part 1.mp4` and a `.txt` with its title and description.
-7. Characters now lists **Meera (The Tea Stall)** and **Ravi (The Tea Stall)**. Episodes again: the button reads **Carry on — $0.00**; click it: "Every part is already made with these choices". Nothing is paid twice.
-
-Expected: every step shows what its line says; the money spent is about 2.10 USD, all on Venice.
-
-### My test of 28 Nov
-
-About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of Arjun, 0.39 for the three shots, 0.02 for the comparison, under 0.01 for one chat). Every click from Finder on; every model to pick and every line to paste is given.
-
-**1. Open, sign in, the menu under your name (free)**
-1. Finder › Applications › TrStudio, double-click.
-2. Type your email and password, click **Sign in**.
-3. Click your name at the top right. The menu shows **Switch to Management** (or **Switch to Creator studio**), then **Account**, then **Sign out**. The side menu has no Switch and no Sign out any more.
-4. Click **Switch to Management**. Hardware & Setup opens (not RunPod & Ops).
-5. Click **RunPod & Ops** in the side menu. With RunPod, HeyGen and fal.ai not connected, each card says so and has a **Connect** button; no made-up figure, no "Healthy" worker, no generation log rows.
-
-**2. Venice: two more models, chosen in the drop-down (free)**
-1. Side menu › **Registry & Providers**. There is no sentence about keys and the Keychain any more. ComfyUI says **Not connected** here, as on Hardware & Setup, unless your ComfyUI is running.
-2. The card **Text model for scripts and captions** says in one line what it is for and where its list comes from.
-3. Click **Venice**. Under Models, click the drop-down, type `wan-3-0-image`, tick the **Wan 3.0** whose grey line reads `wan-3-0-image-to-video`.
-4. In the same drop-down type `z-image`, tick **Z-Image Turbo** (`z-image-turbo`, about 0.01 USD a picture).
-5. Close the drop-down. Below it only your chosen models are listed, each with **Remove**. Click Wan 3.0 again in the drop-down: nothing happens and no error shows.
-
-**3. A character with its picture (about 0.01 USD)**
-1. Click your name › **Switch to Creator studio**. Side menu › **Characters**, click **New Character**.
-2. Paste into **Image-gen prompt**: `Arjun, a friendly Indian man in his thirties, short black hair, blue shirt, plain studio background, looking at the camera`
-3. **Name** suggests "Arjun"; type `Arjun Sharma` over it.
-4. Read the line above the buttons: "The picture is made on Venice SD35. Price: about $0.01 for one picture." Click **Create character**; wait about 10 seconds ("Making the picture…").
-5. The card shows Arjun's picture, not initials, and the name you typed.
-6. Click the card. In **Character Bible**, under **Add a note**, paste `Speaks simple Hindi and English, short sentences, friendly teacher tone.` and click **Add note**. Click **Edit** on it, add ` Says namaste at the start.`, click **Save**. Leave it; close with ✕.
-
-**4. A script preset and a style preset, in use (free)**
-1. Side menu › **Library**, click **New preset**. **Type** Script, **Name** `Agent vs Chatbot, opening`, **Content** `A chatbot answers. An agent acts. Ask a chatbot for a flight and it tells you the options. Ask an agent and it books the ticket.`, **Tags** `hindi, explainer` (the box says tags are words to find the preset by). Click **Save preset**.
-2. **New preset** again: **Type** Style preset, **Name** `Blog hero look`, **Content** `cinematic night light, modern desk, left third an empty dark wall, no text`. Click **Save preset**.
-3. Type `explainer` in the search box: the script preset is found by its tag. Clear the box. Click **List**: one row per preset, each with Use and Edit. Click **Tiles** again: no text overlaps.
-4. On the script preset click **Use in Avatar Studio**. Avatar studio opens with the script in its Script box.
-5. Side menu › **Library**, on the style preset click **Use in Image Studio**. Image studio shows the chip **Style on: Blog hero look** with an x near the prompt.
-
-**5. One picture with the style, then without (about 0.02 USD)**
-1. In Image studio the prompt and **Generate** are at the top; Upscale and Restore are on the right under Export. Model: **Venice SD35 — Cloud · Venice**.
-2. Prompt: `a laptop on a desk at night` and click **Generate**. The result shows "Seed …" beside the picture (nothing written on it), and no Venice watermark.
-3. Click **Show in Finder** on the result: Finder opens the folder with the picture.
-4. Click the x on the style chip, click **Generate** again: this picture is made without the style words.
-
-**6. Three shots of Arjun, joined into one video (about 0.39 USD)**
-1. Side menu › **Avatar Studio**. Script, Multi-shot and Digital twin are three tabs; nothing needs scrolling. Click the **Multi-shot** tab.
-2. **Who is in the video**: Arjun Sharma (character). Shot 1: `Arjun looks at the camera and holds up a phone that shows a chat bubble`. Shot 2: `Arjun turns to a laptop on the desk where a small robot arm is typing`. Click **+ Add a shot**, Shot 3: `Arjun smiles at the camera and gives a thumbs up`.
-3. **Length of each shot** 2s, **Quality** 480p. Click **Show Venice's price**: "Venice's price for 3 shots: $0.39". Click **Start**.
-4. Wait about 4 minutes. The status goes Shot 1, 2, 3, then Joining, then done; the joined 6-second clip is in Gallery. Shot 1 starts from Arjun's picture.
-5. On the right, Render tier: **High** lists your Venice video models in **Model**; only the chosen tier's one line shows. Write two words in the Script tab and click **Show price**: the cost card appears only now. Pick **16:9** under Aspect ratio: the preview turns landscape.
-
-**7. One picture comparison (about 0.02 USD)**
-1. Side menu › **Compare pictures**. Prompt: `a red apple on a wooden table, soft morning light`.
-2. Tick **Venice SD35** and **Z-Image Turbo**. The button reads "Make 2 pictures, about $0.02"; click it.
-3. The results show as A and B, names hidden. Give each a rating from 1 to 5. Then each shows its model, price and time.
-4. The comparison is listed under **Saved comparisons**; click **Open** to see it again.
-
-**8. Prompt studio, then quit (under 0.01 USD)**
-1. Side menu › **Prompt Studio**. Model: **Google Gemma 4 26B A4B Instruct**. The label beside it reads "Takes a picture" (this model takes one).
-2. Click **New chat**, send `Write one short image prompt for a Diwali poster with a rangoli.` The chat shows "this chat: N tokens"; the top shows "N tokens this month".
-3. Click **Send to Image Studio**: Image studio opens with that prompt and no earlier picture on view.
-4. Click your name › **Sign out**, then TrStudio › Quit.
 
 ### Register (`/register`)
 - **Sign in as:** nobody; then user 1 for the email-in-use path
@@ -222,7 +259,7 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 
 ### Login (`/login`)
 - **Sign in as:** users 1 to 4
-- **Steps:** 1) open the app signed out 2) sign in with "Remember me on this computer for 30 days" ticked, note the landing screen 3) quit and reopen 4) sign out, reopen 5) sign in unticked, quit and reopen
+- **Steps:** 1) open the app signed out 2) sign in with "Remember me" ticked, note the landing screen 3) quit and reopen 4) sign out, reopen 5) sign in unticked, quit and reopen
 - **Expected:** the card holds only the sign-in fields, Remember me, Sign in, Forgot password and Create an account; an Owner lands on Hardware & Setup while nothing is connected, else on Creator studio; step 3 opens signed in; steps 4 and 5 ask for sign-in; a refused or expired kept sign-in shows "Please sign in again"
 - **Covers:** REQ-UI-001, REQ-UI-124, REQ-FN-120, REQ-UI-105, REQ-UI-106, REQ-FN-012, REQ-FN-016, REQ-FN-100, REQ-FN-101, BRD-57, BRD-84
 
@@ -245,29 +282,27 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Covers:** REQ-UI-070, REQ-UI-126, REQ-UI-125, REQ-UI-127, REQ-FN-008 to REQ-FN-010, BRD-8 to BRD-10
 
 ### Admin — Model Sources (`/admin/sources`)
-- **Sign in as:** user 3
-- **Steps:** 1) add a Hugging Face, a Civitai and a custom source 2) press Test connection 3) reload
-- **Expected:** tokens stored encrypted and never shown again; the model library lists from enabled sources
-- **Covers:** REQ-UI-074, BRD-82
-- **Good to know:** Model Sources is the list of sites (Hugging Face, Civitai) where free open models are kept. It works with nothing connected: it shows "No model sources yet" and an Add source button.
+- **Sign in as:** user 1
+- **Steps:** 1) Add source, pick the type, press Save and test 2) press Delete, then Cancel
+- **Expected:** Hugging Face and Civitai fill their own address; the table shows the test result at once; Delete asks first; tokens are stored encrypted and never shown again
+- **Covers:** REQ-UI-074, REQ-UI-198, BRD-82, BRD-332
 
 ### Admin — Model Library (`/admin/models`)
-- **Sign in as:** user 3
-- **Steps:** 1) search 2) install a model 3) pause, resume, cancel
-- **Expected:** size, memory and licence shown; the install queue follows each action; needs a reachable model to download
-- **Covers:** REQ-UI-076, REQ-FN-011, BRD-11
-- **Good to know:** Model Library lets you pick free open models from your enabled sources and download them to this Mac. With no source, it says so and links to Model Sources.
+- **Sign in as:** user 1
+- **Steps:** 1) search a source by name 2) paste a model's address, press Show its files, then Pick 3) choose the server and press Install
+- **Expected:** the found files are listed; the models folder fills in; the install queue moves by itself and ends "completed"
+- **Covers:** REQ-UI-076, REQ-UI-199, REQ-FN-011, BRD-11, BRD-333
 
 ### Admin — Model & Provider Registry (`/admin/registry`)
 - **Sign in as:** user 1
-- **Steps:** 1) open Registry & Providers 2) click a connected provider's name 3) back, pick a model in "Text model for scripts and captions"
-- **Expected:** only connected providers show, each with the models you added, and one button, Add provider; no switch, no key column, no model of an unconnected provider; the text model list holds only chat models of connected providers
-- **Covers:** REQ-UI-071, REQ-UI-128, REQ-UI-133, REQ-FN-123, REQ-UI-116, REQ-UI-104
+- **Steps:** 1) open Registry & Providers 2) read "On your computers" 3) press Add provider
+- **Expected:** only online services that need a key can be added. Each ComfyUI server and RunPod computer is listed under "On your computers" with the models it holds, the same "Connected" word as on Hardware & Setup, and no way to add a model there
+- **Covers:** REQ-UI-071, REQ-UI-128, REQ-UI-193, REQ-UI-194, BRD-327, BRD-328
 
 ### Admin — Provider (`/admin/registry/provider/new`, `/admin/registry/provider/{provider}`)
 - **Sign in as:** user 1
-- **Steps:** 1) Registry & Providers › Add provider 2) click RunPod, then ComfyUI, then Custom, reading their fields 3) open a connected provider, tick and untick a model, click Disconnect, then Cancel
-- **Expected:** RunPod asks for its endpoint id and key, ComfyUI for its address, Custom for a name, an address and a key; every other provider for its key only. Connect switches a provider on only when its test passes; Cancel leaves it connected
+- **Steps:** 1) Registry & Providers › Add provider 2) read the list 3) open a connected provider, tick and untick a model, click Disconnect, then Cancel
+- **Expected:** ComfyUI and RunPod are not in the list. Connect switches a provider on only when its test passes; Cancel leaves it connected
 - **Covers:** REQ-UI-129, REQ-FN-122, REQ-UI-131, REQ-UI-132, REQ-FN-116
 
 ### Admin — ComfyUI import & debug (`/admin/comfy/import`)
@@ -275,11 +310,11 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) import API-format workflow JSON (invalid gives 400) 2) map inputs and save as a model 3) try to enable it before a passing smoke
 - **Expected:** the graph is hidden; the sandbox gate gives 409, then 200 after the smoke; versions pin; a live run needs `ComfyUI:BaseUrl`
 - **Covers:** REQ-UI-072, BRD-34 to BRD-41
-- **Good to know:** ComfyUI Import turns a ComfyUI workflow into a model you can pick. Importing and mapping work without ComfyUI. A test run needs a running ComfyUI. To get one, install it from https://github.com/comfyanonymous/ComfyUI and start it. It listens on http://127.0.0.1:8188. Then connect it on Hardware & Setup.
+- **Good to know:** ComfyUI Import turns a ComfyUI workflow into a model you can pick. Importing and mapping work without ComfyUI. A test run needs a running ComfyUI. To get one, install it from https://github.com/comfyanonymous/ComfyUI and start it. It listens on the address you start it with (`--listen`). Then add it under ComfyUI servers on Hardware & Setup.
 
 ### Admin — RunPod & ops (`/admin/ops`)
-- **Sign in as:** user 3
-- **Steps:** 1) register a RunPod endpoint 2) set a monthly cap 3) submit a job over the cap
+- **Sign in as:** user 1
+- **Steps:** 1) press Connect RunPod, paste the key, press Connect 2) pick a card, press Start 3) press Stop
 - **Expected:** spend tracked across RunPod and closed APIs; over cap gives 402 and a near-cap alert; a non-admin gets 403; a cold start needs a RunPod key
 - **Covers:** REQ-UI-073, REQ-FN-028, BRD-12, BRD-13, BRD-15, BRD-75
 
@@ -318,7 +353,7 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Steps:** 1) choose Image to Video (first and last frames) or Text to Video 2) set duration, motion, aspect and tier 3) Generate, then trim, join and export
 - **Expected:** a foreign asset as a frame gives 400; a placeholder clip appears; generation needs a video model or key, export needs ffmpeg
 - **Covers:** REQ-UI-040, REQ-FN-053, BRD-42 to BRD-46
-- **Good to know (tiers):** Everywhere a tier is chosen there are two. Local is the ComfyUI on this Mac. Paid is any paid service you connected, and each model is labelled with its service. HeyGen is not a tier. It is one more service you can connect.
+- **Good to know (tiers):** Everywhere a tier is chosen there are two. Local is the ComfyUI server you pick (Hardware & Setup › ComfyUI servers). Paid is any paid service you connected, and each model is labelled with its service. HeyGen is not a tier. It is one more service you can connect.
 
 ### Prompt studio (`/prompt-studio`)
 - **Sign in as:** user 1
@@ -342,17 +377,89 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 ### Episodes: carrying on, and Local
 - **Sign in as:** user 1
 - **Steps:** 1) stop an episode, or hit an error, the money limit, or close the app 2) open Episodes and press Make episode again 3) pick Local
-- **Expected:** it carries on from the first unfinished call. Finished calls are never made or paid for twice. The button reads "Carry on — $x". Local uses a ComfyUI running on this Mac when one answers and has a video model. If not, the screen says so and you pick a paid model. Local makes no sound
+- **Expected:** it carries on from the first unfinished call. Finished calls are never made or paid for twice. The button reads "Carry on — $x". Local uses a ComfyUI running on this Mac when one answers and has a video model. If not, the line under the Local choice names what is missing: add it, or pick a paid model.
 - **Covers:** REQ-FN-144 to REQ-FN-146, REQ-UI-165, REQ-UI-166, BRD-266 to BRD-268
 
-### Episodes: resolution, the record of every call, and the balance
+### Episodes on Local: pictures, voice, clips (`/episodes`)
+- **Sign in as:** user 1
+- **Steps:** 1) Start ComfyUI and the local voice (`bash tools/local-voice/start.sh`) 2) open Episodes, pick `tests/verify/fixtures/the-tea-stall-part-1-hindi.json` 3) Model: Local 4) Picture model for the characters: one of the two Local picture models 5) Voice: Local voice 6) press Make episode 7) Stop it after a clip, then press Make episode again
+- **Expected:** Local costs $0.00. The screen names the keep-the-face model and the video model it will use, and says "1280 x 704, finished at 1920 x 1080" in place of the 480p/720p/1080p choice. If the local voice does not answer it says "Start the local voice: bash tools/local-voice/start.sh". Each character's picture is made once; each shot gets a picture from the speaking character's picture; each shot's clip is one call up to 5 seconds, a longer shot is several calls joined; each spoken line becomes speech, one voice per character, and the shot runs at least as long as its speech. Calls go one after another; a call that waits for ComfyUI says "Waiting for ComfyUI". The table of calls and the .csv list every call with price 0, sent, received, time taken and "Memory (worst moment)". After the Stop, Make episode makes only what is not finished; nothing is made twice
+- **Covers:** REQ-UI-174, REQ-FN-150 to REQ-FN-152, REQ-UI-175, REQ-FN-154, BRD-279 to BRD-284
+
+### Episodes: resolution and the balance
 - **Sign in as:** user 1, with Venice connected
-- **Steps:** 1) pick a file 2) under Resolution, choose 480p, 720p or 1080p (each shows its price) 3) read the Venice balance under the price 4) press Make episode 5) scroll the episode's card down to the table of calls
-- **Expected:** every call (each character's picture, every try of every shot group) is one row: what it made, price shown, price paid, the balance change (and what is left), sent, received, time taken, result. When it finishes, the totals show under the table: calls and failures, money shown and paid, the balance before and after, the time from the first request to the finished file, and the longest call. Beside the MP4 in Movies/TrStudio are the .txt and a .csv of the same table. Each file name ends with the resolution, e.g. "The Tea Stall - Part 1 - 720p.mp4"
-- **While a call works:** its row already shows the price shown, the balance before and when it was sent; price paid, the balance after, received and time taken fill in when the answer comes
-- **Playing a long episode:** a clip over 64 MB (an 8-minute episode is about 600 MB) opens in the Mac's own player over the app, read from the file as it plays; shorter clips play on the card. In the browser test host, which has no Mac player, it says to use Show in Finder
-- **When the balance is short:** a call priced above the Venice balance is not sent. The screen says how much is missing, the run stops with "Paused before a call", and the next press of Make episode carries on from that call; finished calls are kept
-- **Covers:** REQ-UI-169, REQ-UI-171, REQ-UI-172, REQ-FN-148, BRD-271, BRD-274 to BRD-276
+- **Steps:** 1) pick a file 2) under Resolution, choose 480p, 720p or 1080p (each shows its price) 3) read the Venice balance under the price 4) press Make episode
+- **Expected:** the file name ends with the resolution, e.g. "The Tea Stall - Part 1 - 720p.mp4"
+- **When the balance is short:** a call priced above it is not sent. The screen says how much is missing and the run stops with "Paused before a call"; the next press of Make episode carries on from that call, and finished calls are kept
+- **Covers:** REQ-UI-169, REQ-FN-148, BRD-271
+
+### Episodes: the record of every call
+- **Sign in as:** user 1, with Venice connected
+- **Steps:** 1) make an episode 2) scroll its card down to the table of calls
+- **Expected:** every call (each character's picture, every try of a shot group) is one row: what it made, price shown and paid, balance change and what is left, sent, received, time taken, result. While a call works, the last ones fill in when the answer comes
+- **At the end:** totals under the table: calls and failures, money shown and paid, balance before and after, whole time, longest call. Beside the MP4 in Movies/TrStudio are the .txt and a .csv of the table
+- **Covers:** REQ-UI-171, REQ-UI-172, BRD-274 to BRD-276
+
+### Any clip: play it
+- **Sign in as:** user 1
+- **Steps:** 1) press the play button on a clip, on any screen
+- **Expected:** in the Mac app it opens in the app's own player over the window, whatever its size, with sound, a seek bar, full screen and Close
+- **Good to know:** the browser test host has no such player: a clip plays on the card, and one over 64 MB says to use Show in Finder
+- **Covers:** BRD-343
+
+### Cartoon reels: a story in, the cartoon out (`/cartoon-reels`)
+- **Sign in as:** user 1, with ComfyUI (film files and talking node), LM Studio and the Local voice running
+- **Steps:** 1) add each person in Characters 2) open Cartoon reels 3) paste a story, or Choose file 4) press Make cartoon
+- **Expected:** nothing more is asked. Lines are spoken and checked, then scenes are made one by one, and Ready shows when all are in. A missing person, file or node is named before anything is made
+- **Covers:** BRD-334 to BRD-342, BRD-346, BRD-349, BRD-355
+
+### Cartoon reels: shots made on the rented computer (`/cartoon-reels`)
+- **Sign in as:** user 1, with ComfyUI (picture model), LM Studio and the Local voice running on the Mac
+- **Steps:** 1) RunPod & Ops: card **RTX PRO 6000 · 96 GB**, Start, wait for "· ComfyUI answers" 2) Model Library: Install video models 3) Cartoon reels: Film look **Cartoon**, Shots made on **Rented computer**, Choose file, Make cartoon
+- **Expected:** the Mac draws each first picture; H3 makes the clip with voice. Without a computer, a line says to press Start on RunPod & Ops
+- **Good to know:** voices are H3's own. Not yet made end to end: on 23 Dec the H3 files came at 0.1 MB/s
+- **Covers:** BRD-356 to BRD-358
+
+### Cartoon reels on the rented computer: stop it after
+- **Sign in as:** user 1, with the rented computer running
+- **Steps:** 1) Switch to Management › RunPod & Ops › Stop 2) Check account
+- **Expected:** "no computer running" with what it cost, then "Pods: 0 · Volumes: 0"
+- **Good to know:** the card costs about 2.69 USD an hour and stops by itself after 15 idle minutes
+- **Covers:** BRD-357
+
+### Characters: add a finished picture as it is (`/avatar/characters`)
+- **Sign in as:** user 1
+- **Steps:** 1) New Character 2) Make from: A picture as it is 3) Pick a picture; type the name and the look (clothes, hair, age) 4) Pick a clip for the voice 5) Add character
+- **Expected:** the card shows that picture, kept byte for byte: no picture model, no price. A name already there changes nothing, and a line says so. Cartoon reels can use the character at once
+- **Good to know:** PNG, JPG or WEBP up to 30 MB; WAV or MP3 of 2 to 15 seconds. The clip can be added later in Bible. Tick the real-person box only for a photo
+- **Covers:** BRD-337
+
+### Characters: add one from Terminal (`--add-character`)
+- **Sign in as:** user 1, once, in the app
+- **Steps:** 1) quit TrStudio 2) in Terminal run `/Applications/TrStudio.app/Contents/MacOS/TrStudio --add-character "Gopi" --look "a boy of about six, short black hair, a blue shirt" --picture ~/FamilyCartoon/gopi.png --voice ~/FamilyCartoon/gopi.wav`
+- **Expected:** one line with `exit=0 added Gopi`
+- **Good to know:** exit 0 added, 1 not kept, 2 TrStudio is open, 3 the name is there already, 4 a word or file is wrong. `--voice` may be left out. For a real person's photo add `--photo-of-a-real-person`. Files must lie in `~/FamilyCartoon/` or `~/Movies/`
+- **Covers:** BRD-337
+
+### Cartoon reels: add a finished video (`/cartoon-reels`)
+- **Sign in as:** user 1
+- **Steps:** 1) under Your cartoons, type the title 2) press Add a finished video and pick the MP4 3) press the play button on the picture
+- **Expected:** the film shows as Ready with its picture, and plays with sound. The file is copied into the library byte for byte; the one you picked is not changed. A title already there changes nothing, and a line says so
+- **Good to know:** MP4 only, up to 8 GB. Without a title the file's name is used. It has no scenes, so Make this scene again does not show
+- **Covers:** BRD-347, BRD-343
+
+### Cartoon reels: add a finished video from Terminal (`--add-cartoon`)
+- **Sign in as:** user 1, once, in the app
+- **Steps:** 1) quit TrStudio 2) in Terminal run `/Applications/TrStudio.app/Contents/MacOS/TrStudio --add-cartoon "The Lost Kite" ~/FamilyCartoon/kite.mp4`
+- **Expected:** one line with `exit=0 added The Lost Kite`
+- **Good to know:** exit 0 added, 1 not kept, 2 TrStudio is open, 3 the title is there already, 4 a word or file is wrong. The file must lie in `~/FamilyCartoon/` or `~/Movies/`
+- **Covers:** BRD-348
+
+### Cartoon reels: play it, change one scene, go on (`/cartoon-reels`)
+- **Sign in as:** user 1, with a finished cartoon
+- **Steps:** 1) play the video, or press Show in Finder 2) choose a scene, say what is wrong, press Make this scene again 3) close the app while a cartoon is made, open it, press Make cartoon
+- **Expected:** only that scene is made again, and the old video stays until the new one is ready. After closing, it goes on from the last finished scene
+- **Covers:** BRD-343 to BRD-345
 
 ### The record of a call, and the provider's balance
 - **Where:** Projects › a run › run details, and Gallery › an item › details
@@ -398,9 +505,9 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 - **Expected:** the line under the name says how many models are connected. Manage models opens that provider's model list. The models you chose are under "Connected models". Disconnect removes the key from this Mac. The Venice page used to ask Venice for five model lists before it drew. Now it opens at once from the saved list and refreshes behind it ("Refreshing list…")
 
 ### RunPod & Ops: without a RunPod key
-- **Sign in as:** user 3
+- **Sign in as:** user 1
 - **Steps:** 1) open RunPod & Ops 2) press Connect RunPod
-- **Expected:** it shows spending limits, cloud GPU state and the generation log. Without a key it says "RunPod is not connected". Get a key in your RunPod account under Settings › API Keys. In TrStudio open Registry & Providers › Add provider › RunPod, paste the key and endpoint id, then Connect
+- **Expected:** it stays on this screen and puts the cursor in the RunPod key box. Get a key in your RunPod account under Settings › API Keys, paste it and press Connect. Nothing else is typed
 
 ### Characters: the tile, Regenerate and Bible
 - **Sign in as:** user 1
@@ -421,7 +528,7 @@ About 30 minutes and about 0.45 USD on your Venice key (0.01 for the picture of 
 
 ```
 bash .tfcore/utils/tf-build.sh test
-dotnet test tests/integration/TrStudio.Tests.Integration --filter Category=Live
+bash .tfcore/utils/tf-build.sh test tests/integration/TrStudio.Tests.Integration -- --filter Category=Live
 bash .tfcore/utils/tf-verify-boot.sh start --head web --project tests/TrStudio.TestHost/TrStudio.TestHost.csproj --port 5099
 npx playwright test
 ```
@@ -429,6 +536,7 @@ The first line runs the unit tests (497 pass, 18 skipped on 15 Nov 2026) and the
 
 ## Known limitations
 
+- Film shots (Cartoon reels and Episodes): in a talking shot the hands do not move and the speaker must face the camera. A cartoon character works when its face is clear and turned to the camera. About 36 seconds of work for each second of film on the Mac mini M5 Pro with 64 GB; a smaller size is not quicker.
 - Lists that use the Mac's own menu (Image studio's Model, Avatar studio's Preset voice, the Export presets) are drawn by macOS at its own small size beside the field; page zoom cannot enlarge them. Lists drawn by the app follow the zoom.
 - The paid Venice steps (a picture, a 2-second clip, a chat reply) were not run on 23 Nov 2026: no Venice key is in the test settings, and the owner's own key sits in the owner's library, which no check opens. Connect with a made-up key was run on the real app and refused in plain words.
 - Needs a model or service this Mac does not have: ComfyUI runs (REQ-FN-045 to REQ-FN-047), RunPod (REQ-FN-028), local ONNX pictures, local voice, lip-sync and Whisper captions (later version: REQ-FN-031, REQ-FN-037, REQ-FN-038, REQ-RAG-002, REQ-FN-117).
@@ -442,13 +550,13 @@ The first line runs the unit tests (497 pass, 18 skipped on 15 Nov 2026) and the
 
 **macOS (Apple Silicon), first version:** use the command line, VS Code or Rider. The app needs full Xcode (`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`, licence accepted). The csproj sets `ValidateXcodeVersion=false` while the Mac Catalyst workload (26.5) trails Xcode (27.2); `sudo dotnet workload update` lets it be removed. Zoom with Cmd+ / Cmd− / Cmd0 (the page is laid out again at each size and stays centred, fixed 15 Nov 2026) after clicking inside the window; the level persists and scales up on high-density displays. A kept "Remember me" sign-in is encrypted with the Keychain-held key; AppManager may end it sooner than 30 days.
 
-**Signing the Mac app (decision 15):** every Debug build is signed with the owner's free Personal Team: certificate "Apple Development: S Ravi Kumar" and the profile "Mac Catalyst Team Provisioning Profile: com.techierathore.trstudio". The signature carries the Keychain permission the app needs. The profile ends on 17 Nov 2027 and the certificate on **4 Oct 2027**, so signing ends on 4 Oct 2027. On that day a new build stops at the signing step with an expired or missing certificate, and from then (at the latest from 17 Nov 2027) the built app may refuse to open ("TrStudio quit unexpectedly" or "can't be opened"). Your library is not touched. To make a new certificate and profile, run on this Mac:
+**Signing the Mac app (decision 15, changed 10 Dec 2026, ADR-060):** every Mac build, Debug and the Release app `tools/mac-install.sh` installs, is signed with the owner's free Personal Team (certificate "Apple Development: S Ravi Kumar", profile "Mac Catalyst Team Provisioning Profile: com.techierathore.trstudio"), which carries the Keychain permission; both carry the Keychain access group, so the installed app keeps provider keys and "Remember me". The profile lists the owner's two Macs; the app runs on those two. Signing ends on **4 Oct 2027** (profile: 17 Nov 2027): a build then stops at signing and the app may not open; the library is untouched. To renew, run on this Mac:
 
 ```
 bash tools/mac-signing/renew-mac-profile.sh
 ```
 
-Then build as usual; it prints the new end dates. If it says the Apple ID needs signing in, sign in under Xcode › Settings › Accounts and run it again. To see the app's Keychain items (names and dates only, never a value): `bash tools/mac-signing/keychain-list.sh`.
+It prints the new end dates; if the Apple ID needs signing in, do so in Xcode › Settings › Accounts and run it again. Keychain items (names and dates only): `bash tools/mac-signing/keychain-list.sh`.
 
 **Windows (later version):** the Windows head stays in the project; on a Windows machine, `dotnet build src/TrStudio/TrStudio.csproj -f net10.0-windows10.0.19041.0`. No step of the first version needs Windows.
 

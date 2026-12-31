@@ -9,6 +9,48 @@ namespace TrStudioUI.Pages.Episodes;
 /// </summary>
 public static class EpisodeScreenRules
 {
+    /// <summary>A film shot's name with who makes it (BRD-290; owner run of 31 Dec 2026: a TechieRag shot was named ComfyUI).</summary>
+    /// <param name="aShot">The shot's number.</param>
+    /// <param name="aCount">How many shots the part has.</param>
+    /// <param name="aSize">The shot's size, as "480 × 864".</param>
+    /// <param name="aTalking">The run's talking-shot choice ("techierag" for TechieRag).</param>
+    /// <param name="aNote">The take's note, which names the maker once the shot starts.</param>
+    /// <returns>e.g. "Shot 1 of 1 (This Mac, TechieRag)".</returns>
+    public static string ShotName(int aShot, int aCount, string aSize, string? aTalking, string? aNote)
+    {
+        var vOnRag = string.Equals(aTalking, "techierag", StringComparison.OrdinalIgnoreCase);
+        var vMaker = !vOnRag ? $"ComfyUI, {aSize}"
+            : aNote?.Contains("(TechieRag)", StringComparison.Ordinal) == true ? "This Mac, TechieRag"
+            : aNote?.Contains("· ComfyUI", StringComparison.Ordinal) == true ? $"ComfyUI, {aSize}"
+            : "TechieRag when it speaks, else ComfyUI";
+        return $"Shot {aShot} of {aCount} ({vMaker})";
+    }
+
+    /// <summary>REQ-UI-187: the line listing the shots whose script does not say where the things and hands are, before Make episode.</summary>
+    /// <param name="aShots">The shots as "Part 1, shot 4".</param>
+    /// <returns>e.g. "Shots 4 and 6 do not say where the things and hands are. Add it to the script, or make the episode as it is."; empty for none.</returns>
+    public static string StagingMissing(IReadOnlyList<string> aShots)
+    {
+        if (aShots.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var vParsed = aShots
+            .Select(aShot => System.Text.RegularExpressions.Regex.Match(aShot, @"Part (\d+), shot (\d+)"))
+            .Where(aMatch => aMatch.Success)
+            .Select(aMatch => (Part: int.Parse(aMatch.Groups[1].Value, CultureInfo.InvariantCulture), Shot: int.Parse(aMatch.Groups[2].Value, CultureInfo.InvariantCulture)))
+            .ToList();
+        string Join(IReadOnlyList<int> aNumbers) => aNumbers.Count == 1
+            ? aNumbers[0].ToString(CultureInfo.InvariantCulture)
+            : string.Join(", ", aNumbers.Take(aNumbers.Count - 1)) + " and " + aNumbers[^1].ToString(CultureInfo.InvariantCulture);
+        var vParts = vParsed.GroupBy(aPair => aPair.Part).OrderBy(aGroup => aGroup.Key).ToList();
+        var vNames = vParts.Count <= 1
+            ? (vParsed.Count == 1 ? "Shot " : "Shots ") + Join(vParsed.Select(aPair => aPair.Shot).ToList())
+            : string.Join("; ", vParts.Select(aGroup => $"part {aGroup.Key}, shot{(aGroup.Count() == 1 ? string.Empty : "s")} {Join(aGroup.Select(aPair => aPair.Shot).ToList())}"));
+        return $"{vNames} {(vParsed.Count == 1 && vParts.Count <= 1 ? "does" : "do")} not say where the things and hands are. Add it to the script, or make the episode as it is.";
+    }
+
     /// <summary>The Make episode button: the price when known, and "Carry on" when finished calls are kept.</summary>
     /// <param name="aTotalUsd">The price still to pay, or null while unknown.</param>
     /// <param name="aKept">Calls already finished and kept.</param>
@@ -47,7 +89,13 @@ public static class EpisodeScreenRules
     /// <summary>The word shown beside a call's bar.</summary>
     /// <param name="aState">The call's state.</param>
     /// <returns>Waiting, Making, Done, Left out.</returns>
-    public static string TakeWord(string aState) => aState switch
+    public static string TakeWord(string aState) => TakeWord(aState, null);
+
+    /// <summary>The word beside a call's bar; a Local call shows "Waiting for ComfyUI" while another job uses ComfyUI.</summary>
+    /// <param name="aState">The call's state.</param>
+    /// <param name="aNote">The call's note.</param>
+    /// <returns>Waiting, Waiting for ComfyUI, Making, Done, Left out.</returns>
+    public static string TakeWord(string aState, string? aNote) => IsWaitingForComfy(aState, aNote) ? WaitingForComfyUi : aState switch
     {
         "Running" => "Making",
         "Succeeded" => "Done",
@@ -55,10 +103,30 @@ public static class EpisodeScreenRules
         _ => "Waiting"
     };
 
+    /// <summary>The words shown while a Local call waits for ComfyUI.</summary>
+    public const string WaitingForComfyUi = "Waiting for ComfyUI";
+
+    /// <summary>Whether a call is only waiting because ComfyUI is busy with another job.</summary>
+    /// <param name="aState">The call's state.</param>
+    /// <param name="aNote">The call's note.</param>
+    /// <returns>True for a running Local call whose note says it waits.</returns>
+    public static bool IsWaitingForComfy(string aState, string? aNote) => aState == "Running" && string.Equals(aNote, WaitingForComfyUi, StringComparison.Ordinal);
+
+    /// <summary>A call's memory at its worst moment, "21.4 GB"; "—" when it has none (a paid call).</summary>
+    /// <param name="aGb">The gigabytes, or null.</param>
+    /// <returns>The words.</returns>
+    public static string Memory(decimal? aGb) => aGb is { } vGb ? vGb.ToString("0.0", CultureInfo.InvariantCulture) + " GB" : "—";
+
     /// <summary>The bar's look for a call's state (the multi-shot bar classes).</summary>
     /// <param name="aState">The call's state.</param>
     /// <returns>A CSS class.</returns>
-    public static string TakeBar(string aState) => aState switch
+    public static string TakeBar(string aState) => TakeBar(aState, null);
+
+    /// <summary>The bar's look for a call's state and note (waiting for ComfyUI is a muted bar).</summary>
+    /// <param name="aState">The call's state.</param>
+    /// <param name="aNote">The call's note.</param>
+    /// <returns>A CSS class.</returns>
+    public static string TakeBar(string aState, string? aNote) => IsWaitingForComfy(aState, aNote) ? "ms-bar-muted" : aState switch
     {
         "Running" => "ms-bar-active",
         "Succeeded" => "ms-bar-success",
@@ -69,7 +137,13 @@ public static class EpisodeScreenRules
     /// <summary>The bar's fill for a call's state.</summary>
     /// <param name="aState">The call's state.</param>
     /// <returns>0 to 100.</returns>
-    public static int TakeFill(string aState) => aState switch
+    public static int TakeFill(string aState) => TakeFill(aState, null);
+
+    /// <summary>The bar's fill for a call's state and note.</summary>
+    /// <param name="aState">The call's state.</param>
+    /// <param name="aNote">The call's note.</param>
+    /// <returns>0 to 100.</returns>
+    public static int TakeFill(string aState, string? aNote) => IsWaitingForComfy(aState, aNote) ? 0 : aState switch
     {
         "Running" => 100,
         "Succeeded" => 100,

@@ -112,6 +112,7 @@ tr.sel td{background:var(--sel)}
 .step .t{font-weight:600;font-size:15px}
 </style>
 <style data-note="tf-phone-layout: owner decision 13, the app shows the sidebar as a slide-out menu on a phone">@media (max-width:600px){.app{grid-template-columns:1fr}.side[data-testid="sidebar"]{display:none}}</style>
+<style data-note="tf-phone-grid: MISS-TrStudio-20261209-03, corrected 10 Dec 2026 (amend-docs): as the app's .kpi-grid, four columns become two under 720 px and one under 480 px; the page column may shrink, so no card lays a line out wider than the window">.content.grid{grid-template-columns:minmax(0,1fr)}.content.grid>*{min-width:0}@media (max-width:720px){.grid[style*="repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media (max-width:480px){.grid[style*="repeat(4,1fr)"]{grid-template-columns:minmax(0,1fr)!important}}</style>
 <style data-note="tf-phone-topbar: on a phone the top bar wraps onto a second row instead of clipping; the role badge keeps its word whole">@media (max-width:640px){.top{flex-wrap:wrap;height:auto;min-height:56px;padding:8px 10px;gap:8px}.top>*{min-width:0}.top .badge{white-space:nowrap;flex:none}}</style>
 </head>
 <body>
@@ -162,6 +163,15 @@ tr.sel td{background:var(--sel)}
   <!-- BRD-201: shown only while no provider is connected; sign-in opens this screen first only then -->
   <div class="alert" data-tf-phase="3" data-tf-state="nothing-connected" data-testid="alert-nothing-connected">Nothing is connected yet. Connect a provider on <a href="admin-registry.html" style="color:inherit;font-weight:600" data-testid="link-registry-providers">Registry &amp; Providers</a> to start making pictures and clips.</div>
 
+  <div class="card stack" data-testid="film-settings">
+    <strong>Film settings</strong>
+    <label>Default look <select><option>Live action · real people</option><option>Cartoon · saved Characters</option></select></label>
+    <label>Cameras <textarea>ARRI Alexa = Tender drama, gentle highlights and shadow detail</textarea></label>
+    <label>Lenses <textarea>35 mm = Natural handheld presence</textarea></label>
+    <label>Moves <textarea>Dolly in = Increase pressure</textarea></label>
+    <label>Angles <textarea>Eye level = Direct conversation</textarea></label>
+    <button class="btn brand" type="button" onclick="alert('Mockup: saved for new films')">Save film settings</button>
+  </div>
   <!-- Capability detection -->
   <div class="grid" style="grid-template-columns:repeat(4,1fr)">
     <div class="card kpi" data-testid="card-1" data-tf-sample>
@@ -204,14 +214,64 @@ tr.sel td{background:var(--sel)}
 
   <!-- Changed 27 Nov 2026 (REQ-FN-129): ComfyUI shows Connected only when its last connection check answered, here and on Hardware &amp; Setup alike. -->
   <!-- ComfyUI on Mac (owner decision 17B, 19 Nov 2026): the sandboxed Mac app connects to a ComfyUI that runs on its own -->
+  <!-- Changed 9 Dec 2026, later (BRD-314, BRD-319): a list of ComfyUI servers on the network, each at the address the owner typed; no fixed address. The address kept before becomes the first entry and the default. -->
   <div class="card" data-testid="card-comfyui-address">
-    <div class="row"><h3 style="margin:0">ComfyUI</h3><span class="spacer"></span><span class="badge ok" data-testid="badge-comfyui-connected">Connected</span></div>
-    <p class="muted" style="margin:6px 0 8px;font-size:13px">On Mac, ComfyUI runs on its own (its own installer, or a RunPod worker). Enter the address it answers on.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">
-      <input class="input" style="flex:1;min-width:200px" value="http://127.0.0.1:8188" aria-label="ComfyUI address" data-testid="input-comfyui-address">
-      <button class="btn brand" type="button" onclick="/* checks the address: page script */" data-testid="btn-connect-comfyui">Connect</button>
+    <div class="row"><h3 style="margin:0">ComfyUI servers</h3><span class="spacer"></span><span class="badge ok" data-testid="badge-comfyui-connected">Connected</span><button class="btn outline" type="button" onclick="alert('Opens the Add server form below.')" data-testid="btn-add-server">Add server</button></div>
+    <p class="muted" style="margin:6px 0 8px;font-size:13px">Any ComfyUI this Mac can reach: on this Mac or on another machine on the network. Jobs go to the server picked for them, the default at first.</p>
+    <!-- the app scrolls the server table inside its own box (MISS-TrStudio-20261209-03) -->
+    <div style="overflow-x:auto;max-width:100%;min-width:0">
+    <table data-testid="table-comfy-servers">
+      <thead><tr><th>Name</th><th>Address</th><th>TrStudio helper</th><th>Last test</th><th style="text-align:right">Actions</th></tr></thead>
+      <tbody>
+        <tr data-testid="row-server-mini" data-tf-sample><td><b>Mini</b> <span class="badge brand" data-testid="badge-server-default">Default</span></td><td class="muted">the address you typed</td><td><span class="badge ok" data-testid="badge-helper-mini">Helper answers</span></td><td class="muted">today 16:40</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn outline" type="button" onclick="alert('Test asks the server for its own report.')" data-testid="btn-test-server-mini">Test</button> <button class="btn ghost" type="button" onclick="alert('Opens the Edit server form.')" data-testid="btn-edit-server-mini">Edit</button> <button class="btn ghost" type="button" onclick="alert('Asks once, then removes this server from the list.')" data-testid="btn-remove-server-mini">Remove</button></td></tr>
+        <tr data-testid="row-server-macbook" data-tf-sample><td><b>This MacBook</b></td><td class="muted">the address you typed</td><td><span class="badge" data-testid="badge-helper-macbook">No helper</span></td><td class="muted">yesterday</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn outline" type="button" onclick="alert('Test asks the server for its own report.')" data-testid="btn-test-server-macbook">Test</button> <button class="btn ghost" type="button" onclick="alert('Makes this server the default for new jobs.')" data-testid="btn-default-server-macbook">Make default</button></td></tr>
+      </tbody>
+    </table>
     </div>
-    <p class="muted" style="font-size:13px;margin:6px 0 0" data-testid="text-comfyui-result">Connected to ComfyUI 0.3.44 at http://127.0.0.1:8188.</p>
+    <!-- Test result of the selected server: read from the server's own report -->
+    <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:10px" data-testid="grid-server-test" data-tf-state="server-tested">
+      <div data-testid="text-comfyui-result"><div class="label">ComfyUI</div>0.3.44 · Mini</div>
+      <div data-testid="text-server-machine"><div class="label">Machine</div>Apple M4 Pro · 64 GB</div>
+      <div data-testid="text-server-models"><div class="label">Models</div>checkpoints 6 · loras 12 · vae 3 · upscale_models 2</div>
+      <div data-testid="text-server-queue"><div class="label">Queue</div>1 running · 0 waiting</div>
+    </div>
+    <!-- 11 Dec 2026 (BRD-330): macOS keeps the app off the home network until the owner allows it. -->
+    <div class="alert warn" data-tf-state="network-blocked" data-testid="alert-network-blocked"><b>macOS is blocking TrStudio from your home network.</b> Open Local Network settings, switch TrStudio on, then press Test. <button class="btn outline" type="button" data-testid="btn-open-network-settings" onclick="alert('Mockup: open Local Network settings')">Open Local Network settings</button></div>
+    <!-- Add / Edit server form -->
+    <div class="card" style="margin-top:12px;box-shadow:none" data-testid="form-server">
+      <div class="grid" style="grid-template-columns:1fr 2fr;gap:10px">
+        <div><label class="label" for="srv-name">Name</label><input class="input" id="srv-name" placeholder="e.g. Mini" aria-label="Server name" data-testid="input-server-name"></div>
+        <div><label class="label" for="srv-addr">ComfyUI address</label><input class="input" id="srv-addr" placeholder="e.g. http://10.10.10.2:8188" aria-label="ComfyUI address" data-testid="input-comfyui-address"></div>
+        <div><label class="label" for="srv-helper">TrStudio helper address (optional)</label><input class="input" id="srv-helper" placeholder="e.g. http://10.10.10.2:&lt;helper port&gt;" aria-label="Helper address" data-testid="input-helper-address"></div>
+        <div><label class="label" for="srv-key">Helper key (optional)</label><input class="input" id="srv-key" type="password" placeholder="the key in the helper's settings file" aria-label="Helper key" data-testid="input-helper-key"></div>
+      </div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn brand" type="button" onclick="alert('Saves the server and tests it.')" data-testid="btn-connect-comfyui">Save and test</button><span class="muted" style="font-size:13px">The first test on this Mac makes macOS ask to allow local network.</span></div>
+    </div>
+    <!-- Added 9 Dec 2026 (BRD-307): the music model for Episodes -->
+    <p class="muted" style="font-size:13px;margin:8px 0 0" data-testid="text-music-model">Music for episodes: ACE-Step 1.5 is in Mini's ComfyUI.</p>
+  </div>
+
+  <!-- Added 1 Dec 2026 (BRD-277, BRD-284): Local voice sits beside ComfyUI, called at its own address like ComfyUI -->
+  <div class="card" data-testid="card-local-voice">
+    <div class="row"><h3 style="margin:0">Local voice</h3><span class="spacer"></span><span class="badge warn" data-testid="badge-local-voice-connected">Not connected</span></div>
+    <p class="muted" style="margin:6px 0 8px;font-size:13px">An open voice model that runs on this Mac turns each shot's spoken line into speech. Enter the address it answers on.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <input class="input" style="flex:1;min-width:200px" placeholder="e.g. http://10.10.10.2:8190, or reached through the server's helper" aria-label="Local voice address" data-testid="input-local-voice-address">
+      <button class="btn brand" type="button" onclick="/* checks the address: page script */" data-testid="btn-connect-local-voice">Connect</button>
+    </div>
+    <p class="muted" style="font-size:13px;margin:6px 0 0" data-testid="text-local-voice-result">Connected to Local voice through Mini's helper.</p>
+    <!-- Added 4 Dec 2026, evening (BRD-297): the speech check started with the Local voice -->
+    <p class="muted" style="font-size:13px;margin:4px 0 0" data-testid="text-speech-check">Speech check answers at the address saved for it (faster-whisper large-v3).</p>
+    <!-- Added 9 Dec 2026 (BRD-309): where the voice samples for each language come from -->
+    <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:10px" data-testid="table-voice-per-language">
+      <thead><tr><th style="text-align:left">Language</th><th style="text-align:left">Lines spoken by</th><th style="text-align:left">Words checked as</th></tr></thead>
+      <tbody>
+        <tr data-testid="row-voice-hindi"><td>Hindi</td><td><select class="select" data-testid="select-voice-hindi"><option selected>Local voice, in each character's voice</option></select></td><td>Hindi</td></tr>
+        <tr data-testid="row-voice-bhojpuri"><td>Bhojpuri</td><td><select class="select" data-testid="select-voice-bhojpuri"><option>Local voice, in each character's voice</option><option selected>Bhojpuri speech model, at the address saved for it</option></select></td><td>Hindi (nearest the check knows)</td></tr>
+      </tbody>
+    </table>
   </div>
 
   <!-- BRD-202: shown only when free space is under 20 GB; links to nothing about cloud pods -->

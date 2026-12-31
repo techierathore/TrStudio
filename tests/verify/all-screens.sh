@@ -36,6 +36,5 @@ curl -sf -X POST "$BASE/test/sign-in-mode?mode=fake" -o /dev/null
 for s in tests/verify/seed/*.sh; do bash "$s" "$BASE" >/dev/null 2>&1 || echo "seed $(basename "$s") failed"; done
 
 # The stand-in AppManager (mode fake) signs any email in as Admin user 4242; no real account is used.
-USER_EMAIL="verify-owner@trstudio.test"
 bash .tfcore/utils/tf-verify-screens.sh --list "$OUT/list-all.json" --base "$BASE" \
-  --login-path /login --user "$USER_EMAIL" --password "fake-mode-any-password" "${@:2}"
+  "${@:2}"

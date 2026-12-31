@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TrStudio.Engine.Domain.Comfy;
 using TrStudio.Engine.Domain.Cost;
 using TrStudio.Engine.Domain.Progress;
 using TrStudio.Engine.Domain.Providers;
@@ -36,6 +37,7 @@ public class GenerationJobWorker
     private readonly ILogger<GenerationJobWorker> objLogger;
     private readonly JobQueueStore? objQueueStore;
     private readonly IProviderBalanceReader? objBalanceReader;
+    private readonly ProviderCallMetricsStore? objMetricsStore;
 
     /// <summary>
     /// Initialises the worker.
@@ -52,6 +54,7 @@ public class GenerationJobWorker
     /// <param name="aLogger">Structured logger.</param>
     /// <param name="aQueueStore">The provider-queue tickets (resume after a restart).</param>
     /// <param name="aBalanceReader">The provider's balance, read before and after every call (BRD-272).</param>
+    /// <param name="aMetricsStore">What a provider measured about a call (local ComfyUI: send and answer moments, peak memory).</param>
     public GenerationJobWorker(
         IJobRepository aJobRepository,
         IRegistryRepository aRegistryRepository,
@@ -64,7 +67,8 @@ public class GenerationJobWorker
         IProvenanceStamper aProvenanceStamper,
         ILogger<GenerationJobWorker> aLogger,
         JobQueueStore? aQueueStore = null,
-        IProviderBalanceReader? aBalanceReader = null)
+        IProviderBalanceReader? aBalanceReader = null,
+        ProviderCallMetricsStore? aMetricsStore = null)
     {
         objJobRepository = aJobRepository;
         objRegistryRepository = aRegistryRepository;
@@ -78,6 +82,7 @@ public class GenerationJobWorker
         objLogger = aLogger;
         objQueueStore = aQueueStore;
         objBalanceReader = aBalanceReader;
+        objMetricsStore = aMetricsStore;
     }
 
     /// <summary>
@@ -344,9 +349,13 @@ public class GenerationJobWorker
     private async Task WriteLogAsync(GenerationJob aJob, string aOutcome, string? aFailureMessage, CancellationToken aCancellationToken, string? aPriceSource = null, RegistryModel? aModel = null)
     {
         // BRD-269: time taken = from the request sent to the answer received (the end of the job when no answer came).
-        var vReceived = aJob.AnswerReceivedUtc ?? aJob.CompletedUtc;
-        var vDurationMs = aJob.StartedUtc.HasValue && vReceived.HasValue
-            ? (long?)(vReceived.Value - aJob.StartedUtc.Value).TotalMilliseconds
+        // A provider that measures its own call (local ComfyUI waits its turn and uploads first) states when the
+        // request really went and when the result was stored; its peak memory goes into the record too.
+        var vMetrics = objMetricsStore?.Get(aJob.JobId);
+        var vSent = vMetrics?.RequestSentUtc ?? aJob.StartedUtc;
+        var vReceived = vMetrics?.AnswerReceivedUtc ?? aJob.AnswerReceivedUtc ?? aJob.CompletedUtc;
+        var vDurationMs = vSent.HasValue && vReceived.HasValue
+            ? (long?)Math.Max(0, (vReceived.Value - vSent.Value).TotalMilliseconds)
             : null;
 
         // BRD-272: the balance just after the answer, only for a call that read one before.
@@ -372,12 +381,15 @@ public class GenerationJobWorker
             Outcome = aOutcome,
             FailureMessage = aFailureMessage,
             PriceSource = aJob.ActualCost is null ? null : aPriceSource,
-            RequestSentUtc = aJob.StartedUtc,
+            RequestSentUtc = aJob.StartedUtc is null ? null : vSent,
             AnswerReceivedUtc = aJob.StartedUtc is null ? null : vReceived,
+            PeakMemoryGb = vMetrics?.PeakMemoryGb is { } vPeak ? Math.Round(vPeak, 2) : null,
+            PeakVramGb = vMetrics?.PeakVramGb is { } vVram ? Math.Round(vVram, 2) : null,
             BalanceBeforeUsd = aJob.StartedUtc is null ? null : aJob.BalanceBeforeUsd,
             BalanceAfterUsd = vBalanceAfter,
             CreatedUtc = DateTime.UtcNow
         }, aCancellationToken).ConfigureAwait(false);
+        objMetricsStore?.Remove(aJob.JobId);
     }
 
     /// <summary>The provider's balance now, in US dollars, or null when it gives none or cannot be read (BRD-272).</summary>

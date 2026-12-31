@@ -1,4 +1,6 @@
 @page "/episodes"
+@using TrStudioUI.Pages.Cartoons
+@using TrStudio.Models.Contracts
 @implements IDisposable
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
@@ -36,9 +38,17 @@
     }
     else
     {
+        @if (objRuns.FirstOrDefault(aRun => aRun.IsLocal) is { } vNewest)
+        {
+            <FilmSteps RunId="@vNewest.RunId" Running="@objBusy" />
+        }
         <div class="ep-cols">
             <Card data-testid="card-episode-setup">
                 <CardContent Class="pt-6 stack" style="gap:12px">
+                    @if (IsFilm)
+                    {
+                        <FilmLookPicker Cartoon="@objCartoon" CartoonChanged="@(aValue => OnChoiceChangedAsync(() => objCartoon = aValue))" />
+                    }
                     <div>
                         <label class="param-label">Episode script</label>
                         <div class="flex-row" style="gap:8px;flex-wrap:wrap">
@@ -79,19 +89,45 @@
 
                     <div>
                         <label class="param-label">Model</label>
-                        <Select Value="@objVideoModel" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objVideoModel = aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-model">
+                        <Select Value="@objVideoModel" ValueChanged="@((string? aValue) => OnModelChangedAsync(aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-model">
                             <SelectTrigger><SelectValue Placeholder="Pick a video model" /></SelectTrigger>
                             <SelectContent>
                                 @foreach (var vModel in objOptions.VideoModels)
                                 {
                                     <SelectItem Value="@vModel.Id" Text="@ModelText(vModel)" TValue="string">@ModelText(vModel)</SelectItem>
                                 }
-                                <SelectItem Value="@LocalId" Text="Local (the ComfyUI on this Mac)" TValue="string">Local (the ComfyUI on this Mac)</SelectItem>
+                                <SelectItem Value="@LocalId" Text="@objOptions.LocalLabel" TValue="string">@objOptions.LocalLabel</SelectItem>
                             </SelectContent>
                         </Select>
-                        @if (objVideoModel == LocalId)
+                        @if (IsLocal)
                         {
+                            @* REQ-FN-165: the ComfyUI server the Local episode is made on; the default is pre-chosen. *@
+                            <div style="margin-top:8px">
+                                <ComfyServerPicker Value="objComfyServerId" ValueChanged="OnServerChangedAsync" ShowHelper="true" LabelFor="ep-comfy-server" />
+                            </div>
+                            @if (!string.IsNullOrEmpty(objOptions.ServerNote))
+                            {
+                                <p class="muted-sm" style="margin:6px 0 0" data-testid="text-server-note">@objOptions.ServerNote</p>
+                            }
+                            @if (!string.IsNullOrEmpty(objOptions.ServerVideoModels))
+                            {
+                                <p class="muted-sm" style="margin:6px 0 0" data-testid="text-server-video-models">@objOptions.ServerVideoModels</p>
+                            }
                             <p class="muted-sm" style="margin:6px 0 0" data-testid="text-local-note">@objOptions.LocalNote</p>
+                            @* Owner brief of 2 Dec 2026 (BRD-279 to BRD-284, REQ-UI-174): the models Local will use. *@
+                            @if (!IsFilm && (objOptions.LocalKeepFaceName is not null || objOptions.LocalVideoName is not null))
+                            {
+                                <div class="ep-read" style="margin-top:6px" data-testid="local-models">
+                                    @if (objOptions.LocalKeepFaceName is not null)
+                                    {
+                                        <div class="muted-sm" data-testid="text-local-keepface">Keeps each face: <strong>@objOptions.LocalKeepFaceName</strong> (each shot's picture is made from the character's picture)</div>
+                                    }
+                                    @if (objOptions.LocalVideoName is not null)
+                                    {
+                                        <div class="muted-sm" data-testid="text-local-video">Makes the clips: <strong>@objOptions.LocalVideoName</strong></div>
+                                    }
+                                </div>
+                            }
                         }
                     </div>
 
@@ -99,10 +135,10 @@
                     {
                         <div>
                             <label class="param-label">Picture model for the characters</label>
-                            <Select Value="@objPictureModel" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objPictureModel = aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-picture-model">
+                            <Select Value="@PictureChoice" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => SetPictureChoice(aValue)))" TValue="string" Disabled="@Busy" data-testid="select-episode-picture-model">
                                 <SelectTrigger><SelectValue Placeholder="Pick a picture model" /></SelectTrigger>
                                 <SelectContent>
-                                    @foreach (var vModel in objOptions.PictureModels)
+                                    @foreach (var vModel in PictureChoices)
                                     {
                                         <SelectItem Value="@vModel.Id" Text="@vModel.Name" TValue="string">@vModel.Name</SelectItem>
                                     }
@@ -112,6 +148,106 @@
                         </div>
                     }
 
+                    @* Owner brief of 1 Dec 2026 (BRD-284, REQ-UI-175): the voice of each shot's line. The Voice choice is always on the screen. *@
+                    <div>
+                        <label class="param-label">Voice</label>
+                        @if (IsLocal)
+                        {
+                            <Select Value="@objVoice" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objVoice = aValue ?? "none"))" TValue="string" Disabled="@Busy" data-testid="select-episode-voice">
+                                <SelectTrigger><SelectValue Placeholder="Pick a voice" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem Value="@VoiceLocal" Text="Local voice (an open voice model on this Mac)" TValue="string">Local voice (an open voice model on this Mac)</SelectItem>
+                                    <SelectItem Value="@VoiceNone" Text="No voice (captions only)" TValue="string">No voice (captions only)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            @if (objVoice == "local")
+                            {
+                                <p class="muted-sm" style="margin:6px 0 0@(objOptions.LocalVoiceReady ? string.Empty : ";color:var(--alert-warning)")" data-testid="text-local-voice-note" role="@(objOptions.LocalVoiceReady ? null : "alert")">@objOptions.LocalVoiceNote</p>
+                            }
+                            else
+                            {
+                                <p class="muted-sm" style="margin:6px 0 0">The episode has no sound; tick Captions to write the spoken lines on the picture.</p>
+                            }
+                        }
+                        else
+                        {
+                            <Select Value="@VoiceModel" ValueChanged="@((string? aValue) => OnVoiceOnPaidAsync(aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-voice">
+                                <SelectTrigger><SelectValue Placeholder="Pick a voice" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem Value="@VoiceModel" Text="The video model's own voice" TValue="string">The video model's own voice</SelectItem>
+                                    @if (objOptions.LocalVoiceReady && objOptions.LocalAvailable)
+                                    {
+                                        <SelectItem Value="@VoiceLocal" Text="Local voice (switches to the Local model)" TValue="string">Local voice (switches to the Local model)</SelectItem>
+                                    }
+                                </SelectContent>
+                            </Select>
+                            <p class="muted-sm" style="margin:6px 0 0">The model makes the voice with each clip.</p>
+                        }
+                    </div>
+
+                    @* Owner brief of 4 Dec 2026 (BRD-287 to BRD-290): talking film shots, their sizes, one shot at 768 x 1344, the time it will take. *@
+                    @if (IsLocal && (objOptions.ClipsReady || objOptions.TechieRagReady))
+                    {
+                        <div data-testid="block-h3">
+                            <label class="param-label">Talking shots</label>
+                            <Select Value="@objTalking" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objTalking = aValue ?? TalkingFilm))" TValue="string" Disabled="@Busy" data-testid="select-episode-talking">
+                                <SelectTrigger><SelectValue Placeholder="Pick how talking shots are made" /></SelectTrigger>
+                                <SelectContent>
+                                    @* BRD-369 (owner, 29 Dec 2026): TechieRag is a third choice and the one picked at first; the silent shots stay on ComfyUI. *@
+                                    @if (objOptions.TechieRagReady)
+                                    {
+                                        <SelectItem Value="@TalkingRag" Text="This Mac (TechieRag): the speakers' voices copied, about 15 minutes a shot" TValue="string">This Mac (TechieRag): the speakers' voices copied, about 15 minutes a shot</SelectItem>
+                                    }
+                                    @if (objOptions.ClipsReady)
+                                    {
+                                        <SelectItem Value="@TalkingFilm" Text="ComfyUI on this Mac: picture + voice line, its own lip movement" TValue="string">ComfyUI on this Mac: picture + voice line, its own lip movement</SelectItem>
+                                    }
+                                    @if (objOptions.LocalVideoAvailable)
+                                    {
+                                        <SelectItem Value="@TalkingComfy" Text="@(objOptions.LocalVideoName ?? "ComfyUI video model")" TValue="string">@(objOptions.LocalVideoName ?? "ComfyUI video model")</SelectItem>
+                                    }
+                                </SelectContent>
+                            </Select>
+                            @if (IsFilm)
+                            {
+                                <label class="param-label" style="margin-top:8px;display:block">Size of the shots</label>
+                                <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Size of the shots" data-testid="seg-h3-size">
+                                    @foreach (var vSize in objOptions.ClipSizes)
+                                    {
+                                        var vKey = vSize.Key;
+                                        <button type="button" role="radio" aria-checked="@(objClipSize == vKey ? "true" : "false")" class="@(objClipSize == vKey ? "is-on" : null)"
+                                                disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => SetClipSize(vKey)))" data-testid="@($"btn-h3-size-{vKey}")">
+                                            <span>@vSize.Label</span>
+                                            <span style="display:block;font-size:13px;font-weight:500;opacity:.8">@vSize.Use</span>
+                                        </button>
+                                    }
+                                </div>
+                                @if (objClipSize != LargestClipKey)
+                                {
+                                    <label class="param-label" style="margin-top:8px;display:block">One shot at 768 × 1344</label>
+                                    <Select Value="@objBigShot" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objBigShot = aValue ?? NoBigShot))" TValue="string" Disabled="@Busy" data-testid="select-h3-big-shot">
+                                        <SelectTrigger><SelectValue Placeholder="None" /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem Value="@NoBigShot" Text="None" TValue="string">None</SelectItem>
+                                            @for (var vShot = 1; vShot <= FirstPartShots; vShot++)
+                                            {
+                                                var vValue = vShot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                                <SelectItem Value="@vValue" Text="@($"Shot {vValue}")" TValue="string">Shot @vValue</SelectItem>
+                                            }
+                                        </SelectContent>
+                                    </Select>
+                                }
+                                <p class="muted-sm" style="margin:6px 0 0" data-testid="text-h3-limits">Each shot is 4 to 15 seconds; a line longer than that is split at its sentences. The finished @(objClipSize == "640x640" ? "square file is 1080 × 1080" : "vertical file is 1080 × 1920").</p>
+                                @if (objQuote?.EstimateText is { } vEstimate)
+                                {
+                                    <p class="muted-sm" style="margin:6px 0 0;font-weight:600" data-testid="text-h3-estimate">@vEstimate</p>
+                                }
+                            }
+                        </div>
+                    }
+
+                    @if (!IsLocal)
+                    {
                     <div>
                         <label class="param-label">Look</label>
                         <Select Value="@objStyle" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objStyle = aValue))" TValue="string" Disabled="@Busy" data-testid="select-episode-look">
@@ -125,17 +261,27 @@
                             </SelectContent>
                         </Select>
                     </div>
+                    }
 
                     <div>
                         <label class="param-label">Shape</label>
                         <div class="avatar-seg avatar-seg-full ep-shape" role="radiogroup" aria-label="Shape">
-                            <button type="button" role="radio" aria-checked="@(objOrientation == "horizontal" ? "true" : "false")" class="@(objOrientation == "horizontal" ? "is-on" : null)"
-                                    disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "horizontal"))" data-testid="btn-horizontal">Horizontal 1920 × 1080</button>
-                            <button type="button" role="radio" aria-checked="@(objOrientation == "vertical" ? "true" : "false")" class="@(objOrientation == "vertical" ? "is-on" : null)"
-                                    disabled="@Busy" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "vertical"))" data-testid="btn-vertical">Vertical 1080 × 1920</button>
+                            <button type="button" role="radio" aria-checked="@(ShapeNow == "horizontal" ? "true" : "false")" class="@(ShapeNow == "horizontal" ? "is-on" : null)"
+                                    disabled="@(Busy || IsFilm)" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "horizontal"))" data-testid="btn-horizontal">Horizontal 1920 × 1080</button>
+                            <button type="button" role="radio" aria-checked="@(ShapeNow == "vertical" ? "true" : "false")" class="@(ShapeNow == "vertical" ? "is-on" : null)"
+                                    disabled="@(Busy || IsFilm)" @onclick="@(() => OnChoiceChangedAsync(() => objOrientation = "vertical"))" data-testid="btn-vertical">Vertical 1080 × 1920</button>
                         </div>
                     </div>
 
+                    @if (IsLocal)
+                    {
+                        <div>
+                            <label class="param-label">Resolution</label>
+                            <p class="muted-sm" style="margin:0" data-testid="text-local-size">@(IsFilm ? ClipSizeNote : objOptions.LocalSizeNote)</p>
+                        </div>
+                    }
+                    else
+                    {
                     <div>
                         <label class="param-label">Resolution</label>
                         @* Owner brief of 30 Nov 2026 (REQ-FN-148): 480p, 720p or 1080p, each with its price. *@
@@ -155,11 +301,47 @@
                             }
                         </div>
                     </div>
+                    }
 
                     <div class="flex-row" style="gap:8px;align-items:center">
                         <Checkbox Checked="@objCaptions" CheckedChanged="@((bool aOn) => OnChoiceChangedAsync(() => objCaptions = aOn))" Id="ep-captions" Disabled="@Busy" data-testid="check-captions" />
                         <label for="ep-captions">Captions <span class="muted-sm">(the spoken lines written on the picture)</span></label>
                     </div>
+
+                    @* REQ-UI-188 (BRD-307): one tune under the whole episode, made on Local by ACE-Step in ComfyUI. *@
+                    @if (IsLocal)
+                    {
+                        <div class="flex-row" style="gap:8px;align-items:center">
+                            <Checkbox Checked="@objMusic" CheckedChanged="@((bool aOn) => OnChoiceChangedAsync(() => objMusic = aOn))" Id="ep-music" Disabled="@(Busy || !objOptions.MusicReady)" data-testid="check-music" />
+                            <label for="ep-music">Music <span class="muted-sm">(made on this Mac, quiet, quieter while someone speaks)</span></label>
+                        </div>
+                        @if (!objOptions.MusicReady)
+                        {
+                            <p class="muted-sm" style="margin:0" data-testid="text-music-note">@objOptions.MusicNote</p>
+                        }
+                    }
+
+                    @* REQ-FN-163 (BRD-308): a second language of the same script; characters and pictures are made once for all of them. *@
+                    @* Shown from the first view (the mockup); it can be changed once a script whose lines carry two or more languages is read. *@
+                    <div>
+                        <label class="param-label">Language</label>
+                        <Select Value="@LanguageNow" ValueChanged="@((string? aValue) => OnChoiceChangedAsync(() => objLanguage = aValue))" TValue="string" Disabled="@(Busy || objRead is not { Languages.Count: > 1 })" data-testid="select-episode-language">
+                            <SelectTrigger><SelectValue Placeholder="@(objRead is null ? "The script's own (read a script first)" : "Pick a language")" /></SelectTrigger>
+                            <SelectContent>
+                                @foreach (var vLanguage in objRead?.Languages ?? [])
+                                {
+                                    <SelectItem Value="@vLanguage" Text="@vLanguage" TValue="string">@vLanguage</SelectItem>
+                                }
+                            </SelectContent>
+                        </Select>
+                        <p class="muted-sm" style="margin:6px 0 0">The languages the script's lines are written in. Characters and pictures are made once for all of them.</p>
+                    </div>
+
+                    @* REQ-UI-187 (BRD-306): the shots whose script does not say where the things and hands are, listed before Make episode. *@
+                    @if (objRead is { NoStaging.Count: > 0 })
+                    {
+                        <p class="muted-sm" role="alert" style="margin:0;color:var(--alert-warning);font-weight:600" data-tf-state="staging-missing" data-testid="text-staging-missing">@StagingMissingText</p>
+                    }
 
                     @if (objQuoteMessage is not null)
                     {
@@ -230,9 +412,18 @@
                         <CardContent Class="pt-6 stack" style="gap:8px">
                             <div class="flex-between">
                                 <strong>@vRun.Title — Part @vRun.PartNumber</strong>
-                                <Badge Variant="@(vRun.State == "Succeeded" ? BadgeVariant.Success : vRun.State is "Stopped" or "Failed" ? BadgeVariant.Warning : BadgeVariant.Outline)" data-testid="badge-run-state">@EpisodeScreenRules.RunWord(vRun.State)</Badge>
+                                <Badge Variant="@(vRun.State == "Succeeded" ? BadgeVariant.Success : vRun.State is "Stopped" or "Failed" ? BadgeVariant.Warning : BadgeVariant.Info)" data-testid="badge-run-state">@EpisodeScreenRules.RunWord(vRun.State)</Badge>
                             </div>
-                            <div class="muted-sm" data-testid="text-run-cost">Price so far: @EpisodeScreenRules.Money(vRun.CostUsd)@(vRun.StyleName is null ? string.Empty : $" · Look: {vRun.StyleName}") · @(vRun.Orientation == "vertical" ? "Vertical" : "Horizontal")@(vRun.Resolution is null ? string.Empty : $" · {vRun.Resolution}")@(vRun.Captions ? " · Captions" : string.Empty)</div>
+                            @if (vRun.ServerLabel is not null)
+                            {
+                                <div class="muted-sm" data-testid="text-run-server">Made on: @vRun.ServerLabel</div>
+                            }
+                            <div class="muted-sm" data-testid="text-run-cost">Price so far: @EpisodeScreenRules.Money(vRun.CostUsd)@(vRun.StyleName is null ? string.Empty : $" · Look: {vRun.StyleName}") · @(vRun.Orientation switch { "vertical" => "Vertical", "square" => "Square", _ => "Horizontal" })@(vRun.Resolution is null ? string.Empty : $" · {vRun.Resolution}")@(vRun.Captions ? " · Captions" : string.Empty)@(vRun.Music ? " · Music" : string.Empty)@(vRun.Language is null ? string.Empty : $" · {vRun.Language}")</div>
+                            @if (vRun.CheckedAs is not null)
+                            {
+                                @* REQ-UI-189: the run card says which language the speech check heard the lines as. *@
+                                <div class="muted-sm" data-testid="text-run-checked-as">@vRun.CheckedAs</div>
+                            }
                             @if (vRun.Message is not null)
                             {
                                 <div class="muted-sm" role="alert" data-testid="text-run-message">@vRun.Message</div>
@@ -242,16 +433,61 @@
                                 <div class="ep-takes" data-testid="list-episode-takes">
                                     @foreach (var vTake in vRun.Takes)
                                     {
-                                        <div class="ep-take" data-testid="@($"take-{vTake.TakeIndex}")">
-                                            <span class="ep-take-name">@EpisodeScreenRules.Shots(vTake.Shots)</span>
-                                            <div class="ms-bar @EpisodeScreenRules.TakeBar(vTake.State)" style="flex:1"><div class="ms-bar-fill" style="width:@(EpisodeScreenRules.TakeFill(vTake.State))%"></div></div>
-                                            <span class="muted-sm ep-take-word">@EpisodeScreenRules.TakeWord(vTake.State)</span>
+                                        var vFilmNow = IsFilmTalking(vRun.Talking) && vTake.State == "Running";
+                                        <div class="ep-take" data-testid="@(vFilmNow ? "take-h3-current" : $"take-{vTake.TakeIndex}")">
+                                            <span class="ep-take-name">@(IsFilmTalking(vRun.Talking) ? FilmTakeName(vRun, vTake) : EpisodeScreenRules.Shots(vTake.Shots))</span>
+                                            <div class="ms-bar @EpisodeScreenRules.TakeBar(vTake.State, vTake.Note)" style="flex:1"><div class="ms-bar-fill" style="width:@(EpisodeScreenRules.TakeFill(vTake.State, vTake.Note))%"></div></div>
+                                            <span class="muted-sm ep-take-word" data-testid="@(EpisodeScreenRules.IsWaitingForComfy(vTake.State, vTake.Note) ? "take-waiting-comfyui" : null)">@EpisodeScreenRules.TakeWord(vTake.State, vTake.Note)</span>
                                         </div>
-                                        @if (vTake.Note is not null)
+                                        @if (vTake.Note is not null && !EpisodeScreenRules.IsWaitingForComfy(vTake.State, vTake.Note))
                                         {
                                             <div class="muted-sm ep-take-note">@vTake.Note</div>
                                         }
                                     }
+                                </div>
+                            }
+                            @if (vRun.IsLocal && vRun.Shots.Count > 0 && vRun.State is "Succeeded" or "Stopped" or "Failed")
+                            {
+                                @* BRD-298: make one shot again, with a note of what was wrong; BRD-299: draft, then final. *@
+                                <div data-testid="list-episode-shots" class="stack" style="gap:8px">
+                                    @foreach (var vShot in vRun.Shots)
+                                    {
+                                        <div class="ep-take" data-testid="@($"shot-{vShot.ShotNumber}")">
+                                            <span class="ep-take-name">@vShot.Name</span>
+                                            @if (SpeechCheckRules.ForShot(vRun.Calls.Select(aCall => (aCall.StepKey, aCall.Note)), vShot.ShotNumber) is { } vSpeech)
+                                            {
+                                                @* BRD-297: what the speech check heard in this shot's sound *@
+                                                <Badge Variant="@SpeechVariant(vSpeech.Look)" data-testid="@($"badge-speech-{vShot.ShotNumber}")">@vSpeech.Text</Badge>
+                                            }
+                                            @if (RunCardRules.ShotHasClip(vRun.Calls.Select(aCall => (aCall.StepKey, (string?)aCall.Outcome)), vShot.ShotNumber))
+                                            {
+                                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="@Busy" OnClick="@(() => OpenRemake(vRun.RunId, vShot.ShotNumber))" data-testid="@($"btn-remake-shot-{vShot.ShotNumber}")">Make this shot again</Button>
+                                            }
+                                        </div>
+                                    }
+                                    @if (objRemakeRun == vRun.RunId && objRemakeShot > 0)
+                                    {
+                                        <div class="stack" style="gap:6px" data-testid="card-remake-shot">
+                                            <Label For="remake-note">What was wrong in shot @objRemakeShot</Label>
+                                            <Textarea Id="remake-note" @bind-Value="objRemakeNote" Rows="2" MaxLength="500" Placeholder="For example: the kettle is empty; show the milk boiling in the vessel." data-testid="field-remake-note" />
+                                            <Button OnClick="RemakeAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(objRemakeNote))" data-testid="btn-remake-shot-go">Make shot @objRemakeShot again</Button>
+                                        </div>
+                                    }
+                                    @if (SpeechCheckRules.VoiceFailed(vRun.Calls.Select(aCall => (aCall.StepKey, (string?)aCall.Outcome, aCall.Note)).ToList()) is { } vVoiceFailed)
+                                    {
+                                        @* BRD-297: a voice line still wrong after three tries, with what was heard *@
+                                        <div class="ep-take" data-testid="shot-voice-failed">
+                                            <span class="ep-take-name">Shot @vVoiceFailed.Shot voice</span>
+                                            <Badge Variant="BadgeVariant.Danger" data-testid="badge-voice-failed">@vVoiceFailed.Text</Badge>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            @if (vRun.IsLocal && vRun.Talking == TalkingFilm && vRun.State is "Succeeded" or "Stopped" or "Failed" && vRun.FinalEstimate is not null && RunCardRules.ShowMakeFinal(vRun.State, vRun.TalkingSize, LargestClipKey))
+                            {
+                                <div class="ep-facts" data-testid="episode-final">
+                                    <span data-testid="text-final-estimate">@vRun.FinalEstimate</span>
+                                    <Button Size="ButtonSize.Small" Disabled="@Busy" OnClick="@(() => MakeFinalAsync(vRun.RunId))" data-testid="btn-make-final">@(vRun.TalkingSize == LargestClipKey && vRun.State != "Succeeded" ? "Carry on the final (768 × 1344)" : "Make final (768 × 1344)")</Button>
                                 </div>
                             }
                             @if (vRun.Calls.Count > 0)
@@ -260,7 +496,7 @@
                                 <div class="ep-calls" data-testid="table-episode-calls">
                                     <table>
                                         <thead>
-                                            <tr><th>#</th><th>What</th><th>Price shown</th><th>Price paid</th><th>Balance</th><th>Sent</th><th>Received</th><th>Taken</th><th>Result</th></tr>
+                                            <tr><th>#</th><th>What</th><th>Price shown</th><th>Price paid</th><th>Balance</th><th>Sent</th><th>Received</th><th>Taken</th><th data-testid="col-memory">Memory (worst moment)</th><th>Result</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach (var vCall in vRun.Calls)
@@ -274,6 +510,7 @@
                                                     <td>@EpisodeScreenRules.Clock(vCall.RequestSentUtc)</td>
                                                     <td>@EpisodeScreenRules.Clock(vCall.AnswerReceivedUtc)</td>
                                                     <td>@CallRecordFormat.Taken(vCall.TimeTakenMs)</td>
+                                                    <td data-testid="cell-memory">@EpisodeScreenRules.Memory(vCall.PeakMemoryGb)</td>
                                                     <td>@EpisodeScreenRules.OutcomeWord(vCall.Outcome)</td>
                                                 </tr>
                                             }
@@ -323,6 +560,9 @@
 @code {
     private const string LocalId = "local";
     private const string NoStyle = "none";
+    private const string VoiceLocal = "local";
+    private const string VoiceNone = "none";
+    private const string VoiceModel = "model";
 
     private bool objLoading = true;
     private bool objApiDown;
@@ -333,10 +573,15 @@
     private string objFileNames = string.Empty;
     private List<FileText> objFiles = new();
     private string? objVideoModel;
+    private bool objCartoon;
     private string? objPictureModel;
+    private string? objLocalPictureModel;
+    private string objVoice = "none";
     private string? objStyle = NoStyle;
     private string objOrientation = "horizontal";
     private bool objCaptions;
+    private bool objMusic;
+    private string? objLanguage;
     private string objResolution = "720p";
     private static readonly string[] Resolutions = { "480p", "720p", "1080p" };
     private QuoteView? objQuote;
@@ -351,9 +596,134 @@
     private bool CanMake => !Busy && objFiles.Count > 0 && objRead is { Faults.Count: 0 } && !string.IsNullOrEmpty(objVideoModel)
         && (objVideoModel != LocalId || objOptions.LocalAvailable) && objQuoteMessage is null;
 
-    private bool ShowPictureModel => objVideoModel != LocalId
-        && objOptions.VideoModels.FirstOrDefault(aModel => aModel.Id == objVideoModel)?.KeepsCharacters == true
-        && objOptions.PictureModels.Count > 0;
+    private bool IsLocal => objVideoModel == LocalId;
+
+    private const string TalkingFilm = "h3";
+    private const string TalkingRag = "techierag";
+    private const string TalkingComfy = "comfy";
+    private const string NoBigShot = "0";
+    private const string LargestClipKey = "768x1344";
+    private string objTalking = TalkingRag;
+    private string objClipSize = "480x864";
+    private string objBigShot = NoBigShot;
+
+    /// <summary>Whether this episode's talking shots are film shots (BRD-289).</summary>
+    private bool IsFilm => IsLocal && ((objOptions.ClipsReady && objTalking is TalkingFilm) || (objOptions.TechieRagReady && objTalking is TalkingRag));
+
+    /// <summary>Whether a run's talking shots are film shots, made on ComfyUI or by TechieRag (BRD-287, BRD-369).</summary>
+    private static bool IsFilmTalking(string? aTalking) => aTalking is TalkingFilm or TalkingRag;
+
+    private string ShapeNow => IsFilm ? (objClipSize == "640x640" ? "square" : "vertical") : objOrientation;
+
+    private int FirstPartShots => objRead?.Parts.FirstOrDefault()?.Shots ?? 0;
+
+    private string ClipSizeNote => objClipSize == "640x640"
+        ? "Shots at 640 × 640 (ComfyUI), finished at 1080 × 1080"
+        : $"Shots at {objClipSize.Replace("x", " × ")} (ComfyUI), finished at 1080 × 1920";
+
+    private void SetClipSize(string aKey)
+    {
+        objClipSize = aKey;
+        objOrientation = aKey == "640x640" ? "square" : "vertical";
+        if (aKey == LargestClipKey)
+        {
+            objBigShot = NoBigShot;
+        }
+    }
+
+    /// <summary>"Shot 3 of 8 (ComfyUI, 480 × 864)" (BRD-290).</summary>
+    private static BadgeVariant SpeechVariant(string aLook) => aLook switch
+    {
+        "ok" => BadgeVariant.Success,
+        "warn" => BadgeVariant.Warning,
+        "danger" => BadgeVariant.Danger,
+        _ => BadgeVariant.Outline
+    };
+
+    private static string FilmTakeName(RunView aRun, TakeView aTake)
+    {
+        var vShot = aTake.Shots?.FirstOrDefault() ?? aTake.TakeIndex;
+        var vSize = aRun.BigShot == vShot ? "768 × 1344" : (aRun.TalkingSize ?? string.Empty).Replace("x", " × ");
+        return EpisodeScreenRules.ShotName(vShot, aRun.Takes.Count, vSize, aRun.Talking, aTake.Note);
+    }
+
+    private bool ShowPictureModel => IsLocal
+        ? !IsFilm && objOptions.LocalPictureModels.Count > 0
+        : objOptions.VideoModels.FirstOrDefault(aModel => aModel.Id == objVideoModel)?.KeepsCharacters == true && objOptions.PictureModels.Count > 0;
+
+    private List<ModelOption> PictureChoices => IsLocal ? objOptions.LocalPictureModels : objOptions.PictureModels;
+
+    private string? PictureChoice => IsLocal ? objLocalPictureModel : objPictureModel;
+
+    private void SetPictureChoice(string? aValue)
+    {
+        if (IsLocal)
+        {
+            objLocalPictureModel = aValue;
+        }
+        else
+        {
+            objPictureModel = aValue;
+        }
+    }
+
+    /// <summary>On a paid model, picking the local voice moves to the Local model, the only one that makes it.</summary>
+    private async Task OnVoiceOnPaidAsync(string? aValue)
+    {
+        if (aValue == VoiceLocal)
+        {
+            objVoice = VoiceLocal;
+            await OnModelChangedAsync(LocalId);
+        }
+    }
+
+    /// <summary>Picks a model; Local reads the voice server's state again, so starting it later shows at once.</summary>
+    private async Task OnModelChangedAsync(string? aValue)
+    {
+        objVideoModel = aValue;
+        if (aValue == LocalId)
+        {
+            await ReloadOptionsAsync();
+        }
+
+        await QuoteAsync();
+    }
+
+    private Guid? objComfyServerId;
+
+    private string OptionsUrl() => ApiRoutes.Episodes + "/options" + (objComfyServerId is { } vId ? $"?server={vId:D}" : string.Empty);
+
+    /// <summary>A new ComfyUI server was picked: its note, its voice and film-shot readiness and the price are read again.</summary>
+    private async Task OnServerChangedAsync(Guid? aId)
+    {
+        if (aId == objComfyServerId)
+        {
+            return;
+        }
+
+        objComfyServerId = aId;
+        await ReloadOptionsAsync();
+        await QuoteAsync();
+    }
+
+    private async Task ReloadOptionsAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objOptions = await vClient.GetFromJsonAsync<OptionsView>(OptionsUrl()) ?? objOptions;
+            objLocalPictureModel = objOptions.LocalPictureModels.Any(aModel => aModel.Id == objLocalPictureModel) ? objLocalPictureModel : objOptions.LocalPictureModels.FirstOrDefault()?.Id;
+            if (!objOptions.LocalVoiceReady && objVoice == "local")
+            {
+                // The choice stays, so the plain "start it" line shows beside it; Make episode says the same.
+                StateHasChanged();
+            }
+        }
+        catch
+        {
+            // The options already on the screen stay.
+        }
+    }
 
     private static string ModelText(ModelOption aModel) => aModel.KeepsCharacters ? $"{aModel.Name} · keeps characters the same" : aModel.Name;
 
@@ -369,9 +739,14 @@
         {
             await AuthSession.EnsureLoadedAsync();
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            objOptions = await vClient.GetFromJsonAsync<OptionsView>(ApiRoutes.Episodes + "/options") ?? new OptionsView();
-            objVideoModel = objOptions.VideoModels.FirstOrDefault()?.Id ?? (objOptions.LocalAvailable ? LocalId : null);
+            objOptions = await vClient.GetFromJsonAsync<OptionsView>(OptionsUrl()) ?? new OptionsView();
+            objCartoon = (await vClient.GetFromJsonAsync<FilmSettings>($"{ApiRoutes.FilmSteps}/settings"))?.Cartoon ?? false;
+// The talking choice that can be made here: TechieRag first when it is ready, else ComfyUI's film shots (Codex check F1).
+objTalking = objTalking == TalkingRag && !objOptions.TechieRagReady && objOptions.ClipsReady ? TalkingFilm : objTalking;
+            objVideoModel = objOptions.ClipsReady || objOptions.TechieRagReady ? LocalId : objOptions.VideoModels.FirstOrDefault()?.Id ?? (objOptions.LocalAvailable ? LocalId : null);
             objPictureModel = objOptions.PictureModels.FirstOrDefault()?.Id;
+            objLocalPictureModel = objOptions.LocalPictureModels.FirstOrDefault()?.Id;
+            objVoice = objOptions.LocalVoiceReady ? "local" : "none";
             await LoadRunsAsync();
         }
         catch
@@ -435,13 +810,26 @@
     private object Request() => new
     {
         files = objFiles,
+        cartoon = IsFilm ? objCartoon : (bool?)null, // a saved video model draws from the character pictures of the chosen picture model (BRD-280)
         videoModelId = objVideoModel,
-        pictureModelId = objPictureModel,
+        pictureModelId = PictureChoice,
+        voice = IsLocal ? objVoice : null,
+        talking = IsFilm ? objTalking : null,
+        talkingSize = IsFilm ? objClipSize : null,
+        bigShot = IsFilm && int.TryParse(objBigShot, out var vBig) && vBig > 0 ? vBig : (int?)null,
         stylePresetId = Guid.TryParse(objStyle, out var vStyle) ? vStyle : (Guid?)null,
-        orientation = objOrientation,
+        orientation = IsFilm ? (objClipSize == "640x640" ? "square" : "vertical") : objOrientation,
         captions = objCaptions,
-        resolution = objResolution
+        resolution = objResolution,
+        music = IsLocal && objMusic && objOptions.MusicReady,
+        language = LanguageNow,
+        comfyServerId = IsLocal ? objComfyServerId : null
     };
+
+    /// <summary>The language chosen (the script's own first when none is picked, or when the pick is no longer in the file).</summary>
+    private string? LanguageNow => objRead is { Languages.Count: > 0 } vRead ? (vRead.Languages.Contains(objLanguage ?? string.Empty) ? objLanguage : vRead.Languages[0]) : null;
+
+    private string StagingMissingText => EpisodeScreenRules.StagingMissing(objRead?.NoStaging ?? new List<string>());
 
     /// <summary>Asks the price whenever a choice changes; nothing is sent to the model.</summary>
     private async Task QuoteAsync()
@@ -454,7 +842,7 @@
             return;
         }
 
-        if (objVideoModel == LocalId && !objOptions.LocalAvailable)
+        if (IsLocal && !objOptions.LocalAvailable)
         {
             objQuoteMessage = objOptions.LocalNote;
             StateHasChanged();
@@ -508,6 +896,69 @@
 
         objStarting = false;
         StateHasChanged();
+    }
+
+    private Guid objRemakeRun;
+    private int objRemakeShot;
+    private string? objRemakeNote;
+
+    private void OpenRemake(Guid aRunId, int aShotNumber)
+    {
+        objRemakeRun = aRunId;
+        objRemakeShot = aShotNumber;
+        objRemakeNote = null;
+    }
+
+    /// <summary>Make this shot again (BRD-298): only that shot is made again from the note, then the episode file is joined again.</summary>
+    private async Task RemakeAsync()
+    {
+        var vShot = objRemakeShot;
+        if (string.IsNullOrWhiteSpace(objRemakeNote))
+        {
+            ToastService.Error("Write what was wrong in the shot first.", "Episodes");
+            return;
+        }
+
+        if (await PostRunActionAsync($"{objRemakeRun}/remake", new { shot = vShot, note = objRemakeNote }, $"Making shot {vShot} again. The other shots are kept."))
+        {
+            objRemakeShot = 0;
+            objRemakeNote = null;
+        }
+    }
+
+    /// <summary>Make final (BRD-299): every shot again at 768 × 1344, or carry on a stopped final.</summary>
+    private Task MakeFinalAsync(Guid aRunId)
+        => PostRunActionAsync($"{aRunId}/final", new { }, "Making the final at 768 × 1344. Stop it any time; press Make final again to carry on.");
+
+    private async Task<bool> PostRunActionAsync(string aPath, object aBody, string aDone)
+    {
+        objStarting = true;
+        StateHasChanged();
+        var vOk = false;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Episodes + "/" + aPath, aBody);
+            if (vResponse.IsSuccessStatusCode)
+            {
+                ToastService.Show(aDone, "Episodes");
+                objBusy = true;
+                await LoadRunsAsync();
+                vOk = true;
+            }
+            else
+            {
+                ToastService.Error((await vResponse.Content.ReadFromJsonAsync<ErrorView>())?.Error ?? "That could not be started.", "Episodes");
+            }
+        }
+        catch
+        {
+            ToastService.Error("That could not be started. Close and reopen TrStudio, then try again.", "Episodes");
+        }
+
+        objStarting = false;
+        StateHasChanged();
+        return vOk;
     }
 
     private async Task StopAsync()
@@ -604,8 +1055,32 @@
         public List<ModelOption> PictureModels { get; set; } = new();
         public List<StyleOption> Styles { get; set; } = new();
         public bool LocalAvailable { get; set; }
+        public string LocalLabel { get; set; } = "Local (ComfyUI)";
+        public string ServerNote { get; set; } = string.Empty;
+        public string ServerVideoModels { get; set; } = string.Empty;
         public string LocalNote { get; set; } = string.Empty;
+        public List<ModelOption> LocalPictureModels { get; set; } = new();
+        public bool MusicReady { get; set; }
+        public string MusicNote { get; set; } = string.Empty;
+        public string? LocalKeepFaceName { get; set; }
+        public string? LocalVideoName { get; set; }
+        public string LocalSizeNote { get; set; } = "1280 x 704, finished at 1920 x 1080";
+        public bool LocalVoiceReady { get; set; }
+        public string LocalVoiceNote { get; set; } = string.Empty;
         public string OutputFolder { get; set; } = string.Empty;
+        public bool LocalVideoAvailable { get; set; }
+        public bool ClipsReady { get; set; }
+        public bool TechieRagReady { get; set; }
+        public string ClipsNote { get; set; } = string.Empty;
+        public List<ClipSizeOption> ClipSizes { get; set; } = new();
+    }
+
+    private sealed class ClipSizeOption
+    {
+        public string Key { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public string Use { get; set; } = string.Empty;
+        public bool Default { get; set; }
     }
 
     private sealed class PartView
@@ -625,6 +1100,8 @@
         public List<string> Characters { get; set; } = new();
         public List<PartView> Parts { get; set; } = new();
         public List<string> Faults { get; set; } = new();
+        public List<string> Languages { get; set; } = new();
+        public List<string> NoStaging { get; set; } = new();
     }
 
     private sealed class ResolutionPrice
@@ -639,6 +1116,7 @@
         public string Kind { get; set; } = string.Empty;
         public string Label { get; set; } = string.Empty;
         public int Attempt { get; set; }
+        public string? StepKey { get; set; }
         public decimal? PriceShownUsd { get; set; }
         public decimal? PricePaidUsd { get; set; }
         public decimal? BalanceBeforeUsd { get; set; }
@@ -646,6 +1124,7 @@
         public DateTime? RequestSentUtc { get; set; }
         public DateTime? AnswerReceivedUtc { get; set; }
         public long? TimeTakenMs { get; set; }
+        public decimal? PeakMemoryGb { get; set; }
         public string Outcome { get; set; } = string.Empty;
         public string? Note { get; set; }
     }
@@ -676,6 +1155,8 @@
         public int CallsToMake { get; set; }
         public int CallsKept { get; set; }
         public string? Note { get; set; }
+        public decimal? EstimateMinutes { get; set; }
+        public string? EstimateText { get; set; }
     }
 
     private sealed class TakeView
@@ -697,8 +1178,12 @@
         public string State { get; set; } = string.Empty;
         public string? Message { get; set; }
         public string Orientation { get; set; } = "horizontal";
+        public string? ServerLabel { get; set; }
         public string? StyleName { get; set; }
         public bool Captions { get; set; }
+        public bool Music { get; set; }
+        public string? Language { get; set; }
+        public string? CheckedAs { get; set; }
         public decimal CostUsd { get; set; }
         public Guid? ResultAssetId { get; set; }
         public string? OutputPath { get; set; }
@@ -711,6 +1196,19 @@
         public TotalsView? Totals { get; set; }
         public string? Resolution { get; set; }
         public string? CsvPath { get; set; }
+        public string? Talking { get; set; }
+        public string? TalkingSize { get; set; }
+        public int? BigShot { get; set; }
+        public bool IsLocal { get; set; }
+        public List<ShotView> Shots { get; set; } = new();
+        public string? FinalEstimate { get; set; }
+    }
+
+    private sealed class ShotView
+    {
+        public int ShotNumber { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string State { get; set; } = string.Empty;
     }
 
     private sealed class RunList

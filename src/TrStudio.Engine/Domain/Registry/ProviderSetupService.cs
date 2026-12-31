@@ -24,7 +24,7 @@ public sealed record KnownProvider(string Key, string Name, string StoreName, Pr
 
 /// <summary>
 /// The addresses of the providers the app knows (BRD-205). Each is the provider's public address, part of
-/// the app; the user never types it. The test host replaces one with a stand-in on 127.0.0.1.
+/// the app; the user never types it. The test host replaces one with a stand-in on its own machine.
 /// </summary>
 public sealed class ProviderAddresses
 {
@@ -32,7 +32,6 @@ public sealed class ProviderAddresses
     {
         ["venice"] = "https://api.venice.ai/api/v1",
         ["heygen"] = "https://api.heygen.com",
-        ["runpod"] = "https://api.runpod.ai/v2",
         ["fal"] = "https://fal.run"
     };
 
@@ -64,7 +63,7 @@ public sealed partial class ProviderSetupService
         new KnownProvider("venice", "Venice", "Venice", ProviderKind.Venice, "key", "Pictures, clips and text models in the cloud; the app lists its models for you."),
         new KnownProvider("heygen", "HeyGen", "HeyGen", ProviderKind.HeyGen, "key", "Talking presenters (avatar clips) in the cloud."),
         new KnownProvider("fal", "fal.ai", "fal.ai", ProviderKind.ClosedApi, "key", "Clips from pictures and descriptions in the cloud."),
-        new KnownProvider("runpod", "RunPod", "RunPod", ProviderKind.RunPod, "endpoint-and-key", "Your own models on rented cloud graphics cards."),
+        new KnownProvider("runpod", "RunPod", "RunPod", ProviderKind.RunPod, "address-and-key", "A rented computer with a graphics card that runs ComfyUI, started and stopped on RunPod & Ops (its API address is typed here, BRD-321)."),
         new KnownProvider("comfyui", "ComfyUI", string.Empty, ProviderKind.ComfyUi, "address", "Models in a ComfyUI you run yourself, on this Mac or another computer.")
     };
 
@@ -164,6 +163,16 @@ public sealed partial class ProviderSetupService
             vStoreName = vKnown.StoreName;
             vKeyOut = vKnown.Key;
             vAddress = objAddresses.For(vKnown.Key);
+            if (vAddress is null && vKnown.Needs == "address-and-key")
+            {
+                // BRD-321: RunPod's address is typed (no RunPod address is written in the app).
+                var vSaved = await objKeys.GetInfoAsync(vStoreName, aCancellationToken).ConfigureAwait(false);
+                vAddress = string.IsNullOrWhiteSpace(aRequest.Address) ? vSaved?.BaseUrl : aRequest.Address.Trim().TrimEnd('/');
+                if (!Uri.TryCreate(vAddress, UriKind.Absolute, out var vTyped) || (vTyped.Scheme != Uri.UriSchemeHttps && vTyped.Scheme != Uri.UriSchemeHttp))
+                {
+                    return Failed(vKeyOut, "Type " + vKnown.Name + "'s API address (the usage guide gives it), then try again.");
+                }
+            }
         }
         else
         {
@@ -187,11 +196,6 @@ public sealed partial class ProviderSetupService
         if (string.IsNullOrWhiteSpace(aRequest.ApiKey) && vInfo is not { HasKey: true })
         {
             return Failed(vKeyOut, "Paste the key first.");
-        }
-
-        if (vKnown?.Key == "runpod" && string.IsNullOrWhiteSpace(aRequest.EndpointId) && string.IsNullOrWhiteSpace(vInfo?.Account))
-        {
-            return Failed(vKeyOut, "Enter the RunPod endpoint id first.");
         }
 
         if (!string.IsNullOrWhiteSpace(aRequest.ApiKey))
@@ -222,6 +226,11 @@ public sealed partial class ProviderSetupService
             if (vKnown is null || vKnown.Key == "venice")
             {
                 await CopyKeyToChatModelsAsync(vStoreName, vAddress!, aCancellationToken).ConfigureAwait(false);
+            }
+
+            if (vKnown is not null && vKnown.Key == "venice")
+            {
+                await RefreshVisionFlagsAsync(aCancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -373,6 +382,37 @@ public sealed partial class ProviderSetupService
         }
     }
 
+    /// <summary>
+    /// REQ-UI-149 (UAT 2026-11-30, Gemma 4): a Venice text row added before the picture flag was read stayed
+    /// "text only" until someone opened the provider page. Connect and re-ticking a row now read Venice's list
+    /// and set every Venice text row's flag, so the Prompt Studio label and attach button follow the model.
+    /// Best effort: a Venice outage leaves the rows as they are.
+    /// </summary>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    private async Task RefreshVisionFlagsAsync(CancellationToken aCancellationToken)
+    {
+        try
+        {
+            var vProvider = await GetAsync("venice", aCancellationToken).ConfigureAwait(false);
+            if (vProvider is null || !vProvider.Connected)
+            {
+                return;
+            }
+
+            var vRows = await objRegistry.ListAsync(false, aCancellationToken).ConfigureAwait(false);
+            var vMine = vRows.Where(aRow => BelongsTo(aRow, vProvider.Key, vProvider.Address)).ToList();
+            var vApiKey = await objKeyStore.RetrieveAsync("Venice", aCancellationToken).ConfigureAwait(false);
+            foreach (var vInfo in await objVenice.ListModelsAsync(objAddresses.For("venice")!, "text", vApiKey, aCancellationToken).ConfigureAwait(false))
+            {
+                await SyncVisionAsync(vInfo, vMine, aCancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (VeniceApiException vException)
+        {
+            objLogger.LogWarning("The picture flags were not refreshed: Venice answered {Status}", vException.StatusCode);
+        }
+    }
+
     /// <summary>Adds a model to the user's list (BRD-207, BRD-211): a ticked catalogue row or listed model, or one typed in Add model.</summary>
     /// <param name="aKey">The provider's key.</param>
     /// <param name="aRequest">What to add.</param>
@@ -404,6 +444,12 @@ public sealed partial class ProviderSetupService
             }
 
             await objRegistry.UpsertAsync(vExisting, aCancellationToken).ConfigureAwait(false);
+            if (vProvider.Key == "venice" && vExisting.Task == GenerationTaskType.TextChat)
+            {
+                await RefreshVisionFlagsAsync(aCancellationToken).ConfigureAwait(false);
+                vExisting = await objRegistry.GetAsync(vExisting.Id, aCancellationToken).ConfigureAwait(false) ?? vExisting;
+            }
+
             return (vExisting, null);
         }
 
@@ -512,7 +558,8 @@ public sealed partial class ProviderSetupService
         var vChosen = await objSettings.GetAsync(AppSettingStore.ScriptTextModelKey, aCancellationToken).ConfigureAwait(false);
         return new ScriptTextModelResponse
         {
-            ChosenId = vOptions.Any(aOption => aOption.RegistryId == vChosen) ? vChosen : vOptions.FirstOrDefault()?.RegistryId,
+            // Only a saved choice shows as chosen: Cartoon reels goes by the saved one.
+            ChosenId = vOptions.Any(aOption => aOption.RegistryId == vChosen) ? vChosen : null,
             Options = vOptions
         };
     }
@@ -561,8 +608,9 @@ public sealed partial class ProviderSetupService
         };
         if (aKnown.Key == "comfyui")
         {
-            var vSaved = await objSettings.GetAsync(AppSettingStore.ComfyUiBaseUrlKey, aCancellationToken).ConfigureAwait(false);
-            vSummary.Address = string.IsNullOrWhiteSpace(vSaved) ? "http://127.0.0.1:8188" : vSaved;
+            // The saved address only (BRD-315, BRD-320): the default server of the list; empty when none is saved.
+            var vSaved = await objComfy.SavedAddressAsync(aCancellationToken).ConfigureAwait(false);
+            vSummary.Address = vSaved;
             vSummary.Saved = !string.IsNullOrWhiteSpace(vSaved);
             // REQ-FN-129: connected only when the check of the kept address answered (the same check Hardware & Setup runs).
             vSummary.Connected = (await objComfy.CheckSavedAsync(aCancellationToken).ConfigureAwait(false)).Connected;
@@ -574,6 +622,12 @@ public sealed partial class ProviderSetupService
             vSummary.Saved = vInfo is { HasKey: true };
             vSummary.Connected = vInfo is { HasKey: true, IsEnabled: true };
             vSummary.EndpointId = vInfo?.Account;
+            if (objAddresses.For(aKnown.Key) is null && aKnown.Needs == "address-and-key")
+            {
+                // The typed address (RunPod, BRD-321) is shown back in its field.
+                vSummary.Address = vInfo?.BaseUrl;
+            }
+
             if (vInfo is { HasKey: true })
             {
                 vSummary.MaskedKey = (await objKeyStore.ListMaskedAsync(aCancellationToken).ConfigureAwait(false))
@@ -670,6 +724,33 @@ public sealed partial class ProviderSetupService
             catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or InvalidOperationException)
             {
                 return (false, "Could not reach Venice. Check the internet connection and press Connect again.");
+            }
+        }
+
+        if (aKnown?.Key == "runpod")
+        {
+            // BRD-321: the key is checked by reading the account's balance (RunPod API v2, GET /billing/balance).
+            try
+            {
+                var vClient = objHttp.CreateClient();
+                vClient.Timeout = TimeSpan.FromSeconds(20);
+                using var vRequest = new HttpRequestMessage(HttpMethod.Get, aAddress.TrimEnd('/') + "/billing/balance");
+                vRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", vApiKey);
+                using var vResult = await vClient.SendAsync(vRequest, aCancellationToken).ConfigureAwait(false);
+                if (vResult.IsSuccessStatusCode)
+                {
+                    var vNode = System.Text.Json.Nodes.JsonNode.Parse(await vResult.Content.ReadAsStringAsync(aCancellationToken).ConfigureAwait(false));
+                    var vBalance = (decimal?)(double?)vNode?["balanceAmount"];
+                    return (true, "Connected. RunPod accepted the key" + (vBalance is { } vAmount ? $"; the balance is ${vAmount:0.00}." : "."));
+                }
+
+                return vResult.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
+                    ? (false, "RunPod refused this key. Check it was copied in full and may read billing.")
+                    : (false, $"RunPod answered with an error ({(int)vResult.StatusCode}). Check the API address.");
+            }
+            catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                return (false, "Nothing answered at that address. Check RunPod's API address and press Connect again.");
             }
         }
 

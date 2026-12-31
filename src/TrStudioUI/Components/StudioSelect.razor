@@ -6,7 +6,7 @@
     <SelectTrigger TValue="string" AriaLabel="@AriaLabel" Class="studio-select-trigger" data-testid="@TestId">
         <SelectValue Placeholder="@Placeholder" />
     </SelectTrigger>
-    <SelectContent TValue="string" Class="studio-select-content">
+    <SelectContent TValue="string" Class="studio-select-content studio-select-scroll">
         @foreach (var vItem in Items)
         {
             <SelectItem Value="@vItem.Value" Text="@vItem.Text" TValue="string">@vItem.Text</SelectItem>
@@ -16,6 +16,9 @@
 
 <style>
     .studio-select-trigger, .studio-select-content, .studio-select-content * { font-size: 15px; }
+    /* Codex check F2: TrBlazeUI's list stops at 15rem (about seven names), and in the installed Mac app the last ones, SD-Turbo among
+       them, could not be scrolled to. The list grows to most of the window, so every model shows and can be clicked; past that it scrolls. */
+    .studio-select-scroll { max-height: min(70vh, 640px) !important; overflow-y: auto !important; overscroll-behavior: contain; }
 </style>
 
 @code {

@@ -2,6 +2,7 @@
 using System.Net.Http;
 using TrStudio.Engine.DependencyInjection;
 using TrStudio.Engine.Domain.ModelSources;
+using TrStudio.Engine.Infrastructure.ModelSources;
 using TrStudio.Models;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
@@ -42,6 +43,11 @@ public static class Phase3Endpoints
         vSources.MapPut("{aSourceId:guid}", UpdateSourceAsync).WithName("UpdateModelSource");
         vSources.MapDelete("{aSourceId:guid}", DeleteSourceAsync).WithName("DeleteModelSource");
         vSources.MapPost("{aSourceId:guid}/test-connection", TestSourceConnectionAsync).WithName("TestModelSourceConnection");
+        // REQ-UI-198 — the addresses Add source fills in. REQ-UI-199 — search a source, list a model's files, read a pasted address.
+        vSources.MapGet("defaults", GetSourceDefaults).WithName("GetModelSourceDefaults");
+        vSources.MapGet("{aSourceId:guid}/search", SearchSourceAsync).WithName("SearchModelSource");
+        vSources.MapGet("{aSourceId:guid}/files", ListModelFilesAsync).WithName("ListModelFiles");
+        vSources.MapPost("look", LookAtModelAddressAsync).WithName("LookAtModelAddress");
 
         // REQ-FN-029/NFR-007 — spend-to-date by channel, cap and remaining headroom.
         var vSpend = aApp.MapGroup(ApiRoutes.Spend)
@@ -153,10 +159,14 @@ public static class Phase3Endpoints
         return Results.Ok(vStored);
     }
 
-    /// <summary>REQ-FN-030: deletes a model source (and its encrypted token row).</summary>
+    /// <summary>
+    /// REQ-FN-030, REQ-UI-198: deletes a model source (and its encrypted token row). A download still running from it is
+    /// cancelled first; files already downloaded stay where they are.
+    /// </summary>
     private static async Task<IResult> DeleteSourceAsync(
         Guid aSourceId,
         IModelSourceRepository aRepository,
+        IModelInstallService aInstallService,
         CancellationToken aCancellationToken)
     {
         var vExisting = await aRepository.GetAsync(aSourceId, aCancellationToken);
@@ -165,8 +175,44 @@ public static class Phase3Endpoints
             return Results.NotFound();
         }
 
+        var vRunning = (await aInstallService.ListAsync(aCancellationToken))
+            .Where(aItem => aItem.SourceId == aSourceId && aItem.State is "downloading" or "queued");
+        foreach (var vInstall in vRunning)
+        {
+            await aInstallService.CancelAsync(vInstall.InstallId, aCancellationToken);
+        }
+
         await aRepository.DeleteAsync(aSourceId, aCancellationToken);
         return Results.NoContent();
+    }
+
+    /// <summary>REQ-UI-198: the addresses filled in for Hugging Face and Civitai.</summary>
+    private static IResult GetSourceDefaults(ModelSourceOptions aOptions) => Results.Ok(aOptions.ToDefaults());
+
+    // ----- REQ-UI-199 search a source -----
+
+    /// <summary>REQ-UI-199: the models of a source whose name matches.</summary>
+    private static Task<IResult> SearchSourceAsync(Guid aSourceId, string? aQuery, ModelSearchService aSearch, CancellationToken aCancellationToken)
+        => AnswerSearchAsync(() => aSearch.SearchAsync(aSourceId, aQuery, aCancellationToken));
+
+    /// <summary>REQ-UI-199: the model files of one search result.</summary>
+    private static Task<IResult> ListModelFilesAsync(Guid aSourceId, string? aModel, ModelSearchService aSearch, CancellationToken aCancellationToken)
+        => AnswerSearchAsync(() => aSearch.FilesAsync(aSourceId, aModel, aCancellationToken));
+
+    /// <summary>REQ-UI-199: the files behind a pasted model address.</summary>
+    private static Task<IResult> LookAtModelAddressAsync(ModelAddressRequest aRequest, ModelSearchService aSearch, CancellationToken aCancellationToken)
+        => AnswerSearchAsync(() => aSearch.LookAsync(aRequest, aCancellationToken));
+
+    private static async Task<IResult> AnswerSearchAsync<T>(Func<Task<T>> aAsk)
+    {
+        try
+        {
+            return Results.Ok(await aAsk());
+        }
+        catch (ModelSearchException vException)
+        {
+            return Results.Problem(statusCode: 400, title: "MODEL_SEARCH", detail: vException.Message);
+        }
     }
 
     /// <summary>
@@ -202,7 +248,7 @@ public static class Phase3Endpoints
         {
             vResponse.Reachable = false;
             vResponse.Status = "unreachable";
-            vResponse.Message = $"Unreachable — {vException.GetType().Name}. Check the base URL and network access.";
+            vResponse.Message = "Nothing answered at that address. Check the base URL and the internet connection.";
         }
 
         // Persist the probed status label back onto the source (token untouched).

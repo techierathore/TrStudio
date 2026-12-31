@@ -113,6 +113,11 @@ else
                     {
                         <Badge Variant="BadgeVariant.Warning" data-testid="@vBadgeId">Stylized</Badge>
                     }
+                    @if (vChar.FromPhoto)
+                    {
+                        @* REQ-UI-183: made from a real person's photo; adult mode never offers it, and it stays on this Mac. *@
+                        <Badge Variant="BadgeVariant.Warning" data-testid="@($"badge-from-photo-{vPlace}")">From a real person's photo</Badge>
+                    }
                 </div>
                 @* REQ-FN-136, REQ-FN-137: a row of three buttons on the tile. Only a button does anything; a click elsewhere on the tile opens nothing. *@
                 <div class="char-actions" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
@@ -184,16 +189,80 @@ else
                 <DialogTitle>New Character</DialogTitle>
                 <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" aria-label="Close" OnClick="@(() => objCreateOpen = false)" data-testid="btn-action">✕</Button>
             </div>
-            <DialogDescription>Make a face from a description, then lock it so it looks the same every time.</DialogDescription>
+            <DialogDescription>@(AsIsMode ? "Keep a finished picture as this character's face. It looks the same every time." : "Make a face from a description, then lock it so it looks the same every time.")</DialogDescription>
         </DialogHeader>
 
         <div style="padding:8px 0">
             <label class="param-label">Name</label>
             <Input Value="@objDraftName" ValueChanged="@((string? aValue) => OnNameTyped(aValue))" Placeholder="For example Arjun" Disabled="@objSaving" data-testid="field-character-name" />
-            <div class="muted-sm" style="margin-top:4px">You type the name. The first words of the prompt are only a suggestion.</div>
+            <div class="muted-sm" style="margin-top:4px">@(AsIsMode ? "Use the name your stories use." : "You type the name. The first words of the prompt are only a suggestion.")</div>
 
+            @* REQ-UI-183 (BRD-301): a character from a photo, made on Local; the face, skin tone, hair and age are kept. *@
+            <label class="param-label" style="margin-top:12px">Make from</label>
+            <RadioGroup @bind-Value="objDraftSource" @bind-Value:after="OnSourceChangedAsync" TValue="string" Class="char-realism-group">
+                <label class="char-realism @(objDraftSource == "words" ? "is-sel" : "")" for="source-words">
+                    <RadioGroupItem Value="@("words")" Id="source-words" TValue="string" />
+                    <span>Words</span>
+                </label>
+                <label class="char-realism @(objDraftSource == "photo" ? "is-sel" : "")" for="source-photo" data-testid="radio-from-photo">
+                    <RadioGroupItem Value="@("photo")" Id="source-photo" TValue="string" />
+                    <span>A photo</span>
+                </label>
+                @* BRD-337: a finished picture, kept byte for byte; no picture model is asked. *@
+                <label class="char-realism @(AsIsMode ? "is-sel" : "")" for="source-as-is" data-testid="radio-as-is">
+                    <RadioGroupItem Value="@("as-is")" Id="source-as-is" TValue="string" />
+                    <span>A picture as it is</span>
+                </label>
+            </RadioGroup>
+            @if (FromPhotoMode)
+            {
+                <div class="flex-row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap">
+                    <label class="ep-pick" data-testid="btn-pick-photo">
+                        <LucideIcon Name="image" Size="14" />
+                        <span>Pick a photo…</span>
+                        <InputFile @key="objPhotoKey" accept="image/png,image/jpeg,image/webp" class="ep-file" OnChange="OnPhotoPickedAsync" disabled="@objSaving" aria-label="Photo" />
+                    </label>
+                    <span class="muted-sm" data-testid="text-photo-path">@(objPhotoName ?? "No photo picked yet")</span>
+                </div>
+                <div class="muted-sm" style="margin-top:4px">Made on this Mac in ComfyUI. The face, skin tone, hair and age are kept. The photo never leaves this Mac.</div>
+            }
+            else if (AsIsMode)
+            {
+                <div class="flex-row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap">
+                    <label class="ep-pick" data-testid="btn-pick-picture">
+                        <LucideIcon Name="image" Size="14" />
+                        <span>Pick a picture…</span>
+                        <InputFile @key="objPhotoKey" accept="image/png,image/jpeg,image/webp" class="ep-file" OnChange="OnAsIsPicturePickedAsync" disabled="@objSaving" aria-label="Picture" />
+                    </label>
+                    <span class="muted-sm" data-testid="text-picture-name">@(objAsIsPictureName ?? "No picture picked yet")</span>
+                </div>
+                <div class="muted-sm" style="margin-top:4px" data-testid="text-as-is-help">Kept exactly as it is. No new picture is made and nothing is charged. It stays on this Mac.</div>
+                <label class="flex-row" style="margin-top:8px;align-items:center;gap:8px" for="as-is-real-person">
+                    <Checkbox @bind-Checked="objAsIsRealPerson" Id="as-is-real-person" Disabled="@objSaving" data-testid="check-real-person-photo" />
+                    <span>This is a photo of a real person, not a drawing</span>
+                </label>
+            }
+
+            @if (AsIsMode)
+            {
+                <label class="param-label" style="margin-top:12px">Look</label>
+                <Textarea @bind-Value="objDraftPrompt" Rows="3" Placeholder="Clothes, hair and age, for example: a boy of about six, short black hair, a blue shirt" Disabled="@objSaving" data-testid="field-as-is-look" />
+
+                <label class="param-label" style="margin-top:12px">Voice clip</label>
+                <div class="flex-row" style="align-items:center;gap:8px;flex-wrap:wrap">
+                    <label class="ep-pick" data-testid="btn-pick-voice">
+                        <span>Pick a clip…</span>
+                        <InputFile @key="objAsIsVoiceKey" accept=".wav,.mp3,audio/wav,audio/mpeg" class="ep-file" OnChange="OnAsIsVoicePickedAsync" disabled="@objSaving" aria-label="Voice clip for the new character" />
+                    </label>
+                    <span class="muted-sm" data-testid="text-voice-name">@(objAsIsVoiceName ?? "No clip picked yet")</span>
+                </div>
+                <div class="muted-sm" style="margin-top:4px">WAV or MP3, 2 to 15 seconds. Cartoon reels needs it when this character speaks. You can add it later in Bible.</div>
+            }
+            else
+            {
             <label class="param-label" style="margin-top:12px">Image-gen prompt</label>
-            <Textarea @bind-Value="objDraftPrompt" @bind-Value:after="OnPromptTyped" Rows="3" Placeholder="Describe the character's face and style…" Disabled="@objSaving" data-testid="field-image-gen-prompt" />
+            <Textarea @bind-Value="objDraftPrompt" @bind-Value:after="OnPromptTyped" Rows="3" Placeholder="@(FromPhotoMode ? "Clothes and look, for example: a green kurta. Left empty, TrStudio fills it in and you can change it later." : "Describe the character's face and style…")" Disabled="@objSaving" data-testid="field-image-gen-prompt" />
+            }
 
             <label class="param-label" style="margin-top:12px">Realism</label>
             <RadioGroup @bind-Value="objDraftRealism" TValue="string" Class="char-realism-group">
@@ -207,6 +276,8 @@ else
                 </label>
             </RadioGroup>
 
+            @if (!AsIsMode)
+            {
             <div class="flex-row" style="gap:12px;margin-top:12px">
                 <div style="flex:1">
                     <label class="param-label">Seed lock</label>
@@ -225,16 +296,41 @@ else
                     </Select>
                 </div>
             </div>
+            }
 
-            @PictureModelPicker()
+            @if (FromPhotoMode)
+            {
+                <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price">@(objPhotoModel?.Message ?? "Asking ComfyUI which model keeps the face…")</div>
+            }
+            else if (!AsIsMode)
+            {
+                @PictureModelPicker()
+            }
         </div>
 
         <DialogFooter>
             <Button Variant="ButtonVariant.Outline" OnClick="@(() => objCreateOpen = false)" Disabled="@objSaving" data-testid="btn-cancel">Cancel</Button>
-            <Button OnClick="SaveCharacterAsync" Disabled="@(objSaving || objQuoteLoading || objQuote is not { Available: true })" data-testid="btn-create-character">
-                <LucideIcon Name="check" Size="14" />
-                <span>@(objSaving ? "Making the picture…" : "Create character")</span>
-            </Button>
+            @if (FromPhotoMode)
+            {
+                <Button OnClick="MakeFromPhotoAsync" Disabled="@(objSaving || objPhotoBase64 is null || objPhotoModel is not { Available: true })" data-testid="btn-make-from-photo">
+                    <LucideIcon Name="check" Size="14" />
+                    <span>@(objSaving ? "Making the picture…" : "Make from photo")</span>
+                </Button>
+            }
+            else if (AsIsMode)
+            {
+                <Button OnClick="AddAsIsAsync" Disabled="@(objSaving || objAsIsPicture is null)" data-testid="btn-add-as-is">
+                    <LucideIcon Name="check" Size="14" />
+                    <span>@(objSaving ? "Adding…" : "Add character")</span>
+                </Button>
+            }
+            else
+            {
+                <Button OnClick="SaveCharacterAsync" Disabled="@(objSaving || objQuoteLoading || objQuote is not { Available: true })" data-testid="btn-create-character">
+                    <LucideIcon Name="check" Size="14" />
+                    <span>@(objSaving ? "Making the picture…" : "Create character")</span>
+                </Button>
+            }
         </DialogFooter>
     </DialogContent>
 </Dialog>
@@ -279,6 +375,48 @@ else
         @if (objBibleChar is not null)
         {
             <div style="padding:14px 0;display:grid;gap:12px">
+                @* Owner brief of 4 Dec 2026 (BRD-292): the full look, written by TrStudio from the story; every picture and shot uses all of it. *@
+                <Card Class="char-bible-card" data-testid="card-character-look">
+                    <h3 style="margin:0 0 4px;font-size:15px">Look</h3>
+                    <div class="muted-sm" style="margin-bottom:6px" data-testid="text-look-help">Written by TrStudio from where the story is set and the character's age and work. Every picture and shot uses all of it. Change it if you like; nothing waits for it.</div>
+                    <Textarea @bind-Value="objLookText" Rows="5" AriaLabel="Look" Disabled="@objLookBusy" data-testid="field-character-look" />
+                    <div style="display:flex;gap:8px;margin-top:8px">
+                        <Button Size="ButtonSize.Small" OnClick="SaveLookAsync" Disabled="@(objLookBusy || string.IsNullOrWhiteSpace(objLookText))" data-testid="btn-save-look">@(objLookBusy ? "Saving…" : "Save look")</Button>
+                    </div>
+                </Card>
+                @* REQ-UI-184 (BRD-302): the voice sample, 2 to 15 seconds; the Local voice copies it for this character's lines. *@
+                <Card Class="char-bible-card" data-testid="card-voice-sample">
+                    <h3 style="margin:0 0 4px;font-size:15px">Voice sample
+                        @if (objBibleChar.FromPhoto)
+                        {
+                            <Badge Variant="BadgeVariant.Warning" data-testid="badge-real-person">From a real person's photo · stays on this Mac</Badge>
+                        }
+                    </h3>
+                    <div class="muted-sm" style="margin-bottom:6px">2 to 15 seconds. The Local voice copies it for this character's lines.</div>
+                    <div class="flex-row" style="gap:8px;align-items:center;flex-wrap:wrap">
+                        @if (objBibleChar.VoiceSampleAssetId is not null)
+                        {
+                            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => objPlaySample = !objPlaySample)" data-testid="btn-play-voice-sample">▶ Play (@objBibleChar.VoiceSampleSeconds?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) s)</Button>
+                        }
+                        <label class="ep-pick" data-testid="btn-pick-voice-sample">
+                            <span>Pick a clip…</span>
+                            <InputFile @key="objClipKey" accept=".wav,.mp3,audio/wav,audio/mpeg" class="ep-file" OnChange="OnVoiceClipPickedAsync" disabled="@objVoiceBusy" aria-label="Voice clip" />
+                        </label>
+                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="SpeakSampleAsync" Disabled="@objVoiceBusy" data-testid="btn-speak-voice-sample">@(objVoiceBusy ? "Working…" : "Speak with Local voice")</Button>
+                    </div>
+                    @if (objBibleChar.VoiceSampleAssetId is null)
+                    {
+                        <div class="muted-sm" style="margin-top:6px" data-testid="text-no-voice-sample">No voice sample yet. Pick a clip from this Mac, or have the Local voice speak one.</div>
+                    }
+                    else if (objPlaySample)
+                    {
+                        <div style="margin-top:8px" data-testid="voice-sample-player"><AssetMedia @key="objBibleChar.VoiceSampleAssetId" AssetId="objBibleChar.VoiceSampleAssetId.Value" Kind="audio" Playable="true" Alt="@($"{objBibleChar.Name}'s voice sample")" /></div>
+                    }
+                    @if (objBibleChar.VoiceSampleAssetId is not null)
+                    {
+                        <VoiceConsentPanel @key="objBibleChar.VoiceSampleAssetId" CharacterId="@Guid.Parse(objBibleChar.Id)" RecordingId="objBibleChar.VoiceSampleAssetId" />
+                    }
+                </Card>
                 @if (objBibleLoading)
                 {
                     <Card Class="char-bible-card">
@@ -370,6 +508,14 @@ else
             {
                 <span class="muted-sm">Asking Venice for the price of the picture…</span>
             }
+            else if (TechieRagModels.Is(objPictureModelId))
+            {
+                <span style="font-weight:600" data-testid="text-picture-techierag">@CharacterPictureChoice.TechieRagLine</span>
+                @if (objTechieRagLine is not null)
+                {
+                    <div class="muted-sm" data-testid="character-techierag-line">@objTechieRagLine</div>
+                }
+            }
             else if (objQuote is { Available: true })
             {
                 <span style="font-weight:600">@CharacterPictureChoice.PriceLine(objQuote.ModelName ?? "this model", objQuote.PriceUsd)</span>
@@ -418,6 +564,27 @@ else
     private string objDraftRealism = "photoreal";
     private string objDraftSeed = string.Empty;
     private string objDraftLora = "None";
+    private string objDraftSource = "words";
+    private string? objPhotoName;
+    private string? objPhotoBase64;
+    private int objPhotoKey;
+    private PhotoModelView? objPhotoModel;
+    private bool objPlaySample;
+    private bool objVoiceBusy;
+    private int objClipKey;
+
+    /// <summary>Whether the dialog makes the character from a photo (REQ-UI-183); a photo-made character is Stylized (3D cartoon).</summary>
+    private bool FromPhotoMode => objDraftSource == "photo";
+
+    /// <summary>Whether the dialog keeps a finished picture as it is (BRD-337).</summary>
+    private bool AsIsMode => objDraftSource == "as-is";
+
+    private string? objAsIsPictureName;
+    private byte[]? objAsIsPicture;
+    private string? objAsIsVoiceName;
+    private byte[]? objAsIsVoice;
+    private int objAsIsVoiceKey;
+    private bool objAsIsRealPerson;
 
     /// <summary>The characters matching the current search box, in load order.</summary>
     private List<CharacterCard> FilteredCharacters =>
@@ -486,6 +653,10 @@ else
             Photoreal = aChar.Realism == CharacterRealism.Photoreal,
             HasLora = !string.IsNullOrWhiteSpace(aChar.LoraRef),
             FaceClass = vFaces[aIndex % vFaces.Length],
+            Look = aChar.Description ?? string.Empty,
+            FromPhoto = aChar.FromPhoto,
+            VoiceSampleAssetId = aChar.VoiceSampleAssetId,
+            VoiceSampleSeconds = aChar.VoiceSampleSeconds,
             // A reference that is a saved picture's id draws as the card's picture (REQ-UI-123); a path or no reference leaves the initials.
             PictureAssetId = aChar.ReferenceAssets.Select(aRef => Guid.TryParse(aRef, out var vId) ? (Guid?)vId : null).FirstOrDefault(aId => aId is not null),
         };
@@ -514,6 +685,16 @@ else
         objDraftRealism = "photoreal";
         objDraftSeed = string.Empty;
         objDraftLora = "None";
+        objDraftSource = "words";
+        objPhotoName = null;
+        objPhotoBase64 = null;
+        objPhotoKey++;
+        objAsIsPictureName = null;
+        objAsIsPicture = null;
+        objAsIsVoiceName = null;
+        objAsIsVoice = null;
+        objAsIsVoiceKey++;
+        objAsIsRealPerson = false;
         objQuote = null;
         objCreateOpen = true;
         _ = LoadPictureChoiceAsync();
@@ -551,6 +732,10 @@ else
         // No model named: the server answers with the one used last, else the first by name.
         await LoadQuoteAsync(null);
         objPictureModelId = CharacterPictureChoice.StartOn(objPictureModels, objQuote?.ModelId);
+        if (TechieRagModels.Is(objPictureModelId))
+        {
+            await LoadQuoteAsync(objPictureModelId);
+        }
         await InvokeAsync(StateHasChanged);
     }
 
@@ -561,6 +746,14 @@ else
     /// <param name="aModelId">The picture model to price, or null for the one used last.</param>
     private async Task LoadQuoteAsync(string? aModelId)
     {
+        if (TechieRagModels.Is(aModelId))
+        {
+            // BRD-365: SD-Turbo runs in this program on this Mac; there is no price to ask for.
+            objQuote = new CharacterPictureQuoteView { Available = true, ModelId = aModelId, ModelName = TechieRagModels.PictureName, PriceUsd = 0m };
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
         objQuoteLoading = true;
         try
         {
@@ -604,6 +797,8 @@ else
     private async Task OpenBibleAsync(CharacterCard aChar)
     {
         objBibleChar = aChar;
+        objPlaySample = false;
+        objLookText = aChar.Look;
         objBibleEntries = new List<CharacterBibleEntryResponse>();
         objBibleLoading = true;
         objBibleOpen = true;
@@ -711,6 +906,11 @@ else
     /// <param name="aModelId">The picture model the creator chose.</param>
     private async Task<string?> MakePictureAsync(HttpClient aClient, Guid aCharacterId, string? aModelId)
     {
+        if (TechieRagModels.Is(aModelId))
+        {
+            return await MakeTechieRagPictureAsync(aClient, aCharacterId);
+        }
+
         var vStart = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacterId}/picture", new { modelId = aModelId });
         if (!vStart.IsSuccessStatusCode)
         {
@@ -736,6 +936,30 @@ else
 
         var vKeep = await aClient.PostAsJsonAsync($"{CharactersApiRoute}/{aCharacterId}/picture/keep", new { jobId = vJob.JobId });
         return vKeep.IsSuccessStatusCode ? null : await ReadErrorAsync(vKeep, "the picture could not be kept.");
+    }
+
+    /// <summary>The line under the picture model while TechieRag draws or waits for the one before (BRD-365, BRD-371).</summary>
+    private string? objTechieRagLine;
+
+    /// <summary>
+    /// BRD-365: the character's picture through TechieRag from the image prompt, kept as the character's picture like any
+    /// other. A refusal or failure comes back as the plain line (BRD-370).
+    /// </summary>
+    private async Task<string?> MakeTechieRagPictureAsync(HttpClient aClient, Guid aCharacterId)
+    {
+        var vStarted = await TrStudioUI.Services.TechieRagClient.PictureAsync(aClient, new TechieRagPictureRequest
+        {
+            Prompt = objRegenOpen ? string.Empty : objDraftPrompt ?? string.Empty,
+            Seed = long.TryParse(objDraftSeed, out var vSeed) ? vSeed : null,
+            CharacterId = aCharacterId,
+        }, CancellationToken.None);
+        var vEnd = await TrStudioUI.Services.TechieRagClient.FollowAsync(aClient, vStarted, async aView =>
+        {
+            objTechieRagLine = aView.Line;
+            await InvokeAsync(StateHasChanged);
+        }, CancellationToken.None);
+        objTechieRagLine = vEnd.State == "done" ? $"Made by SD-Turbo on this Mac in {vEnd.Seconds:0} seconds." : vEnd.Line;
+        return vEnd.State == "done" && vEnd.AssetId is not null ? null : vEnd.Line;
     }
 
     /// <summary>
@@ -796,6 +1020,341 @@ else
         {
             return aFallback;
         }
+    }
+
+    private string objLookText = string.Empty;
+    private bool objLookBusy;
+
+    /// <summary>BRD-292: keeps the changed look as the character's description; the next picture and shot use it.</summary>
+    private async Task SaveLookAsync()
+    {
+        if (objBibleChar is null || string.IsNullOrWhiteSpace(objLookText))
+        {
+            return;
+        }
+
+        objLookBusy = true;
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vNow = await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{objBibleChar.Id}");
+            if (vNow is not null)
+            {
+                var vResponse = await vClient.PutAsJsonAsync($"{CharactersApiRoute}/{objBibleChar.Id}", new CharacterUpsertRequest
+                {
+                    Name = vNow.Name,
+                    Description = objLookText.Trim(),
+                    Realism = vNow.Realism,
+                    Seed = vNow.Seed,
+                    IdentityEmbedding = vNow.IdentityEmbedding,
+                    LoraRef = vNow.LoraRef,
+                    ReferenceAssets = vNow.ReferenceAssets,
+                    IsRealPerson = vNow.IsRealPerson,
+                    IsAdult = vNow.IsAdult
+                });
+                if (vResponse.IsSuccessStatusCode)
+                {
+                    objBibleChar.Look = objLookText.Trim();
+                    ToastService.Success("The look is saved. The next picture and every shot use it.", objBibleChar.Name);
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // Said below.
+        }
+        finally
+        {
+            objLookBusy = false;
+        }
+
+        ToastService.Error("The look was not saved. Try again.", "Look");
+    }
+
+    private const long MaxPickBytes = 30L * 1024 * 1024;
+
+    /// <summary>REQ-UI-183: the creator chose "A photo" or "Words"; the Local keep-the-face model is asked about, never a paid one.</summary>
+    private async Task OnSourceChangedAsync()
+    {
+        if (AsIsMode)
+        {
+            objDraftRealism = "stylized";
+        }
+
+        if (FromPhotoMode)
+        {
+            objDraftRealism = "stylized";
+            objPhotoModel = null;
+            try
+            {
+                objPhotoModel = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<PhotoModelView>($"{CharactersApiRoute}/from-photo/model");
+            }
+            catch (Exception)
+            {
+                objPhotoModel = new PhotoModelView { Message = "ComfyUI could not be asked which model keeps the face. Try again." };
+            }
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>BRD-337: reads the finished picture into memory, unchanged.</summary>
+    /// <param name="aArgs">The picked file.</param>
+    private async Task OnAsIsPicturePickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        objAsIsPicture = await ReadPickedAsync(aArgs, "The picture could not be read. Pick a PNG, JPG or WEBP picture under 30 MB.");
+        objAsIsPictureName = objAsIsPicture is null ? null : aArgs.File.Name;
+    }
+
+    /// <summary>BRD-337: reads the new character's voice clip into memory.</summary>
+    /// <param name="aArgs">The picked file.</param>
+    private async Task OnAsIsVoicePickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        objAsIsVoice = await ReadPickedAsync(aArgs, "The voice clip could not be read. Pick a WAV or MP3 under 30 MB.");
+        objAsIsVoiceName = objAsIsVoice is null ? null : aArgs.File.Name;
+    }
+
+    private async Task<byte[]?> ReadPickedAsync(InputFileChangeEventArgs aArgs, string aProblem)
+    {
+        try
+        {
+            await using var vStream = aArgs.File.OpenReadStream(MaxPickBytes);
+            using var vMemory = new MemoryStream();
+            await vStream.CopyToAsync(vMemory);
+            return vMemory.ToArray();
+        }
+        catch (Exception vException) when (vException is IOException or InvalidOperationException)
+        {
+            ToastService.Error(aProblem, "Character");
+            return null;
+        }
+    }
+
+    /// <summary>BRD-337: adds the character with its picture as it is and its voice clip; no picture model is asked. A problem keeps the window open.</summary>
+    private async Task AddAsIsAsync()
+    {
+        if (objSaving || objAsIsPicture is null)
+        {
+            return;
+        }
+
+        objSaving = true;
+        StateHasChanged();
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{CharactersApiRoute}/as-is", new
+            {
+                name = objDraftName,
+                look = objDraftPrompt,
+                picture = objAsIsPicture,
+                realism = objDraftRealism == "photoreal" ? 0 : 1,
+                isRealPersonPhoto = objAsIsRealPerson,
+                voiceFileName = objAsIsVoiceName,
+                voice = objAsIsVoice
+            });
+            if (!vResponse.IsSuccessStatusCode || await vResponse.Content.ReadFromJsonAsync<CharacterResponse>() is not { } vAdded)
+            {
+                ToastService.Error(await ReadErrorAsync(vResponse, "The character was not added."), "Character");
+                return;
+            }
+
+            objCharacters = objCharacters.Prepend(ToCard(vAdded, objCharacters.Count)).ToList();
+            objCreateOpen = false;
+            ToastService.Success(vAdded.VoiceSampleAssetId is null
+                ? $"{vAdded.Name} is added, with the picture as it is. Add a voice clip in Bible before {vAdded.Name} speaks in Cartoon reels."
+                : $"{vAdded.Name} is added, with the picture as it is and the voice clip.", "Character");
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            ToastService.Error("The character was not added: " + vException.Message, "Character");
+        }
+        finally
+        {
+            objSaving = false;
+        }
+    }
+
+    /// <summary>REQ-UI-183: reads the picked photo into memory; it is sent only to this Mac's own app.</summary>
+    /// <param name="aArgs">The picked file.</param>
+    private async Task OnPhotoPickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        try
+        {
+            await using var vStream = aArgs.File.OpenReadStream(MaxPickBytes);
+            using var vMemory = new MemoryStream();
+            await vStream.CopyToAsync(vMemory);
+            objPhotoBase64 = Convert.ToBase64String(vMemory.ToArray());
+            objPhotoName = aArgs.File.Name;
+            if (!objNameTyped && string.IsNullOrWhiteSpace(objDraftName))
+            {
+                objDraftName = CharacterNaming.Suggest(System.IO.Path.GetFileNameWithoutExtension(aArgs.File.Name));
+            }
+        }
+        catch (Exception vException) when (vException is IOException or InvalidOperationException)
+        {
+            objPhotoBase64 = null;
+            objPhotoName = null;
+            ToastService.Error("The photo could not be read. Pick a PNG, JPG or WEBP picture under 30 MB.", "Photo");
+        }
+    }
+
+    /// <summary>
+    /// REQ-UI-183: makes the character from the photo on this Mac (ComfyUI keep-the-face), waits for the 3D cartoon picture and keeps it.
+    /// The character is marked as made from a real person's photo.
+    /// </summary>
+    private async Task MakeFromPhotoAsync()
+    {
+        if (objSaving || objPhotoBase64 is null || objPhotoName is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(objDraftName))
+        {
+            ToastService.Error("Type a name for the character first.", "Name required");
+            return;
+        }
+
+        var vName = objDraftName.Trim();
+        objSaving = true;
+        StateHasChanged();
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vStart = await vClient.PostAsJsonAsync($"{CharactersApiRoute}/from-photo", new
+            {
+                name = vName,
+                look = string.IsNullOrWhiteSpace(objDraftPrompt) ? null : objDraftPrompt.Trim(),
+                photoFileName = objPhotoName,
+                photoBase64 = objPhotoBase64,
+                seed = long.TryParse(objDraftSeed, out var vParsed) ? (long?)vParsed : null
+            });
+            if (!vStart.IsSuccessStatusCode)
+            {
+                ToastService.Error(await ReadErrorAsync(vStart, "The character could not be made from the photo."), "Character");
+                return;
+            }
+
+            var vStarted = await vStart.Content.ReadFromJsonAsync<FromPhotoStartedView>();
+            if (vStarted?.Character is not { } vCreated)
+            {
+                ToastService.Error("The character could not be made from the photo.", "Character");
+                return;
+            }
+
+            var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(vClient, vStarted.JobId, null, CancellationToken.None);
+            string? vProblem = null;
+            if (vWait.TimedOut || vWait.Status is null)
+            {
+                vProblem = "the picture did not finish in time. It may still appear in the Gallery.";
+            }
+            else if (vWait.Status.State != JobState.Succeeded)
+            {
+                vProblem = string.IsNullOrWhiteSpace(vWait.Status.FailureMessage) ? "the picture job did not finish." : vWait.Status.FailureMessage;
+            }
+            else
+            {
+                var vKeep = await vClient.PostAsJsonAsync($"{CharactersApiRoute}/{vStarted.CharacterId}/picture/keep", new { jobId = vStarted.JobId });
+                vProblem = vKeep.IsSuccessStatusCode ? null : await ReadErrorAsync(vKeep, "the picture could not be kept.");
+            }
+
+            if (vProblem is null)
+            {
+                vCreated = await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{vStarted.CharacterId}") ?? vCreated;
+                ToastService.Success($"{vName} is ready, made from a real person's photo. The look is written; change it in Bible if you like.", "Character");
+            }
+            else
+            {
+                ToastService.Error($"{vName} was saved, but the picture was not made: {vProblem}", "Character");
+            }
+
+            objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
+            objCreateOpen = false;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            ToastService.Error("The character could not be made from the photo: " + vException.Message, "Character");
+        }
+        finally
+        {
+            objSaving = false;
+        }
+    }
+
+    /// <summary>REQ-UI-184: keeps a clip from the Mac as the open character's voice sample.</summary>
+    /// <param name="aArgs">The picked clip.</param>
+    private async Task OnVoiceClipPickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        if (objBibleChar is null)
+        {
+            return;
+        }
+
+        objVoiceBusy = true;
+        try
+        {
+            await using var vStream = aArgs.File.OpenReadStream(MaxPickBytes);
+            using var vMemory = new MemoryStream();
+            await vStream.CopyToAsync(vMemory);
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{CharactersApiRoute}/{objBibleChar.Id}/voice-sample",
+                new { fileName = aArgs.File.Name, base64Content = Convert.ToBase64String(vMemory.ToArray()) });
+            await ApplySampleAsync(vResponse, "The voice clip was not kept.");
+        }
+        catch (Exception vException) when (vException is IOException or HttpRequestException or InvalidOperationException)
+        {
+            ToastService.Error("The voice clip could not be read. Pick a WAV or MP3 under 30 MB.", "Voice sample");
+        }
+        finally
+        {
+            objVoiceBusy = false;
+            objClipKey++;
+        }
+    }
+
+    /// <summary>REQ-UI-184: the Local voice speaks a short sample for the open character, kept as its voice sample.</summary>
+    private async Task SpeakSampleAsync()
+    {
+        if (objBibleChar is null || objVoiceBusy)
+        {
+            return;
+        }
+
+        objVoiceBusy = true;
+        StateHasChanged();
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsync($"{CharactersApiRoute}/{objBibleChar.Id}/voice-sample/speak", null);
+            await ApplySampleAsync(vResponse, "The Local voice could not speak a sample.");
+        }
+        catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException)
+        {
+            ToastService.Error("The Local voice could not speak a sample: " + vException.Message, "Voice sample");
+        }
+        finally
+        {
+            objVoiceBusy = false;
+        }
+    }
+
+    private async Task ApplySampleAsync(HttpResponseMessage aResponse, string aFallback)
+    {
+        if (!aResponse.IsSuccessStatusCode)
+        {
+            ToastService.Error(await ReadErrorAsync(aResponse, aFallback), "Voice sample");
+            return;
+        }
+
+        var vFresh = await aResponse.Content.ReadFromJsonAsync<CharacterResponse>();
+        if (vFresh is null || objBibleChar is null)
+        {
+            return;
+        }
+
+        objBibleChar.VoiceSampleAssetId = vFresh.VoiceSampleAssetId;
+        objBibleChar.VoiceSampleSeconds = vFresh.VoiceSampleSeconds;
+        objPlaySample = false;
+        ToastService.Success($"{objBibleChar.Name}'s voice sample is kept ({vFresh.VoiceSampleSeconds:0.0} s). The Local voice copies it for this character's lines.", "Voice sample");
     }
 
     /// <summary>Adds a note to the open character's Bible (REQ-FN-126).</summary>
@@ -972,5 +1531,30 @@ else
         public bool HasLora { get; set; }
         public string FaceClass { get; set; } = "char-face-a";
         public Guid? PictureAssetId { get; set; }
+        public string Look { get; set; } = string.Empty;
+        public bool FromPhoto { get; set; }
+        public Guid? VoiceSampleAssetId { get; set; }
+        public double? VoiceSampleSeconds { get; set; }
+    }
+
+    private sealed class PhotoModelView
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("available")]
+        public bool Available { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("message")]
+        public string? Message { get; set; }
+    }
+
+    private sealed class FromPhotoStartedView
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("characterId")]
+        public Guid CharacterId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("jobId")]
+        public Guid JobId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("character")]
+        public CharacterResponse? Character { get; set; }
     }
 }

@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openSession, parseSource, appPid, windowShot } from '../../.tfcore/utils/tf-appium.mjs';
-import { ensureTestLibrary, testLibraryName } from './mac-test-library.mjs';
+import { ensureTestLibrary, launchArguments } from './mac-test-library.mjs';
 import { testSettings } from '../../.tfcore/utils/tf-testsettings.mjs';
 import { boot } from './mac-port.mjs';
 
@@ -33,7 +33,7 @@ function running() {
 
 async function session() {
   await ensureTestLibrary(APP); // BRD-213: a test library only, never the owner's
-  return openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': ['--library', testLibraryName()].concat(testSettings()?.Verify?.Mac?.EpisodesToMovies === true ? ['--episodes-to-movies'] : []) } });
+  return openSession(URL, { bundleId: BUNDLE, appPath: APP, extra: { 'appium:noReset': true, 'appium:skipAppKill': true, 'appium:arguments': launchArguments() } });
 }
 
 async function nodes(s) { return parseSource(await s.source()); }

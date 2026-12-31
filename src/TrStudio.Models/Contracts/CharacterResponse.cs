@@ -48,6 +48,18 @@ public class CharacterResponse
     /// <summary>Whether the persona is an adult (18+).</summary>
     public bool IsAdult { get; set; }
 
+    /// <summary>Whether the character was made from a real person's photo (REQ-UI-183): it is never offered in adult mode and stays on Local providers (REQ-NFR-029).</summary>
+    public bool FromPhoto { get; set; }
+
+    /// <summary>The photo the character was made from, or null.</summary>
+    public Guid? PhotoAssetId { get; set; }
+
+    /// <summary>The voice sample (2 to 15 seconds) the Local voice copies for this character's lines (REQ-UI-184), or null.</summary>
+    public Guid? VoiceSampleAssetId { get; set; }
+
+    /// <summary>The length of the voice sample in seconds, or null.</summary>
+    public double? VoiceSampleSeconds { get; set; }
+
     /// <summary>UTC timestamp when the character was created.</summary>
     public DateTime CreatedUtc { get; set; }
 

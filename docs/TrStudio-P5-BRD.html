@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrStudio — Business Requirements — Phase 5: Cartoon reels</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>TrStudio — Business Requirements — Phase 5: Cartoon reels</h1>
+    <div class="subtitle">Rendered 2026-12-31 &middot; source <code>TrStudio-P5-BRD.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#summary">1. Summary</a></li>
+        <li><a href="#screens-and-flow">2. Screens and flow</a></li>
+        <li><a href="#requirements">3. Requirements</a></li>
+        <li class="h3"><a href="#cartoon-reels">Cartoon reels</a></li>
+        <li class="h3"><a href="#film-steps-in-cartoon-reels-and-episodes">Film steps in Cartoon reels and Episodes</a></li>
+        <li class="h3"><a href="#shots-on-the-rented-computer">Shots on the rented computer</a></li>
+        <li class="h3"><a href="#fast-and-sure-model-downloads-on-the-rented-computer">Fast and sure model downloads on the rented computer</a></li>
+        <li class="h3"><a href="#pictures-and-talking-shots-through-techierag">Pictures and talking shots through TechieRag</a></li>
+        <li><a href="#non-functional-requirements">4. Non-functional requirements</a></li>
+        <li><a href="#development-status">5. Development status</a></li>
+        <li><a href="#where-the-rest-lives">6. Where the rest lives</a></li>
+      </ol>
+    </div>
+<table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td>App</td><td>TrStudio</td></tr>
+<tr><td>Kind</td><td>app</td></tr>
+<tr><td>Size</td><td>Small</td></tr>
+<tr><td>Phase</td><td>5 of 5</td></tr>
+<tr><td>Status</td><td>Approved</td></tr>
+<tr><td>Date</td><td>2026-12-16</td></tr>
+</tbody>
+</table>
+<h2 id="summary"><a id="1-summary"></a>1. Summary<a class="anchor-link" href="#summary">#</a></h2>
+<p>The owner's word of 16 Dec 2026: the owner puts in a story and the cartoon comes out. Cartoon reels is a screen of its own in the Creator studio. The story can come from anywhere: pasted or typed in as text, or picked as a file (a Lekhak file, or a story file with scenes). There is one button, Make cartoon, and nothing to approve on the way: no stop after the story, the pictures or the scenes. The only thing the owner reviews is the finished video.</p>
+<p>Live action is the initial default. Selecting Cartoon uses the owner's saved Characters, their established look and their voices. Cartoon reels and local Episodes share the film steps below. Hardware &amp; Setup controls the default and camera tables.</p>
+<p>17 Dec 2026: every video plays inside the app, and an outside film can be added. Phase 4 is full, so this is its own phase.</p>
+<p>25 Dec 2026: TechieRag makes pictures and talking shots inside TrStudio (BRD-363 to BRD-372). 29 Dec 2026, option A for all five: TechieRag is one more choice on every screen, the default only for talking scenes and shots, and TrStudio runs on the Mac mini.</p>
+<h2 id="screens-and-flow"><a id="2-screens-and-flow"></a>2. Screens and flow<a class="anchor-link" href="#screens-and-flow">#</a></h2>
+<table>
+<thead><tr><th>Screen</th><th>Route</th><th>Role</th><th>Mockup</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td>Cartoon reels</td><td><code>/cartoon-reels</code></td><td>Creator</td><td><a href="mockups/cartoon-reels.html">mockup</a></td><td>film look, shots made on (This Mac (TechieRag), the default for talking scenes; This Mac (ComfyUI); Rented computer), shared film steps, title, story, story file, Make cartoon, message, progress, scenes, player, Show in Finder, scene number, what is wrong, Make this scene again, title of a finished video, Add a finished video, earlier cartoons</td></tr>
+<tr><td>Episodes — film steps</td><td><code>/episodes</code></td><td>Creator</td><td><a href="mockups/episodes.html">mockup</a></td><td>script, film look, shots made on (as Cartoon reels), shared film steps, remake, finished video</td></tr>
+<tr><td>Hardware &amp; Setup</td><td><code>/admin/setup/hardware</code></td><td>Operator</td><td><a href="mockups/admin-hardware.html">mockup</a></td><td>default film look, cameras, lenses, moves and angles</td></tr>
+<tr><td>RunPod &amp; Ops</td><td><code>/admin/ops</code></td><td>Owner</td><td><a href="mockups/admin-ops.html">mockup</a></td><td>RunPod key, Hugging Face key, Save</td></tr>
+<tr><td>Model Library</td><td><code>/admin/models</code></td><td>Owner</td><td><a href="mockups/admin-models.html">mockup</a></td><td>Install video models, install queue (true size and speed of each file), slow line, cost of the rented computer, TechieRag picture and talking-shot models (Get, progress, folder)</td></tr>
+</tbody>
+</table>
+<p>BRD-364 to BRD-372 also change Image studio, Character library, Video studio and Avatar studio; their designs stay in phase 1.</p>
+<p><strong>Primary journey:</strong></p>
+<ol>
+<li>The owner opens Cartoon reels, pastes a story or picks a file, and presses Make cartoon.
+</li>
+<li>The screen shows which scene is being made. Nothing is asked.
+</li>
+<li>The finished video plays on the same screen. If a scene is wrong, the owner writes what is wrong and only that scene is made again.
+</li>
+</ol>
+<h2 id="requirements"><a id="3-requirements"></a>3. Requirements<a class="anchor-link" href="#requirements">#</a></h2>
+<h3 id="cartoon-reels">Cartoon reels<a class="anchor-link" href="#cartoon-reels">#</a></h3>
+<p>One screen that turns a story and the kept characters into a finished cartoon.</p>
+<ul>
+<li><strong>BRD-334</strong> — One screen takes a story, pasted or typed or picked as a file (a Lekhak file or a story file with scenes), and has one button, Make cartoon; nothing is approved on the way. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator pastes a story or picks a file on Cartoon reels and presses Make cartoon, then the making starts and no approval is asked before the finished video.
+</li>
+</ul>
+</li>
+<li><strong>BRD-335</strong> — Except for the selected visual style, a file with scenes or shots is used exactly as written: the same order, people, place, hands, props, actions and spoken words. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks a file with scenes on Cartoon reels, then every scene and line reaches the video requests complete, in the file's order and words.
+</li>
+</ul>
+</li>
+<li><strong>BRD-336</strong> — Plain text is first turned into scenes by the text model chosen in the app's settings; no model is named in the code. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator gives plain text on Cartoon reels and no text model is chosen, then one line says so and nothing is made.
+</li>
+</ul>
+</li>
+<li><strong>BRD-337</strong> — In Cartoon mode each character comes from the Character library: the kept picture as it is, never a new one, the clothes and the voice. A finished picture goes in unchanged, with its look and voice clip, through New Character ("A picture as it is") or the command <code>--add-character</code>; no picture model is asked and nothing is priced; a name already there changes nothing (changed 2026-12-17). <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>, <a href="mockups/character-library.html">Characters</a>
+<ul>
+<li><em>Acceptance:</em> When a Cartoon story on Cartoon reels names someone, then that person's kept file goes into the video request unchanged, or the screen names the missing person before anything is made.
+</li>
+</ul>
+</li>
+<li><strong>BRD-338</strong> — A character's kept voice sample is copied by the sample-copying local voice when it speaks that character's lines; without a sample the voice already set on the card speaks them (closes REQ-UI-184). <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a cartoon on Cartoon reels with a character who has a kept sample, then that character's lines are spoken from that sample.
+</li>
+</ul>
+</li>
+<li><strong>BRD-339</strong> — Every line is spoken and its words are checked before the first scene is made. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a cartoon on Cartoon reels, then no scene is made until every line is spoken and its words are checked.
+</li>
+</ul>
+</li>
+<li><strong>BRD-340</strong> — Scenes are made one after another, each as one ComfyUI job on this Mac. FLUX.2 klein draws the scene's first picture from its pictures, place, hands and action; a talking scene gives that picture and each speaker's own recorded line to the talkinghead node, one line after the other, and a listener is not lip-moved. A scene lasts its voices plus about one second. Nothing is joined, dropped or reordered. When the creator picks the rented computer, the shot itself is made there instead (BRD-356) (changed 23 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a cartoon of 36 scenes on Cartoon reels, then 36 scenes are made in order, each with its pictures, place, hands, action and lines.
+</li>
+</ul>
+</li>
+<li><strong>BRD-341</strong> — Each clip is checked for wrong words, missing words and a line said twice, also a short one. A repeat at the end is cut; anything else is made again, up to four tries. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a clip on Cartoon reels says a line twice at its end, then the repeat is cut; when its words are wrong, the scene is made again.
+</li>
+</ul>
+</li>
+<li><strong>BRD-342</strong> — The scenes are joined with a tune, made by the same ComfyUI on this Mac as the shots, a closing picture from the story's last line and even loudness. Ready shows only when every scene is in the file and the file was opened and measured (changed 23 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a scene fails on Cartoon reels, then the screen says in plain words which scene failed and why, and does not say Ready.
+</li>
+</ul>
+</li>
+<li><strong>BRD-343</strong> — The finished video plays and can be shown in Finder. In the Mac app every finished video, of any size, plays in the app's own player with sound, seek, full screen and Close: on Cartoon reels and wherever else a clip has a play button (changed 2026-12-17). <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses play on a Ready cartoon on Cartoon reels, then its video plays with sound, whatever its size, and Show in Finder opens its folder.
+</li>
+</ul>
+</li>
+<li><strong>BRD-344</strong> — One box says what is wrong in a scene; only that scene is made again, and the old video stays until the new one is ready. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator says what is wrong in a scene on Cartoon reels, then only that scene is remade and the old video stays until the new one is ready.
+</li>
+</ul>
+</li>
+<li><strong>BRD-345</strong> — A cartoon stopped in the middle goes on from its last finished scene. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the app was closed in the middle and a creator presses Make cartoon on Cartoon reels, then the finished scenes are kept and the next one is made.
+</li>
+</ul>
+</li>
+<li><strong>BRD-347</strong> — Add a finished video: a film edited outside TrStudio joins Your cartoons with its title. The file is copied into the library byte for byte, has a poster picture, shows Ready and plays. It has no scenes, so "Make this scene again" does not show. A title already there changes nothing, and a line says so. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator types a title, presses Add a finished video and picks an MP4 on Cartoon reels, then the film shows there as Ready and plays, and its kept file is the same byte for byte.
+</li>
+</ul>
+</li>
+<li><strong>BRD-348</strong> — The same from Terminal: <code>--add-cartoon "Title" &lt;file.mp4&gt;</code> in the manner of <code>--add-character</code>, with files in <code>~/FamilyCartoon/</code> or <code>~/Movies/</code>. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the owner runs <code>--add-cartoon</code> with a title and an MP4 in an allowed folder, then one line says it was added and the film shows as Ready on Cartoon reels; the same title again changes nothing and the line says so.
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="film-steps-in-cartoon-reels-and-episodes">Film steps in Cartoon reels and Episodes<a class="anchor-link" href="#film-steps-in-cartoon-reels-and-episodes">#</a></h3>
+<ul>
+<li><strong>BRD-349</strong> — Cartoon reels and Episodes share one local path from story through inventory, sheets and shots to voiced video, with no approval between steps. Each shot is one ComfyUI job on this Mac. The text model writes the first picture, last picture and movement of every shot once, before any picture is made. When that model is on disk only, LM Studio is asked to load it with a working memory of 32,768 tokens, which takes about 25 to 37 GB instead of 48 GB. TrStudio then asks LM Studio to unload it, because it and the pictures do not fit in memory together. For a silent shot FLUX.2 klein also draws the picture its action ends with and a small last reaction, and LTXV 2B 0.9.8 moves from one picture to the next in parts of at most 65 frames, 24 a second; a talking shot follows BRD-287. The writer keeps a body seated or standing where it is inside a shot (a bend is a lean of head and shoulders) and expressions mild. When ComfyUI is busy with somebody else's job, the film waits up to 30 minutes instead of stopping. It takes about 36 seconds for each second of film (changed 23 Dec 2026). <em>Screen:</em> Episodes · <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/episodes.html">Episodes</a>, <a href="mockups/cartoon-reels.html">Cartoon reels</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Make on Cartoon reels or Episodes, then the steps appear there and the finished cut follows automatically.
+</li>
+</ul>
+</li>
+<li><strong>BRD-350</strong> — Creators choose live action (initial default) or Cartoon. Hardware &amp; Setup stores the default and editable camera, lens, move and angle tables. In Episodes on Local, Film look shows and counts only for film shots; with a saved ComfyUI video model chosen it does not (BRD-280) (changed 23 Dec 2026). <em>Screen:</em> Hardware &amp; Setup · <em>Screen:</em> Cartoon reels · <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/admin-hardware.html">Hardware &amp; Setup</a>, <a href="mockups/cartoon-reels.html">Cartoon reels</a>, <a href="mockups/episodes.html">Episodes</a>
+<ul>
+<li><em>Acceptance:</em> When a creator selects a look on Cartoon reels or Episodes, then that choice overrides story style and the writer chooses shots from the saved tables.
+</li>
+</ul>
+</li>
+<li><strong>BRD-351</strong> — Use one look for all sheets. Match the same real human, age, face, hair and clothes across face, front and back, with natural skin and no modelled texture. Keep saved cartoon identities. Show two location views, details and prop views at scale. The text model that plans the sheets is loaded with a small working memory and let go once the plan is written (BRD-349) (changed 23 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">Cartoon reels</a>, <a href="mockups/episodes.html">Episodes</a>
+<ul>
+<li><em>Acceptance:</em> When a creator opens the sheets on Cartoon reels or Episodes, then people, places and props match the selected look, including after a repair.
+</li>
+</ul>
+</li>
+<li><strong>BRD-352</strong> — Bind each named sheet to its actual image in mention order; FLUX.2 klein draws each shot's pictures on this Mac from the relevant sheets. The words for a shot's opening picture give the framing first, then point to the pictures of its people; of a person they add at most the age, and clothes and looks come from the character sheet. Every silent shot is looked over before it is used: when the picture slides away or jumps inside a movement, that movement is made again, up to two times, and the best one is kept. Preserve the original cartoon character files and voices (changed 23 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">Cartoon reels</a>, <a href="mockups/episodes.html">Episodes</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a film on Cartoon reels or Episodes, then missing or ambiguous pictures stop the shot and the screen names the problem.
+</li>
+</ul>
+</li>
+<li><strong>BRD-353</strong> — Show the cast, locations and handled props, sheets, ordered shots with camera and lens, timed sequence prompts, hands, sound and risks. Use one place to report what is wrong; that note leads the shot's pictures when it is made again, in Episodes as in Cartoon reels (changed 23 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">Cartoon reels</a>, <a href="mockups/episodes.html">Episodes</a>
+<ul>
+<li><em>Acceptance:</em> When a creator reports a shot on Cartoon reels or Episodes, then the correction reaches the remake and other shots are kept.
+</li>
+</ul>
+</li>
+<li><strong>BRD-355</strong> — When ComfyUI lacks a needed model file or the talking node, Cartoon reels and Episodes say in one line what is missing and where to add it (on Episodes, the line under the Local choice), and nothing is started. Files: klein4b-distilled.safetensors, qwen_3_4b.safetensors, flux2-vae.safetensors, ltxv-2b-0.9.8-distilled.safetensors and t5xxl_fp16.safetensors (added in the Model Library). Node: Ampixa talkinghead, added in ComfyUI from https://github.com/voidash/ComfyUI-talkinghead (package github.com/Ampixa/talkinghead, weights ampixa/talkinghead on Hugging Face, Apache-2.0). <em>Screen:</em> Cartoon reels · <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">Cartoon reels</a>, <a href="mockups/episodes.html">Episodes</a>
+<ul>
+<li><em>Acceptance:</em> When ComfyUI lacks a file or the talking node and a creator presses Make on Cartoon reels, then one line names it and nothing is made.
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="shots-on-the-rented-computer">Shots on the rented computer<a class="anchor-link" href="#shots-on-the-rented-computer">#</a></h3>
+<blockquote>
+<p><strong>Parked, 24 Dec 2026, by the owner's decision.</strong> The rented-card (RunPod) way is not worked on further; its code stays as it is, nothing is deleted. The next work is talking shots and pictures through TechieRag on the Mac mini. How the code works and where it is weak: <code>docs/TrStudio-Debugging-RunPod-Video.md</code>.</p>
+</blockquote>
+<p>The owner's word of 23 Dec 2026: the whole chain, story to film, with the shots made on the rented card by MiniMax H3 with voice, the clip he liked in Video Studio.</p>
+<ul>
+<li><strong>BRD-356</strong> — Cartoon reels has one choice, Shots made on: This Mac (as before) or Rented computer. With Rented computer, every shot of the film is made on the rented RunPod computer by MiniMax H3 with voice, from the shot's first picture, its prompt and its spoken lines, and the clip comes back into the film. The first picture is still drawn on this Mac from the sheets by the picture model; no video model is loaded on this Mac. The clip goes through the same path as Video Studio's "MiniMax H3 · 10 s with voice", not a copy of it. The story steps, the sheets, the speaking and hearing checks, the joining and the tune stay as they are. Wan is not used. The H3 node takes no voice sample, so the voices are H3's own, each described by the person's age and sex. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator picks Rented computer on Cartoon reels and presses Make cartoon, then MiniMax H3 on the rented computer makes every scene's clip.
+</li>
+</ul>
+</li>
+<li><strong>BRD-357</strong> — Starting and stopping the rented computer stay on RunPod &amp; Ops, and installing its model files stays in the Model Library. When Rented computer is picked and no rented computer runs, or it lacks the MiniMax H3 files, Cartoon reels first draws every scene's first picture on this Mac and keeps it, and nothing is started on the rented computer. Then one line says that every first picture is ready and where to click (RunPod &amp; Ops, Start; Model Library, Install video models). After Start, Make cartoon sends the kept pictures as they are, so the paid time holds only the install and the shots (changed 24 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a rented-computer cartoon on Cartoon reels with none running, then every first picture is drawn here and one line says press Start.
+</li>
+</ul>
+</li>
+<li><strong>BRD-358</strong> — A paid shot is never thrown away. How many times a rented shot is tried is a value in the app's settings file (Film:RentedTries, 2 at first). When no try is heard right, the best-heard clip is kept, the scene counts as made, and its note says what was heard. <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When no rented try of a scene is heard right on Cartoon reels, then the best clip stays in the film and the scene's note says so.
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="fast-and-sure-model-downloads-on-the-rented-computer">Fast and sure model downloads on the rented computer<a class="anchor-link" href="#fast-and-sure-model-downloads-on-the-rented-computer">#</a></h3>
+<blockquote>
+<p><strong>Parked, 24 Dec 2026, by the owner's decision.</strong> The rented-card (RunPod) way is not worked on further; its code stays as it is, nothing is deleted. The next work is talking shots and pictures through TechieRag on the Mac mini. How the code works and where it is weak: <code>docs/TrStudio-Debugging-RunPod-Video.md</code>.</p>
+</blockquote>
+<p>Jarvis's word of 23 Dec 2026, after the run "reels on the rented card" ended without a film: two rented computers fetched the MiniMax H3 files from Hugging Face at about 0.1 MB/s while this Mac fetched the same file at 18 MB/s.</p>
+<ul>
+<li><strong>BRD-359</strong> — RunPod &amp; Ops has one more box beside the saved RunPod key: the owner's Hugging Face key, kept and shown the same way as the RunPod key (sealed in the app's own key store, never shown again, never logged, never in a file of the project). TrStudio asks Hugging Face whether it knows the key before keeping it. When a key is saved, Install video models on the rented computer signs in to Hugging Face, and fetches each large file in 8 streams at once, each carrying on from where it stopped; without a saved key it downloads as before. <em>Screen:</em> RunPod &amp; Ops · <em>Screen:</em> Model Library · <em>Mockup:</em> <a href="mockups/admin-ops.html">RunPod &amp; Ops</a>, <a href="mockups/admin-models.html">Model Library</a>
+<ul>
+<li><em>Acceptance:</em> When the owner saves a Hugging Face key on RunPod &amp; Ops and installs video models, then each file comes signed in, in several resumable streams.
+</li>
+</ul>
+</li>
+<li><strong>BRD-360</strong> — The install queue shows the true size and the true speed of each file: a file that waits says Waiting and its size, never the numbers of an earlier install, and the speed is what came in the last half minute (0 when nothing comes). When a file comes slower than 2 MB/s for two minutes, its row says so in one plain line with the speed, and the cost of the rented computer stays in sight above the queue, so the owner or a run can stop it before money is wasted. When every video model file fails, the rented computer stops by itself after the seconds in RunPod:AllFailedStopSeconds of the settings file (60), unless Keep running is pressed; the queue says so in one line, with Stop and Keep running beside it (changed 24 Dec 2026). <em>Screen:</em> Model Library · <em>Mockup:</em> <a href="mockups/admin-models.html">Model Library</a>
+<ul>
+<li><em>Acceptance:</em> When a video file is slow, or every file fails, in the Model Library, then one line says so, with the speed or with Stop and Keep running.
+</li>
+</ul>
+</li>
+<li><strong>BRD-361</strong> — The screens give one plain, fixed line for each moment a person or a run waits for, each with its own data-testid: "Ready to install: the rented computer's ComfyUI answers." (ready-to-install) on RunPod &amp; Ops and Model Library when the rented ComfyUI answers and the video model files are not all in; "All files are in: N of N." (all-files-in) on the install queue when every file is in; "Money limit reached ($X.XX): the rented computer was stopped." (money-limit) where the cost line is. The app itself presses Stop when the rented computer's cost since Start reaches RunPod:MoneyLimitDollars in the settings file (3.00 at first; 0 turns it off), so no watcher has to. Jarvis, 23 Dec 2026: a run pressed Install 6½ minutes late and passed its money stop by $0.05 because its waits read the wrong words. <em>Screen:</em> RunPod &amp; Ops · <em>Screen:</em> Model Library · <em>Mockup:</em> <a href="mockups/admin-ops.html">RunPod &amp; Ops</a>, <a href="mockups/admin-models.html">Model Library</a>
+<ul>
+<li><em>Acceptance:</em> When the rented computer's cost reaches the settings file's money limit on RunPod &amp; Ops, then the app presses Stop and the money-limit line shows.
+</li>
+</ul>
+</li>
+<li><strong>BRD-362</strong> — Before Install video models downloads anything, TrStudio asks the rented computer's ComfyUI whether it has the MiniMax H3 node. When it has not, one plain line says the files would be of no use there and to press Stop, and nothing is downloaded. When the question gets no answer, the install goes on as before. <em>Screen:</em> Model Library · <em>Mockup:</em> <a href="mockups/admin-models.html">Model Library</a>
+<ul>
+<li><em>Acceptance:</em> When the owner presses Install video models in the Model Library and the rented ComfyUI has no MiniMax H3 node, then one line says so and nothing is downloaded.
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="pictures-and-talking-shots-through-techierag">Pictures and talking shots through TechieRag<a class="anchor-link" href="#pictures-and-talking-shots-through-techierag">#</a></h3>
+<blockquote>
+<p>The owner's decision of 24 Dec 2026, carried out from the published TechieRag on 25 Dec 2026. TechieRag makes pictures and talking shots inside TrStudio's own program on the Mac that runs it: no ComfyUI, no rented computer, no separate model program. Its package TechieRag.Media is on GitHub Packages only once its Mac job has run; until then the build that moves the package cannot restore it. The rented-card rows above stay as they are. Where the published TechieRag does not yet give what a row needs, the row says so and names the entry in <code>docs/TrStudio-TechieRag-Feedback.md</code>. Which way each screen uses where two ways exist, and on which Mac TrStudio runs, the owner answered on 29 Dec 2026 (option A for all five; kept in <code>docs/OldDocs/TrStudio-Decision-Request-20261229.md</code>).</p>
+</blockquote>
+<ul>
+<li><strong>BRD-363</strong> — The Model Library has a TechieRag part with two models, the picture model (SD-Turbo) and the talking-shot model (MiniMax H3), each with a Get button. Get asks TechieRag to fetch the model's files from Hugging Face into its own model folder; the row shows the file being fetched and its bytes so far, says Ready when TechieRag finishes, and shows the folder. A stopped fetch carries on from where it stopped the next time. When a Hugging Face key is saved on RunPod &amp; Ops (BRD-359), TechieRag is given it for the fetch; TechieRag sends it only to Hugging Face and never keeps it. Not yet given by TechieRag: whether all files are already in place, and their size, before Get is pressed (TR-RAG-011), so the row shows nothing about them until Get. <em>Screen:</em> Model Library · <em>Mockup:</em> <a href="mockups/admin-models.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When the owner presses Get beside the picture model in the Model Library, then the bytes coming in show and the row says Ready with the folder.
+</li>
+</ul>
+</li>
+<li><strong>BRD-364</strong> — Image studio makes a picture through TechieRag from a line of text: the owner types the prompt and may change the size (multiples of 64, 512 by 512 at first), the steps (4 at first) and the seed, and presses Make. The screen shows the fetch and then the drawing steps, and the PNG appears in the run card and in the Gallery. Cancel stops a fetch at once; a picture already being drawn finishes, which takes about ten seconds. The one picture model TechieRag gives is SD-Turbo; FLUX.2 klein is not yet given (TR-RAG-009). SD-Turbo is one more model in Image studio's model list, "SD-Turbo · This Mac (TechieRag)"; today's default model stays the default (owner, 29 Dec 2026). <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/image-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Make on Image studio with TechieRag as the way, then a PNG made on this Mac appears in the run card.
+</li>
+</ul>
+</li>
+<li><strong>BRD-365</strong> — Character library's New Character can make the character's picture through TechieRag from the image prompt, and the picture is kept as the character's picture like any other. Not yet given by TechieRag: a new picture that follows a kept picture, so the same face and clothes cannot be asked for (TR-RAG-008); a kept picture is still never replaced (BRD-337). SD-Turbo is one more picture model on New Character; today's default stays (owner, 29 Dec 2026). <em>Screen:</em> Character library · <em>Mockup:</em> <a href="mockups/character-library.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Make picture in New Character on Character library with TechieRag as the way, then a picture made on this Mac becomes the new character's kept picture.
+</li>
+</ul>
+</li>
+<li><strong>BRD-366</strong> — Video studio makes a video shot through TechieRag from one or more pictures and a line of direction (scene, action, camera), with no voice sample: the owner picks the pictures, writes the direction, sets the seconds (up to 15) and the size (multiples of 32, 480 by 864 at first) and presses Make. The screen shows each stage TechieRag reports (fetch, text encoder, denoise, video VAE, FFmpeg) with its count, and the MP4 plays in the app's player (BRD-343). Cancel stops the shot at TechieRag's next step. The pictures guide the look; they are not the shot's exact first and last frame, and the shot always has sound: a silent shot from a first picture to a last picture is not yet given (TR-RAG-010). TechieRag is one more model in Video studio's list, "MiniMax H3 · This Mac (TechieRag)"; the other models stay (owner, 29 Dec 2026). <em>Screen:</em> Video studio · <em>Mockup:</em> <a href="mockups/video-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator gives a picture and a direction on Video studio with TechieRag as the way, then the MP4 made here plays in the app.
+</li>
+</ul>
+</li>
+<li><strong>BRD-367</strong> — Video studio makes a talking shot through TechieRag: pictures of the people (Picture 1, Picture 2 in the direction), the spoken line in quotes in the direction, and up to three voice samples, each 2 to 15 seconds and 15 seconds together, taken from the characters' kept samples or picked as files. The voice is copied from the sample, unlike the parked rented way (BRD-356). Progress, Cancel and the player are as in BRD-366. When a voice sample is given, TechieRag is the model picked at first; another can still be picked (owner, 29 Dec 2026). <em>Screen:</em> Video studio · <em>Mockup:</em> <a href="mockups/video-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator gives a picture, a line and a voice sample on Video studio, then the MP4 shows that person saying it in that voice.
+</li>
+</ul>
+</li>
+<li><strong>BRD-368</strong> — Avatar studio makes the talking avatar through TechieRag from the character's kept picture, the script and the character's kept voice sample (BRD-338). TechieRag makes at most 15 seconds a call, so a longer script is made in parts of whole sentences, each at most 15 seconds, joined in order with nothing dropped; the screen shows which part is being made. It is one more choice on Avatar studio, This Mac (TechieRag), beside every existing choice, today Local and Paid; nothing is removed (owner, 29 Dec 2026). The owner's words of 29 Dec named the older tiers Fast, High and Premium; those were replaced by Local and Paid on the owner's word of 27 Nov 2026 (BRD-251, REQ-UI-159), and the phase 1 documents (BRD-30, the UI design's tier control) still carry the older wording. Avatar studio offers Local, Paid and This Mac (TechieRag) (Codex review, 30 Dec 2026). <em>Screen:</em> Avatar studio · <em>Mockup:</em> <a href="mockups/avatar-studio.html">mockup</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a 40-second script on Avatar studio through TechieRag, then the joined video says every sentence in the kept voice.
+</li>
+</ul>
+</li>
+<li><strong>BRD-369</strong> — Cartoon reels and Episodes make each talking scene through TechieRag: the scene's first picture and its speakers' kept pictures, the scene's direction with its lines, and each speaker's kept voice sample (at most three speakers a call, 15 seconds a call; a longer scene is made in parts, in order). The speaking and hearing checks, the remake of one scene, the joining and the tune stay as they are (BRD-339 to BRD-345). Not yet given by TechieRag, so these stay on today's way: drawing the scene's first picture from the sheets (TR-RAG-008) and silent shots from a first picture to a last picture (TR-RAG-010). "Shots made on" offers three choices: This Mac (TechieRag), This Mac (ComfyUI) and Rented computer; This Mac (TechieRag) is picked at first for a new cartoon, and with it only the talking scenes go to TechieRag (owner, 29 Dec 2026). <em>Screen:</em> Cartoon reels · <em>Screen:</em> Episodes · <em>Mockup:</em> <a href="mockups/cartoon-reels.html">Cartoon reels</a>, <a href="mockups/episodes.html">Episodes</a>
+<ul>
+<li><em>Acceptance:</em> When a creator makes a cartoon on Cartoon reels through TechieRag, then each talking scene is made on this Mac in its speakers' kept voices.
+</li>
+</ul>
+</li>
+<li><strong>BRD-370</strong> — What TechieRag refuses or fails on is said in one plain line on the screen that asked, and nothing is left half made: a request it refuses before fetching anything (no picture, more than three voice samples, a sample or a shot longer than 15 seconds, a size that is not a multiple it needs) names what is wrong; a talking shot on a Mac without Apple Silicon says it needs one; a failure of its picture or video engine shows the engine's own message; a missing FFmpeg says to install it. Not tried yet: TechieRag's native files inside the Mac app (only a plain program was proven); if they are missing there, that goes to the feedback file. <em>Screen:</em> Video studio · <em>Screen:</em> Image studio · <em>Mockup:</em> <a href="mockups/video-studio.html">Video studio</a>, <a href="mockups/image-studio.html">Image studio</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Make on Video studio with no picture and TechieRag as the way, then one line says a picture is needed and nothing is fetched.
+</li>
+</ul>
+</li>
+<li><strong>BRD-371</strong> — TechieRag makes one picture or shot at a time in TrStudio's program; a second request waits, and its screen says it is waiting for the one before. Before a talking shot starts, a large local text model is let go, as for pictures (BRD-349), and TechieRag reads the shot model from disk part by part to keep memory low. <em>Screen:</em> Video studio · <em>Screen:</em> Cartoon reels · <em>Mockup:</em> <a href="mockups/video-studio.html">Video studio</a>, <a href="mockups/cartoon-reels.html">Cartoon reels</a>
+<ul>
+<li><em>Acceptance:</em> When a creator presses Make on Video studio while a cartoon's shot is being made, then the screen says it is waiting and starts when that shot is done.
+</li>
+</ul>
+</li>
+</ul>
+<h2 id="non-functional-requirements"><a id="4-non-functional-requirements"></a>4. Non-functional requirements<a class="anchor-link" href="#non-functional-requirements">#</a></h2>
+<table>
+<thead><tr><th>Id</th><th>Area</th><th>Requirement</th><th>Measure</th></tr></thead>
+<tbody>
+<tr><td>BRD-346</td><td>Privacy and cost</td><td>Nothing is sent to a paid service from Cartoon reels, and Episodes shares the local film steps. Cartoon reels makes its pictures, shots and tune on the Mac the creator sits at, whatever ComfyUI server is the default on Hardware &amp; Setup; a rented computer is used only when the creator picks Rented computer (BRD-356); then the shots' first pictures, prompts and lines go to that computer of the creator's own, and to nothing else (changed 23 Dec 2026)</td><td>When a creator makes a cartoon on Cartoon reels with This Mac, then no request goes to a paid provider or a rented computer; with Rented computer, only the creator's own RunPod computer is called; the Episodes tests still pass.</td></tr>
+<tr><td>BRD-354</td><td>Film privacy</td><td>Only local text and picture models on this computer</td><td>When a model address leads elsewhere, then the film stops before sending the story or pictures.</td></tr>
+<tr><td>BRD-372</td><td>Privacy through TechieRag</td><td>A picture or shot made through TechieRag never leaves the Mac that makes it; the only thing TechieRag sends out is the model fetch from Hugging Face, with the saved key if there is one</td><td>When a creator makes a talking shot on Video studio through TechieRag, then nothing is sent anywhere but Hugging Face.</td></tr>
+</tbody>
+</table>
+<h2 id="development-status"><a id="5-development-status"></a>5. Development status<a class="anchor-link" href="#development-status">#</a></h2>
+<p>Written by the status gate after every build, verify and handoff; not by hand.</p>
+<p><strong>Snapshot as of 2026-12-31.</strong> Live per-requirement status: <code>PROJECT-STATUS.md</code> and the Requirements Status table in <code>docs/TrStudio-P5-Checklist.md</code>.</p>
+<table>
+<thead><tr><th>Screen</th><th>Requirements</th><th>Verified</th><th>Open</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Cartoon reels</td><td>21</td><td>17</td><td>4</td><td>Partial</td></tr>
+<tr><td>Non-functional</td><td>3</td><td>2</td><td>1</td><td>Partial</td></tr>
+<tr><td>Episodes — film steps</td><td>1</td><td>0</td><td>1</td><td>In progress</td></tr>
+<tr><td>Hardware &amp; Setup</td><td>1</td><td>1</td><td>0</td><td>Done</td></tr>
+<tr><td>RunPod &amp; Ops</td><td>2</td><td>0</td><td>2</td><td>In progress</td></tr>
+<tr><td>Model Library</td><td>2</td><td>1</td><td>1</td><td>Partial</td></tr>
+<tr><td>RAG / AI requirements</td><td>5</td><td>0</td><td>5</td><td>In progress</td></tr>
+<tr><td>Video studio</td><td>3</td><td>0</td><td>3</td><td>In progress</td></tr>
+<tr><td>Avatar studio</td><td>1</td><td>0</td><td>1</td><td>In progress</td></tr>
+</tbody>
+</table>
+<h2 id="where-the-rest-lives"><a id="6-where-the-rest-lives"></a>6. Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>
+<table>
+<thead><tr><th>What</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Scope, users and roles, the context diagram</td><td><a href="TrStudio-BRD.html">phase 1 BRD</a></td></tr>
+<tr><td>Non-functional requirements for the whole application</td><td><a href="TrStudio-BRD.html">phase 1 BRD</a></td></tr>
+<tr><td>Constraints, assumptions and risks</td><td><a href="TrStudio-BRD.html">phase 1 BRD</a></td></tr>
+<tr><td>Every phase, its screens and its BRD range</td><td><a href="TrStudio-Phases.html">TrStudio-Phases.md</a></td></tr>
+<tr><td>This phase's work list</td><td><a href="TrStudio-P5-Checklist.md">TrStudio-P5-Checklist.md</a></td></tr>
+</tbody>
+</table>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

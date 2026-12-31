@@ -9,4 +9,5 @@ set -euo pipefail
 BASE="${1:-${TF_BASE:-http://localhost:5099}}"
 curl -sf -X POST "$BASE/test/seed/admin-sources" -o /dev/null
 curl -sf -X POST "$BASE/test/seed/admin-models" -o /dev/null
+curl -sf -X POST "$BASE/test/seed/comfy-servers" -o /dev/null
 echo "seeded admin-models on $BASE"

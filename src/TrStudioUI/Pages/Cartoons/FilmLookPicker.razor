@@ -1,0 +1,14 @@
+<label class="param-label">@Label
+    <select class="cartoon-select" style="width:100%;margin-top:4px" value="@(Cartoon ? "cartoon" : "live")"
+            @onchange="ChangeAsync" data-testid="film-look">
+        <option value="live">Live action · real people</option>
+        <option value="cartoon">Cartoon · saved Characters</option>
+    </select>
+</label>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Film look";
+    [Parameter] public bool Cartoon { get; set; }
+    [Parameter] public EventCallback<bool> CartoonChanged { get; set; }
+    private Task ChangeAsync(ChangeEventArgs aEvent) => CartoonChanged.InvokeAsync(aEvent.Value?.ToString() == "cartoon");
+}

@@ -1,0 +1,109 @@
+@using TrStudio.Models.Enums
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    REQ-UI-194 (BRD-328): what is installed on your ComfyUI servers and your RunPod computer, to look at only. TrStudio reads it
+    from each machine by itself, so there is nothing here to add, tick or disconnect.
+*@
+<Card data-testid="card-computer-models">
+    <CardHeader>
+        <CardTitle>On your computers</CardTitle>
+        <CardDescription data-testid="text-computer-models-help">
+            TrStudio reads these from each ComfyUI server and RunPod computer by itself. Add a server on
+            <a href="/admin/setup/hardware" data-testid="link-computers-hardware">Hardware &amp; Setup</a>, or start a computer on
+            <a href="/admin/ops" data-testid="link-computers-ops">RunPod &amp; Ops</a>.
+        </CardDescription>
+    </CardHeader>
+    <CardContent>
+        @if (objServers is null)
+        {
+            <p class="muted-sm" style="margin:0">Reading your computers…</p>
+        }
+        else if (objServers.Count == 0)
+        {
+            <p class="muted-sm" style="margin:0" data-testid="text-no-computers">No computer is saved yet.</p>
+        }
+        else
+        {
+            @foreach (var vServer in objServers)
+            {
+                var vKey = Key(vServer);
+                var vUp = !vServer.IsStopped && vServer.LastTest?.Reached == true;
+                <div data-testid="@($"computer-{vKey}")" style="padding:10px 0;border-top:1px solid var(--border, #e5e7eb)">
+                    <div class="flex-row" style="gap:8px">
+                        <b>@vServer.Name</b>
+                        <Badge Variant="BadgeVariant.Outline" Class="@(vUp ? "badge-ok" : "badge-warn")" data-testid="@($"computer-state-{vKey}")">@(vServer.IsStopped ? "Stopped" : vUp ? "Connected" : "Not connected")</Badge>
+                    </div>
+                    @if (vUp)
+                    {
+                        var vModels = ModelsOf(vServer);
+                        if (vModels.Count == 0)
+                        {
+                            <p class="muted-sm" style="margin:6px 0 0">No model TrStudio can run by itself was found here.</p>
+                        }
+                        else
+                        {
+                            <ul style="margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px" data-testid="@($"computer-models-{vKey}")">
+                                @foreach (var vModel in vModels)
+                                {
+                                    <li><b>@vModel.Name</b> <span class="muted-sm">@vModel.Makes</span></li>
+                                }
+                            </ul>
+                        }
+                        var vFiles = vServer.LastTest!.Files.Where(aPair => aPair.Value.Count > 0).OrderBy(aPair => aPair.Key).ToList();
+                        if (vFiles.Count > 0)
+                        {
+                            <details style="margin-top:6px" data-testid="@($"computer-parts-{vKey}")">
+                                <summary class="muted-sm">Every installed file (@vFiles.Sum(aPair => aPair.Value.Count))</summary>
+                                @foreach (var vFolder in vFiles)
+                                {
+                                    <div class="muted-sm" style="overflow-wrap:anywhere;margin-top:4px"><b>@vFolder.Key</b>: @string.Join(", ", vFolder.Value)</div>
+                                }
+                            </details>
+                        }
+                    }
+                </div>
+            }
+        }
+    </CardContent>
+</Card>
+
+@code {
+    private List<ComfyServerView>? objServers;
+    private List<CatalogModelResponse> objModels = new();
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objModels = await vClient.GetFromJsonAsync<List<CatalogModelResponse>>(ApiRoutes.Models) ?? new();
+            objServers = await vClient.GetFromJsonAsync<List<ComfyServerView>>(ApiRoutes.ComfyServers) ?? new();
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            objServers = new();
+        }
+    }
+
+    private static string Key(ComfyServerView aServer) =>
+        new string(aServer.Name.ToLowerInvariant().Select(aChar => char.IsLetterOrDigit(aChar) ? aChar : '-').ToArray()).Trim('-');
+
+    private List<(string Name, string Makes)> ModelsOf(ComfyServerView aServer)
+    {
+        var vList = objModels.Where(aModel => aModel.ServerIds.Contains(aServer.ServerId))
+            .Select(aModel => (aModel.DisplayName, aModel.Task switch
+            {
+                GenerationTaskType.ImageToVideo => "video from a picture",
+                GenerationTaskType.ImageToImage => "pictures that keep a face",
+                _ => "pictures"
+            })).ToList();
+        if (aServer.LastTest!.Files.TryGetValue("checkpoints", out var vCheckpoints) && vCheckpoints.Any(aFile => aFile.Contains("ace_step", StringComparison.OrdinalIgnoreCase)))
+        {
+            vList.Add(("ACE-Step", "music for episodes"));
+        }
+
+        return vList;
+    }
+}

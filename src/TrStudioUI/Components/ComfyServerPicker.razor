@@ -1,0 +1,140 @@
+@*
+    The "ComfyUI server" pick (REQ-FN-165, BRD-315): on Image studio, Video studio, ComfyUI import and debug, Episodes and Model Library. It
+    lists the saved servers (name only, no address or key), the default chosen at first. The pick is reported as the server's id.
+    The words after the name say which server is the default and, where asked, whether it has a TrStudio helper.
+*@
+@inject IHttpClientFactory HttpClientFactory
+
+@if (objLoaded && objServers.Count == 0)
+{
+    <p class="muted-sm" style="margin:6px 0 0" data-testid="text-no-servers">No ComfyUI server is saved. Add one on <a href="/admin/setup/hardware" data-testid="link-add-server">Hardware &amp; Setup</a>.</p>
+}
+else if (objServers.Count > 0)
+{
+    <label class="param-label" for="@LabelFor" style="@LabelStyle">ComfyUI server</label>
+    <div class="server-pick">
+        <StudioSelect Value="@objValue" ValueChanged="PickedAsync" Items="@objServers.Select(aServer => (aServer.ServerId.ToString("D"), Text(aServer)))" AriaLabel="ComfyUI server" TestId="@TestId" />
+    </div>
+    <style>
+        /* A long card name stays on one line and never widens the page; the open list shows it in full. */
+        .server-pick .studio-select-trigger { width: 100%; }
+        .server-pick .studio-select-trigger > :first-child { width: 0; min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    </style>
+}
+
+@code {
+    /// <summary>The picked server's id; null until the list is read, then the default.</summary>
+    [Parameter] public Guid? Value { get; set; }
+
+    /// <summary>Raised with the picked server's id.</summary>
+    [Parameter] public EventCallback<Guid?> ValueChanged { get; set; }
+
+    /// <summary>Raised with the picked server (name and helper) so the screen can name it on the run card.</summary>
+    [Parameter] public EventCallback<ComfyServerPick?> PickChanged { get; set; }
+
+    /// <summary>Whether each name carries "helper answers" or "no helper" (Episodes and Model Library).</summary>
+    [Parameter] public bool ShowHelper { get; set; }
+
+    /// <summary>The control name for automation.</summary>
+    [Parameter] public string TestId { get; set; } = "select-comfy-server";
+
+    /// <summary>The id the label points at.</summary>
+    [Parameter] public string LabelFor { get; set; } = "comfy-server-pick";
+
+    /// <summary>Extra style for the label (for example a top margin).</summary>
+    [Parameter] public string? LabelStyle { get; set; }
+
+    private List<ComfyServerPick> objServers = new();
+    private bool objLoaded;
+    private string? objValue;
+
+    /// <summary>The server now picked, or null.</summary>
+    public ComfyServerPick? Current => objServers.FirstOrDefault(aServer => aServer.ServerId.ToString("D") == objValue);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            objServers = await vClient.GetFromJsonAsync<List<ComfyServerPick>>($"{ApiRoutes.ComfyServers}/pick") ?? new();
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            objServers = new();
+        }
+
+        objLoaded = true;
+        var vPicked = Value is { } vId && objServers.Any(aServer => aServer.ServerId == vId) ? vId : (Guid?)null;
+        var vChosen = vPicked is not null ? objServers.First(aServer => aServer.ServerId == vPicked) : objServers.FirstOrDefault(aServer => aServer.IsDefault) ?? objServers.FirstOrDefault();
+        objValue = vChosen?.ServerId.ToString("D");
+        if (vChosen is not null && vChosen.ServerId != Value)
+        {
+            await ValueChanged.InvokeAsync(vChosen.ServerId);
+        }
+
+        await PickChanged.InvokeAsync(vChosen);
+    }
+
+    private string Text(ComfyServerPick aServer)
+    {
+        var vText = aServer.IsDefault ? $"{aServer.Name} (default)" : aServer.Name;
+        return ShowHelper && !aServer.IsRunPod ? vText + (aServer.HasHelper ? " · helper answers" : " · no helper") : vText;
+    }
+
+    private async Task PickedAsync(string? aValue)
+    {
+        objValue = aValue;
+        var vServer = Current;
+        await ValueChanged.InvokeAsync(vServer?.ServerId);
+        await PickChanged.InvokeAsync(vServer);
+    }
+
+    /// <summary>Names the server in a job's params (REQ-FN-165): <c>comfyServerId</c> and <c>comfyServerName</c>.</summary>
+    /// <param name="aParamsJson">The params document.</param>
+    /// <param name="aServer">The server picked, or null to leave the params as they are.</param>
+    /// <returns>The params with the server named.</returns>
+    public static string WithServer(string aParamsJson, ComfyServerPick? aServer)
+    {
+        if (aServer is null)
+        {
+            return aParamsJson;
+        }
+
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(string.IsNullOrWhiteSpace(aParamsJson) ? "{}" : aParamsJson) is not System.Text.Json.Nodes.JsonObject vObject)
+            {
+                return aParamsJson;
+            }
+
+            vObject["comfyServerId"] = aServer.ServerId.ToString("D");
+            vObject["comfyServerName"] = aServer.Name;
+            return vObject.ToJsonString();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return aParamsJson;
+        }
+    }
+
+    /// <summary>The name of the server a job's params say it was made on (REQ-FN-165), or null.</summary>
+    /// <param name="aParamsJson">The job's params document.</param>
+    /// <returns>The name, or null.</returns>
+    public static string? ReadServerName(string? aParamsJson)
+    {
+        if (string.IsNullOrWhiteSpace(aParamsJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            return System.Text.Json.Nodes.JsonNode.Parse(aParamsJson) is System.Text.Json.Nodes.JsonObject vObject
+                && vObject["comfyServerName"] is System.Text.Json.Nodes.JsonValue vName && vName.TryGetValue<string>(out var vText) && vText.Length > 0 ? vText : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+}

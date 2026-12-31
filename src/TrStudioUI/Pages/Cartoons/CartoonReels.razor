@@ -1,0 +1,478 @@
+@page "/cartoon-reels"
+@implements IDisposable
+@using TrStudio.Models.Contracts
+@inject IHttpClientFactory HttpClientFactory
+@inject ToastService ToastService
+@inject IAuthSession AuthSession
+@inject TrStudioUI.Services.IFileReveal FileReveal
+
+<PageTitle>TrStudio — Cartoon reels</PageTitle>
+
+@*
+    Cartoon reels (phase 5, BRD-334 to BRD-346). A story in, the finished cartoon out: typed or pasted, or a file (Lekhak's, or a story
+    file with scenes). One button, Make cartoon, and nothing to approve on the way. The finished video plays here with Show in Finder and
+    one box to say what is wrong in a scene, which makes only that scene again. A film edited outside TrStudio is added here with its title
+    (BRD-347); it has no scenes, so that box does not show for it. Mockup: docs/mockups/cartoon-reels.html.
+*@
+
+<div class="stack" style="max-width:1100px" data-testid="page-cartoon-reels">
+    <div>
+        <h1 class="page-title">Cartoon reels</h1>
+        <p class="page-sub" style="margin-bottom:0">From story to finished video. Choose Cartoon to use your saved Characters.</p>
+    </div>
+
+    @if (objLoading)
+    {
+        <Skeleton Class="h-24 w-full" />
+    }
+    else if (objApiDown)
+    {
+        <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="api-down-alert">
+            <AlertDescription>Cartoon reels could not be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
+        </Alert>
+    }
+    else
+    {
+        @if (objOpen is { Scenes.Count: > 0 } vFilm)
+        {
+            <FilmSteps RunId="@vFilm.Id" Running="@(vFilm.State == CartoonStates.Making)" />
+        }
+        <div class="ep-cols">
+            <Card data-testid="card-cartoon-story">
+                <CardContent Class="pt-6 stack" style="gap:12px">
+                    <FilmLookPicker @bind-Cartoon="objCartoon" />
+                    <div>
+                        <label class="param-label">Shots made on
+                            <select class="cartoon-select" style="width:100%;margin-top:4px;padding-left:4px;padding-right:0" @bind="objShotsOn" data-testid="cartoon-shots-on">
+                                <option value="@OnTechieRag">This Mac (TechieRag)</option>
+                                <option value="@OnThisMac">This Mac (ComfyUI)</option>
+                                <option value="@OnRented">Rented computer · MiniMax H3 with voice</option>
+                            </select>
+                        </label>
+                        @if (objShotsOn == OnTechieRag)
+                        {
+                            @* BRD-369 (owner, 29 Dec 2026): only the talking scenes go to TechieRag. *@
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="cartoon-techierag-note">The talking scenes are made by TechieRag on this Mac with each speaker's kept voice sample; the first pictures and the silent scenes are made on ComfyUI. A talking scene takes about a quarter of an hour.</p>
+                        }
+                        @if (Rented)
+                        {
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="cartoon-rented-note">Start the rented computer on RunPod &amp; Ops and install its video models in Model Library first. It costs money while it runs.</p>
+                        }
+                    </div>
+                    <div>
+                        <label class="param-label" for="cartoon-title">Title</label>
+                        <Input Id="cartoon-title" @bind-Value="objTitle" Placeholder="Optional; the story's own title is used" data-testid="cartoon-title" />
+                    </div>
+                    <div>
+                        <label class="param-label" for="cartoon-story">Story</label>
+                        <Textarea Id="cartoon-story" Value="@objText" ValueChanged="OnTextChanged" Rows="12" Placeholder="Type or paste the story here" data-testid="cartoon-story" />
+                    </div>
+                    <div>
+                        <label class="ep-pick" data-testid="cartoon-file">
+                            <span>Choose file</span>
+                            <InputFile @key="objPickKey" accept=".json,.txt,.md,application/json,text/plain" class="ep-file" OnChange="OnFilePickedAsync" />
+                        </label>
+                        @if (objFileName.Length > 0)
+                        {
+                            <p style="margin:6px 0 0;overflow-wrap:anywhere" data-testid="cartoon-file-name">@objFileName</p>
+                        }
+                        else
+                        {
+                            <p class="muted-sm" style="margin:6px 0 0">Or pick a Lekhak file or a story file with scenes.</p>
+                        }
+                    </div>
+                    @if (objMessage.Length > 0)
+                    {
+                        <p role="alert" class="cartoon-message" data-testid="cartoon-message">@objMessage</p>
+                    }
+                    <Button OnClick="MakeAsync" Disabled="@(objSending || objOpen?.State == CartoonStates.Making)" data-testid="cartoon-make">Make cartoon</Button>
+                </CardContent>
+            </Card>
+
+            <div class="stack">
+                @if (objOpen is { } vReel)
+                {
+                    @if (vReel.State != CartoonStates.Ready)
+                    {
+                        <Card data-testid="card-cartoon-making">
+                            <CardContent Class="pt-6 stack" style="gap:10px">
+                                <div class="cartoon-head"><strong>@vReel.Title</strong><Badge Variant="@Look(vReel.State)">@Word(vReel.State)</Badge></div>
+                                <div style="overflow-wrap:anywhere" role="status" data-testid="@(vReel.State == CartoonStates.PicturesReady ? "cartoon-pictures-ready" : "cartoon-progress")">@vReel.Message</div>
+                                @if (vReel.State == CartoonStates.Making)
+                                {
+                                    <p class="muted-sm" style="margin:0">Closing TrStudio stops it; Make cartoon goes on from the last finished scene.</p>
+                                }
+                                @if (vReel.Scenes.Count > 0)
+                                {
+                                    <div class="ep-takes" data-testid="cartoon-scenes">
+                                        @foreach (var vScene in vReel.Scenes)
+                                        {
+                                            <div class="ep-take" @key="vScene.Number" data-testid="@($"cartoon-scene-{vScene.Number}")">
+                                                <span class="cartoon-scene-name">Scene @vScene.Number</span>
+                                                <span class="cartoon-scene-text">@vScene.Text</span>
+                                                <Badge Variant="@Look(vScene.State)">@Word(vScene.State)</Badge>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                @if (vReel.VideoAssetId is null && vReel.State == CartoonStates.Failed && vReel.Scenes.Any(aScene => aScene.State == CartoonStates.Failed))
+                                {
+                                    @foreach (var vFailed in vReel.Scenes.Where(aScene => aScene.State == CartoonStates.Failed))
+                                    {
+                                        <p role="alert" class="cartoon-message" style="margin:0" data-testid="@($"cartoon-failed-scene-{vFailed.Number}")">Scene @vFailed.Number could not be made right: @vFailed.Note</p>
+                                    }
+                                    @RedoForm(vReel)
+                                }
+                            </CardContent>
+                        </Card>
+                    }
+
+                    @if (vReel.VideoAssetId is { } vAsset)
+                    {
+                        <Card data-testid="card-cartoon-ready">
+                            <CardContent Class="pt-6 stack" style="gap:12px">
+                                <div class="cartoon-head">
+                                    <strong>@vReel.Title</strong>
+                                    <Badge Variant="@(vReel.State == CartoonStates.Ready ? BadgeVariant.Success : BadgeVariant.Outline)">@(vReel.State == CartoonStates.Ready ? "Ready" : "Old video")</Badge>
+                                </div>
+                                @if (vReel.State == CartoonStates.Ready && vReel.Message.Length > 0)
+                                {
+                                    <p class="muted-sm" style="margin:0" data-testid="cartoon-note">@vReel.Message</p>
+                                }
+                                <div class="ep-player ep-player-v" data-testid="cartoon-player">
+                                    <AssetMedia @key="vAsset" AssetId="@vAsset" Kind="video" Playable="true" FullPicture="true" Alt="@vReel.Title" />
+                                </div>
+                                @if (vReel.OutputPath is { } vPath)
+                                {
+                                    <div><Button Variant="ButtonVariant.Outline" OnClick="@(() => RevealAsync(vPath))" data-testid="cartoon-finder">Show in Finder</Button></div>
+                                }
+                                @if (vReel.State != CartoonStates.Making && vReel.Scenes.Count > 0)
+                                {
+                                    @RedoForm(vReel)
+                                }
+                                @if (vReel.Scenes.Count > 0)
+                                {
+                                    <p class="muted-sm" style="margin:0">This video stays until the new one is ready.</p>
+                                }
+                            </CardContent>
+                        </Card>
+                    }
+                }
+
+                <Card data-testid="cartoon-list">
+                    <CardContent Class="pt-6 stack" style="gap:8px">
+                        <strong>Your cartoons</strong>
+                        <div data-testid="cartoon-add">
+                            <label class="param-label" for="cartoon-add-title">Title of a finished video</label>
+                            <Input Id="cartoon-add-title" @bind-Value="objFilmTitle" Placeholder="Optional; the file's name is used" data-testid="cartoon-add-title" />
+                        </div>
+                        <div>
+                            <label class="ep-pick" data-testid="cartoon-add-file">
+                                <span>@(objAdding ? "Adding…" : "Add a finished video")</span>
+                                <InputFile @key="objFilmKey" accept=".mp4,video/mp4" class="ep-file" disabled="@objAdding" OnChange="OnFilmPickedAsync" />
+                            </label>
+                            <p class="muted-sm" style="margin:6px 0 0">Type its title, then pick the MP4. The file is copied as it is.</p>
+                        </div>
+                        @if (objFilmMessage.Length > 0)
+                        {
+                            <p role="alert" class="cartoon-message" data-testid="cartoon-add-message">@objFilmMessage</p>
+                        }
+                        @if (objReels.Count == 0)
+                        {
+                            <p class="muted-sm" style="margin:0">No cartoons yet.</p>
+                        }
+                        @foreach (var vItem in objReels)
+                        {
+                            <div class="ep-take" @key="vItem.Id">
+                                <span class="cartoon-scene-text">@vItem.Title</span>
+                                <Badge Variant="@Look(vItem.State)">@Word(vItem.State)</Badge>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Open(vItem))" Disabled="@(objOpen?.Id == vItem.Id)" AriaLabel="@($"Open {vItem.Title}")">Open</Button>
+                            </div>
+                        }
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private const string OnTechieRag = CartoonShotsOn.TechieRag;
+    private const string OnThisMac = "mac";
+    private const string OnRented = "rented";
+    private const long MaxFileBytes = 4 * 1024 * 1024;
+    private const long MaxFilmBytes = 8L * 1024 * 1024 * 1024;
+
+    private readonly CancellationTokenSource objCts = new();
+    private bool objCartoon;
+    // BRD-369 (owner, 29 Dec 2026): This Mac (TechieRag) is picked at first for a new cartoon.
+    private string objShotsOn = OnTechieRag;
+    private bool OnRag => objShotsOn == OnTechieRag;
+    private bool Rented => objShotsOn == OnRented;
+    private List<CartoonReelView> objReels = new();
+    private CartoonReelView? objOpen;
+    private bool objLoading = true;
+    private bool objApiDown;
+    private bool objSending;
+    private string objTitle = string.Empty;
+    private string objText = string.Empty;
+    private string objFileName = string.Empty;
+    private string objFileText = string.Empty;
+    private string objMessage = string.Empty;
+    private string objWrong = string.Empty;
+    private string objWrongMessage = string.Empty;
+    private int objWrongScene = 1;
+    private Guid objPickKey = Guid.NewGuid();
+    private string objFilmTitle = string.Empty;
+    private string objFilmMessage = string.Empty;
+    private bool objAdding;
+    private Guid objFilmKey = Guid.NewGuid();
+
+    /// <summary>The scene chooser, what is wrong, and Make this scene again: under a finished video, and under a failed first making (B3).</summary>
+    private RenderFragment RedoForm(CartoonReelView vReel) => @<text>
+                                    <div>
+                                        <label class="param-label" for="cartoon-wrong-scene">Scene</label>
+                                        <select id="cartoon-wrong-scene" class="cartoon-select" @bind="objWrongScene" data-testid="cartoon-wrong-scene">
+                                            @foreach (var vScene in vReel.Scenes)
+                                            {
+                                                <option value="@vScene.Number">Scene @vScene.Number</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="param-label" for="cartoon-wrong-text">What is wrong in this scene?</label>
+                                        <Textarea Id="cartoon-wrong-text" @bind-Value="objWrong" Rows="3" Placeholder="For example: the kite must be in her left hand" data-testid="cartoon-wrong-text" />
+                                    </div>
+                                    @if (objWrongMessage.Length > 0)
+                                    {
+                                        <p role="alert" class="cartoon-message" data-testid="cartoon-wrong-message">@objWrongMessage</p>
+                                    }
+                                    <div><Button Variant="ButtonVariant.Outline" OnClick="@(() => AgainAsync(vReel.Id))" Disabled="@objSending" data-testid="cartoon-redo">Make this scene again</Button></div>
+    </text>;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await AuthSession.EnsureLoadedAsync();
+            objCartoon = (await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<FilmSettings>($"{ApiRoutes.FilmSteps}/settings"))?.Cartoon ?? false;
+            await LoadAsync();
+            // What was being made when the app closed is open again, so one press of Make cartoon goes on.
+            if (objReels.FirstOrDefault(aReel => aReel.State is CartoonStates.Making or CartoonStates.Stopped) is { } vUnfinished)
+            {
+                Open(vUnfinished);
+            }
+            else if (objReels.Count > 0)
+            {
+                Open(objReels[0]);
+            }
+        }
+        catch
+        {
+            objApiDown = true;
+        }
+
+        objLoading = false;
+        StateHasChanged();
+        _ = PollAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        objReels = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<CartoonReelView>>(ApiRoutes.CartoonReels) ?? new List<CartoonReelView>();
+        objOpen = objOpen is null ? null : objReels.FirstOrDefault(aReel => aReel.Id == objOpen.Id);
+    }
+
+    private async Task PollAsync()
+    {
+        while (!objCts.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.5), objCts.Token);
+                if (!objReels.Any(aReel => aReel.State == CartoonStates.Making))
+                {
+                    continue;
+                }
+
+                await LoadAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch
+            {
+                // The next look tries again.
+            }
+        }
+    }
+
+    private void Open(CartoonReelView aReel)
+    {
+        objOpen = aReel;
+        objMessage = string.Empty;
+        objWrong = string.Empty;
+        objWrongMessage = string.Empty;
+        objWrongScene = (aReel.Scenes.FirstOrDefault(aScene => aScene.State == CartoonStates.Failed) ?? aReel.Scenes.FirstOrDefault())?.Number ?? 1;
+        if (aReel.State == CartoonStates.Ready)
+        {
+            return;
+        }
+
+        // An unfinished cartoon brings its story back, so Make cartoon goes on with it.
+        objCartoon = aReel.Cartoon;
+        objTitle = aReel.Title;
+        objFileName = aReel.FileName;
+        objFileText = aReel.FileName.Length > 0 ? aReel.SourceText : string.Empty;
+        objText = aReel.FileName.Length > 0 ? string.Empty : aReel.SourceText;
+    }
+
+    private void OnTextChanged(string? aValue)
+    {
+        objText = aValue ?? string.Empty;
+        if (objText.Length > 0)
+        {
+            objFileName = string.Empty;
+            objFileText = string.Empty;
+        }
+    }
+
+    private async Task OnFilePickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        objMessage = string.Empty;
+        try
+        {
+            await using var vStream = aArgs.File.OpenReadStream(MaxFileBytes);
+            using var vReader = new StreamReader(vStream);
+            objFileText = await vReader.ReadToEndAsync();
+            objFileName = aArgs.File.Name;
+            objText = string.Empty;
+            objTitle = string.Empty;
+        }
+        catch (Exception vException)
+        {
+            objMessage = "The file could not be read: " + vException.Message;
+        }
+
+        objPickKey = Guid.NewGuid();
+    }
+
+    /// <summary>Adds the picked film (BRD-347): it is written to the waiting folder piece by piece, never held in memory whole, and added from there.</summary>
+    private async Task OnFilmPickedAsync(InputFileChangeEventArgs aArgs)
+    {
+        var vHeld = Guid.NewGuid().ToString("N") + ".mp4";
+        var vPath = Path.Combine(CartoonFilmRequest.Folder, vHeld);
+        objAdding = true;
+        objFilmMessage = string.Empty;
+        StateHasChanged();
+        try
+        {
+            Directory.CreateDirectory(CartoonFilmRequest.Folder);
+            // What an app closed in the middle of an earlier film left behind.
+            foreach (var vOld in Directory.GetFiles(CartoonFilmRequest.Folder).Where(aFile => File.GetLastWriteTimeUtc(aFile) < DateTime.UtcNow.AddDays(-1)))
+            {
+                File.Delete(vOld);
+            }
+
+            await using (var vFile = File.Create(vPath))
+            await using (var vStream = aArgs.File.OpenReadStream(MaxFilmBytes, objCts.Token))
+            {
+                await vStream.CopyToAsync(vFile, objCts.Token);
+            }
+
+            var vTitle = string.IsNullOrWhiteSpace(objFilmTitle) ? Path.GetFileNameWithoutExtension(aArgs.File.Name) : objFilmTitle;
+            await SendAsync($"{ApiRoutes.CartoonReels}/films", new CartoonFilmRequest(vTitle, aArgs.File.Name, vHeld), aProblem => objFilmMessage = aProblem);
+            objFilmTitle = objFilmMessage.Length == 0 ? string.Empty : objFilmTitle;
+        }
+        catch (OperationCanceledException)
+        {
+            // The screen was left; nothing was added.
+        }
+        catch (Exception vException)
+        {
+            objFilmMessage = "The video could not be read: " + vException.Message;
+        }
+        finally
+        {
+            File.Delete(vPath);
+            objAdding = false;
+            objFilmKey = Guid.NewGuid();
+        }
+    }
+
+    private Task MakeAsync() => SendAsync(ApiRoutes.CartoonReels, new CartoonMakeRequest(objTitle, objFileName.Length > 0 ? objFileText : objText, objFileName, objCartoon, Rented, OnRag), aProblem => objMessage = aProblem);
+
+    private async Task AgainAsync(Guid aReelId)
+    {
+        await SendAsync($"{ApiRoutes.CartoonReels}/{aReelId:D}/scenes/{objWrongScene}/again", new CartoonAgainRequest(objWrong, Rented, OnRag), aProblem => objWrongMessage = aProblem);
+        objWrong = objWrongMessage.Length == 0 ? string.Empty : objWrong;
+    }
+
+    private async Task SendAsync<T>(string aUrl, T aBody, Action<string> aShow)
+    {
+        objSending = true;
+        aShow(string.Empty);
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(aUrl, aBody);
+            vResponse.EnsureSuccessStatusCode();
+            var vAnswer = await vResponse.Content.ReadFromJsonAsync<CartoonAnswer>();
+            aShow(vAnswer?.Problem ?? string.Empty);
+            if (vAnswer?.Reel is { } vReel)
+            {
+                objOpen = vReel;
+                await LoadAsync();
+            }
+        }
+        catch (Exception)
+        {
+            aShow("TrStudio did not answer. Press the button again.");
+        }
+        finally
+        {
+            objSending = false;
+        }
+    }
+
+    private async Task RevealAsync(string aPath)
+    {
+        if (!await FileReveal.RevealAsync(aPath))
+        {
+            ToastService.Show("Show in Finder works in the Mac app. The file is at " + aPath, "Show in Finder");
+        }
+    }
+
+    private static string Word(string aState) => aState switch
+    {
+        CartoonStates.Making => "Making",
+        CartoonStates.Stopped => "Stopped",
+        CartoonStates.Failed => "Not finished",
+        CartoonStates.PicturesReady => "Pictures ready",
+        CartoonStates.Ready => "Ready",
+        CartoonStates.Done => "Done",
+        _ => "Waiting"
+    };
+
+    private static BadgeVariant Look(string aState) => aState switch
+    {
+        CartoonStates.Ready or CartoonStates.Done or CartoonStates.PicturesReady => BadgeVariant.Success,
+        CartoonStates.Failed => BadgeVariant.Danger,
+        CartoonStates.Stopped => BadgeVariant.Warning,
+        _ => BadgeVariant.Outline
+    };
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+}

@@ -39,6 +39,15 @@ public static class ApiRoutes
     /// <summary>Host hardware capability detection endpoints (admin-scoped).</summary>
     public const string Capabilities = "/api/v1/admin/capabilities";
 
+    /// <summary>The list of ComfyUI servers on Hardware &amp; Setup (REQ-UI-192, BRD-314).</summary>
+    public const string ComfyServers = "/api/v1/admin/comfy-servers";
+
+    /// <summary>The RunPod computer running ComfyUI (BRD-321 to BRD-326; admin-scoped).</summary>
+    public const string RunPodComputer = "/api/v1/admin/runpod/computer";
+
+    /// <summary>TechieRag pictures and shots made in the app on this Mac, and its model fetch (BRD-363 to BRD-372).</summary>
+    public const string TechieRag = "/api/v1/techierag";
+
     /// <summary>Model install endpoints (admin-scoped).</summary>
     public const string Installs = "/api/v1/admin/installs";
 
@@ -126,6 +135,19 @@ public static class ApiRoutes
     /// <summary>Make episode (BRD-259 to BRD-268): read Lekhak files, options, price, start or carry on, stop, runs.</summary>
     public const string Episodes = "/api/v1/episodes";
 
+    /// <summary>Cartoon reels (BRD-334 to BRD-346): a story in, the finished cartoon out; one scene made again.</summary>
+    public const string CartoonReels = "/api/v1/cartoon-reels";
+
+    /// <summary>Owner's local sheet and sequence workspace.</summary>
+    public const string FilmSteps = "/api/v1/film-steps";
+
     /// <summary>The provider's balance (owner brief of 30 Nov 2026, BRD-273 and BRD-274): <c>?modelId=</c> or <c>?provider=</c>.</summary>
     public const string Balance = "/api/v1/balance";
+}
+
+/// <summary>Request headers the app's own screens send with an API call.</summary>
+public static class ApiHeaders
+{
+    /// <summary>The header that names the ComfyUI server a ComfyUI screen call goes to (REQ-FN-165); none means the default.</summary>
+    public const string ComfyServer = "X-TrStudio-ComfyServer";
 }

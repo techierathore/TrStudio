@@ -52,12 +52,17 @@ public static class SetupEndpoints
         vSetup.MapGet("comfyui", GetComfyUiAsync).WithName("GetComfyUiConnection");
         vSetup.MapPost("comfyui", ConnectComfyUiAsync).WithName("ConnectComfyUi");
 
+        // The local voice server (tools/local-voice) sits beside ComfyUI: check the kept address, or take a new one.
+        vSetup.MapGet("local-voice", GetLocalVoiceAsync).WithName("GetLocalVoiceConnection");
+        vSetup.MapPost("local-voice", ConnectLocalVoiceAsync).WithName("ConnectLocalVoice");
+
         // REQ-FN-011 — resumable model install queue (list, start, pause/resume/cancel).
         var vInstalls = aApp.MapGroup(ApiRoutes.Installs)
             .RequireAuthorization(SpineModule.AdminOnlyPolicy)
             .WithTags("AdminInstalls");
         vInstalls.MapGet("", ListInstallsAsync).WithName("ListModelInstalls");
         vInstalls.MapPost("", StartInstallAsync).WithName("StartModelInstall");
+        vInstalls.MapPost("video-models/{aServerId:guid}", StartVideoModelsAsync).WithName("StartVideoModels");
         vInstalls.MapPost("{aInstallId:guid}/{aAction}", ControlInstallAsync).WithName("ControlModelInstall");
 
         // REQ-FN-030 — model sources (thin admin listing; full CRUD is out of primary scope).
@@ -154,6 +159,17 @@ public static class SetupEndpoints
         return vStep is null ? Results.NotFound() : Results.Ok(vStep);
     }
 
+    /// <summary>Checks the kept local voice address without changing anything.</summary>
+    private static async Task<IResult> GetLocalVoiceAsync(TrStudio.Engine.Providers.LocalVoice.LocalVoiceClient aClient, CancellationToken aCancellationToken)
+        => Results.Ok(await TrStudio.Engine.Providers.LocalVoice.LocalVoiceConnection.CheckSavedAsync(aClient, aCancellationToken));
+
+    /// <summary>Keeps the typed local voice address and checks that the server answers there.</summary>
+    private static async Task<IResult> ConnectLocalVoiceAsync(
+        LocalVoiceConnectRequest aRequest,
+        TrStudio.Engine.Providers.LocalVoice.LocalVoiceClient aClient,
+        CancellationToken aCancellationToken)
+        => Results.Ok(await TrStudio.Engine.Providers.LocalVoice.LocalVoiceConnection.ConnectAsync(aClient, aRequest.Address, aCancellationToken, aRequest.SpeechCheckAddress));
+
     /// <summary>REQ-FN-009: checks the kept ComfyUI address without changing anything.</summary>
     private static async Task<IResult> GetComfyUiAsync(ComfyUiConnector aConnector, CancellationToken aCancellationToken)
         => Results.Ok(await aConnector.CheckSavedAsync(aCancellationToken));
@@ -177,6 +193,18 @@ public static class SetupEndpoints
         return Results.Ok(vInstalls);
     }
 
+    private static async Task<IResult> StartVideoModelsAsync(Guid aServerId, string? model, IModelInstallService aInstallService, CancellationToken aCancellationToken)
+    {
+        try
+        {
+            return Results.Ok(await aInstallService.StartVideoModelsAsync(aServerId, aCancellationToken, model is "wan" or "all" ? model : "h3"));
+        }
+        catch (InvalidOperationException vException)
+        {
+            return Results.Problem(statusCode: 409, title: "RUNPOD_UNAVAILABLE", detail: vException.Message);
+        }
+    }
+
     /// <summary>
     /// REQ-FN-011: starts a new resumable model install from a configured source. A missing
     /// model name is a 400; an unknown source is a 404.
@@ -193,11 +221,14 @@ public static class SetupEndpoints
 
         try
         {
-            var vItem = await aInstallService.StartInstallAsync(
-                aRequest.ModelName,
-                aRequest.SourceId,
-                aRequest.Destination ?? string.Empty,
-                aCancellationToken);
+            // REQ-FN-166: a server's helper downloads the file into its ComfyUI models folder; a request with no server keeps the older local install.
+            var vItem = aRequest.ServerId is not null || !string.IsNullOrWhiteSpace(aRequest.Folder)
+                ? await aInstallService.StartServerInstallAsync(aRequest.ModelName, aRequest.SourceId, aRequest.ServerId, aRequest.Folder, aRequest.FileName, aCancellationToken)
+                : await aInstallService.StartInstallAsync(
+                    aRequest.ModelName,
+                    aRequest.SourceId,
+                    aRequest.Destination ?? string.Empty,
+                    aCancellationToken);
             return Results.Ok(vItem);
         }
         catch (ArgumentException vException)

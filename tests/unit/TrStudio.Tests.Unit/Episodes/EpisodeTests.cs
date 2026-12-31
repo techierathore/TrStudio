@@ -247,14 +247,36 @@ public class EpisodeScriptTests
         var vAll = new HashSet<int> { 1, 2, 3, 4 };
 
         var vOff = EpisodePlanner.Overlays(vPart, vAll, false);
-        Assert.Equal(2, vOff.Count(aOverlay => aOverlay.Kind == "card"));
-        Assert.Contains(vOff, aOverlay => aOverlay.Kind == "onscreen" && aOverlay.Text == "Pune, 6 a.m." && aOverlay.StartSeconds == EpisodePlanner.HookSeconds);
+        Assert.Equal(2, vOff.Count(aOverlay => aOverlay.Kind == EpisodePlanner.TitleKind));
+        Assert.Contains(vOff, aOverlay => aOverlay.Kind == "onscreen" && aOverlay.Text == "Pune, 6 a.m." && aOverlay.StartSeconds == 0);
         Assert.DoesNotContain(vOff, aOverlay => aOverlay.Kind == "caption");
 
         var vOn = EpisodePlanner.Overlays(vPart, vAll, true);
         Assert.Equal(3, vOn.Count(aOverlay => aOverlay.Kind == "caption"));
         var vSkipped = EpisodePlanner.Overlays(vPart, new HashSet<int> { 1, 2 }, true);
-        Assert.Equal(EpisodePlanner.HookSeconds + 8, vSkipped.Last().StartSeconds);
+        var vTwoShots = vPart.Shots.Where(aShot => aShot.ShotNumber is 1 or 2).Sum(aShot => aShot.Seconds);
+        Assert.Equal(EpisodePlanner.TitleKind, vSkipped.Last().Kind);
+        Assert.Equal(vTwoShots, vSkipped.Last().EndSeconds);
+    }
+
+    /// <summary>REQ-UI-178: no black card: the hook is drawn over the start of the first shot and the closing line over the end of the last.</summary>
+    [Fact(DisplayName = "REQ-UI-178 HookAndClosingAreOverTheShotsNotBlack")]
+    public void HookAndClosingAreOverTheShotsNotBlack()
+    {
+        var vPart = EpisodeScriptReader.Read(LekhakSamples.Json(), "x.json").File!.Parts[0];
+        var vAll = vPart.Shots.Select(aShot => aShot.ShotNumber).ToHashSet();
+        var vTotal = vPart.Shots.Where(aShot => aShot.Seconds > 0).Sum(aShot => aShot.Seconds);
+        var vOverlays = EpisodePlanner.Overlays(vPart, vAll, false);
+
+        Assert.DoesNotContain(vOverlays, aOverlay => aOverlay.Kind == "card");
+        var vHook = vOverlays.First(aOverlay => aOverlay.Text == vPart.Hook);
+        Assert.Equal(0, vHook.StartSeconds);
+        Assert.True(vHook.EndSeconds <= vTotal);
+        var vClosing = vOverlays.Last(aOverlay => aOverlay.Text == vPart.ClosingLine);
+        Assert.Equal(vTotal, vClosing.EndSeconds);
+        Assert.True(vClosing.StartSeconds >= 0);
+        Assert.Equal((1080, 1080), EpisodeOrientation.Size(EpisodeOrientation.Square));
+        Assert.Equal(EpisodeOrientation.Square, EpisodeOrientation.Normalise("square"));
     }
 
     /// <summary>REQ-UI-164: the screen's words: price on the button, Carry on when calls are kept, state words and sizes.</summary>
@@ -306,6 +328,8 @@ public class EpisodeRunTests
             {
                 aServices.AddHttpClient(VeniceClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => aVenice);
                 aServices.AddSingleton<IEpisodeComposer>(vComposer);
+                // No ComfyUI answers in these tests, so no film shot can be made either.
+                FakeFilmClips.Add(aServices, new(), () => "ComfyUI is not connected.");
                 aServices.AddSingleton(new InAppJobRunnerOptions { WorkerCount = 1, RetryDelays = Array.Empty<TimeSpan>() });
             });
             await vEngine.Host.Services.GetRequiredService<IKeyStore>().StoreAsync("Venice", VeniceTestKit.StoredKey);
@@ -386,8 +410,10 @@ public class EpisodeRunTests
         Assert.Contains("says only:", vQueued[0].GetProperty("prompt").GetString());
         var vComposition = Assert.Single(vKit.Composer.Calls);
         Assert.Equal((1920, 1080), (vComposition.Width, vComposition.Height));
-        Assert.Equal("She left ten years ago.", vComposition.Segments[0].CardText);
-        Assert.Equal("Will he speak to her?", vComposition.Segments[^1].CardText);
+        // BRD-291 (4 Dec 2026): no black card; the hook and the closing line are written over the first and last shots.
+        Assert.All(vComposition.Segments, aSegment => Assert.NotNull(aSegment.ClipPath));
+        Assert.Contains(vComposition.Overlays, aOverlay => aOverlay.Kind == EpisodePlanner.TitleKind && aOverlay.Text == "She left ten years ago." && aOverlay.StartSeconds == 0);
+        Assert.Contains(vComposition.Overlays, aOverlay => aOverlay.Kind == EpisodePlanner.TitleKind && aOverlay.Text == "Will he speak to her?");
         Assert.Equal(new double[] { 12, 4 }, vComposition.Segments.Where(aSegment => aSegment.ClipPath is not null).Select(aSegment => aSegment.Seconds));
         Assert.DoesNotContain(vComposition.Overlays, aOverlay => aOverlay.Kind == "caption");
         var vOutput = vRun.GetProperty("outputPath").GetString()!;

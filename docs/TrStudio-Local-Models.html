@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local models tried on the Mac mini</title>
+<script>
+/* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
+   pick by time of day — light 07:00–19:00 local, softened dark at night. */
+(function(){
+  try{
+    var t = localStorage.getItem('tf-theme');
+    if(t!=='light' && t!=='dark'){ var h = new Date().getHours(); t = (h>=7 && h<19) ? 'light' : 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){ document.documentElement.setAttribute('data-theme','light'); }
+})();
+</script>
+<style>
+/* LIGHT is the default theme — a warm off-white, easy on the eyes (never bright white). */
+:root{
+  --bg:#f4f1e9; --panel:#efe9db; --panel2:#e7e0cd; --line:#d8cfb6;
+  --ink:#2e2a22; --muted:#6f6857; --accent:#2f6f9f; --accent2:#3f7d54;
+  --warn:#9a6b15; --danger:#b03a52; --ok:#3f7d54;
+  --code-bg:#ece5d3; --code-ink:#332f26; --row-alt:#eae2cf;
+  --h3:#3a352b; --h4:#2f6f9f; --quote:#4a4537; --cta-bg:#e6eef5;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+/* DARK — softened near-black (warmer / less harsh than pure #0f1115). */
+html[data-theme="dark"]{
+  --bg:#11141a; --panel:#171b23; --panel2:#1e2430; --line:#2b3240;
+  --ink:#dfe3ea; --muted:#99a2b1; --accent:#7cc4ff; --accent2:#a6e3a1;
+  --warn:#f9c74f; --danger:#f38ba8; --ok:#a6e3a1;
+  --code-bg:#0c1016; --code-ink:#d8dde8; --row-alt:#141821;
+  --h3:#cfd5e3; --h4:#7cc4ff; --quote:#cfd5e3; --cta-bg:#0d2030;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:var(--code-ink);position:relative}
+pre code{background:none;border:none;padding:0}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--sans);cursor:pointer}
+.copy:hover{color:var(--accent);border-color:var(--accent)}
+/* floating light/dark toggle (top-right) */
+.theme-toggle{position:fixed;top:12px;right:14px;z-index:10000;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--sans);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.layout.no-toc{grid-template-columns:1fr}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 14px}
+nav.side h1{font-size:14px;margin:0 0 4px;letter-spacing:.5px;color:var(--ink)}
+nav.side .sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+nav.side ol,nav.side ul{list-style:none;padding:0;margin:0}
+nav.side li{font-size:13px;margin:2px 0}
+nav.side li a{display:block;padding:5px 8px;color:var(--ink);border-radius:6px}
+nav.side li a:hover{background:var(--panel2);text-decoration:none}
+nav.side li.h3 a{padding-left:22px;font-size:12.5px;color:var(--h3)}
+nav.side .group{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:14px 8px 4px}
+
+main{padding:28px 40px 80px;max-width:1100px}
+.layout.no-toc main{margin:0 auto}
+
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+h3{font-size:17px;margin:22px 0 6px;color:var(--h3);scroll-margin-top:16px}
+h4{font-size:14px;margin:14px 0 4px;color:var(--h4);scroll-margin-top:16px}
+.subtitle{color:var(--muted);font-size:14px;margin-top:-4px;margin-bottom:18px}
+p{margin:6px 0 10px}
+blockquote{border-left:3px solid var(--accent);background:var(--panel);margin:8px 0;padding:8px 14px;color:var(--quote)}
+ul,ol{padding-left:22px}
+li{margin:2px 0}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--h3);font-weight:600}
+tr:nth-child(even) td{background:var(--row-alt)}
+
+hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.anchor-link{color:var(--muted);font-weight:400;font-size:0.85em;margin-left:8px;opacity:0;transition:opacity .15s;text-decoration:none}
+h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
+
+/* inline TOC at top of main content */
+.toc-inline{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:14px 0 24px}
+.toc-inline > div{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.toc-inline ol,.toc-inline ul{margin:4px 0;padding-left:18px}
+.toc-inline li{font-size:13px;margin:1px 0}
+.toc-inline a{color:var(--h3)}
+
+/* mermaid diagram wrapper + toolbar */
+.diagram{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);margin:14px 0;overflow:hidden}
+.diagram .mermaid{padding:14px;margin:0;background:transparent;border:none;overflow:auto}
+.diagram .dt{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:var(--row-alt);border-bottom:1px solid var(--line)}
+.diagram .dt button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;font-family:var(--sans);cursor:pointer;min-width:30px}
+.diagram .dt button:hover{color:var(--accent);border-color:var(--accent)}
+.diagram .dt .zlabel{padding:3px 6px;font-size:11px;color:var(--muted);font-family:var(--mono);align-self:center}
+.diagram.fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none}
+.diagram.fs .mermaid{height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
+<div class="layout no-toc">
+  <main>
+    <h1>Local models tried on the Mac mini</h1>
+    <div class="subtitle">Rendered 2026-12-20 &middot; source <code>TrStudio-Local-Models.md</code></div>
+
+    <div class="toc-inline">
+      <div>Contents</div>
+      <ol>
+        <li><a href="#what-works-on-the-mini-14-december-2026">What works on the mini, 14 December 2026</a></li>
+        <li class="h3"><a href="#pictures-look-at-the-mug-before-picking-a-winner">Pictures: look at the mug before picking a winner</a></li>
+        <li class="h3"><a href="#keeping-the-same-face-what-worked-and-what-i-missed">Keeping the same face: what worked and what I missed</a></li>
+        <li class="h3"><a href="#silent-video-speed-or-a-steadier-scene">Silent video: speed or a steadier scene?</a></li>
+        <li class="h3"><a href="#talking-video-picture-and-sound-need-separate-checks">Talking video: picture and sound need separate checks</a></li>
+        <li class="h3"><a href="#how-to-tell-the-files-apart">How to tell the files apart</a></li>
+        <li class="h3"><a href="#what-trstudio-actually-used">What TrStudio actually used</a></li>
+        <li><a href="#earlier-tests-1-5-december">Earlier tests, 1–5 December</a></li>
+      </ol>
+    </div>
+<h2 id="what-works-on-the-mini-14-december-2026">What works on the mini, 14 December 2026<a class="anchor-link" href="#what-works-on-the-mini-14-december-2026">#</a></h2>
+<p><strong>Start with four-step Klein for drafts.</strong> <code>Try 06</code> made a portrait in 16 seconds, <code>Try 07</code> changed the scene in 16 seconds and <code>Try 08</code> made a cartoon in 14 seconds. I prefer <strong>Klein Base (<code>Try 01</code>) for the original portrait</strong> and <strong>four-step Klein with the revised directions (<code>Try 17</code>) for a cartoon headshot</strong>. For a recurring face, start with <strong>two inputs (<code>Try 21</code> and <code>22</code>)</strong>. For silent previews try LTXV (<code>Try 10</code>); for Hindi speech use the native H3 helper.</p>
+<p>Open <strong>ComfyUI → Workflows</strong> on the mini. <a href="TrStudio-ComfyUI-By-Hand.md">Run one by hand and try it in TrStudio</a>. Samples are in <code>~/ComfyUI-Shared/output/Mini14/</code>. Start with <code>Compare-portraits.jpg</code>, <code>Compare-references.jpg</code>, <code>Compare-bookshop.jpg</code> and <code>Compare-cartoons.jpg</code>. The numbers match the saved recipes.</p>
+<h3 id="pictures-look-at-the-mug-before-picking-a-winner">Pictures: look at the mug before picking a winner<a class="anchor-link" href="#pictures-look-at-the-mug-before-picking-a-winner">#</a></h3>
+<p>I asked for one 35-year-old Indian woman with short curls, round black glasses and a teal kurta, holding one <strong>yellow mug</strong> in both hands against a cream wall. Same words and seed 27, 576 × 832. Each model used its own settings. The café and cartoon edits used a separate synthetic adult, <code>~/ComfyUI-Shared/input/meera-s2v.png</code>. The bookshop edits used Try 01, uploaded back through the TrStudio client as <code>mini14-portrait-01.png</code>. No family photos or clips were used.</p>
+<table>
+<thead><tr><th>Try</th><th>Model and job</th><th style="text-align:right">Time on M5 Pro, 64 GB</th><th>What the output actually shows</th></tr></thead>
+<tbody>
+<tr><td>01</td><td>FLUX.2 Klein Base 4B, portrait</td><td style="text-align:right">52.1 s</td><td>Teal top, yellow mug, both hands, curls and glasses. Best match of the first four portrait models.</td></tr>
+<tr><td>02</td><td>Klein Base, same woman in a café</td><td style="text-align:right">128.2 s</td><td>The street became a café. Bob, neckline, grey-blue kurta and closed mouth carried over. The angle and lighting changed. Useful resemblance, not proof of an exact replica.</td></tr>
+<tr><td>03</td><td>Klein Base, 3D cartoon</td><td style="text-align:right">130.3 s</td><td>Rounded face, same bob and neckline, closed smile, blue background. Skin looks lighter; waist-up instead of head and shoulders. A draft, not a locked character.</td></tr>
+<tr><td>04</td><td>Juggernaut XL v9</td><td style="text-align:right">20.1 s</td><td><strong>Reversed the colours:</strong> yellow clothes and teal mug. Added a bindi and earrings.</td></tr>
+<tr><td>05</td><td>RealVisXL V5</td><td style="text-align:right">16.0 s</td><td>Also reversed the colours and added a bindi. Fast, but missed the brief.</td></tr>
+<tr><td>06</td><td>Klein distilled, portrait</td><td style="text-align:right">16.0 s</td><td>Correct hands-on-mug composition, colours and round glasses. Looks older than 01 and adds a small bindi. Good fast draft.</td></tr>
+<tr><td>07</td><td>Klein distilled, café</td><td style="text-align:right">16.0 s</td><td>Good window light and clothing. Turns further left than requested. About eight times faster than 02.</td></tr>
+<tr><td>08</td><td>Klein distilled, cartoon</td><td style="text-align:right">14.0 s</td><td>Cleaner, simpler cartoon than 03 but also younger and much lighter than the reference. I would keep 03 for this character.</td></tr>
+<tr><td>11</td><td>FLUX 3 Image Klein, prompt helper bypassed</td><td style="text-align:right">30.1 s</td><td>Correct colours and composition. Looks noticeably older than the requested 35.</td></tr>
+<tr><td>12</td><td>ACE-Step 1.5 Turbo, instrumental</td><td style="text-align:right">18.0 s</td><td>A 12.00 s stereo FLAC at 48 kHz. Mean level −16.1 dB, peak 0 dB. Not silent. Musical fit and absence of vocals need a listen.</td></tr>
+<tr><td>14</td><td>Klein Base, bookshop</td><td style="text-align:right">134.2 s</td><td>Red kurta, closed blue book and shelves correct. Similar curls and glasses, but greenish skin and awkward fingers.</td></tr>
+<tr><td>15</td><td>Klein distilled, bookshop</td><td style="text-align:right">16.0 s</td><td>Red clothes, blue book and shelves correct. Better colour than 14. My pick of the three edits, though the face appears older and the hands need checking.</td></tr>
+<tr><td>16</td><td>PhotoMaker V1 with Juggernaut XL</td><td style="text-align:right">22.1 s</td><td>Right scene and colours, but different eyes, jaw and build. Looks like a different character. The adapter used its required trigger word and its own prompt.</td></tr>
+<tr><td>17</td><td>Klein distilled, revised cartoon request</td><td style="text-align:right">24.1 s</td><td>Same input and seed as 08. Specifying deep warm brown skin, adult proportions, a black bob and only the head and shoulder tops gave a much closer crop and complexion. The eyes are still stylised. This is a better prompt, not a change of model.</td></tr>
+</tbody>
+</table>
+<p>These are individual runs, not average speeds. Base used 20 steps and guidance 5, distilled 4 and 1, the SDXL pair 25 and 7, FLUX 3 used 16 and 1. Elapsed times include loading and a check every two seconds. The memory readings in ComfyUI cover the <strong>whole mini</strong>, not just a model. A smaller test is not a speed comparison with the larger December runs below.</p>
+<h3 id="keeping-the-same-face-what-worked-and-what-i-missed">Keeping the same face: what worked and what I missed<a class="anchor-link" href="#keeping-the-same-face-what-worked-and-what-i-missed">#</a></h3>
+<p>My first comparison asked an editor to change the whole scene in one pass. It tested two made-up adults and one seed. That was too narrow to answer whether the mini can keep a particular person recognisable. I ran five more workflows. Open <code>Compare-identity.jpg</code> and <code>Compare-BFS.jpg</code> in the results folder.</p>
+<p><strong>Same pose, original face.</strong> <code>Try 18</code> places a selected area from 01 over 15, which already has the new bookshop, kurta and book. A soft edge blends the join. I compared the PNGs: all 21,977 pixels in the fully selected area matched 01 exactly; all 424,186 pixels outside the blend and selection matched 15. The composite took 2 seconds with the scene and hand-prepared mask already available. This works because the eyes and mouth already line up. It copies part of a picture; it cannot turn a head or animate speech.</p>
+<p><strong>Different pose or expression.</strong> First make the scene. Then give Klein two images: the scene for the pose and a close crop of the original face. I tested the <a href="https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/docs/flux-2-klein.md">BFS 4B head-transfer adapter</a> at strength 1 and repeated each test with the adapter removed. The paired runs used the same two inputs, directions, 576 × 832 size, four steps, LCM sampler and seed 27.</p>
+<table>
+<thead><tr><th>Scene</th><th>With BFS</th><th>Without BFS</th><th>Visual judgement</th></tr></thead>
+<tbody>
+<tr><td>Bookshop, front-facing</td><td>19 · 24.1 s</td><td>21 · 12.0 s</td><td>I prefer 21. The glasses, curls, face shape and light on the cheek look closer to 01. The red kurta and blue book stayed in place. 19 retained more of 15’s face.</td></tr>
+<tr><td>Café, angled towards the window</td><td>20 · 12.0 s</td><td>22 · 12.0 s</td><td>Both replaced the straight bob with curls and added the glasses while keeping the angle. Neither clearly wins. There is no matching side photo of the reference to compare with.</td></tr>
+</tbody>
+</table>
+<p><strong>Recommendation:</strong> use 21 or 22 before adding another model. These are visual comparisons, not a likeness score or a test of Ravi’s own face. A digital twin needs the same person recognisable across angles, expressions and consecutive video frames. I did not establish that here.</p>
+<p><strong>TrStudio gap:</strong> I tested its <strong>Keep-the-face picture</strong> mapping. For 18–22 it exposed only the first image, the scene. The second picture stays fixed in the saved recipe. To make this reusable in Episodes, the scene and character need separate picture controls. Use ComfyUI itself to change both today.</p>
+<p>Other leads, not counted as mini tests: <a href="https://civitai.com/models/3036498">Civitai’s Qwen two-pose example</a>, <a href="https://github.com/cubiq/ComfyUI_IPAdapter_plus">IP-Adapter FaceID</a> and <a href="https://civitai.com/models/929131/flux-pulid-face-swap-inpainting-consistent-character-workflow">PuLID workflows</a>. The mini’s node list did not include FaceID, PuLID or InstantID. This says what was installed, not what Apple Silicon can run.</p>
+<h3 id="silent-video-speed-or-a-steadier-scene">Silent video: speed or a steadier scene?<a class="anchor-link" href="#silent-video-speed-or-a-steadier-scene">#</a></h3>
+<p>Same synthetic woman, prompt, seed 1, 384 × 544, 49 frames, 24 fps. I asked for a gentle turn to her left and a smile with the camera steady. Both clips decoded to <strong>2.042 seconds</strong>, H.264, no sound and zero black frames. See <code>Compare-motion.jpg</code>.</p>
+<table>
+<thead><tr><th>Try</th><th style="text-align:right">Render time</th><th style="text-align:right">Peak sampled system RAM</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>09 · Wan 2.2 5B, 20 steps</td><td style="text-align:right">120.3 s</td><td style="text-align:right">53.5 GB</td><td>A small turn and slight smile. The stall stays fairly stable, but the face darkens and softens. Better of the two for this direction.</td></tr>
+<tr><td>10 · LTXV 2B distilled, eight steps</td><td style="text-align:right">14.0 s</td><td style="text-align:right">42.6 GB</td><td>Clear smile, little head turn. The street and stall shift around her despite the fixed-camera request. Good for checking an idea quickly.</td></tr>
+</tbody>
+</table>
+<p>LTXV was about <strong>8.6 times faster</strong> here. Neither result shows that a longer, full-size shot will work, or that the model can speak. Wan’s automatic TrStudio graph starts at 1280 × 704 and 121 frames. To reproduce this small test use the saved <code>Try 09</code> instead.</p>
+<h3 id="talking-video-picture-and-sound-need-separate-checks">Talking video: picture and sound need separate checks<a class="anchor-link" href="#talking-video-picture-and-sound-need-separate-checks">#</a></h3>
+<p><strong>Fresh test: <code>13-cartoon-Hindi.mp4</code> in the Mini14 folder.</strong> The mini’s TrStudio helper took the adult cartoon from Try 03 and the 5.86 s Meera voice sample. Native H3 returned <strong>5.875 s in 14 min 9 s</strong> (480 × 864, 141 frames, 24 fps, 20 steps, seed 27). H.264 video and AAC audio both ran the full length. No black frames. The speech checker returned all the requested words: “बाबा मैं वापस आ गई हूँ दस साल बाद आपकी चाय की खुश्बू वैसी ही है”.</p>
+<p>The character, hair and background stayed recognisable in the samples. The camera moved much closer despite the steady framing request. I inspected the first 24 frames: the lips close before the voice starts at about 0.22 s, open, close again at 0.375 s, then open again. That fits the two syllables of “बाबा”. It does not prove every word lines up. The clip is quiet (peak −17.9 dB). <strong>Good enough for a one-speaker draft</strong>, not evidence of correct two-person dialogue. See <code>Compare-Hindi.jpg</code> beside the clip. There is no <code>Try 13</code> in ComfyUI: this ran through the helper.</p>
+<p>I decoded seven earlier Meera clips in <code>~/ComfyUI-Shared/output/video/</code>, sampled frames across each and compared their audio with the same local speech check on <code>meera-s2v.wav</code>. <strong>All seven transcripts matched the reference transcript 100%.</strong> InfiniteTalk’s Meera file still had 145 black frames. LTX 2.3 changed from a yellow top to a different scene with two people. The three native H3 sizes, LTX 2.5 MLX and Wan S2V showed movement. The later InfiniteTalk twin clip also contains visible frames, so the earlier failure is specific to that run. A match does not tell us whether the voice was regenerated, the right mouth moved or the lips matched Hindi.</p>
+<p><strong>The H3 result depends on the program.</strong> Native <code>h3.c</code> through TrStudio’s helper is the first route to try for speech. The two memory failures were in the ComfyUI int8 workflow. A saved ComfyUI graph does not contain its weights: the older H3, LTX 2.3, Wan S2V and both InfiniteTalk recipes were missing required files at the start of this check. For example, the GGUF and model-patch lists were empty. “Kept” in an older row is not an inventory.</p>
+<h3 id="how-to-tell-the-files-apart">How to tell the files apart<a class="anchor-link" href="#how-to-tell-the-files-apart">#</a></h3>
+<p>The TrStudio helper downloaded <strong>seven files, 46.55 GB</strong> into <code>~/ComfyUI-Shared/models/</code>: distilled Klein, PhotoMaker, Wan 5B, UMT5, LTXV, T5 and BFS. I verified every file against the publisher’s full SHA-256 hash, including the resumed downloads. The remaining files were already installed.</p>
+<table>
+<thead><tr><th>Recipe</th><th>Files used together</th></tr></thead>
+<tbody>
+<tr><td>Klein Base</td><td><code>diffusion_models/flux-2-klein-base-4b.safetensors</code>, <code>text_encoders/qwen_3_4b.safetensors</code>, <code>vae/flux2-vae.safetensors</code>.</td></tr>
+<tr><td><a href="https://huggingface.co/black-forest-labs/FLUX.2-klein-4B">Klein 4B distilled</a></td><td>The publisher’s <code>flux-2-klein-4b.safetensors</code> is named <code>diffusion_models/klein4b-distilled.safetensors</code> here. Same encoder and VAE. <a href="https://docs.comfy.org/tutorials/flux/flux-2-klein">Four steps</a>, guidance 1. TrStudio looks for <code>flux-2-klein</code> and builds a 20-step graph. The different name keeps that automatic choice on Base. Use the saved workflow for distilled.</td></tr>
+<tr><td><a href="https://huggingface.co/TencentARC/PhotoMaker">PhotoMaker V1</a></td><td><code>photomaker/photomaker-v1.bin</code> plus the Juggernaut XL checkpoint. The built-in PhotoMaker encoder looks for the standalone word <code>photomaker</code> after the subject. This is the V1 adapter, not V2.</td></tr>
+<tr><td><a href="https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap">BFS head V1</a></td><td><code>loras/bfs_head_v1_flux-klein_4b.safetensors</code> with four-step Klein. 19 and 20 use it; 21 and 22 do not.</td></tr>
+<tr><td><a href="https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged">Wan 2.2 TI2V 5B</a></td><td><code>diffusion_models/wan2.2_ti2v_5B_fp16.safetensors</code>, <code>text_encoders/umt5_xxl_fp16.safetensors</code>, <code>vae/wan2.2_vae.safetensors</code>. The mini uses FP16 for the text encoder. <a href="https://docs.comfy.org/tutorials/video/wan/wan2_2">ComfyUI example</a>.</td></tr>
+<tr><td><a href="https://huggingface.co/Lightricks/LTX-Video">LTX-Video 2B distilled</a></td><td><code>checkpoints/ltxv-2b-0.9.8-distilled.safetensors</code> and <a href="https://huggingface.co/comfyanonymous/flux_text_encoders">the T5 encoder</a> as <code>text_encoders/t5xxl_fp16.safetensors</code>. A small single-pass test with eight sampling intervals, adapted from the <a href="https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-2b-0.9.8-distilled.yaml">two-pass recipe</a>. This is a silent model, separate from LTX 2.3 and 2.5.</td></tr>
+</tbody>
+</table>
+<h3 id="what-trstudio-actually-used">What TrStudio actually used<a class="anchor-link" href="#what-trstudio-actually-used">#</a></h3>
+<p>I compiled a small test against the current <a href="../src/TrStudio.Engine/Domain/Comfy/ServerModels.cs">TrStudio engine</a> on the mini. Its ComfyUI client submitted jobs to <code>10.10.10.2:8188</code>. All <strong>21 saved workflows</strong> (01–12 and 14–22) converted with zero warnings. The mapped graphs retained the tested inputs and connections. The 21 downloaded results matched the files on disk byte for byte. For 17 I actually ran the graph rebuilt from the saved workflow through TrStudio’s test mapping. That tests the engine and server, not the installed MacBook app or a saved registry entry.</p>
+<p><strong>Automatic list:</strong> Klein Base, its face edit, Juggernaut, RealVis, Wan 5B and ACE-Step music. Import the other recipes individually. <a href="../src/TrStudio.Engine/Domain/Comfy/ComfyPurpose.cs">TrStudio’s mapping</a> found the input picture, prompt, seed and frame count for LTXV but missed its width and height. The saved size still works. Klein exposes the size of the blank image but its scheduler also carries a size. Keep both in step if changing resolution.</p>
+<p>The mini answered at <code>127.0.0.1:8188</code>, <code>10.10.10.2:8188</code> (cable) and <code>192.168.1.5:8188</code> (home). After restarting the helper and starting local voice services, both network addresses on port <code>8192</code> reported H3, Indic Parler and the speech checker ready. These requests originated on the mini. <a href="TrStudio-Owner-Test-Simple.html">MacBook test</a>. A shared server gives both clients the same models and compute; it does not merge project histories.</p>
+<h2 id="earlier-tests-1-5-december"><a id="earlier-tests-15-december"></a>Earlier tests, 1–5 December<a class="anchor-link" href="#earlier-tests-1-5-december">#</a></h2>
+<p>The states below describe those tests at the time. The dated results above take precedence for current recommendations.</p>
+<table>
+<thead><tr><th>Model</th><th>Job</th><th>Tried</th><th>What we found</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>FLUX.2 klein 4B (<code>flux-2-klein-base-4b</code>, bf16)</td><td>Character and shot pictures</td><td>1 Dec (owner), 1–2 Dec (Local run)</td><td>A woman asked for at 30 looks about 28; some AI-looking mistakes in the background (faceless people, a changing sign). About 85 to 95 s a picture</td><td><strong>Kept, first choice</strong></td></tr>
+<tr><td>FLUX 3 Image Klein (<code>flux3-image-klein-bf16</code>, with its 9B prompt helper)</td><td>Character pictures</td><td>1 Dec (owner), 1–2 Dec (Local run)</td><td>Cleaner and sharper, but ages people: asked for 30, came out 35 to 40, with the prompt helper on and off, on three seeds. 39 GB of files</td><td>Kept as second choice; drop if it never wins</td></tr>
+<tr><td>Juggernaut XL v9 (<code>Juggernaut-XL_v9_RunDiffusionPhoto_v2</code>, 7 GB) and RealVisXL V5 (<code>RealVisXL_V5.0_fp16</code>, 7 GB), SDXL family</td><td>Better-looking character faces</td><td>4 Dec (test by Jarvis, owner's look)</td><td>Eleven pictures at 768 × 1344, 30 steps. Juggernaut: better-looking Indian faces than FLUX, but adds bridal make-up by habit (lips with a hard outline, bindi, sindoor, gold); with those forbidden it gave close-ups when asked for waist-up, and wrong clothes. It reads only about the first 75 words. RealVisXL made a 28-year-old in a kurta into an older married woman in a saree. Times were measured while H3 used the chip (1½ to 14 minutes a picture), so the free-chip time is not known</td><td><strong>On trial</strong> for faces only; not for whole shots</td></tr>
+<tr><td>Wan 2.2 5B image to video (<code>wan2.2_ti2v_5B_fp16</code>)</td><td>Shots</td><td>1–2 Dec (Local run), 2 Dec (owner's look)</td><td>No sound, so no lip sync; faces drift inside each clip; 17.5 minutes for a 2-second clip, 84 minutes for 5 seconds; owner: "completely unusable"</td><td><strong>On trial</strong> until a model with lip sync is compared; then dropped if that one wins</td></tr>
+<tr><td>Wan 2.2 S2V 14B, speech to video (GGUF Q5_K_M, 15 GB)</td><td>Talking shots: lips follow a voice track</td><td>2 Dec (test by Jarvis)</td><td>One 5.8 s clip at 640 × 640 with the 4-step LoRA: 44½ minutes; the face holds from first frame to last, the mouth moves through the Hindi line, a natural hand gesture. Owner, 2 Dec: better than Wan 5B, but plainly AI: teeth show oddly when the mouth opens and the lips do not match the Hindi words. [Likely] causes: its audio encoder is English-trained (wav2vec2 large English), and the 4-step speed-up and Q5 file cost detail</td><td><strong>On trial, ahead of Wan 2.2 5B</strong></td></tr>
+<tr><td>InfiniteTalk (Wan 2.1 I2V 14B 480p GGUF Q5_K_M + InfiniteTalk single patch + wav2vec2 Chinese base, 19 GB)</td><td>Talking shots, lip sync from a voice</td><td>2 Dec (test by Jarvis)</td><td>One 5.8 s clip at 640 × 640, 6 steps with its speed-up LoRA: 2 h 40 min, and every frame came out black. [Likely] numbers overflow in half precision on the Mac's graphics chip; one retry with full precision is possible</td><td><strong>Failed on the Mac</strong>; files kept until you decide</td></tr>
+<tr><td>MiniMax H3 reference to video (int8 model 21 GB + int8 32B text encoder 27 GB, Mac add-on ComfyUI-AppleSilicon-FP8)</td><td>Talking shots with its own voice or a given voice</td><td>2 Dec (test by Jarvis)</td><td>Ran out of memory twice: at 640 × 640 for 5.9 s (48 GB in use, 4 GB more wanted) and at 480 × 480 for 3 s (51.4 of 51.8 GB). The model and its encoder alone fill what macOS gives ComfyUI</td><td><strong>Dropped on the mini</strong> (files trashed 2 Dec); for the RunPod test (80 GB card)</td></tr>
+<tr><td>MiniMax H3 reference to video, through antirez's native Mac program <code>~/AI-Tools/h3.c/h3</code> (not ComfyUI), official bf16 model <code>MiniMaxAI/MiniMax-H3</code>, folder <code>Ref2VA</code> (134 GB), in <code>~/AI-Tools/h3.c/MiniMax-H3</code></td><td>Talking shots from one picture and a voice clip, with its own sound</td><td>3 Dec (test by Jarvis)</td><td>Meera's 5.9 s line at 640 × 640, 20 steps: 13½ minutes, 23 GB at the worst moment, no swapping (one second at 512 × 512: 2 minutes, 10.6 GB with <code>--ssd-streaming</code>); the same line vertical at 480 × 864: 13 minutes 47 seconds, 23 GB, framed as a close-up. Face holds, mouth and a hand move, clean background. The voice clip is a reference, not a locked track: whether the lips and the words match her Hindi line is for the owner's look. The program wants an <code>FL2VA</code> folder too; a link to <code>Ref2VA</code> satisfies it for reference runs. Licence: India allowed, commercial allowed, outputs not to be shown in the US, EU, UK or South Korea <strong>4 Dec, publishing size:</strong> the same line at 768 × 1344 (141 frames, 20 steps): 62 minutes, 28 GB at the worst moment, no swapping; about 10½ minutes for each second of video, against about 2⅓ at 480 × 864 or 640 × 640</td><td><strong>On trial, ahead of S2V on speed (3 times faster) and memory</strong>; <code>~/ComfyUI-Shared/output/video/H3-native-test-Meera_00001_.mp4</code></td></tr>
+<tr><td>LTX 2.5 through the MLX program <code>ltx-2-mlx</code> (not ComfyUI), model <code>dgrauet/ltx-2.5-mlx-q8</code> (70 GB, needs the owner's Hugging Face sign-in), in <code>~/AI-Tools/ltx-2-mlx</code> and <code>~/AI-Tools/ltx-2.5-mlx-q8</code></td><td>Talking shots from one picture and a voice clip; the given voice stays as the clip's sound</td><td>4 Dec (test by Jarvis)</td><td>Meera's 5.7 s line at 640 × 640 (137 frames, the <code>a2v</code> command with <code>--image</code> and <code>--audio</code>): 10 minutes, 41 GB at the worst moment, no swapping. Face holds, mouth and both hands move, clean background. Frame counts are 8n + 1 and the clip may not be longer than the voice file. Licence: free under 10 million USD of yearly revenue, outputs may be shown anywhere, AI-made content must be disclosed</td><td><strong>Second to H3.</strong> Owner, 4 Dec: hands move but the lips do not match the words, not liked; <code>~/ComfyUI-Shared/output/video/LTX25-mlx-test-Meera_00001_.mp4</code></td></tr>
+<tr><td>LTX 2.3 image + audio to video (22B fp8 checkpoint 29 GB + Gemma 3 12B fp4 text encoder 9.5 GB, Mac add-on)</td><td>Talking shots: lips follow a given voice</td><td>2 Dec (set up by Jarvis; owner runs it)</td><td>Picked from a report of LTX on a 64 GB M4 Max: 38 s of video in about an hour at 576 × 1024, 12 steps. Owner ran it 2 Dec: worse than S2V, it collages and mixes pictures instead of making her speak</td><td><strong>Dropped</strong> (files kept until the owner says trash)</td></tr>
+<tr><td>Wan 3.0 (the paid video model used before)</td><td>Shots with sound</td><td>Paid, on Venice</td><td>Sound and video together; its weights are not open, so it cannot run on the mini</td><td>Paid only</td></tr>
+<tr><td>Indic Parler-TTS (re-upload <code>RXD03/indic-parler-tts</code>, Apache 2.0)</td><td>Hindi voice</td><td>1–2 Dec (Local run)</td><td>Right words on three test lines; a young woman's voice comes out low; 7 to 12 s a line</td><td><strong>Kept</strong></td></tr>
+<tr><td>Chatterbox Multilingual (MIT)</td><td>Hindi voice</td><td>1–2 Dec (Local run)</td><td>As accurate, but 3 to 5 times slower and cut 3 of 4 lines short</td><td><strong>Dropped</strong></td></tr>
+<tr><td>Any <code>fp8</code>, <code>int8</code> or <code>nvfp4</code> file (for example <code>umt5_xxl_fp8_e4m3fn_scaled</code>)</td><td>—</td><td>1–2 Dec</td><td>Fails on a Mac's graphics chip without an add-on; ComfyUI's templates offer these first</td><td><strong>Dropped</strong>: take bf16 or fp16, or GGUF</td></tr>
+</tbody>
+</table>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script>
+// Light/dark toggle. The initial theme was already applied flash-free by the
+// <head> script (saved choice, else time-of-day). Clicking flips it, saves the
+// choice, and reloads so Mermaid re-renders in the matching theme.
+(function(){
+  var btn = document.getElementById('themeToggle');
+  if(!btn) return;
+  var relabel = function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+  };
+  relabel();
+  btn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try{ localStorage.setItem('tf-theme', next); }catch(e){}
+    location.reload();
+  });
+})();
+
+// Copy buttons on every code <pre> — but NEVER on a `pre.mermaid`:
+// mermaid reads the <pre>'s textContent as the diagram source, so a button
+// appended here glues "copy" onto the last line and breaks the parse
+// (flowcharts → "Syntax error"; sequence diagrams silently absorb it).
+// Mermaid blocks get copy/export from their own .diagram toolbar instead.
+document.querySelectorAll('pre:not(.mermaid)').forEach(pre => {
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = 'copy';
+  btn.addEventListener('click', () => {
+    const text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(btn);
+});
+
+// Mermaid init — theme follows the resolved light/dark theme
+if (window.mermaid) {
+  var mermaidTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
+  mermaid.initialize({ startOnLoad: true, theme: mermaidTheme, securityLevel: 'loose' });
+}
+
+// Mermaid toolbar wiring — run after mermaid renders
+function wireMermaidToolbars() {
+  document.querySelectorAll('.diagram').forEach(dia => {
+    if (dia.dataset.wired) return;
+    const merm = dia.querySelector('.mermaid');
+    const svg = merm && merm.querySelector('svg');
+    if (!svg) return;
+    dia.dataset.wired = '1';
+    let scale = 1;
+    const label = dia.querySelector('.zlabel');
+    const apply = () => {
+      svg.style.transform = `scale(${scale})`;
+      svg.style.transformOrigin = 'top left';
+      if (label) label.textContent = Math.round(scale * 100) + '%';
+    };
+    const setScale = (s) => { scale = Math.max(0.25, Math.min(4, s)); apply(); };
+    dia.querySelector('[data-zin]').onclick = () => setScale(scale * 1.2);
+    dia.querySelector('[data-zout]').onclick = () => setScale(scale / 1.2);
+    dia.querySelector('[data-fit]').onclick = () => {
+      svg.style.transform = '';
+      svg.removeAttribute('width');
+      svg.style.maxWidth = '100%';
+      svg.style.height = 'auto';
+      scale = 1;
+      if (label) label.textContent = 'Fit';
+    };
+    dia.querySelector('[data-one]').onclick = () => {
+      svg.style.transform = '';
+      svg.style.maxWidth = 'none';
+      svg.style.width = '';
+      svg.style.height = '';
+      scale = 1;
+      if (label) label.textContent = '100%';
+    };
+    dia.querySelector('[data-fs]').onclick = () => {
+      dia.classList.toggle('fs');
+      if (dia.classList.contains('fs')) {
+        document.addEventListener('keydown', escFs);
+      } else {
+        document.removeEventListener('keydown', escFs);
+      }
+    };
+    function escFs(e) { if (e.key === 'Escape') { dia.classList.remove('fs'); document.removeEventListener('keydown', escFs); } }
+    dia.querySelector('[data-pop]').onclick = () => openInNewTab(svg);
+    // Ctrl+wheel zoom
+    merm.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale(scale * (e.deltaY < 0 ? 1.1 : 1/1.1));
+    }, { passive: false });
+  });
+}
+
+function openInNewTab(svg) {
+  const svgSource = new XMLSerializer().serializeToString(svg);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#e6e8ee;font-family:system-ui,sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#161a22;border-bottom:1px solid #2a3142;display:flex;gap:8px;z-index:10}
+  .bar button{background:#1c2230;color:#9aa3b2;border:1px solid #2a3142;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .bar button:hover{color:#7cc4ff;border-color:#7cc4ff}
+  .bar .hint{margin-left:auto;color:#9aa3b2;font-size:11.5px;align-self:center}
+  #stage{position:absolute;top:42px;bottom:0;left:0;right:0;overflow:hidden}
+  #stage svg{width:100%;height:100%}
+</style>
+</head><body>
+<div class="bar">
+  <button onclick="zpz.zoomIn()">+</button>
+  <button onclick="zpz.zoomOut()">−</button>
+  <button onclick="zpz.fit();zpz.center()">Fit</button>
+  <button onclick="zpz.resetZoom();zpz.center()">1:1</button>
+  <button onclick="window.print()">Print</button>
+  <button onclick="dlPng()">PNG</button>
+  <button onclick="dlSvg()">SVG</button>
+  <span class="hint">Drag to pan · Ctrl+wheel to zoom · + / − keys</span>
+</div>
+<div id="stage">${svgSource}</div>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"><\/script>
+<script>
+  const el = document.querySelector('#stage svg');
+  const zpz = svgPanZoom(el, { zoomScaleSensitivity: .3, minZoom: .2, maxZoom: 10, controlIconsEnabled: false, fit: true, center: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zpz.zoomIn();
+    if (e.key === '-' || e.key === '_') zpz.zoomOut();
+    if (e.key === '0') { zpz.resetZoom(); zpz.center(); }
+  });
+  function dlSvg() {
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'diagram.svg'; a.click();
+  }
+  function dlPng() {
+    const src = new XMLSerializer().serializeToString(el);
+    const img = new Image();
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(src)));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = el.clientWidth * 2; c.height = el.clientHeight * 2;
+      const ctx = c.getContext('2d'); ctx.scale(2,2); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'diagram.png'; a.click(); });
+    };
+    img.src = url;
+  }
+<\/script>
+</body></html>`;
+  const w = window.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// Run wiring after mermaid finishes (it renders async)
+if (window.mermaid) {
+  setTimeout(wireMermaidToolbars, 400);
+  setTimeout(wireMermaidToolbars, 1200);  // safety re-run for slow renders
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+@using TrBlazeUI.Components.Table
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    REQ-UI-189 (BRD-309): which speech model speaks each language's lines. The Local voice by default, or another speech model (a
+    Bhojpuri one, say) at the address saved for it. The speech check hears a language it does not know as the nearest it does (Hindi
+    for Bhojpuri), and the run card says so. Sits inside the Local voice card on Hardware & Setup.
+*@
+<div class="voice-lang-table" data-testid="table-voice-per-language" style="margin-top:12px">
+    <Table>
+        <TableHeader>
+            <TableRow>
+                <TableHead>Language</TableHead>
+                <TableHead>Lines spoken by</TableHead>
+                <TableHead>Words checked as</TableHead>
+            </TableRow>
+        </TableHeader>
+        <TableBody>
+            @foreach (var vRow in objRows)
+            {
+                var vKey = vRow.Language.ToLowerInvariant();
+                var vLanguage = vRow.Language;
+                <TableRow data-testid="@($"row-voice-{vKey}")">
+                    <TableCell>@vRow.Language</TableCell>
+                    <TableCell>
+                        <Select Value="@(vRow.Own ? OwnModel : LocalVoice)" ValueChanged="@((string? aValue) => ChooseAsync(vLanguage, aValue))" TValue="string" Disabled="@objBusy" AriaLabel="@($"Voice for {vRow.Language}")">
+                            <SelectTrigger data-testid="@($"select-voice-{vKey}")"><SelectValue Placeholder="Pick a voice" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem Value="@LocalVoice" Text="Local voice, in each character's voice" TValue="string">Local voice, in each character's voice</SelectItem>
+                                <SelectItem Value="@OwnModel" Text="@($"{vRow.Language} speech model, at the address saved for it")" TValue="string">@vRow.Language speech model, at the address saved for it</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        @if (vRow.Own)
+                        {
+                            <div class="comfy-address-row" style="margin-top:6px">
+                                <Input @bind-Value="vRow.Address" Placeholder="Address, as typed" AriaLabel="@($"{vRow.Language} speech model address")" Class="comfy-address-input" data-testid="@($"input-voice-address-{vKey}")" />
+                                <Button OnClick="@(() => SaveAsync(vRow))" Disabled="@objBusy" data-testid="@($"btn-save-voice-{vKey}")">Save</Button>
+                            </div>
+                        }
+                    </TableCell>
+                    <TableCell>@(vRow.NearestUsed ? $"{vRow.CheckedAs} (nearest the check knows)" : vRow.CheckedAs)</TableCell>
+                </TableRow>
+            }
+        </TableBody>
+    </Table>
+    @if (objMessage is not null)
+    {
+        <p class="kpi-lbl" style="margin:6px 0 0" data-testid="text-voice-language-result">@objMessage</p>
+    }
+</div>
+
+@code {
+    private const string LocalVoice = "local";
+    private const string OwnModel = "own";
+
+    private List<Row> objRows = new();
+    private bool objBusy;
+    private string? objMessage;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            objRows = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<Row>>($"{ApiRoutes.Setup}/language-voices") ?? new List<Row>();
+            foreach (var vRow in objRows)
+            {
+                vRow.Own = vRow.Address.Length > 0;
+            }
+        }
+        catch
+        {
+            objMessage = "Couldn't read where each language's voice comes from.";
+        }
+    }
+
+    /// <summary>Picking the Local voice saves at once; picking a speech model shows its address box to fill and save.</summary>
+    private async Task ChooseAsync(string aLanguage, string? aValue)
+    {
+        var vRow = objRows.First(aRow => aRow.Language == aLanguage);
+        vRow.Own = aValue == OwnModel;
+        if (!vRow.Own)
+        {
+            vRow.Address = string.Empty;
+            await SaveAsync(vRow);
+        }
+    }
+
+    private async Task SaveAsync(Row aRow)
+    {
+        objBusy = true;
+        objMessage = null;
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{ApiRoutes.Setup}/language-voices", new { language = aRow.Language, address = aRow.Own ? aRow.Address : string.Empty });
+            if (vResponse.IsSuccessStatusCode)
+            {
+                objMessage = aRow.Own && aRow.Address.Length > 0
+                    ? $"{aRow.Language} lines will be spoken by the speech model at that address."
+                    : $"{aRow.Language} lines will be spoken by the Local voice.";
+            }
+            else
+            {
+                objMessage = (await vResponse.Content.ReadFromJsonAsync<Problem>())?.Message ?? "The address could not be saved.";
+            }
+        }
+        catch
+        {
+            objMessage = "Couldn't reach the app to save the voice.";
+        }
+        finally
+        {
+            objBusy = false;
+        }
+    }
+
+    private sealed class Row
+    {
+        public string Language { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public string CheckedAs { get; set; } = string.Empty;
+        public bool NearestUsed { get; set; }
+        public bool Own { get; set; }
+    }
+
+    private sealed class Problem
+    {
+        public string? Message { get; set; }
+    }
+}

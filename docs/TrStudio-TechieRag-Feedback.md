@@ -4,13 +4,13 @@
 |---|---|
 | App | TrStudio |
 | Upstream | TechieRag |
-| Updated | 2026-11-30 |
+| Updated | 2026-12-30 |
 
 ## Summary
 
-7 entries: 0 blocking now, 6 filed and not blocking, 1 fixed upstream (TR-RAG-001). TR-RAG-007 (30 Nov 2026) asks for the provider's balance before and after every call.
+13 entries: 0 blocking now, 7 open and not blocking (TR-RAG-007 to TR-RAG-013), 5 fixed upstream and not yet checked again here (TR-RAG-002 to TR-RAG-006, answered on 19 Nov 2026), 1 closed (TR-RAG-001).
 
-Nothing is blocked. On 15 Nov 2026 TrStudio moved from 1.0.5 to TechieRag 1.1.5, the newest on nuget.org (the only source this Mac's settings list); 1.1.5 already carries TR-RAG-001's fix, `ChatMessage.UserWithImages`, though Prompt studio still posts pictures directly. TR-RAG-005 and TR-RAG-006 were checked again on 1.1.5: both are still there and are rewritten against it, each with the smallest program that shows it. TR-RAG-002 to TR-RAG-004 were not part of this check and keep their July text.
+Nothing is blocked. Since 29 Dec 2026 TrStudio uses the published TechieRag and TechieRag.Media 1.2.3, which make pictures and talking shots on the Mac itself. TR-RAG-008 to TR-RAG-011 (25 Dec 2026) are what the published `TechieRag.Media` does not yet give for TrStudio's picture and shot screens; each one is written into the requirement that needs it. TR-RAG-007 (provider balance) is still open. TR-RAG-012 (29 Dec 2026): the talking shot refuses to run inside a Mac Catalyst app; TrStudio works around it and nothing is blocked. TR-RAG-013 (30 Dec 2026): every picture and shot first asks huggingface.co for the model's file list, so nothing can be made with no network; nothing is blocked.
 
 ## Entries
 
@@ -29,6 +29,8 @@ Fixed upstream: closed 2026-10-18, fixed in TechieRag 1.1.7 (`ChatMessage.UserWi
 
 ### TR-RAG-002 — `IngestTextAsync` metadata type differs from the reference document
 
+Fixed upstream: answered by TechieRag on 2026-11-19 and published in the TechieRag the owner announced on 25 Dec 2026; not yet checked again here, because TrStudio still builds against the older TechieRag. Check it again after the package reference moves.
+
 - **Severity:** minor
 - **Blocks:** no — the dictionary value type was changed to `object` and the work carried on
 - **Repro:** call `IngestTextAsync(text, documentId, metadata, ct)` with a `Dictionary<string, string>` as `.techierag/TechieRag-AI-Reference.md` (written for v2.0) documents
@@ -40,6 +42,8 @@ Fixed upstream: closed 2026-10-18, fixed in TechieRag 1.1.7 (`ChatMessage.UserWi
 
 ### TR-RAG-003 — `SearchAsync` cannot filter by metadata such as owner or character
 
+Fixed upstream: answered by TechieRag on 2026-11-19 and published in the TechieRag the owner announced on 25 Dec 2026; not yet checked again here, because TrStudio still builds against the older TechieRag. Check it again after the package reference moves.
+
 - **Severity:** minor
 - **Blocks:** no — results are over-fetched and filtered in memory, and the work carried on
 - **Repro:** call `SearchAsync(query, topK, documentFilter, ct)` and try to limit results to one `characterId` or `userId`
@@ -50,6 +54,8 @@ Fixed upstream: closed 2026-10-18, fixed in TechieRag 1.1.7 (`ChatMessage.UserWi
 - **Suggested fix:** a metadata filter on `SearchAsync`, so a multi-user vector search is scoped on the server
 
 ### TR-RAG-004 — An embedding-service outage surfaces as a raw network exception
+
+Fixed upstream: answered by TechieRag on 2026-11-19 and published in the TechieRag the owner announced on 25 Dec 2026; not yet checked again here, because TrStudio still builds against the older TechieRag. Check it again after the package reference moves.
 
 - **Severity:** minor
 - **Blocks:** no — every TechieRag call is wrapped and falls back to keyword matching, and the work carried on
@@ -66,6 +72,8 @@ The character bible keeps per-character notes in Postgres (`"CharacterBibleEntry
 
 ### TR-RAG-005 — The reference says `UseSqliteVec` takes a connection string, but 1.1.5 takes a file path
 
+Fixed upstream: answered by TechieRag on 2026-11-19 and published in the TechieRag the owner announced on 25 Dec 2026; not yet checked again here, because TrStudio still builds against the older TechieRag. Check it again after the package reference moves.
+
 Rewritten 2026-11-15 against 1.1.5. Most of the July entry is answered by the XML notes that ship in the package (`TechieRag.xml`): the store needs no native extension (an exact cosine scan in managed code, the same on Mac Catalyst), and it creates two tables, `Documents` and `Chunks`. What is still wrong is the reference document.
 
 - **Severity:** minor
@@ -78,6 +86,8 @@ Rewritten 2026-11-15 against 1.1.5. Most of the July entry is answered by the XM
 - **Suggested fix:** in the reference, name the argument a file path, drop "with vec extension", fix the §9 example, and add the two table names; or accept both forms
 
 ### TR-RAG-006 — A SQLite-only desktop app still carries the PostgreSQL, Qdrant and Azure client packages
+
+Fixed upstream: answered by TechieRag on 2026-11-19 and published in the TechieRag the owner announced on 25 Dec 2026; not yet checked again here, because TrStudio still builds against the older TechieRag. Check it again after the package reference moves.
 
 Rewritten 2026-11-15 against 1.1.5: unchanged.
 
@@ -100,3 +110,71 @@ Rewritten 2026-11-15 against 1.1.5: unchanged.
 - **Encountered in:** REQ-FN-147 and REQ-UI-172 (owner brief of 30 Nov 2026, BRD-272 and BRD-275)
 - **Workaround:** TrStudio wraps each chat call: it reads Venice's balance before and after, times the call, and stores both in its own `LlmUsage` row; other chat providers record no balance
 - **Suggested fix:** an optional `IProviderBalanceSource` per provider (Venice `GET /api_keys/rate_limits` → `USD`, `DIEM`, `BUNDLED_CREDITS`, each one dollar a unit; OpenAI, Anthropic and Gemini → "not given" until they publish one), `Usage.BalanceBefore`, `Usage.BalanceAfter`, `Usage.RequestSentUtc`, `Usage.AnswerReceivedUtc`, and an `LlmCompletionOptions.RefuseAbove` (or a `BalanceShortException`) checked before sending
+
+### TR-RAG-008 — A picture cannot be made from kept pictures, only from a line of text
+
+- **Severity:** major
+- **Blocks:** no — the rows that need it say so and keep today's way of drawing a scene's first picture; the work carried on
+- **Repro:** `new PictureRequest { Prompt = "...", OutputPath = "a.png" }` has no property for a reference picture; `GeneratePictureAsync` passes only the prompt, size, steps, guidance and seed to stable-diffusion.cpp
+- **Expected:** a picture request can take one or more pictures (a character's kept picture, a place sheet) that the new picture follows, so the same face and clothes come back in every scene
+- **Actual:** only text in; each picture is a new face
+- **Encountered in:** BRD-365 (Characters) and BRD-369 (a scene's first picture on Cartoon reels and Episodes), amend-docs of 25 Dec 2026
+- **Workaround:** scene first pictures stay drawn from the sheets by FLUX.2 klein in ComfyUI, as BRD-340 and BRD-352 say
+- **Suggested fix:** `PictureRequest.Pictures` (paths, in order) with a strength value, carried to stable-diffusion.cpp's image-to-image or reference-image input, and a picture model that supports it
+- **One look through a whole reel (owner, 30 Dec 2026; a TrStudio job, not started):** rooms, style, clothes and ages change because each scene's first picture is drawn fresh from text, with its own seed, and the shot model re-imagines it. Holding them: one kept picture per place, one fixed style and seed, each person's kept pictures in every scene, an ages-and-clothes sheet checked per scene, and a first picture that follows the last (needs this entry).
+
+### TR-RAG-009 — Only one picture model can be named, and FLUX.2 klein cannot be
+
+- **Severity:** minor
+- **Blocks:** no — Image studio's TechieRag choice offers SD-Turbo only; the work carried on
+- **Repro:** `MediaModel` lists `SdTurbo` and `MiniMaxH3Talking`; `GeneratePictureAsync` loads `Folders[0]` as one model file, so a model whose text encoder and picture decoder are separate files (FLUX.2 klein: `klein4b-distilled`, `qwen_3_4b`, `flux2-vae`) cannot be run
+- **Expected:** the picture models TrStudio already uses on this Mac can be named, each with its separate files
+- **Actual:** SD-Turbo only, best at 512 x 512
+- **Encountered in:** BRD-364 (Image studio), amend-docs of 25 Dec 2026
+- **Workaround:** none needed; the row states the one model
+- **Suggested fix:** a `MediaModel` for FLUX.2 klein whose request passes the encoder and decoder files to stable-diffusion.cpp
+
+### TR-RAG-010 — No silent shot that moves from a first picture to a last picture
+
+- **Severity:** major
+- **Blocks:** no — silent shots stay on today's way (LTXV in ComfyUI, BRD-349); the work carried on
+- **Repro:** `MediaModel.MiniMaxH3Talking` fetches the Ref2VA form only ("the FL2VA transformer is not fetched"); `VideoRequest.Pictures` are references, not the first and last frame
+- **Expected:** a video request can give the exact first picture and last picture of a shot and get the movement between them, with no speech
+- **Actual:** only the talking form: the pictures guide the look, and the engine always writes a clip with sound
+- **Encountered in:** BRD-366 (Video studio) and BRD-369 (Cartoon reels and Episodes silent shots), amend-docs of 25 Dec 2026
+- **Workaround:** none in TechieRag; the rows say silent shots are not made through it yet
+- **Suggested fix:** a `MediaModel` for H3's FL2VA form and `VideoRequest.FirstPicture` / `LastPicture`, with a way to ask for no sound
+
+### TR-RAG-011 — Nothing says whether a model's files are all in place, or how big they are, without downloading
+
+- **Severity:** minor
+- **Blocks:** no — the Model Library row shows only the download's own progress; the work carried on
+- **Repro:** the only public calls are `GetModelDirectory` (a folder name) and `EnsureModelAsync` (downloads whatever is missing); `HuggingFaceDownloader.ListAsync`, which knows each file's size, is internal
+- **Expected:** a call that returns, without downloading, each file of a model with its size and whether it is already in place and checked
+- **Actual:** a screen cannot say "installed" or "144 GB to download" before pressing a button that starts a 144 GB download
+- **Encountered in:** BRD-363 (Model Library), amend-docs of 25 Dec 2026
+- **Workaround:** the row shows progress only after Get is pressed
+- **Suggested fix:** `MediaGenerator.GetModelStatusAsync(MediaModel)` returning each file's path, size and in-place flag
+
+
+### TR-RAG-012 — The talking shot refuses to run in a Mac Catalyst app
+
+- **Severity:** major
+- **Blocks:** no — TrStudio calls the shot engine's own entry point `trh3_generate` directly (TechieRagNative); the work carried on
+- **Repro:** in TrStudio's Mac app (Mac Catalyst, .NET 10) `MediaGenerator.GenerateVideoAsync` with `MediaModel.MiniMaxH3Talking`
+- **Expected:** the talking shot runs on any Apple-silicon Mac app, as `GeneratePictureAsync` does
+- **Actual:** it refuses at once because it checks `OperatingSystem.IsMacOS()`, which is false inside a Mac Catalyst app although the same Mac and the same `libtechierag_h3.dylib` are used
+- **Encountered in:** REQ-RAG-011 and REQ-RAG-013 (Video studio and Cartoon reels talking shots), owner-findings of 29 Dec 2026
+- **Workaround:** TrStudio loads `libtechierag_h3.dylib` from the app bundle and calls `trh3_generate` with the same settings; the result is the same MP4
+- **Suggested fix:** check `OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst()` in `GenerateVideoAsync` (and wherever the Mac check is repeated)
+
+### TR-RAG-013 — Every picture and shot asks Hugging Face for the model's file list, even when every file is on the Mac
+
+- **Severity:** major
+- **Blocks:** no — with the network on, the ask is answered and the picture or shot is made on the Mac; the work carried on
+- **Repro:** in TrStudio with SD-Turbo already in `~/Library/Application Support/TechieRag/models`, call `MediaGenerator.GeneratePictureAsync` (or `EnsureModelAsync(MediaModel.MiniMaxH3Talking)` before a talking shot) and watch the program's web requests: test `REQ-NFR-037 a picture with its model on this Mac sends out only TechieRag's ask for the model's file list on huggingface.co, nothing of the picture` (30 Dec 2026)
+- **Expected:** a model whose files are all in place is used as it is, with nothing sent out; the hub is asked only when a file is missing or when the app asks for a fetch
+- **Actual:** `StableDiffusionPictureGenerator` and `H3VideoGenerator` call `HuggingFaceDownloader.DownloadAsync` before every run, and it always lists `api/models/{repository}/tree/{revision}` on huggingface.co first, with the saved key when there is one. With no network the picture or shot fails with "The model could not be fetched from Hugging Face", although every file is on the Mac
+- **Encountered in:** REQ-NFR-037 (BRD-372) and REQ-RAG-010 to REQ-RAG-014, owner-findings of 30 Dec 2026 (Codex review, finding 9)
+- **Workaround:** none needed while the network is on; TrStudio's test records that this one ask, on huggingface.co, is all that goes out, and nothing of the picture
+- **Suggested fix:** in `DownloadAsync`, check the files already on disk against a kept file list (or the sizes TR-RAG-011 asks for) and return without asking the hub when all are complete; ask only on a fetch or a missing file

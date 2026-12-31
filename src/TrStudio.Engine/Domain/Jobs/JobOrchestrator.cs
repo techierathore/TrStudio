@@ -23,6 +23,7 @@ namespace TrStudio.Engine.Domain.Jobs;
 public class JobOrchestrator : IJobOrchestrator
 {
     private readonly IProviderBalanceReader? objBalanceReader;
+    private readonly TrStudio.Engine.Domain.Characters.PhotoCharacterGuard? objPhotoGuard;
     private readonly IJobRepository objJobRepository;
     private readonly IAssetRepository objAssetRepository;
     private readonly IGenerationLogRepository objLogRepository;
@@ -51,6 +52,8 @@ public class JobOrchestrator : IJobOrchestrator
     /// <param name="aSafetyPipeline">Non-disableable safety pre-check run BEFORE enqueue (SAFE-01..06 / FN-056..063).</param>
     /// <param name="aCostOptions">Cost guardrail options (whether over-cap submits are blocked).</param>
     /// <param name="aLogger">Structured logger (never logs params content verbatim with secrets).</param>
+    /// <param name="aBalanceReader">Reads the provider's balance (optional).</param>
+    /// <param name="aPhotoGuard">Keeps photo-made characters on Local providers (REQ-NFR-029, optional).</param>
     public JobOrchestrator(
         IJobRepository aJobRepository,
         IAssetRepository aAssetRepository,
@@ -64,9 +67,11 @@ public class JobOrchestrator : IJobOrchestrator
         ISafetyPipeline aSafetyPipeline,
         CostOptions aCostOptions,
         ILogger<JobOrchestrator> aLogger,
-        IProviderBalanceReader? aBalanceReader = null)
+        IProviderBalanceReader? aBalanceReader = null,
+        TrStudio.Engine.Domain.Characters.PhotoCharacterGuard? aPhotoGuard = null)
     {
         objBalanceReader = aBalanceReader;
+        objPhotoGuard = aPhotoGuard;
         objJobRepository = aJobRepository;
         objAssetRepository = aAssetRepository;
         objLogRepository = aLogRepository;
@@ -108,6 +113,12 @@ public class JobOrchestrator : IJobOrchestrator
         }
 
         ValidateParams(vModel, aRequest.ParamsJson);
+
+        // REQ-NFR-029: a photo-made character, its photo and its voice sample go only to Local providers; a paid model is refused here, before anything is sent.
+        if (objPhotoGuard is not null && await objPhotoGuard.RefusalForJobAsync(vModel, aRequest.ParamsJson, aUserId, aCancellationToken).ConfigureAwait(false) is { } vPhotoRefusal)
+        {
+            throw new ArgumentException(vPhotoRefusal);
+        }
 
         var vProvider = objProviderResolver.Resolve(vModel);
 

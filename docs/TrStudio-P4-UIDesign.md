@@ -65,31 +65,40 @@ Phase 4 adds three screens. The phase 1 and phase 3 screens whose controls it ch
 
 **Mockup:** [docs/mockups/episodes.html](./mockups/episodes.html) · **Role(s):** Creator · **BRD:** BRD-259 to BRD-268 · **REQ:** REQ-FN-141 to REQ-FN-146, REQ-UI-163 to REQ-UI-166
 
-**Layout (one line):** left card: pick a Lekhak file or a folder of parts, a read-out, then model, picture model, look, shape, Captions, price line, Make episode and Stop; right side: one card per episode with state, price so far, a moving bar per call, and when finished the player with size, length, file size, cost and Show in Finder.
+**Layout (one line):** left: script, choices, price, Make, Stop; right: a card per episode with bars, shots, player.
 
 **Component map:**
 
 | Region | TrBlazeUI control | Shows / binds | States |
 |--------|-------------------|---------------|--------|
-| Script | two file pickers | title, characters, shots, length, calls | a fault → shown, Make off |
-| Choices | `Select` x3 + segmented `Button`s + `Checkbox` | model, picture model, look, shape, captions | Local with no ComfyUI answering → says so |
-| Start | `Button` + `Button` Stop | price line, Make episode with the price, Stop | busy → choices off, Stop shown |
-| Runs | `Card` per episode, `Badge`, progress bars | state, price so far, one bar per call | none → "No episodes yet" |
-| Result | video player + `Button` Show in Finder | size, length, file size, cost | only when finished |
+| Script | two file pickers | title, characters, shots | fault → Make off |
+| Choices | `Select`s, segmented `Button`s, `Checkbox` | model, server, look, shape, captions | ComfyUI part missing → named |
+| Start | `Button` + `Button` Stop | price, Make episode, Stop | busy → choices off |
+| Runs | `Card`, `Badge`, bars | state, price, a bar per call | none → empty text |
+| Calls | `Table` | Memory column (Local) | Local waits → "Waiting for ComfyUI" |
+| Result | player, `Button` Show in Finder | size, length, cost | when finished |
+| Shots (film) | row per shot: `Badge` + `Button`; `Textarea` note | speech check, Make this shot again | finished film-shot run only |
+| Final | `Button` Make final + estimate | measured time | finished draft only |
+| Reel | `Checkbox`, `Select`, alert | music, language, unstaged shots | listed before Make |
 
 **Fields:**
 
 | Field | Type | Required | Validation |
 |-------|------|----------|------------|
-| Episode script | one or more files (.json, .txt) | yes | must read without a fault |
-| Model | pick one, or Local | yes | Local only when a ComfyUI answers |
-| Picture model for the characters | pick one | only for a model that keeps characters the same | none |
+| Episode script | files (.json, .txt) | yes | reads without a fault |
+| Model | one, Local or RunPod | yes | Local needs a server |
+| Server | one | default | none |
+| Picture model | pick one | keeps-faces or saved ComfyUI model | none |
 | Look | pick one, or No look | no | none |
 | Shape | Horizontal or Vertical | yes, Horizontal at first | one value |
 | Captions | tick box | no, off at first | none |
+| Voice | Local voice or a paid voice | yes | Local voice only when connected |
+| What was wrong | text | to remake a shot | not empty |
+| Music | tick box | no, on at first | ACE-Step in ComfyUI |
+| Language | pick one of the script's languages | yes | the script has its lines |
 
-**Empty/loading/error:** empty: "No episodes yet" asks for a file, a model and a shape; loading: a bar for each call that is being made; error: a call that failed is tried once more, then left out with a note, and the episode still finishes; if the screen cannot load, it says to close and reopen TrStudio.
+**Empty/loading/error:** "No episodes yet"; a bar per call; a failed call retried once, then dropped.
 
 ## Where the rest lives
 
-Phase 1 screens: [TrStudio-UIDesign.md](TrStudio-UIDesign.md). Requirements: [phase 4 BRD](TrStudio-P4-BRD.md). Checklist: [phase 4 checklist](TrStudio-P4-Checklist.md).
+Phase 1 screens: [TrStudio-UIDesign.md](TrStudio-UIDesign.md). Requirements: [phase 4 BRD](TrStudio-P4-BRD.md). Checklist: [phase 4 checklist](TrStudio-P4-Checklist.md). The brief of 9 Dec 2026 changes two phase 1 screens, drawn in their mockups: Character library (Make from photo, voice sample, real-person badge) and Hardware & Setup (music model, voice per language; the Talking video program choice was removed on 23 Dec 2026). The later brief of 9 Dec 2026 (BRD-314 to BRD-325) adds no screen and changes these mockups: Hardware & Setup (a list of ComfyUI servers with Add, Edit, Remove, Make default and Test results; helper address and key; addresses only as typed or as "e.g." placeholders), Image studio, Video studio and ComfyUI import (a ComfyUI server pick, the default at first), Model Library (install destination server and folder, queue rows naming the server, the "no TrStudio helper; nothing was downloaded" message) and Episodes (above).

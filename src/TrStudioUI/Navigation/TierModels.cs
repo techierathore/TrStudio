@@ -33,7 +33,7 @@ public static class TierModels
     /// <summary>Whether a model runs on this Mac (ComfyUI or ONNX local).</summary>
     /// <param name="aModel">The catalog row.</param>
     public static bool IsLocal(CatalogModelResponse aModel)
-        => aModel.ProviderKind is ProviderKind.ComfyUi or ProviderKind.OnnxLocal;
+        => aModel.ProviderKind is ProviderKind.ComfyUi or ProviderKind.OnnxLocal or ProviderKind.TechieRag;
 
     /// <summary>The choice a model is listed under: Local for a model on this Mac, Paid for every cloud model.</summary>
     /// <param name="aModel">The catalog row.</param>
@@ -78,6 +78,7 @@ public static class TierModels
         ProviderKind.HeyGen => "HeyGen",
         ProviderKind.ComfyUi => "ComfyUI",
         ProviderKind.OnnxLocal => "this Mac",
+        ProviderKind.TechieRag => "TechieRag",
         ProviderKind.ClosedApi => "Online service",
         ProviderKind.Voice => "Voice service",
         ProviderKind.TextLlm => "Chat service",

@@ -66,8 +66,29 @@ public sealed class EpisodeRun
     /// <summary>The picture model for the characters' reference pictures, or null for the first connected.</summary>
     public string? PictureModelId { get; set; }
 
-    /// <summary>The resolution asked of the video model.</summary>
+    /// <summary>The resolution asked of the video model; on Local the size of the clips, e.g. 1280x704.</summary>
     public string Resolution { get; set; } = "720p";
+
+    /// <summary>On Local, the ComfyUI model that makes each shot's picture from the character's picture (keeps the face); null for a paid model.</summary>
+    public string? KeepFaceModelId { get; set; }
+
+    /// <summary>On Local, <c>local</c> when each spoken line is made into speech by the local voice, <c>none</c> for no voice; null for a paid model.</summary>
+    public string? Voice { get; set; }
+
+    /// <summary>"h3" when the talking shots are film shots (BRD-287); null for the ComfyUI video model.</summary>
+    public string? Talking { get; set; }
+
+    /// <summary>The size of the talking film shots, e.g. 480x864 (BRD-288); null otherwise.</summary>
+    public string? TalkingSize { get; set; }
+
+    /// <summary>The one shot made at 768 x 1344 for comparison (BRD-288), or null.</summary>
+    public int? BigShot { get; set; }
+
+    /// <summary>The language of the spoken lines when it is not the script's own (a second language, REQ-FN-163), e.g. Bhojpuri; null for the script's own.</summary>
+    public string? Language { get; set; }
+
+    /// <summary>Whether a tune made on Local (ACE-Step in ComfyUI) is put under the whole episode (REQ-UI-188).</summary>
+    public bool Music { get; set; }
 
     /// <summary>The look's name (a style preset), or null.</summary>
     public string? StyleName { get; set; }
@@ -225,8 +246,11 @@ public interface IEpisodeRepository
     /// <summary>Stores or replaces a series character.</summary>
     Task SaveCharacterAsync(EpisodeCharacter aCharacter, CancellationToken aCancellationToken = default);
 
-    /// <summary>Lists one call of a run at the next place (owner brief of 30 Nov 2026, BRD-271).</summary>
+    /// <summary>Lists one call of a run at the next place (owner brief of 30 Nov 2026, BRD-271); the place is set on <paramref name="aCall"/>.</summary>
     Task AddCallAsync(EpisodeCall aCall, CancellationToken aCancellationToken = default);
+
+    /// <summary>Saves what a call made and how it went (its file, the record of a spoken line).</summary>
+    Task UpdateCallAsync(EpisodeCall aCall, CancellationToken aCancellationToken = default);
 
     /// <summary>The calls of a run, in order.</summary>
     Task<IReadOnlyList<EpisodeCall>> ListCallsAsync(Guid aRunId, string aUserId, CancellationToken aCancellationToken = default);

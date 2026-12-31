@@ -59,6 +59,9 @@ public class AssetResponse
     /// <summary>When the answer came (UTC), from the generation log (BRD-269).</summary>
     public DateTime? AnswerReceivedUtc { get; set; }
 
+    /// <summary>The most memory the Mac used while a local ComfyUI call ran, in gigabytes; null for any other call.</summary>
+    public decimal? PeakMemoryGb { get; set; }
+
     /// <summary>The time taken in milliseconds, from the generation log (BRD-269).</summary>
     public long? TimeTakenMs { get; set; }
 

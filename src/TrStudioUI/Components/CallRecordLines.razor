@@ -12,6 +12,10 @@
     <div class="kv"><span class="muted">Request sent</span><b data-testid="record-sent">@CallRecordFormat.When(RequestSentUtc)</b></div>
     <div class="kv"><span class="muted">Answer received</span><b data-testid="record-received">@CallRecordFormat.When(AnswerReceivedUtc)</b></div>
     <div class="kv"><span class="muted">Time taken</span><b data-testid="record-taken">@CallRecordFormat.Taken(TimeTakenMs)</b></div>
+    @if (PeakMemoryGb is { } vPeak)
+    {
+        <div class="kv"><span class="muted">Memory used (peak)</span><b data-testid="record-memory">@vPeak.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) GB</b></div>
+    }
     <div class="kv"><span class="muted">Balance</span><b data-testid="record-balance">@CallRecordFormat.Balance(BalanceBeforeUsd, BalanceAfterUsd)</b></div>
 </div>
 
@@ -30,6 +34,9 @@
 
     /// <summary>The time taken in milliseconds.</summary>
     [Parameter] public long? TimeTakenMs { get; set; }
+
+    /// <summary>The most memory the Mac used while a local call ran, in gigabytes; null when not measured.</summary>
+    [Parameter] public decimal? PeakMemoryGb { get; set; }
 
     /// <summary>The balance before, or null when not given.</summary>
     [Parameter] public decimal? BalanceBeforeUsd { get; set; }

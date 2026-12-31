@@ -38,7 +38,7 @@ Two things shape it: a budget of about $100 a month, so heavy work runs on GPUs 
 - **Uncensored mode in the SaaS / multi-user build** — the NSFW toggle is **personal-only**; the hosted/multi-user product ships SFW-locked. (Keeps Stripe/Razorpay/PayPal, the App/Play stores, and most hosting open.)
 - **AppManager is not re-implemented** — identity/licensing/payments/support are consumed from it; no local password store.
 - **Hindi UI** — Hindi is **voice + captions only**; the UI stays English.
-- **TechieRag is not extended to image/video** — it is text/LLM/RAG only.
+- ~~**TechieRag is not extended to image/video** — it is text/LLM/RAG only.~~ Changed 2026-12-25: the published TechieRag also makes pictures and talking shots on the Mac itself (its package TechieRag.Media); TrStudio's use of it is phase 5, BRD-363 to BRD-372.
 
 ### Product background
 
@@ -318,7 +318,7 @@ The connective tissue. An asset gallery makes every output browsable/filterable 
 
 **Personas:** Creator · **Phase:** 4 / 5
 
-The text/LLM/RAG layer, provided by the **TechieRag** library (text only — not the image path). Script generation/expansion from a brief (EN/HI); caption/subtitle text from Whisper transcripts; a **RAG-backed character bible** (persona voice/wording consistency) stored in PgVector on the same Postgres instance; token-budget tracking for text-LLM spend.
+The text/LLM/RAG layer, provided by the **TechieRag** library (changed 2026-12-25: pictures and talking shots now also come from TechieRag, through its TechieRag.Media package, phase 5 BRD-363 to BRD-372). Script generation/expansion from a brief (EN/HI); caption/subtitle text from Whisper transcripts; a **RAG-backed character bible** (persona voice/wording consistency) stored in PgVector on the same Postgres instance; token-budget tracking for text-LLM spend.
 
 | Screen | Route | Description |
 |--------|-------|-------------|
@@ -569,11 +569,11 @@ The SaaS-ready abstraction. `TrStudioApi` is designed to also serve as an extern
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-11-27.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-Checklist.md`.
+**Snapshot as of 2026-12-25.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
-| UI / Pages | 25 | 25 | 0 | Done |
+| UI / Pages | 25 | 23 | 2 | Partial |
 | Functional requirements | 56 | 51 | 5 | Partial |
 | RAG / AI requirements (→ /techierag) | 3 | 3 | 0 | Done |
 | Non-functional | 9 | 9 | 0 | Done |
@@ -591,7 +591,7 @@ flowchart LR
   Api --> HeyGen[/"HeyGen API (Premium)"/]
   Api --> Aggr[/"Aggregator (fal.ai / Replicate / WaveSpeed)"/]
   Api --> AppMgr[/"AppManager (identity & licensing)"/]
-  Api --> Rag["TechieRag (text / RAG)"]
+  Api --> Rag["TechieRag (text / RAG, pictures, talking shots)"]
 ```
 
 ### Component sketch
@@ -601,7 +601,7 @@ flowchart TB
   UI["TrStudio — one role-based app (TrBlazeUI via TrStudioUI)"] --> API["TrStudioApi (provider abstraction, registry, orchestrator)"]
   API --> SQL[("PostgreSQL + PgVector")]
   API --> Queue["Hangfire queue (Postgres)"]
-  API --> Rag["TechieRag (text / RAG)"]
+  API --> Rag["TechieRag (text / RAG, pictures, talking shots)"]
   API --> Prov["Providers: Onnx / ComfyUI / HeyGen / ClosedApi"]
   API --> AppMgr[/"AppManager (external)"/]
 ```
@@ -612,7 +612,7 @@ flowchart TB
 - **Budget:** ~$100/month total (~$50 RunPod serverless + ~$50 closed-API incl. HeyGen pay-as-you-go). Only viable with scale-to-zero + idle auto-stop + monthly cap.
 - **Builder:** Claude Code builds it end-to-end; the owner does manual verification, deployment, testing — so requirements are explicit and testable.
 - **"No Python" is not a constraint** — managed/hidden Python workers (isolated env) are fine; the *end user* never touches a terminal.
-- **Credentials needed at build/run** (not blocking docs): GitHub PAT (`read:packages`) for TechieRag NuGet; HeyGen API key; AppManager API key/secret.
+- **Credentials needed at build/run** (not blocking docs): GitHub PAT (`read:packages`) for the TechieRag feed on GitHub Packages, which carries TechieRag and TechieRag.Media; HeyGen API key; AppManager API key/secret.
 - **Confirm reuse libraries** (TechieRag, TrBlazeUI) against their real packages at Phase 1 before depending on them.
 
 ## 10. Risks
@@ -632,7 +632,7 @@ flowchart TB
 
 - **TrStudio / TrStudioAdmin / TrStudioApi / TrStudioUI** — creator app / management app / backend / shared RCL.
 - **TrBlazeUI** — .NET 10 Blazor component library (Tailwind v4 + shadcn/ui); `TrStudioUI` builds on it.
-- **TechieRag** — .NET 10 RAG + LLM NuGet library (PgVector store, ONNX embeddings, LLM/tool-calling); text only.
+- **TechieRag** — .NET 10 RAG + LLM NuGet library (SQLite store, ONNX embeddings, LLM/tool-calling; PostgreSQL and Qdrant in separate packages); changed 2026-12-25: its package TechieRag.Media also makes pictures (stable-diffusion.cpp) and talking shots (MiniMax H3) on a Mac with Apple Silicon.
 - **AppManager** — external identity/licensing/feature/payment/support service; child-app integration; **not** the app DB.
 - **Tiers** — Fast (Mac local) / High (RunPod serverless) / Premium (HeyGen API).
 - **MPS / CoreML EP / GGUF** — Apple GPU backend / ONNX Apple execution provider / quantized model format.

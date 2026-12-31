@@ -152,9 +152,12 @@ public sealed class EngineHost : IAsyncDisposable
         vServices.AddAvatarModule(vConfiguration);
         vServices.AddVideoModule(vConfiguration);
         vServices.AddComfyModule(vConfiguration);
+        vServices.AddLocalVoiceModule(vConfiguration);
         vServices.AddVeniceModule(vConfiguration);
         vServices.AddSequenceModule();
         vServices.AddEpisodeModule();
+        vServices.AddCartoonModule();
+        vServices.AddTechieRagModule();
         vServices.AddPhase9Module(vConfiguration);
         vServices.AddPromptChatModule(vConfiguration);
         vServices.AddSafetyModule(vConfiguration, false);

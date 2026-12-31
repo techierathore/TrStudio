@@ -7,10 +7,14 @@ namespace TrStudio.Engine.Domain.RunPod;
 /// <summary>
 /// Default <see cref="IRunPodOps"/> (REQ-FN-028/BRD-12). Reports RunPod status and drives
 /// manual start / scale-to-zero and the auto idle-stop toggle. With no API key configured every
-/// operation returns a clear "not configured" status instead of crashing (graceful degrade).
+/// operation returns a clear "not configured" status instead of crashing (graceful degrade). With a key
+/// but no serverless endpoint id, RunPod is connected (BRD-329) and no endpoint is called.
 /// </summary>
 public class RunPodOps : IRunPodOps
 {
+    /// <summary>What is shown while no RunPod key is connected.</summary>
+    public const string NotConnectedMessage = "RunPod is not connected: paste your RunPod API key on RunPod & Ops and press Connect.";
+
     private readonly RunPodOptions objOptions;
     private readonly IRunPodClient objClient;
     private readonly ILogger<RunPodOps> objLogger;
@@ -31,9 +35,14 @@ public class RunPodOps : IRunPodOps
     /// <inheritdoc />
     public async Task<RunPodStatusResponse> GetStatusAsync(CancellationToken aCancellationToken = default)
     {
-        if (!objOptions.IsConfigured)
+        if (!objOptions.IsConnected)
         {
             return NotConfigured();
+        }
+
+        if (!objOptions.IsConfigured)
+        {
+            return ConnectedWithoutEndpoint();
         }
 
         try
@@ -46,6 +55,7 @@ public class RunPodOps : IRunPodOps
             return new RunPodStatusResponse
             {
                 Configured = true,
+                HasEndpoint = true,
                 WorkerState = vWorkerState,
                 ColdStart = vHealth.IsColdStart,
                 AutoIdleStop = objOptions.AutoIdleStop,
@@ -59,6 +69,7 @@ public class RunPodOps : IRunPodOps
             return new RunPodStatusResponse
             {
                 Configured = true,
+                HasEndpoint = true,
                 WorkerState = "unreachable",
                 ColdStart = true,
                 AutoIdleStop = objOptions.AutoIdleStop,
@@ -73,7 +84,7 @@ public class RunPodOps : IRunPodOps
     {
         if (!objOptions.IsConfigured)
         {
-            return NotConfigured();
+            return await GetStatusAsync(aCancellationToken).ConfigureAwait(false);
         }
 
         await objClient.SetMinWorkersAsync(1, aCancellationToken).ConfigureAwait(false);
@@ -86,7 +97,7 @@ public class RunPodOps : IRunPodOps
     {
         if (!objOptions.IsConfigured)
         {
-            return NotConfigured();
+            return await GetStatusAsync(aCancellationToken).ConfigureAwait(false);
         }
 
         await objClient.SetMinWorkersAsync(0, aCancellationToken).ConfigureAwait(false);
@@ -100,13 +111,6 @@ public class RunPodOps : IRunPodOps
         objOptions.AutoIdleStop = aEnabled;
         objLogger.LogInformation("RunPod auto idle-stop toggled to {Enabled}", aEnabled);
 
-        if (!objOptions.IsConfigured)
-        {
-            var vStatus = NotConfigured();
-            vStatus.AutoIdleStop = aEnabled;
-            return vStatus;
-        }
-
         return await GetStatusAsync(aCancellationToken).ConfigureAwait(false);
     }
 
@@ -117,6 +121,15 @@ public class RunPodOps : IRunPodOps
         ColdStart = false,
         AutoIdleStop = objOptions.AutoIdleStop,
         EndpointId = string.IsNullOrWhiteSpace(objOptions.EndpointId) ? null : objOptions.EndpointId,
-        Message = RunPodOptions.NotConfiguredMessage
+        Message = NotConnectedMessage
+    };
+
+    private RunPodStatusResponse ConnectedWithoutEndpoint() => new()
+    {
+        Configured = true,
+        HasEndpoint = false,
+        WorkerState = "no-endpoint",
+        AutoIdleStop = objOptions.AutoIdleStop,
+        Message = "RunPod is connected. Rent a computer on RunPod & Ops."
     };
 }

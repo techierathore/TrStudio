@@ -58,6 +58,32 @@ public static class LandingResolver
     }
 
     /// <summary>
+    /// Whether a TechieRag model is ready on this Mac, so pictures or talking shots are made here without ComfyUI or a key (Codex review of
+    /// 30 Dec 2026, finding 8). A failed look counts as "not ready".
+    /// </summary>
+    /// <param name="aClient">The API client the screens use.</param>
+    /// <returns>True when a TechieRag model is ready on disk.</returns>
+    public static async Task<bool> TechieRagReadyAsync(HttpClient aClient)
+    {
+        try
+        {
+            var vModels = await aClient.GetFromJsonAsync<List<TechieRagModelView>>($"{ApiRoutes.TechieRag}/models");
+            return vModels?.Any(aModel => aModel.Ready) == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether nothing works on this Mac yet: no online key, no ComfyUI that answered and no TechieRag model ready.</summary>
+    /// <param name="aProvider">An online provider is connected.</param>
+    /// <param name="aComfy">A ComfyUI server answered.</param>
+    /// <param name="aTechieRag">A TechieRag model is ready on disk.</param>
+    /// <returns>True when the "Nothing is connected yet" line is to be shown.</returns>
+    public static bool NothingWorks(bool aProvider, bool aComfy, bool aTechieRag) => !aProvider && !aComfy && !aTechieRag;
+
+    /// <summary>
     /// Picks the landing path for a role.
     /// </summary>
     /// <param name="aClient">The API client the screens use (already signed in).</param>

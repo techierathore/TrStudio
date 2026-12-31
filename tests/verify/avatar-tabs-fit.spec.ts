@@ -13,13 +13,15 @@ test('REQ-UI-142 each Avatar studio tab fits a 1920 by 1080 window without scrol
   expect(response.ok()).toBeTruthy();
   const body = await response.json();
   await page.goto('/dev/session');
+  await page.waitForLoadState('networkidle');
   const field = page.locator('#devtoken');
+  // The page takes the token only once it is live; typing before that leaves the button off, so type until it is on.
   await expect(async () => {
+    await field.fill('');
     await field.fill(body.token);
     await field.press('Tab');
-    await expect(field).toHaveValue(body.token, { timeout: 2000 });
-  }).toPass({ timeout: 30000 });
-  await expect(page.getByTestId('dev-establish')).toBeEnabled({ timeout: 30000 });
+    await expect(page.getByTestId('dev-establish')).toBeEnabled({ timeout: 2000 });
+  }).toPass({ timeout: 60000 });
   await page.getByTestId('dev-establish').click();
   await page.waitForURL((url) => !url.pathname.startsWith('/dev/session'), { timeout: 30000 });
   await page.goto('/avatar');
