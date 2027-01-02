@@ -13,7 +13,7 @@ const SIGNED_IN: Array<[string, string]> = [
   ['/projects', 'projects'], ['/compare', 'compare'], ['/library', 'library'], ['/account', 'account'],
   ['/admin/setup/hardware', 'admin-hardware'], ['/admin/ops', 'admin-ops'], ['/admin/sources', 'admin-sources'],
   ['/admin/models', 'admin-models'], ['/admin/registry', 'admin-registry'], ['/admin/comfy/import', 'admin-comfy'],
-  ['/admin/policy', 'admin-policy'],
+  ['/admin/policy', 'admin-policy'], ['/realistic-people', 'realistic-people'], ['/cartoon-reels', 'cartoon-reels'], ['/chat', 'chat'],
 ];
 
 async function settle(page: Page) {
@@ -86,6 +86,7 @@ for (const [route, seed] of SIGNED_IN) {
     await openSession(page, request);
     await page.goto(route);
     await settle(page);
+    await expect(page.locator('.auth-brand-name'), `${route} shows the sign-in form instead of the page`).toHaveCount(0);
     judge(route, await sizes(page));
   });
 }

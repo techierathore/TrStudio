@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- The same switch as in TrStudio.Engine: with it the tests also read what only the newer TechieRag has. -->
+    <DefineConstants Condition="'$(TechieRagModelStore)' == 'true'">$(DefineConstants);TECHIERAG_MODEL_STORE</DefineConstants>
     <!-- Paid Venice runs (Category Live) never run by default; ask for them with an explicit filter. BRD-373 (owner, 31 Dec
          2026): every run, the document checks included, also leaves out the four tests that make or can make real media.
          TheFetchGoesOnlyToHuggingFace stays in. -->
@@ -61,11 +63,6 @@
     <Compile Include="..\..\..\src\TrStudioUI\Navigation\ProviderModelList.cs" Link="Linked\ProviderModelList.cs" />
     <!-- The tier-to-model rule (REQ-UI-143); linked, no Razor. -->
     <Compile Include="..\..\..\src\TrStudioUI\Navigation\TierModels.cs" Link="Linked\TierModels.cs" />
-    <!-- The management landing route (REQ-UI-139); linked, no Razor. -->
-    <Compile Include="..\..\..\src\TrStudioUI\Navigation\TrStudioNavSets.cs" Link="Linked\TrStudioNavSets.cs" />
-    <Compile Include="..\..\..\src\TrStudioUI\Navigation\AppNavItem.cs" Link="Linked\AppNavItem.cs" />
-    <Compile Include="..\..\..\src\TrStudioUI\Navigation\AppNavGroup.cs" Link="Linked\AppNavGroup.cs" />
-    <Compile Include="..\..\..\src\TrStudioUI\Navigation\AppNavigationConfig.cs" Link="Linked\AppNavigationConfig.cs" />
   </ItemGroup>
 
   <ItemGroup>

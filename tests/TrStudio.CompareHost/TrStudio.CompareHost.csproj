@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    TEST TOOL ONLY, never shipped and not in the solution (REQ-UI-217). The real screens over the real in-process engine, with made-up versions
+    and tiny offline files in place of the local studio's models, so tests/verify/p5-compare-versions.spec.ts can click a comparison through.
+    It borrows the start page and sign-in of tests/TrStudio.TestHost and the stand-ins of the unit tests, so there is one copy of each.
+    How to build it stands at the top of that check.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TrStudio</RootNamespace>
+    <AssemblyName>TrStudio.TestHost</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\TrStudio.TestHost\Components\**\*.razor" Exclude="..\TrStudio.TestHost\Components\Pages\Walk.razor;..\TrStudio.TestHost\Components\Layout\ReconnectModal.razor" Link="Components\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\TrStudio.TestHost\Auth\*.cs" Link="Auth\%(Filename)%(Extension)" />
+    <Compile Include="..\TrStudio.TestHost\TestKeyProtector.cs" Link="TestKeyProtector.cs" />
+    <Compile Include="..\unit\TrStudio.Tests.Unit\Compare\ComparisonFixture.cs" Link="Fixture\ComparisonFixture.cs" />
+    <Compile Include="..\unit\TrStudio.Tests.Unit\StudioContracts\StudioStandIns.cs" Link="Fixture\StudioStandIns.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TrStudioUI\TrStudioUI.csproj" />
+    <ProjectReference Include="..\..\src\TrStudio.Models\TrStudio.Models.csproj" />
+    <ProjectReference Include="..\..\src\TrStudio.InProcess\TrStudio.InProcess.csproj" />
+  </ItemGroup>
+
+</Project>

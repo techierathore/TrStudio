@@ -19,7 +19,7 @@ MODEL_NAME = "chatterbox-multilingual"
 
 LOCK = threading.Lock()  # one line at a time; others wait their turn
 MODEL = {}
-STATE = {"error": None if importlib.util.find_spec("chatterbox") else "Chatterbox is not installed (bash tools/local-voice/setup.sh trial)"}
+STATE = {"error": None if importlib.util.find_spec("chatterbox") else "Chatterbox is not installed"}
 
 
 def model():

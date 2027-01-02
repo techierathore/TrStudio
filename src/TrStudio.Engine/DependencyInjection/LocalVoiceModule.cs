@@ -21,12 +21,14 @@ public static class LocalVoiceModule
         aServices.TryAddSingleton<SpeechCheckClient>(aProvider => new SpeechCheckClient(
             aProvider.GetRequiredService<IHttpClientFactory>(),
             aProvider.GetRequiredService<LocalVoiceOptions>(),
-            aProvider.GetService<IAppSettingStore>()));
+            aProvider.GetService<IAppSettingStore>(),
+            aOwn: aProvider.GetService<LocalVoiceEngine>()));
         aServices.TryAddSingleton<LocalVoiceClient>(aProvider => new LocalVoiceClient(
             aProvider.GetRequiredService<IHttpClientFactory>(),
             aProvider.GetRequiredService<LocalVoiceOptions>(),
             aProvider.GetService<IAppSettingStore>(),
-            aProvider.GetRequiredService<SpeechCheckClient>()));
+            aProvider.GetRequiredService<SpeechCheckClient>(),
+            aOwn: aProvider.GetService<LocalVoiceEngine>()));
         aServices.TryAddSingleton<LanguageVoiceSettings>();
         return aServices;
     }

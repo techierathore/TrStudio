@@ -1,0 +1,73 @@
+@* Personas, character cards and groups (BRD-390). More than one in a chat makes a group; each answer names who speaks. *@
+<div data-testid="chat-people">
+    <p class="muted-sm">Tick who takes part in this chat. With two or more it is a group, and they answer in turn.</p>
+    @if (Personas.Count == 0)
+    {
+        <p class="muted-sm">No personas yet. Write one below, or open a character card.</p>
+    }
+    @foreach (var vPersona in Personas)
+    {
+        <div class="chat-line" @key="vPersona.PersonaId">
+            <Checkbox Checked="@Speakers.Contains(vPersona.PersonaId)" CheckedChanged="@((bool aOn) => OnSpeaker.InvokeAsync((vPersona.PersonaId, aOn)))" Disabled="@Busy" Id="@($"persona-{vPersona.PersonaId:N}")" data-testid="chat-persona-in" />
+            <label for="@($"persona-{vPersona.PersonaId:N}")"><strong>@vPersona.Name</strong>@(vPersona.IsCard ? " (character card)" : string.Empty) <span class="muted-sm">@vPersona.Description</span></label>
+            <button type="button" class="chat-link" @onclick="@(() => Form.Change(vPersona))">Change</button>
+            <button type="button" class="chat-link" disabled="@Busy" @onclick="@(() => OnDelete.InvokeAsync(vPersona))" data-testid="chat-persona-delete">Delete</button>
+        </div>
+    }
+    <div class="chat-form">
+        <Input @bind-Value="Form.Now.Name" Placeholder="Name" AriaLabel="The persona's name" data-testid="chat-persona-name" />
+        <Textarea @bind-Value="Form.Now.Text" Placeholder="How this persona talks and behaves" data-testid="chat-persona-text" />
+        <div class="chat-row">
+            <Button Size="ButtonSize.Small" OnClick="SaveAsync" data-testid="chat-persona-save">@(Form.Open == Guid.Empty ? "Add persona" : "Save persona")</Button>
+            @if (Form.Open != Guid.Empty)
+            {
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Form.Drop(Form.Open))" data-testid="chat-persona-discard">Do not change it</Button>
+            }
+            <label class="chat-file">
+                Open a character card
+                <InputFile @key="intPick" accept=".json,.png,application/json,image/png" OnChange="CardAsync" data-testid="chat-card-file" />
+            </label>
+        </div>
+        <p class="muted-sm">Only a card's name and description are used. Commands and scripts inside it are left out.</p>
+    </div>
+</div>
+
+@code {
+    private int intPick;
+
+    /// <summary>What is typed in the fields. The page empties them after a confirmed save.</summary>
+    [Parameter] public ChatPersonaForms Form { get; set; } = new();
+
+    /// <summary>The user's personas.</summary>
+    [Parameter] public IReadOnlyList<ChatPersonaDto> Personas { get; set; } = [];
+
+    /// <summary>Who is in the open chat.</summary>
+    [Parameter] public IReadOnlyList<Guid> Speakers { get; set; } = [];
+
+    /// <summary>True while an answer is written.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Raised when one persona is ticked or unticked.</summary>
+    [Parameter] public EventCallback<(Guid PersonaId, bool IsIn)> OnSpeaker { get; set; }
+
+    /// <summary>Raised with a persona to save.</summary>
+    [Parameter] public EventCallback<ChatPersonaDto> OnSave { get; set; }
+
+    /// <summary>Raised with a card file.</summary>
+    [Parameter] public EventCallback<IBrowserFile> OnCard { get; set; }
+
+    /// <summary>Raised when Delete is pressed; the page asks first.</summary>
+    [Parameter] public EventCallback<ChatPersonaDto> OnDelete { get; set; }
+
+    private Task SaveAsync()
+    {
+        var vBefore = Personas.FirstOrDefault(aOne => aOne.PersonaId == Form.Open);
+        return OnSave.InvokeAsync(new ChatPersonaDto(Form.Open, Form.Now.Name, vBefore?.Description ?? string.Empty, Form.Now.Text, vBefore?.IsCard ?? false));
+    }
+
+    private async Task CardAsync(InputFileChangeEventArgs aArgs)
+    {
+        await OnCard.InvokeAsync(aArgs.File);
+        intPick++;
+    }
+}

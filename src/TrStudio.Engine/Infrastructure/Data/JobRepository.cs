@@ -16,7 +16,7 @@ public class JobRepository : IJobRepository
         "\"GenerationJobId\" AS \"JobId\", \"UserId\", \"ModelId\", \"Task\", \"Tier\", " +
         "\"ParamsJson\", \"State\", \"Progress\", \"EtaSeconds\", \"CostEstimate\", \"ActualCost\", " +
         "\"FailureMessage\", \"RemediationHint\", \"CreatedUtc\", \"StartedUtc\", \"CompletedUtc\", " +
-        "\"ProjectId\", \"SeedUsed\", \"BalanceBeforeUsd\"";
+        "\"ProjectId\", \"SeedUsed\", \"BalanceBeforeUsd\", \"CallId\", \"RunnerId\", \"NothingOrdered\"";
 
     private readonly IDbConnectionFactory objConnectionFactory;
 
@@ -35,10 +35,10 @@ public class JobRepository : IJobRepository
         const string vSql =
             "INSERT INTO \"GenerationJob\" (\"GenerationJobId\", \"UserId\", \"ModelId\", \"Task\", \"Tier\", " +
             "\"ParamsJson\", \"State\", \"Progress\", \"EtaSeconds\", \"CostEstimate\", \"ActualCost\", " +
-            "\"FailureMessage\", \"RemediationHint\", \"CreatedUtc\", \"StartedUtc\", \"CompletedUtc\", \"ProjectId\", \"SeedUsed\", \"BalanceBeforeUsd\") " +
+            "\"FailureMessage\", \"RemediationHint\", \"CreatedUtc\", \"StartedUtc\", \"CompletedUtc\", \"ProjectId\", \"SeedUsed\", \"BalanceBeforeUsd\", \"CallId\") " +
             "VALUES (@JobId, @UserId, @ModelId, @Task, @Tier, @ParamsJson, @State, @Progress, " +
             "@EtaSeconds, @CostEstimate, @ActualCost, @FailureMessage, @RemediationHint, @CreatedUtc, @StartedUtc, " +
-            "@CompletedUtc, @ProjectId, @SeedUsed, @BalanceBeforeUsd)";
+            "@CompletedUtc, @ProjectId, @SeedUsed, @BalanceBeforeUsd, @CallId)";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         await vConnection.ExecuteAsync(new CommandDefinition(vSql, ToParams(aJob), cancellationToken: aCancellationToken)).ConfigureAwait(false);
@@ -80,10 +80,10 @@ public class JobRepository : IJobRepository
     public async Task UpdateAsync(GenerationJob aJob, string aUserId, CancellationToken aCancellationToken = default)
     {
         const string vSql =
-            "UPDATE \"GenerationJob\" SET \"State\" = @State, \"Progress\" = @Progress, \"EtaSeconds\" = @EtaSeconds, " +
+            "UPDATE \"GenerationJob\" SET \"State\" = CASE WHEN \"State\" = 'Running' AND @State IN ('Queued', 'Pending') THEN \"State\" ELSE @State END, \"Progress\" = @Progress, \"EtaSeconds\" = @EtaSeconds, " +
             "\"CostEstimate\" = @CostEstimate, \"ActualCost\" = @ActualCost, \"FailureMessage\" = @FailureMessage, " +
             "\"RemediationHint\" = @RemediationHint, \"StartedUtc\" = @StartedUtc, \"CompletedUtc\" = @CompletedUtc, " +
-            "\"SeedUsed\" = @SeedUsed, \"BalanceBeforeUsd\" = @BalanceBeforeUsd WHERE \"GenerationJobId\" = @JobId AND \"UserId\" = @OwnerUserId";
+            "\"SeedUsed\" = @SeedUsed, \"BalanceBeforeUsd\" = @BalanceBeforeUsd, \"CallId\" = COALESCE(@CallId, \"CallId\"), \"NothingOrdered\" = @NothingOrdered WHERE \"GenerationJobId\" = @JobId AND \"UserId\" = @OwnerUserId";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         var vParams = ToParams(aJob);
@@ -97,7 +97,8 @@ public class JobRepository : IJobRepository
         const string vSql =
             "UPDATE \"GenerationJob\" SET \"State\" = @aStateName, \"Progress\" = @aProgress, " +
             "\"FailureMessage\" = COALESCE(@aFailureMessage, \"FailureMessage\") " +
-            "WHERE \"GenerationJobId\" = @aJobId AND \"UserId\" = @aUserId";
+            // A look that was under way when the user cancelled does not bring the job back, and a job that runs is not set back to waiting.
+            "WHERE \"GenerationJobId\" = @aJobId AND \"UserId\" = @aUserId AND \"State\" <> 'Cancelled' AND NOT (\"State\" = 'Running' AND @aStateName IN ('Queued', 'Pending'))";
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
         await vConnection.ExecuteAsync(new CommandDefinition(
@@ -128,6 +129,8 @@ public class JobRepository : IJobRepository
         vParams.Add("ProjectId", aJob.ProjectId);
         vParams.Add("SeedUsed", aJob.SeedUsed);
         vParams.Add("BalanceBeforeUsd", aJob.BalanceBeforeUsd);
+        vParams.Add("CallId", aJob.CallId);
+        vParams.Add("NothingOrdered", aJob.NothingOrdered);
         return vParams;
     }
 
@@ -156,6 +159,9 @@ public class JobRepository : IJobRepository
         public Guid? ProjectId { get; set; }
         public long? SeedUsed { get; set; }
         public decimal? BalanceBeforeUsd { get; set; }
+        public Guid? CallId { get; set; }
+        public string? RunnerId { get; set; }
+        public bool NothingOrdered { get; set; }
 
         public GenerationJob ToEntity() => new()
         {
@@ -177,7 +183,10 @@ public class JobRepository : IJobRepository
             CompletedUtc = CompletedUtc,
             ProjectId = ProjectId,
             SeedUsed = SeedUsed,
-            BalanceBeforeUsd = BalanceBeforeUsd
+            BalanceBeforeUsd = BalanceBeforeUsd,
+            CallId = CallId,
+            RunnerId = RunnerId,
+            NothingOrdered = NothingOrdered
         };
     }
 }

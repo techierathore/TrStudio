@@ -1,7 +1,12 @@
 using AudioToolbox;
 using AVFoundation;
 using CoreGraphics;
+using CoreMedia;
+using CoreVideo;
 using Foundation;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 using TrStudio.Engine.Domain.Cartoons;
 
 namespace TrStudio.Platforms.MacCatalyst;
@@ -16,6 +21,85 @@ public sealed class AvFoundationCartoonMedia : ICartoonMedia
     /// <inheritdoc />
     public Task<CartoonTrack?> ReadSoundAsync(string aPath, CancellationToken aCancellationToken = default)
         => Task.Run(() => ReadSound(aPath, aCancellationToken), aCancellationToken);
+
+    /// <inheritdoc />
+    public Task<CartoonFrames?> FramesAsync(string aPath, int aWidth, int aHeight, CancellationToken aCancellationToken = default)
+        => Task.Run(() => Frames(aPath, aWidth, aHeight, aCancellationToken), aCancellationToken);
+
+    private static CartoonFrames? Frames(string aPath, int aWidth, int aHeight, CancellationToken aCancellationToken)
+    {
+        using var vAsset = AVAsset.FromUrl(NSUrl.FromFilename(aPath));
+        if (vAsset.TracksWithMediaType(AVMediaTypes.Video.GetConstant()!).FirstOrDefault() is not { } vTrack)
+        {
+            return null;
+        }
+
+        using var vReader = new AVAssetReader(vAsset, out var vError);
+        if (vError is not null)
+        {
+            return null;
+        }
+
+        using var vOutput = new AVAssetReaderTrackOutput(vTrack, new CVPixelBufferAttributes { PixelFormatType = CVPixelFormatType.CV32BGRA }.Dictionary);
+        vReader.AddOutput(vOutput);
+        vReader.StartReading();
+        var vSmall = new List<byte[]>();
+        SixLabors.ImageSharp.Image<Bgra32>? vLast = null;
+        try
+        {
+            while (vOutput.CopyNextSampleBuffer() is { } vBuffer)
+            {
+                using (vBuffer)
+                {
+                    aCancellationToken.ThrowIfCancellationRequested();
+                    using var vPixels = vBuffer.GetImageBuffer() as CVPixelBuffer;
+                    if (vPixels is null)
+                    {
+                        continue;
+                    }
+
+                    vLast?.Dispose();
+                    vLast = Copy(vPixels);
+                    using var vGrey = vLast.CloneAs<L8>();
+                    vGrey.Mutate(aImage => aImage.Resize(aWidth, aHeight));
+                    vSmall.Add(Png(vGrey));
+                }
+            }
+
+            return vReader.Status == AVAssetReaderStatus.Failed || vLast is null ? null : new CartoonFrames(vSmall, Png(vLast));
+        }
+        finally
+        {
+            vLast?.Dispose();
+        }
+    }
+
+    private static SixLabors.ImageSharp.Image<Bgra32> Copy(CVPixelBuffer aPixels)
+    {
+        aPixels.Lock(CVPixelBufferLock.ReadOnly);
+        try
+        {
+            var (vWidth, vHeight, vStride) = ((int)aPixels.Width, (int)aPixels.Height, (int)aPixels.BytesPerRow);
+            var vRows = new byte[vWidth * 4 * vHeight];
+            for (var vRow = 0; vRow < vHeight; vRow++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(aPixels.BaseAddress + (vRow * vStride), vRows, vRow * vWidth * 4, vWidth * 4);
+            }
+
+            return SixLabors.ImageSharp.Image.LoadPixelData<Bgra32>(vRows, vWidth, vHeight);
+        }
+        finally
+        {
+            aPixels.Unlock(CVPixelBufferLock.ReadOnly);
+        }
+    }
+
+    private static byte[] Png(SixLabors.ImageSharp.Image aImage)
+    {
+        using var vBytes = new MemoryStream();
+        aImage.SaveAsPng(vBytes);
+        return vBytes.ToArray();
+    }
 
     private static CartoonFileFacts Measure(string aPath)
     {

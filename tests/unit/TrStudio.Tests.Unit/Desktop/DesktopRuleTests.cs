@@ -107,10 +107,7 @@ public class RouteParityTests
             .ToDictionary(aField => aField.Name, aField => (string)aField.GetRawConstantValue()!);
 
         var vPaths = new SortedSet<string>(StringComparer.Ordinal);
-        var vUi = Path.Combine(RepoPaths.Root, "src", "TrStudioUI");
-        foreach (var vFile in Directory.EnumerateFiles(vUi, "*.*", SearchOption.AllDirectories)
-                     .Where(aPath => aPath.EndsWith(".razor", StringComparison.Ordinal) || aPath.EndsWith(".cs", StringComparison.Ordinal))
-                     .Where(aPath => !aPath.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        foreach (var vFile in RepoScan.Files("REQ-NFR-017 screens", ["src/TrStudioUI"], [".razor", ".cs"], ["src/TrStudioUI/Pages/Cartoons/CartoonReels.razor", "src/TrStudioUI/Services/TechieRagClient.cs"]))
         {
             var vText = File.ReadAllText(vFile);
 
@@ -286,25 +283,17 @@ public class KeySourceRuleTests
 
     private static List<string> Scan(string[] aNeedles, string[] aSrcFolders, params string[] aExtraTestFolders)
     {
-        var vRoots = aSrcFolders.Select(aName => Path.Combine(RepoPaths.Root, "src", aName))
-            .Concat(aExtraTestFolders.Select(aName => Path.Combine(RepoPaths.Root, "tests", aName)));
+        // Each folder must give files of its own; the known ones show that the right folders were read.
+        var vRoots = aSrcFolders.Select(aName => "src/" + aName).Concat(aExtraTestFolders.Select(aName => "tests/" + aName)).ToList();
+        var vKnown = new[] { "src/TrStudio/MauiProgram.cs", "src/TrStudio.InProcess/EngineHost.cs", "src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs", "tests/TrStudio.TestHost/Program.cs" }
+            .Where(aFile => vRoots.Any(aRoot => aFile.StartsWith(aRoot + "/", StringComparison.Ordinal)));
         var vHits = new List<string>();
-        foreach (var vRoot in vRoots)
+        foreach (var vPath in RepoScan.Files("REQ-NFR-018 " + string.Join('+', vRoots), vRoots, [".cs", ".razor", ".json"], vKnown))
         {
-            foreach (var vPath in Directory.EnumerateFiles(vRoot, "*.*", SearchOption.AllDirectories))
+            var vText = File.ReadAllText(vPath);
+            foreach (var vNeedle in aNeedles.Where(aNeedle => vText.Contains(aNeedle, StringComparison.Ordinal)))
             {
-                if (vPath.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    || vPath.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    || !(vPath.EndsWith(".cs", StringComparison.Ordinal) || vPath.EndsWith(".razor", StringComparison.Ordinal) || vPath.EndsWith(".json", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-
-                var vText = File.ReadAllText(vPath);
-                foreach (var vNeedle in aNeedles.Where(aNeedle => vText.Contains(aNeedle, StringComparison.Ordinal)))
-                {
-                    vHits.Add($"{Path.GetRelativePath(RepoPaths.Root, vPath)}: {vNeedle}");
-                }
+                vHits.Add($"{Path.GetRelativePath(RepoPaths.Root, vPath)}: {vNeedle}");
             }
         }
 
@@ -354,12 +343,12 @@ public class MacFirstBuildTests
             return;
         }
 
-        var vBin = Path.Combine(RepoRoot(), "src", "TrStudio", "bin");
-        var vApps = Directory.Exists(vBin)
-            ? Directory.GetDirectories(vBin, "TrStudio.app", SearchOption.AllDirectories)
-                .Where(aPath => aPath.Contains("maccatalyst", StringComparison.Ordinal))
-                .ToList()
-            : new List<string>();
+        // tf-build.sh builds under tests/.artifacts/build, a person's own build under the project's bin; both must be of this very project folder.
+        var vApps = new[] { Path.Combine(RepoRoot(), "src", "TrStudio", "bin"), Path.Combine(RepoRoot(), "tests", ".artifacts", "build", "bin", "TrStudio") }
+            .Where(Directory.Exists)
+            .SelectMany(aBin => Directory.GetDirectories(aBin, "TrStudio.app", SearchOption.AllDirectories))
+            .Where(aPath => Path.GetRelativePath(RepoRoot(), aPath).Contains("maccatalyst", StringComparison.Ordinal))
+            .ToList();
         Assert.True(vApps.Count > 0, "a Mac build of src/TrStudio produced TrStudio.app (build the solution first)");
         var vApp = vApps.OrderByDescending(Directory.GetLastWriteTimeUtc).First();
         Assert.True(File.Exists(Path.Combine(vApp, "Contents", "MacOS", "TrStudio")), "the bundle holds the TrStudio executable");

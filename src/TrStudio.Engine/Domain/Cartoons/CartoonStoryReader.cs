@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using TrStudio.Engine.Domain.Episodes;
+using TrStudio.Models.Contracts;
 
 namespace TrStudio.Engine.Domain.Cartoons;
 
 /// <summary>
-/// Reads a story for Cartoon reels from anywhere (BRD-334, BRD-335): a story file with scenes (<c>{"scenes":[...]}</c>), a Lekhak file
+/// Reads a story for Films from anywhere (BRD-334, BRD-335): a story file with scenes (<c>{"scenes":[...]}</c>), a Lekhak file
 /// with parts and shots (JSON or text), text with "Scene 1" headings, or plain text. Scenes and shots are used exactly as written: the
 /// same order, people, place, hands, props, actions and spoken words. Nothing is joined, split, dropped or reworded here.
 /// </summary>
@@ -17,6 +18,23 @@ public static partial class CartoonStoryReader
 
     /// <summary>The name a line gets when a Lekhak file gives it to the narrator.</summary>
     public const string Narrator = "Narrator";
+
+    /// <summary>What stands after People when nobody is seen in a scene.</summary>
+    internal const string Nobody = "nobody";
+
+    // The words before a colon that say what a line is. Text models write many of them, and a story in Hindi has its own.
+    private static readonly Dictionary<string, string> cLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["title"] = "title", ["शीर्षक"] = "title", ["language"] = "language", ["भाषा"] = "language",
+        ["people"] = "people", ["characters"] = "people", ["पात्र"] = "people", ["लोग"] = "people", ["किरदार"] = "people",
+        ["place"] = "place", ["setting"] = "place", ["location"] = "place", ["स्थान"] = "place", ["जगह"] = "place",
+        ["hands"] = "hands", ["staging"] = "hands", ["हाथ"] = "hands", ["props"] = "props", ["things"] = "props", ["सामान"] = "props", ["चीज़ें"] = "props", ["चीजें"] = "props",
+        ["action"] = "action", ["seen"] = "action", ["description"] = "action", ["visual"] = "action", ["visuals"] = "action", ["क्रिया"] = "action", ["एक्शन"] = "action", ["घटना"] = "action",
+        ["seconds"] = "seconds", ["duration"] = "seconds", ["सेकंड"] = "seconds", ["अवधि"] = "seconds",
+        ["on screen"] = "screen", ["text on screen"] = "screen", ["end"] = "end", ["closing line"] = "end", ["अंत"] = "end",
+        ["dialogue"] = "spoken", ["dialog"] = "spoken", ["lines"] = "spoken", ["संवाद"] = "spoken",
+        ["camera"] = "direction", ["sound"] = "direction", ["music"] = "direction", ["mood"] = "direction", ["lighting"] = "direction", ["time"] = "direction", ["कैमरा"] = "direction", ["ध्वनि"] = "direction", ["संगीत"] = "direction", ["समय"] = "direction",
+    };
 
     /// <summary>Reads a story.</summary>
     /// <param name="aText">The text pasted, typed or read from the file.</param>
@@ -36,7 +54,14 @@ public static partial class CartoonStoryReader
             return new CartoonReadResult(null, false, $"{vName} is too long for one cartoon.");
         }
 
-        if (vText[0] is '{' or '[')
+        if (ChatStory.IsSeveral(vText))
+        {
+            // Several messages of a chat: one of them may hold scenes, but the story is all of them, so a text model writes its scenes.
+            return new CartoonReadResult(null, true, null);
+        }
+
+        // Typed words may begin with a bracket too, as in [Night]. Only a chosen file that begins so has to be JSON.
+        if (vText[0] is '{' or '[' && (!string.IsNullOrWhiteSpace(aFileName) || IsJson(vText)))
         {
             return ReadJson(vText, vName);
         }
@@ -54,11 +79,26 @@ public static partial class CartoonStoryReader
     /// <returns>The language.</returns>
     public static string GuessLanguage(string aWords) => aWords.Any(aChar => aChar is >= 'ऀ' and <= 'ॿ') ? "Hindi" : "English";
 
+    private static readonly JsonDocumentOptions cReading = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+    private static bool IsJson(string aText)
+    {
+        try
+        {
+            using var vDocument = JsonDocument.Parse(aText, cReading);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     private static CartoonReadResult ReadJson(string aText, string aName)
     {
         try
         {
-            using var vDocument = JsonDocument.Parse(aText, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            using var vDocument = JsonDocument.Parse(aText, cReading);
             var vRoot = vDocument.RootElement;
             if (vRoot.ValueKind == JsonValueKind.Array)
             {
@@ -77,7 +117,7 @@ public static partial class CartoonStoryReader
 
     private static CartoonReadResult FromScenes(JsonElement aRoot, JsonElement aScenes, string aName)
     {
-        var vStory = new CartoonStory();
+        var vStory = new CartoonStory { Language = string.Empty };
         var vNumber = 0;
         foreach (var vItem in aScenes.EnumerateArray())
         {
@@ -229,14 +269,27 @@ public static partial class CartoonStoryReader
         return vStory;
     }
 
-    /// <summary>Text with "Scene 1" headings: labelled lines (People, Place, Hands, Props, Action), spoken lines as <c>Name: "words"</c>, the rest is what happens.</summary>
+    /// <summary>
+    /// Text with "Scene 1" headings: labelled lines (People, Place, Hands, Props, Action, Seconds), spoken lines as <c>Name: "words"</c>, the rest is what
+    /// happens. Before the first scene a line <c>Name: how they look</c> says the look of a person of the story. A line of dashes ends a scene.
+    /// </summary>
     private static CartoonReadResult ReadSceneText(string aText, string aName)
     {
-        var vStory = new CartoonStory();
+        var vStory = new CartoonStory { Language = string.Empty };
         CartoonScene? vScene = null;
+        var vBefore = new List<string>();
+        var vEmpty = new HashSet<CartoonScene>();
         foreach (var vRaw in aText.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
-            var vLine = vRaw.Trim();
+            if (Rule().IsMatch(vRaw))
+            {
+                // What a text model says after its last scene ("Shall I change anything?") is no part of that scene.
+                vScene = null;
+                continue;
+            }
+
+            // A text model writes headings and names in bold; the signs around them are no part of the words. Stars inside a word are.
+            var vLine = Emphasis().Replace(vRaw, "$2").Trim();
             if (vLine.Length == 0)
             {
                 continue;
@@ -250,15 +303,16 @@ public static partial class CartoonStoryReader
             }
 
             var vLabel = Label().Match(vLine);
-            var vKey = vLabel.Success ? vLabel.Groups[1].Value.ToLowerInvariant() : string.Empty;
-            var vValue = vLabel.Success ? vLabel.Groups[2].Value.Trim() : vLine;
+            var vKey = vLabel.Success ? cLabels.GetValueOrDefault(vLabel.Groups[1].Value, string.Empty) : string.Empty;
+            var vValue = vKey.Length > 0 ? vLabel.Groups[2].Value.Trim() : vLine;
             if (vScene is null)
             {
                 switch (vKey)
                 {
                     case "title": vStory.Title = vValue; break;
                     case "language": vStory.Language = vValue; break;
-                    case "": vStory.Title = vStory.Title.Length == 0 ? vLine.TrimStart('#', ' ') : vStory.Title; break;
+                    case "end": vStory.EndText = Unquote(vValue); break;
+                    case "" when vStory.Scenes.Count == 0: vBefore.Add(vLine); break;
                 }
 
                 continue;
@@ -266,29 +320,33 @@ public static partial class CartoonStoryReader
 
             switch (vKey)
             {
-                case "people" or "characters":
-                    vScene.People.AddRange(vValue.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-                    break;
+                case "people" when vValue.TrimEnd('.').Equals(Nobody, StringComparison.OrdinalIgnoreCase): vEmpty.Add(vScene); break;
+                case "people": vScene.People.AddRange(People(vValue, vStory.Looks)); break;
                 case "place": vScene.Place = Add(vScene.Place, vValue); break;
-                case "hands" or "staging": vScene.Hands = Add(vScene.Hands, vValue); break;
-                case "props" or "things": vScene.Props = Add(vScene.Props, vValue); break;
-                case "action" or "seen": vScene.Action = Add(vScene.Action, vValue); break;
-                case "end" or "closing line": vStory.EndText = Unquote(vValue); break;
+                case "hands": vScene.Hands = Add(vScene.Hands, vValue); break;
+                case "props": vScene.Props = Add(vScene.Props, vValue); break;
+                case "action": vScene.Action = Add(vScene.Action, vValue); break;
+                case "screen": vScene.OnScreenText = Add(vScene.OnScreenText, Unquote(vValue)); break;
+                case "seconds": vScene.Seconds = Seconds(vValue); break;
+                case "end": vStory.EndText = Unquote(vValue); break;
+                case "direction": vScene.Action = Add(vScene.Action, vLine); break;
+                case "spoken" when vValue.Length == 0: break;
                 default:
-                    if (NamedLine().Match(vLine) is { Success: true } vSpoken)
+                    var vSaid = vKey == "spoken" ? vValue : vLine;
+                    if (NamedLine().Match(vSaid) is { Success: true } vSpoken)
                     {
-                        vScene.Lines.Add(new CartoonLine(vSpoken.Groups[1].Value.Trim(), Unquote(vSpoken.Groups[2].Value)));
+                        Speak(vScene, vSpoken.Groups[1].Value.Trim(), vSpoken.Groups[2].Value);
                     }
                     else
                     {
-                        vScene.Action = Add(vScene.Action, vLine);
+                        vScene.Action = Add(vScene.Action, vSaid);
                     }
 
                     break;
             }
         }
 
-        foreach (var vItem in vStory.Scenes.Where(aItem => aItem.People.Count == 0))
+        foreach (var vItem in vStory.Scenes.Where(aItem => aItem.People.Count == 0 && !vEmpty.Contains(aItem)))
         {
             // No People line: the scene shows those who speak in it and those of the story its words name.
             var vAll = vStory.Scenes.SelectMany(aOther => aOther.Names).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -297,9 +355,49 @@ public static partial class CartoonStoryReader
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
+        var vNames = vStory.Scenes.SelectMany(aScene => aScene.Names).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var vLine in vBefore)
+        {
+            var vAt = vLine.IndexOf(':', StringComparison.Ordinal);
+            var vWho = vAt > 0 ? vLine[..vAt].Trim(' ', '-', '*', '•') : string.Empty;
+            if (vNames.Contains(vWho) && vLine[(vAt + 1)..].Trim() is { Length: > 0 } vLook)
+            {
+                vStory.Looks[vWho] = vLook;
+            }
+            else if (vStory.Title.Length == 0 && !vLine.EndsWith(':'))
+            {
+                vStory.Title = vLine.TrimStart('#', ' ');
+            }
+        }
+
         return Finish(vStory, aName);
 
-        static string Add(string aOld, string aNew) => aOld.Length == 0 ? aNew : Sentence(aOld) + " " + aNew;
+        static double Seconds(string aValue) => double.TryParse(aValue.Split(' ')[0].TrimEnd('s'), NumberStyles.Float, CultureInfo.InvariantCulture, out var vSeconds) && vSeconds is > 0 and < 600 ? vSeconds : 0;
+
+        static string Add(string aOld, string aNew) => aOld.Length == 0 ? aNew : aNew.Length == 0 ? aOld : Sentence(aOld) + " " + aNew;
+
+        // Mira (smiling): "Hello" is spoken by Mira; how she says it is part of what happens.
+        static void Speak(CartoonScene aScene, string aWho, string aWords)
+        {
+            var vHow = InBrackets().Match(aWho);
+            var vName = vHow.Success ? vHow.Groups[1].Value.Trim() : aWho;
+            aScene.Lines.Add(new CartoonLine(vName, Unquote(aWords)));
+            aScene.Action = vHow.Success && vHow.Groups[2].Value.Trim() is { Length: > 0 } vManner ? Add(aScene.Action, $"{vName}: {vManner}") : aScene.Action;
+        }
+    }
+
+    /// <summary>The names of a People line. What stands in brackets after a name is no part of it; a description there is the person's look.</summary>
+    private static IEnumerable<string> People(string aLine, Dictionary<string, string> aLooks)
+    {
+        foreach (Match vOne in DescribedPerson().Matches(aLine))
+        {
+            if (vOne.Groups[2].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 2)
+            {
+                aLooks.TryAdd(vOne.Groups[1].Value.Trim(), vOne.Groups[2].Value.Trim());
+            }
+        }
+
+        return Brackets().Replace(aLine, string.Empty).Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     /// <summary>Fills the title and language when the story does not say them, and puts a story file's own lines into its action text.</summary>
@@ -308,12 +406,14 @@ public static partial class CartoonStoryReader
         if (string.IsNullOrWhiteSpace(aStory.Title))
         {
             var vBase = Path.GetFileNameWithoutExtension(aName).Trim();
-            aStory.Title = vBase.Length == 0 || vBase == "The story" ? "Cartoon" : vBase;
+            aStory.HasNoTitle = vBase.Length == 0 || vBase == "The story";
+            aStory.Title = aStory.HasNoTitle ? CartoonStory.NoTitle(true) : vBase;
         }
 
         if (string.IsNullOrWhiteSpace(aStory.Language))
         {
-            aStory.Language = GuessLanguage(string.Join(" ", aStory.Scenes.Select(aScene => aScene.Words)));
+            // All that the story says counts: in a silent scene only what happens tells the language.
+            aStory.Language = GuessLanguage(string.Join(" ", aStory.Scenes.SelectMany(aScene => new[] { aScene.Words, aScene.Action, aScene.OnScreenText }).Append(aStory.EndText).Append(aStory.Title)));
         }
 
         foreach (var vScene in aStory.Scenes)
@@ -400,8 +500,23 @@ public static partial class CartoonStoryReader
     [GeneratedRegex(@"^[\s#*]*(?:scene|दृश्य|सीन)\s*[-–—]?\s*[0-9०-९]+\s*[*]*\s*[:.\-–—)]*\s*[*]*[ \t]*(.*)$", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SceneHeading();
 
-    [GeneratedRegex(@"^(title|language|people|characters|place|hands|staging|props|things|action|seen|end|closing line)\s*:\s*(.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[-*•\s]*([^:""“”]{1,40}?)\s*:\s*(.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Label();
+
+    [GeneratedRegex(@"^\s*(?:-{3,}|\*{3,}|_{3,}|={3,})\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex Rule();
+
+    [GeneratedRegex(@"(?<![\w*_])(\*{1,3}|_{1,3})(?=[^\s*_])(.+?)(?<=[^\s*_])\1(?![\w*_])", RegexOptions.CultureInvariant)]
+    private static partial Regex Emphasis();
+
+    [GeneratedRegex(@"^([^()]+?)\s*\(([^()]*)\)$", RegexOptions.CultureInvariant)]
+    private static partial Regex InBrackets();
+
+    [GeneratedRegex(@"([^,;()]+?)\s*\(([^()]*)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex DescribedPerson();
+
+    [GeneratedRegex(@"\s*\([^()]*\)", RegexOptions.CultureInvariant)]
+    private static partial Regex Brackets();
 
     [GeneratedRegex(@"^[-*•\s]*([^:""“”]{1,40}?)\s*:\s*(\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex NamedLine();

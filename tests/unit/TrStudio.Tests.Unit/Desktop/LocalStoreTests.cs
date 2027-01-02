@@ -34,10 +34,13 @@ public class SqliteMigrationTests
         // 2 Dec 2026: 1800_PeakMemory adds the peak memory of a local ComfyUI call to the record.
         // 2 Dec 2026: 1810_LocalEpisode adds the steps of a local episode (carry-on) and the record of a spoken line.
         // 4 Dec 2026: 1820_H3Talking adds the talking-shot choice, size and the one big shot of an episode (MiniMax H3).
-        Assert.Equal(24 + 21, EmbeddedScriptCount()); // 9 Dec 2026: + ComfyUI servers, photo characters and voice samples, languages and music;
+        Assert.Equal(24 + 23, EmbeddedScriptCount()); // 9 Dec 2026: + ComfyUI servers, photo characters and voice samples, languages and music;
         // 10 Dec 2026: 1900_RunPodComputer (the RunPod computer, and the RunPod server's password and stopped note).
         // 16 Dec 2026: 1910_CartoonReel (Cartoon reels, phase 5).
         // 31 Dec 2026: 1920_CharacterAge (Adult, Under 18 or not chosen yet).
+        // 1 Jan 2027: 1930_LocalComparison (two versions on this Mac side by side), 1940_JobCall (the number of the call a job is in).
+        Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('GenerationJob') WHERE name = 'CallId'"));
+        Assert.Equal(2L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('LocalComparison', 'LocalComparisonRun')"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'CartoonReel'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'RunPodComputer'"));
         Assert.Equal(1L, vEngine.Scalar("SELECT COUNT(*) FROM pragma_table_info('ComfyServer') WHERE name = 'RunPodPodId'"));
@@ -114,7 +117,6 @@ public class SqliteMigrationTests
         using var vCount = vCheck.CreateCommand();
         vCount.CommandText = "SELECT COUNT(*) FROM \"Project\" WHERE \"Name\" = 'Kept'";
         Assert.Equal(1L, vCount.ExecuteScalar());
-        SqliteConnection.ClearAllPools();
     }
 }
 

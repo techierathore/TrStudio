@@ -47,13 +47,17 @@ public sealed partial class LocalEpisodeMaker
     public static string ProblemsText(IReadOnlyList<string> aProblems)
     {
         var vSpeech = aProblems.Where(aProblem => aProblem.StartsWith(SpeechDownPrefix, StringComparison.Ordinal)).ToList();
-        var vVoice = aProblems.Where(aProblem => !aProblem.StartsWith(SpeechDownPrefix, StringComparison.Ordinal)).ToList();
+        var vMovement = aProblems.Where(aProblem => aProblem.StartsWith(MovementPrefix, StringComparison.Ordinal)).ToList();
+        var vVoice = aProblems.Except(vSpeech).Except(vMovement).ToList();
         return string.Join(" ", new[]
         {
             vVoice.Count == 0 ? null : "Without voice: " + string.Join("; ", vVoice),
-            vSpeech.Count == 0 ? null : string.Join(" ", vSpeech)
+            vSpeech.Count == 0 ? null : string.Join(" ", vSpeech),
+            vMovement.Count == 0 ? null : string.Join(" ", vMovement)
         }.Where(aPart => aPart is not null));
     }
+
+    private const string MovementPrefix = "Look at ";
 
     private const string SpeechDownPrefix = "The speech check does not answer";
 
@@ -217,7 +221,7 @@ public sealed partial class LocalEpisodeMaker
     private void SaySpeechIsDown(Context aContext, SpeechCheckClient aChecker, string aReason)
     {
         objLogger.LogWarning("The speech check did not answer: {Reason}", aReason);
-        aContext.VoiceProblems.Add($"{SpeechDownPrefix} at {aChecker.BaseUrl}, so voice lines and shots were not checked this time (it starts with the Local voice: bash tools/local-voice/start.sh).");
+        aContext.VoiceProblems.Add($"{SpeechDownPrefix} at {aChecker.BaseUrl}, so voice lines and shots were not checked this time. Its address is on Hardware and Setup.");
     }
 
     private static string Clean(string aHeard) => aHeard.Replace('\r', ' ').Replace('\n', ' ').Trim();

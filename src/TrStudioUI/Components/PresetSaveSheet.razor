@@ -6,7 +6,7 @@
     the creator names it and may edit the text, then it is saved with POST /api/v1/presets.
 *@
 <Sheet Open="Open" OpenChanged="OpenChanged">
-    <SheetContent Class="w-[400px] sm:w-[460px]">
+    <SheetContent Class="w-[400px] sm:w-[460px] sheet-scroll">
         <SheetHeader>
             <SheetTitle>@Title</SheetTitle>
             <SheetDescription>@Help</SheetDescription>
@@ -25,7 +25,7 @@
                 </FieldContent>
             </Field>
         </div>
-        <SheetFooter>
+        <SheetFooter Class="dialog-foot">
             <Button Variant="ButtonVariant.Outline" OnClick="Close" data-testid="save-preset-cancel">Cancel</Button>
             <Button OnClick="SaveAsync" data-testid="save-preset-go">Save to Library</Button>
         </SheetFooter>

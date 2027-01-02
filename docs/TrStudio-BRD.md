@@ -468,7 +468,7 @@ The SaaS-ready abstraction. `TrStudioApi` is designed to also serve as an extern
 
 **Phase 3 — Managed ComfyUI + RunPod**
 
-- **BRD-12** — Operator can integrate RunPod serverless (register endpoint/template, submit jobs, stream status) and have it scale to zero automatically (start/stop on demand). *(F-RUNPOD, ADM-04)* <!-- from: TrStudio-Requirements-v0.3.md -->
+- **BRD-12** — Operator can integrate RunPod serverless (register endpoint/template, submit jobs, stream status) and have it scale to zero automatically (start/stop on demand). TrStudio cannot fetch a result from this direct way yet, so it orders nothing there and says so in one line; a ComfyUI computer rented on RunPod is another way and works (changed 1 Jan 2027). *(F-RUNPOD, ADM-04)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-13** — System shall enforce cost guardrails: per-job estimate before run, RunPod idle auto-stop, and a monthly spend cap with alerts across RunPod and closed APIs (default $100). *(F-RUNPOD, ADM-10)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-82** — Operator can configure model-repository sources (Hugging Face, Civitai, custom URL/registry) with base URL + optional token, from which the model library browses/installs open models. *(F-ADMIN / F-PROVIDERS)*
 
@@ -560,7 +560,7 @@ The SaaS-ready abstraction. `TrStudioApi` is designed to also serve as an extern
 - **BRD-72** — Reliability: durable jobs (Hangfire/Postgres; from phase 3 the in-app queue that picks up or fails a job left at close, BRD-136, BRD-137); worker crash → retry or graceful fail without losing the queue. *(NFR-04)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-73** — Security: API auth; encrypted provider-key store; no secrets in logs/URLs; least-privilege workers. *(NFR-05)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-74** — Privacy: local jobs stay on the machine; the UI clearly flags when a job is routed to a closed API (HeyGen/aggregator). *(NFR-06)* <!-- from: TrStudio-Requirements-v0.3.md -->
-- **BRD-75** — Cost control: per-job estimates; RunPod idle auto-stop; monthly cap + alerts across RunPod and closed APIs. *(NFR-07)* <!-- from: TrStudio-Requirements-v0.3.md -->
+- **BRD-75** — Cost control: per-job estimates; RunPod idle auto-stop; monthly cap + alerts across RunPod and closed APIs. A paid order is placed only by the creator's own click: when its answer is lost, or its result cannot be fetched or saved, nothing is ordered again by itself. The screen says that the first order may already have been charged and offers Fetch the same order and Place a new paid order (added 1 Jan 2027). *(NFR-07)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-76** — Observability: Serilog structured logging + OpenTelemetry metrics (queue, memory, latency, spend), traceable job IDs. *(NFR-08)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-77** — Extensibility: registry-driven UI; a new model = config + (for ComfyUI) a workflow import. *(NFR-09)* <!-- from: TrStudio-Requirements-v0.3.md -->
 - **BRD-78** — Compliance: provenance metadata on outputs; auditable generation log; configurable retention; DPDP-aligned (data in India). Changed 2026-11-19 (owner decision 19A): retention is "Keep log rows for N days" on Admin — Content policy (0 keeps them for ever, the default); generation-log and audit rows older than N days are removed at start and once a day; pictures, clips and their provenance are never removed. When the owner sets N and saves, then log rows older than N days are gone and every picture and clip stays. *(NFR-10)* <!-- from: TrStudio-Requirements-v0.3.md -->
@@ -569,14 +569,14 @@ The SaaS-ready abstraction. `TrStudioApi` is designed to also serve as an extern
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-12-31.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-Checklist.md`.
+**Snapshot as of 2027-01-01.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
 | UI / Pages | 25 | 22 | 3 | Partial |
 | Functional requirements | 56 | 49 | 7 | Partial |
 | RAG / AI requirements (→ /techierag) | 3 | 3 | 0 | Done |
-| Non-functional | 9 | 9 | 0 | Done |
+| Non-functional | 9 | 8 | 1 | Partial |
 
 ## 8. Context diagram
 

@@ -170,6 +170,13 @@ public class AvatarPipeline : IAvatarPipeline
             vResponse.Degraded = true;
         }
 
+        if (vTts.AssetId is null)
+        {
+            // Without a sound there is nothing the lips could follow; the voice's own reason is shown and no clip is started.
+            vResponse.Message = vTts.Message ?? "The voice gave no sound, so no video was started.";
+            return vResponse;
+        }
+
         // ---- Stage 2: lip-sync (FN-037), tier-routed (FN-039) through the job spine. ----
         var vLipSync = await SubmitTalkingAvatarAsync(new AvatarTalkingRequest
         {

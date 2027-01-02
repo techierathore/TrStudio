@@ -2,6 +2,8 @@ import { test, expect, Page, BrowserContext } from '@playwright/test';
 import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
+import { guardScreenshots } from '../../.tfcore/utils/tf-secret-mask.mjs';
+import { cutWords } from './steps';
 
 // The addresses this spec found, put back in afterAll after the spec pointed them at its own fakes.
 let addressesBefore: Record<string, string> | undefined;
@@ -29,6 +31,8 @@ let address = '';
 let balance = 0.5;
 // (set again at the start of the second test, so a re-run on the same host starts from the same state)
 const queued: { resolution: string }[] = [];
+// The order whose clip cannot be fetched at the moment, such as q-3; empty for none.
+let down = '';
 
 test.describe.serial('Episodes on a paid model', () => {
   let context: BrowserContext;
@@ -54,6 +58,7 @@ test.describe.serial('Episodes on a paid model', () => {
           balance = Math.round((balance - (PRICE[b.resolution ?? '720p'] ?? 0.4)) * 100) / 100;
           return json(200, { model: 'fake-t2v', queue_id: `q-${queued.length}` });
         }
+        if (url.pathname.endsWith('/video/retrieve') && down && b.queue_id === down) return json(503, { error: 'busy (test)' });
         if (url.pathname.endsWith('/video/retrieve')) { res.writeHead(200, { 'Content-Type': 'video/mp4' }); res.end(SAMPLE); return; }
         if (url.pathname.endsWith('/video/complete')) return json(200, { success: true });
         json(404, { error: 'no fake route' });
@@ -76,6 +81,7 @@ test.describe.serial('Episodes on a paid model', () => {
     const baseURL = test.info().project.use.baseURL as string;
     context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 1000 } });
     page = await context.newPage();
+    guardScreenshots(page);
     const response = await context.request.post('/test/session?role=Owner&userId=4302');
     addressesBefore = await (await context.request.post('/test/addresses/snapshot')).json();
     expect(response.ok()).toBeTruthy();
@@ -232,5 +238,45 @@ test.describe.serial('Episodes on a paid model', () => {
     expect(text).toContain('Longest call');
     expect(text).toMatch(/Venice balance at the first call USD,\d/);
     await page.screenshot({ path: path.join(ROOT, 'finished.png'), fullPage: true });
+  });
+
+  test('REQ-NFR-007 a paid shot whose clip could not be fetched is left out and never ordered again by itself; its two buttons are on the card, and fetching it finishes the episode', async () => {
+    test.setTimeout(420000);
+    const before = queued.length;
+    balance = 9;
+    down = `q-${before + 1}`;
+    title = `LEFT OUT ${STAMP}`;
+    const script = JSON.parse(fs.readFileSync(scriptFile, 'utf8'));
+    Object.assign(script, { title, seriesId: script.seriesId + 1 });
+    scriptFile = path.join(ROOT, `script-left-out-${STAMP}.json`);
+    fs.writeFileSync(scriptFile, JSON.stringify(script));
+    await expect(async () => {
+      await openScript();
+      await page.getByTestId('btn-resolution-480p').click();
+      await expect(page.getByTestId('text-episode-balance')).toContainText('9.00 USD', { timeout: 5000 });
+    }).toPass({ timeout: 90000, intervals: [5000] });
+    await page.getByTestId('btn-make-episode').click();
+
+    const card = page.getByTestId('card-episode-run-1').filter({ hasText: title });
+    const order = card.locator('[data-testid^="take-order-"]');
+    await expect(order).toHaveCount(1, { timeout: 180000 });
+    await expect(order).toContainText('Venice may already have charged for this shot.');
+    await expect(card.locator('[data-testid^="btn-take-new-"]')).toBeEnabled({ timeout: 60000 });
+    await expect(card).toContainText('Left out: ');
+    expect(queued.length - before, 'each shot is ordered once').toBe(2);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await order.scrollIntoViewIfNeeded();
+      expect(await cutWords(order), `${width}`).toEqual([]);
+      await page.screenshot({ path: path.join(ROOT, `left-out-${width}.png`) });
+    }
+
+    down = '';
+    await card.locator('[data-testid^="btn-take-fetch-"]').click();
+    await expect(order).toHaveCount(0, { timeout: 180000 });
+    await expect(card.getByTestId('badge-run-state')).not.toContainText(/Running|Waiting/i, { timeout: 180000 });
+    await expect(card.getByTestId('episode-player')).toBeVisible({ timeout: 60000 });
+    await expect(card).not.toContainText('Left out: ');
+    expect(queued.length - before, 'fetching orders nothing').toBe(2);
   });
 });

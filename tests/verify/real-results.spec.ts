@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { guardScreenshots } from '../../.tfcore/utils/tf-secret-mask.mjs';
 
 // Real results instead of placeholders (REQ-UI-120, REQ-UI-121, REQ-UI-123 and the screens REQ-UI-050,
 // REQ-UI-051, REQ-UI-052, REQ-UI-011) on tests/TrStudio.TestHost. The seeds put a tiny real picture, a
@@ -32,6 +33,7 @@ test.afterAll(async ({ request }) => {
 });
 
 test.beforeEach(async ({ page }) => {
+  guardScreenshots(page);
   await page.goto('/login');
   await expect(page.getByTestId('card-1')).toBeVisible({ timeout: 30000 });
   await settle(page);
@@ -149,11 +151,15 @@ test('REQ-UI-051 REQ-UI-120 Projects draws real thumbnails, a poster, and the Ve
 test('REQ-UI-052 REQ-UI-120 Comparison draws real media in each pane', async ({ page }) => {
   await page.goto('/compare');
   await expect(page.getByTestId('compare-panes')).toBeVisible({ timeout: 30000 });
-  // The seeded pair is two takes of one clip: both panes carry a poster.
-  const videos = page.locator('[data-testid="compare-panes"] video[data-testid="asset-video"]');
-  await expect(videos.first()).toBeVisible({ timeout: 30000 });
+  // The seeded pair is two takes of one clip. With Sync playback on, both sides have drawn a real picture of it and one bar plays them together.
+  const clips = page.locator('[data-testid="compare-panes"] video[data-cmp-clip]');
+  await expect(clips).toHaveCount(2, { timeout: 30000 });
+  await expect.poll(() => clips.evaluateAll((all) => all.every((one) => (one as HTMLVideoElement).readyState >= 2 && (one as HTMLVideoElement).videoWidth > 0)), { timeout: 30000 }).toBe(true);
+  await expect(page.getByTestId('btn-play-both')).toBeEnabled();
+  // With it off, each side is a clip of its own again and carries its poster.
+  await page.locator('#cmp-sync').click();
+  await expect(page.locator('[data-testid="compare-panes"] video[data-testid="asset-video"]')).toHaveCount(2, { timeout: 30000 });
   await videoWithPoster(page, '[data-testid="compare-panes"]');
-  expect(await videos.count()).toBeGreaterThanOrEqual(1);
   await page.screenshot({ path: 'tests/.artifacts/verify/real-results-compare.png', fullPage: true });
 });
 

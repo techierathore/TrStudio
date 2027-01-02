@@ -21,7 +21,7 @@
                 <Alert Variant="AlertVariant.Success" AccentBorder="true" data-testid="alert-voice-consent-saved">Voice consent saved for @objState.Name.</Alert>
             }
             <div class="flex-row" style="gap:8px;align-items:center;margin-top:6px">
-                <span class="muted-sm" data-testid="text-voice-consent-given">Voice consent given on @vGiven.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) for this recording.</span>
+                <span class="muted-sm" data-testid="text-voice-consent-given">Voice consent given on @Day(vGiven) for this recording.</span>
                 <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="WithdrawAsync" Disabled="@objBusy" data-testid="btn-withdraw-voice-consent">Withdraw</Button>
             </div>
         }
@@ -32,6 +32,12 @@
                     ? "We cannot tell whether this is a real person's voice. If it is, TrStudio uses it only with that person's agreement."
                     : "This recording is a real person's voice. TrStudio uses it only with that person's agreement.")
             </div>
+            @if (objState.GivenBeforeUtc is { } vBefore && objState.RecordingId is { } vToHear)
+            {
+                @* REQ-FN-194: an agreement from before whose recording could not be checked. It is played here and asked for once; until then it is not used. *@
+                <div style="margin-top:6px;font-size:14px" data-testid="text-voice-consent-hear">An agreement was given on @Day(vBefore), but TrStudio cannot tell whether it was for this recording. Listen to it. If it is the right one, agree once more here; until then this voice is not used.</div>
+                <div style="margin-top:6px" data-testid="player-voice-consent"><AssetMedia @key="vToHear" AssetId="vToHear" Kind="audio" Playable="true" Alt="@($"{objState.Name}'s recording")" /></div>
+            }
             @if (objState.Age == CharacterAge.NotChosen)
             {
                 <div style="margin-top:6px;font-size:14px" data-testid="text-voice-choose-first">First choose Adult or Under 18 above. Then the consent can be given here, in the right words.</div>
@@ -95,6 +101,8 @@ else if (objState is { Origin: "made" } && objMarked)
         }
     }
 
+    private static string Day(DateTime aUtc) => aUtc.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
     private Task SaveAsync() => SendAsync("voice-consent", () => objSaved = true);
 
     private Task WithdrawAsync() => SendAsync("voice-consent/withdraw", () => objAgreed = false);
@@ -120,14 +128,16 @@ else if (objState is { Origin: "made" } && objMarked)
 
             if (!vResponse.IsSuccessStatusCode)
             {
-                objProblem = "The consent was not saved. Try again.";
+                // A refusal says what to do; anything else has no words for the reader.
+                objProblem = vResponse.StatusCode == System.Net.HttpStatusCode.BadRequest && (await vResponse.Content.ReadFromJsonAsync<Dictionary<string, string>>())?.GetValueOrDefault("error") is { Length: > 0 } vWhy
+                    ? vWhy : "The consent was not saved. Try again.";
                 return;
             }
 
             objState = await vResponse.Content.ReadFromJsonAsync<VoiceConsentState>();
             aDone();
         }
-        catch (HttpRequestException)
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
         {
             objProblem = "The consent was not saved. Try again.";
         }

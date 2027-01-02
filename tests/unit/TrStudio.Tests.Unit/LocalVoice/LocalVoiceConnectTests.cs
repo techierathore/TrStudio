@@ -63,14 +63,14 @@ public class LocalVoiceConnectTests : BunitContext
     }
 
     [Fact]
-    public async Task Connect_says_how_to_start_it_when_nothing_answers()
+    public async Task Connect_says_so_when_nothing_answers_and_names_no_command()
     {
         var vClient = new LocalVoiceClient(new FakeVoice { Up = false }, new LocalVoiceOptions());
 
         var vResult = await LocalVoiceConnection.ConnectAsync(vClient, "http://127.0.0.1:8190");
 
         Assert.False(vResult.Connected);
-        Assert.Contains("bash tools/local-voice/start.sh", vResult.Message);
+        Assert.DoesNotContain(".sh", vResult.Message);
         Assert.Contains("http://127.0.0.1:8190", vResult.Message);
     }
 
@@ -130,7 +130,7 @@ public class LocalVoiceConnectTests : BunitContext
     }
 
     [Fact]
-    public void Pressing_Connect_sends_the_typed_address_and_shows_the_start_message_when_nothing_answers()
+    public void Pressing_Connect_sends_the_typed_address_and_shows_the_servers_answer_when_nothing_answers()
     {
         var vApi = new FakeApi
         {
@@ -139,7 +139,7 @@ public class LocalVoiceConnectTests : BunitContext
                 {
                     Connected = false,
                     Address = "http://127.0.0.1:8191",
-                    Message = "Nothing answered at http://127.0.0.1:8191. Start the local voice: bash tools/local-voice/start.sh"
+                    Message = "Nothing answered at http://127.0.0.1:8191. Start the local voice on that machine, or check the address."
                 }))
                 : (HttpStatusCode.NotFound, string.Empty)
         };
@@ -149,7 +149,7 @@ public class LocalVoiceConnectTests : BunitContext
         vCut.Find("[data-testid='input-local-voice-address']").Input("http://127.0.0.1:8191");
         vCut.Find("[data-testid='btn-connect-local-voice']").Click();
 
-        vCut.WaitForAssertion(() => Assert.Contains("Start the local voice: bash tools/local-voice/start.sh", vCut.Find("[data-testid='text-local-voice-result']").TextContent));
+        vCut.WaitForAssertion(() => Assert.Contains("Start the local voice on that machine, or check the address.", vCut.Find("[data-testid='text-local-voice-result']").TextContent));
         Assert.Contains("Not connected", vCut.Find("[data-testid='badge-local-voice-connected']").TextContent);
         Assert.Contains(vApi.Posts, aPost => aPost.StartsWith($"{ApiRoutes.Setup}/local-voice") && aPost.Contains("127.0.0.1:8191"));
     }

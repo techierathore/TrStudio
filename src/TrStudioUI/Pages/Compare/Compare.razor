@@ -33,6 +33,7 @@
 
 <h1 class="page-title">Compare</h1>
 <p class="page-sub">Put results side by side — the settings that differ are highlighted so you can see what changed between runs.</p>
+<p class="page-sub"><a href="@VersionsLink" style="text-decoration:underline" data-testid="link-compare-versions">Compare two versions, with times and memory</a></p>
 
 @if (objApiDown)
 {
@@ -116,38 +117,15 @@ else
         var vPanes = Panes;
         var vBadgeIds = BadgeTestIds(vPanes);
         @* ---- Result panes ---- *@
-        <div class="cmp-panes @(objViewMode == "overlay" ? "cmp-panes-overlay" : "cmp-panes-2")" data-testid="compare-panes">
-            @for (var vPaneIndex = 0; vPaneIndex < vPanes.Count; vPaneIndex++)
-            {
-                var vPane = vPanes[vPaneIndex];
-                var vPaneNo = vPaneIndex;
-                var vSuffix = vPaneIndex == 0 ? string.Empty : $"-{vPaneIndex + 1}";
-                <Card Class="cmp-pane" @key="vPane.Tag" data-testid="@($"card-{vPaneNo + 1}")">
-                    <div class="cmp-thumb @(vPane.Kind == "audio" ? "art-v" : null)">
-                        <div class="asset-fill"><AssetMedia @key="vPane.AssetId" AssetId="@Guid.Parse(vPane.AssetId)" Kind="@vPane.Kind" Alt="@vPane.Title" Playable="true" /></div>
-                        @if (vPane.Duration is not null && vPane.Kind != "audio")
-                        {
-                            <span class="cmp-durchip">@vPane.Duration</span>
-                        }
-                    </div>
-                    <div class="cmp-pane-title">@vPane.Tag — @vPane.Title</div>
-                    <div class="cmp-badges">
-                        @foreach (var vBadge in vPane.Badges)
-                        {
-                            <Badge Variant="@(vBadge.Tone == "badge-brand" ? BadgeVariant.Default : BadgeVariant.Outline)" Class="@vBadge.Tone" data-testid="@vBadgeIds[(vPaneNo, vBadge.Text)]">@vBadge.Text</Badge>
-                        }
-                    </div>
-                    <div class="kv"><span class="muted">Cost</span><b>@vPane.Cost</b></div>
-                    <div class="kv"><span class="muted">Created</span><b>@vPane.Created</b></div>
-                    <div class="kv"><span class="muted">Resolution</span><b>@vPane.ResolutionLabel</b></div>
-                    <div class="cmp-acts">
-                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="cmp-act" OnClick="@(() => ReproduceAsync(vPane))" data-testid="@($"btn-reproduce{vSuffix}")">Reproduce</Button>
-                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="cmp-act" OnClick="@(() => Export(vPane))" data-testid="@($"btn-export{vSuffix}")">Export</Button>
-                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="cmp-act" Href="/gallery" data-testid="@($"link-open-in-gallery{vSuffix}")">Open in Gallery</Button>
-                    </div>
-                </Card>
-            }
-        </div>
+        @* REQ-FN-065: with "Sync playback" on, clips next to each other play, stop and jump as one, with the sound of one of them. *@
+        @if (PlayTogether)
+        {
+            <CompareStage @key="@("sync-stage")" Kind="video" Sides="@vPanes.Select(aPane => aPane.Tag).ToList()">@ResultPanes(vPanes, vBadgeIds)</CompareStage>
+        }
+        else
+        {
+            @ResultPanes(vPanes, vBadgeIds)
+        }
 
         @* ---- Parameter diff ---- *@
         <Card Class="cmp-diff-card" data-testid="@($"card-parameters-{DiffCount}-differ")">
@@ -222,6 +200,56 @@ else
 
     /// <summary>Header for the A column, naming the model in slot A.</summary>
     private string ColumnAHeader => Panes.Count > 0 ? $"{Panes[0].Tag} — {Panes[0].Model}" : "A";
+
+    /// <summary>The comparison of two versions; with two results of one kind in the slots, it opens with them (REQ-UI-217).</summary>
+    private string VersionsLink => Panes.Count > 1 && Panes[0].Kind == Panes[1].Kind && Panes[0].Kind is "image" or "video"
+        ? CompareLinks.Results(Guid.Parse(Panes[0].AssetId), Guid.Parse(Panes[1].AssetId), CompareLinks.FromGallery)
+        : CompareLinks.New(ComparisonKinds.Pictures);
+
+    /// <summary>Whether the clips are played as one: the switch is on, every result is a clip, and they stand next to each other.</summary>
+    private bool PlayTogether => objSyncPlayback && objViewMode == "side" && Panes.Count > 1 && Panes.All(aPane => aPane.IsVideo);
+
+    /// <summary>The results with what is known about each.</summary>
+    private RenderFragment ResultPanes(IReadOnlyList<CompareAsset> vPanes, IReadOnlyDictionary<(int, string), string> vBadgeIds) =>
+        @<div class="cmp-panes @(objViewMode == "overlay" ? "cmp-panes-overlay" : "cmp-panes-2")" data-testid="compare-panes">
+            @for (var vPaneIndex = 0; vPaneIndex < vPanes.Count; vPaneIndex++)
+            {
+                var vPane = vPanes[vPaneIndex];
+                var vPaneNo = vPaneIndex;
+                var vSuffix = vPaneIndex == 0 ? string.Empty : $"-{vPaneIndex + 1}";
+                <Card Class="cmp-pane" @key="vPane.Tag" data-testid="@($"card-{vPaneNo + 1}")">
+                    <div class="cmp-thumb @(vPane.Kind == "audio" ? "art-v" : null)">
+                        @if (PlayTogether)
+                        {
+                            <div class="asset-fill"><CompareTile @key="vPane.AssetId" AssetId="@Guid.Parse(vPane.AssetId)" Kind="video" Side="@vPane.Tag" Alt="@vPane.Title" /></div>
+                        }
+                        else
+                        {
+                            <div class="asset-fill"><AssetMedia @key="vPane.AssetId" AssetId="@Guid.Parse(vPane.AssetId)" Kind="@vPane.Kind" Alt="@vPane.Title" Playable="true" /></div>
+                        }
+                        @if (vPane.Duration is not null && vPane.Kind != "audio")
+                        {
+                            <span class="cmp-durchip">@vPane.Duration</span>
+                        }
+                    </div>
+                    <div class="cmp-pane-title">@vPane.Tag — @vPane.Title</div>
+                    <div class="cmp-badges">
+                        @foreach (var vBadge in vPane.Badges)
+                        {
+                            <Badge Variant="@(vBadge.Tone == "badge-brand" ? BadgeVariant.Default : BadgeVariant.Outline)" Class="@vBadge.Tone" data-testid="@vBadgeIds[(vPaneNo, vBadge.Text)]">@vBadge.Text</Badge>
+                        }
+                    </div>
+                    <div class="kv"><span class="muted">Cost</span><b>@vPane.Cost</b></div>
+                    <div class="kv"><span class="muted">Created</span><b>@vPane.Created</b></div>
+                    <div class="kv"><span class="muted">Resolution</span><b>@vPane.ResolutionLabel</b></div>
+                    <div class="cmp-acts">
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="cmp-act" OnClick="@(() => ReproduceAsync(vPane))" data-testid="@($"btn-reproduce{vSuffix}")">Reproduce</Button>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="cmp-act" OnClick="@(() => Export(vPane))" data-testid="@($"btn-export{vSuffix}")">Export</Button>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="cmp-act" Href="/gallery" data-testid="@($"link-open-in-gallery{vSuffix}")">Open in Gallery</Button>
+                    </div>
+                </Card>
+            }
+        </div>;
 
     /// <summary>Header for the B column, naming the model in slot B.</summary>
     private string ColumnBHeader => Panes.Count > 1 ? $"{Panes[1].Tag} — {Panes[1].Model}" : "B";
@@ -446,22 +474,13 @@ else
     /// <param name="aPane">The pane whose run to reproduce.</param>
     private async Task ReproduceAsync(CompareAsset aPane)
     {
-        try
+        if (await TrStudioUI.Services.JobRepeat.SendAsync(HttpClientFactory.CreateClient("TrStudioApi"), aPane.JobId) is not { } vReason)
         {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            var vResponse = await vClient.PostAsync($"{ApiRoutes.GenerationLog}/{aPane.JobId}/reproduce", content: null);
-            if (vResponse.IsSuccessStatusCode)
-            {
-                ToastService.Success($"Reproducing \"{aPane.Title}\" ({aPane.Model}) with its stored params.", "Reproduce");
-                return;
-            }
-        }
-        catch
-        {
-            // Fall through to the honest failure toast.
+            ToastService.Success($"Reproducing \"{aPane.Title}\" ({aPane.Model}) with its stored params.", "Reproduce");
+            return;
         }
 
-        ToastService.Error("Something went wrong — the reproduce wasn't submitted.", "Reproduce");
+        ToastService.Error($"Something went wrong — the reproduce wasn't submitted. {vReason}", "Reproduce");
     }
 
     private void Export(CompareAsset aPane)

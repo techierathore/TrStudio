@@ -14,6 +14,27 @@ public class LocalVoiceOptions
     /// <summary>Minutes one spoken line may take before it is given up (the lines queue, so keep this generous).</summary>
     public int SpeakTimeoutMinutes { get; set; } = 10;
 
+    /// <summary>The folder of the app's own voice component; empty takes the one inside the app (<see cref="VoiceComponent.DefaultFolder"/>).</summary>
+    public string ComponentFolder { get; set; } = string.Empty;
+
+    /// <summary>Where the app's own voice keeps its working files while it runs; empty takes a folder below the app's data folder.</summary>
+    public string WorkFolder { get; set; } = string.Empty;
+
+    /// <summary>How long one start of a helper may take before it is given up.</summary>
+    public TimeSpan StartWait { get; set; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>How often one use tries to start a helper, the first time included.</summary>
+    public int StartAttempts { get; set; } = 2;
+
+    /// <summary>How long a helper has to end by itself, or to confirm a cancel, before it is ended.</summary>
+    public TimeSpan StopWait { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long loading a model may take.</summary>
+    public TimeSpan LoadWait { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long a use waits for its turn in the queue for heavy models.</summary>
+    public TimeSpan TurnWait { get; set; } = TimeSpan.FromMinutes(30);
+
     /// <summary>Builds the options from configuration (keys <c>LocalVoice:BaseUrl</c>, <c>LocalVoice:SpeakTimeoutMinutes</c>); missing keys keep their defaults.</summary>
     /// <param name="aConfiguration">The application configuration.</param>
     /// <returns>The options.</returns>
@@ -37,6 +58,9 @@ public class LocalVoiceOptions
             vOptions.SpeakTimeoutMinutes = vMinutes;
         }
 
+        vOptions.ComponentFolder = aConfiguration["LocalVoice:ComponentFolder"]?.Trim() ?? string.Empty;
+        var vData = aConfiguration[Infrastructure.Data.LocalStoreOptions.DataFolderKey];
+        vOptions.WorkFolder = string.IsNullOrWhiteSpace(vData) ? string.Empty : Path.Combine(vData, "voice-work");
         return vOptions;
     }
 }

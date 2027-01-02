@@ -53,6 +53,36 @@ public sealed class CartoonStoryTests
         Assert.NotNull(CartoonStoryReader.Read("{\"scenes\": []}", "none.json").Problem);
     }
 
+    [Theory(DisplayName = "REQ-FN-172 without a Language line the whole story tells the language, so a silent Hindi scene stays Hindi")]
+    [InlineData("Scene 1\nPlace: a tram stop\nAction: मीरा ट्राम की राह देखती है।", "Hindi")]
+    [InlineData("Scene 1\nPlace: a tram stop\nAction: Mira waits.\nOn screen: आख़िरी ट्राम", "Hindi")]
+    [InlineData("Title: आख़िरी ट्राम\n\nScene 1\nPlace: a tram stop\nAction: Mira waits.", "Hindi")]
+    [InlineData("Scene 1\nPlace: a tram stop\nAction: Mira waits.\nMira: \"तुम देर से आए।\"", "Hindi")]
+    [InlineData("Scene 1\nPlace: a tram stop\nAction: Mira waits.", "English")]
+    [InlineData("Language: English\n\nScene 1\nPlace: a tram stop\nAction: मीरा ट्राम की राह देखती है।", "English")]
+    public void TheWholeStoryTellsTheLanguage(string aText, string aLanguage) => Assert.Equal(aLanguage, CartoonStoryReader.Read(aText, null).Story!.Language);
+
+    [Theory(DisplayName = "REQ-FN-172 typed words that begin with a bracket are a plain story; a chosen file that begins so is still read strictly")]
+    [InlineData("[Night] Mira waits for a tram that never comes.")]
+    [InlineData("{soft music} Dev brings her tea.")]
+    [InlineData("[रात] मीरा ट्राम की राह देखती है।")]
+    public void TypedBracketsAreAStory(string aText)
+    {
+        var vTyped = CartoonStoryReader.Read(aText, null);
+        Assert.True(vTyped.IsPlainText);
+        Assert.Null(vTyped.Problem);
+        Assert.Contains("mine.json", CartoonStoryReader.Read(aText, "mine.json").Problem, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "REQ-FN-172 a story without a title is called by its look: a realistic film is never called Cartoon")]
+    public void AFilmWithoutATitle()
+    {
+        const string cText = "Scene 1\nPlace: a tram stop\nAction: Mira waits.";
+        Assert.Equal("Film", CartoonStoryReader.Read(cText, null).Story!.Named(false).Title);
+        Assert.Equal("Cartoon", CartoonStoryReader.Read(cText, null).Story!.Named(true).Title);
+        Assert.Equal("My Cartoon", CartoonStoryReader.Read("Title: My Cartoon\n\n" + cText, null).Story!.Named(false).Title);
+    }
+
     [Theory(DisplayName = "REQ-FN-176 JudgesWhatWasHeard")]
     [InlineData("come here Gopi", "come here Gopi", CartoonVerdictKind.Right)]
     [InlineData("come here Gopi", "come here Gopi come here Gopi", CartoonVerdictKind.RightWhenCut)]

@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using TrStudio.Engine.Domain.Voice;
+using TrStudio.Engine.Infrastructure.Data;
+using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
@@ -29,6 +32,8 @@ public static class VoiceEndpoints
         vVoice.MapGet("clones", ListClonesAsync).WithName("ListVoiceClones");
         vVoice.MapPost("synthesize", SynthesizeAsync).WithName("SynthesizeVoice");
         vVoice.MapPost("consent", RecordConsentAsync).WithName("RecordVoiceConsent");
+        vVoice.MapGet("consents", ListConsentsAsync).WithName("ListVoiceConsents");
+        vVoice.MapPost("samples", KeepSampleAsync).WithName("KeepVoiceSample");
         vVoice.MapPost("clone", CloneVoiceAsync).WithName("CloneVoice");
         vVoice.MapPost("avatar-handoff", BuildAvatarHandoffAsync).WithName("BuildVoiceAvatarHandoff");
         return aApp;
@@ -109,6 +114,44 @@ public static class VoiceEndpoints
 
         var vResponse = await aConsentService.RecordConsentAsync(aRequest, vUserId, aCancellationToken);
         return vResponse.Recorded ? Results.Ok(vResponse) : Results.BadRequest(vResponse);
+    }
+
+    /// <summary>BRD-382: the consents given in Voice studio, each with whether it is in force, so every one can be withdrawn there.</summary>
+    private static async Task<IResult> ListConsentsAsync(
+        ClaimsPrincipal aUser,
+        IDbConnectionFactory aConnections,
+        IVoiceConsentService aConsentService,
+        ICharacterRepository aCharacters,
+        IVoiceCloneRepository aClones,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        return vUserId is null
+            ? Results.Unauthorized()
+            : Results.Ok(await new VoiceConsentLedger(aConnections, aConsentService, aCharacters, aClones).ListAsync(vUserId, aCancellationToken));
+    }
+
+    /// <summary>BRD-382: keeps the recording a clone is made from, once, and says what its bytes are.</summary>
+    private static async Task<IResult> KeepSampleAsync(
+        VoiceSampleUpload aRequest,
+        ClaimsPrincipal aUser,
+        IAssetStorage aStorage,
+        CancellationToken aCancellationToken)
+    {
+        var vUserId = ResolveUserId(aUser);
+        if (vUserId is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            return Results.Ok(await new VoiceSampleStore(aStorage).KeepAsync(aRequest?.Content ?? [], vUserId, aCancellationToken));
+        }
+        catch (ArgumentException vException)
+        {
+            return Results.Problem(statusCode: 400, title: "VALIDATION_ERROR", detail: vException.Message);
+        }
     }
 
     /// <summary>FN-032: requests a voice clone; real-person clones are blocked without consent (SAFE-03).</summary>

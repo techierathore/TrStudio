@@ -16,13 +16,18 @@ public class VoiceOptions
     /// <summary>Whether to emit a deterministic synthetic audio asset when no real model is installed (default true).</summary>
     public bool SyntheticFallback { get; set; } = true;
 
+    /// <summary>
+    /// Whether the placeholder was asked for by name in the settings. Once the app has its own voice (BRD-380) only that brings the silent
+    /// placeholder back; without it the voice speaks for real, or says why it cannot.
+    /// </summary>
+    public bool SyntheticAskedFor { get; set; }
+
     /// <summary>The set of voice model ids reported as installed (drives router "installed" flags). Empty by default.</summary>
     public HashSet<string> InstalledModels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The actionable message surfaced when a voice model is required but not installed.</summary>
     public const string ModelNotInstalledMessage =
-        "Voice model not installed — install a TTS model (IndicF5/XTTS for Hindi, XTTS/OmniVoice for English) " +
-        "under Admin > Models, or run in dev with Voice:SyntheticFallback=true to preview with placeholder audio.";
+        "Voice model not installed — open Model Library and get a voice model for this language.";
 
     /// <summary>
     /// Builds options from configuration, reading the <c>Voice</c> section key-by-key so the engine
@@ -34,7 +39,7 @@ public class VoiceOptions
     {
         var vOptions = new VoiceOptions();
         if (bool.TryParse(aConfiguration["Voice:SynthesisEnabled"], out var vEnabled)) { vOptions.SynthesisEnabled = vEnabled; }
-        if (bool.TryParse(aConfiguration["Voice:SyntheticFallback"], out var vFallback)) { vOptions.SyntheticFallback = vFallback; }
+        if (bool.TryParse(aConfiguration["Voice:SyntheticFallback"], out var vFallback)) { (vOptions.SyntheticFallback, vOptions.SyntheticAskedFor) = (vFallback, vFallback); }
 
         var vInstalled = aConfiguration.GetSection("Voice:InstalledModels").GetChildren();
         foreach (var vChild in vInstalled)

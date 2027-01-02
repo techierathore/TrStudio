@@ -24,11 +24,14 @@ public static class EpisodeEndpoints
         vGroup.MapPost("read", ReadAsync).WithName("ReadEpisodeFiles");
         vGroup.MapGet("options", OptionsAsync).WithName("EpisodeOptions");
         vGroup.MapPost("quote", QuoteAsync).WithName("QuoteEpisode");
+        vGroup.MapPost("plan", PlanAsync).WithName("PlanEpisode");
+        vGroup.MapGet("{runId:guid}/steps", StepsAsync).WithName("EpisodeSteps");
         vGroup.MapPost("", StartAsync).WithName("MakeEpisode");
         vGroup.MapPost("stop", StopAsync).WithName("StopEpisode");
         vGroup.MapGet("", ListAsync).WithName("ListEpisodes");
         vGroup.MapPost("{runId:guid}/remake", RemakeAsync).WithName("MakeShotAgain");
         vGroup.MapPost("{runId:guid}/final", FinalAsync).WithName("MakeEpisodeFinal");
+        vGroup.MapPost("{runId:guid}/order", OrderAsync).WithName("OrderLeftOutShot");
         return aApp;
     }
 
@@ -43,7 +46,7 @@ public static class EpisodeEndpoints
         return Task.FromResult(Results.Ok(vView));
     }
 
-    private static async Task<IResult> OptionsAsync(ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, Guid? server, CancellationToken aCancellationToken)
+    private static async Task<IResult> OptionsAsync(ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, Guid? server, bool? thisMacOnly, CancellationToken aCancellationToken)
     {
         var vUserId = UserId(aUser);
         if (vUserId is null)
@@ -54,11 +57,11 @@ public static class EpisodeEndpoints
         // REQ-FN-165: the options are read for the ComfyUI server picked (the default when none): its ComfyUI, and its helper's voice and speech check.
         var vServer = await aServers.ResolveAsync(server, aCancellationToken);
         using var vScope = vServer is null ? null : ComfyServerScope.Enter(vServer);
-        var vView = await aService.OptionsAsync(vUserId, aCancellationToken);
+        var vView = await aService.OptionsAsync(vUserId, aCancellationToken, thisMacOnly == true);
         var vList = await aServers.ListAsync(aCancellationToken);
         vView.Servers = vList.Select(aServer => new EpisodeServerOption(aServer.ServerId, aServer.Name, aServer.IsDefault, aServer.HasHelper)).ToList();
         vView.ServerId = vServer?.ServerId;
-        vView.LocalLabel = vServer is null ? "Local (ComfyUI)" : $"Local (ComfyUI on {vServer.Name})";
+        vView.LocalLabel = vView.ThisMacReady ? "Local" : vServer is null ? "Local (ComfyUI)" : $"Local (ComfyUI on {vServer.Name})";
         vView.ServerNote = vServer is null
             ? "No ComfyUI server is saved. Add one on Hardware & Setup."
             : vServer.HasHelper
@@ -66,6 +69,15 @@ public static class EpisodeEndpoints
                 : $"Talking shots are made in ComfyUI on this Mac. {vServer.Name} has no TrStudio helper, so the voice and the speech check run on this Mac too.";
         return Results.Ok(vView);
     }
+
+    /// <summary>The four steps the script will take, and what is missing for them (REQ-UI-214). It starts nothing.</summary>
+    private static async Task<IResult> PlanAsync(EpisodeRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
+        => UserId(aUser) is { } vUserId ? Results.Ok(await aService.PlanAsync(aRequest ?? new EpisodeRequest(), vUserId, aCancellationToken)) : Results.Unauthorized();
+
+    /// <summary>The four steps of an episode as they are now.</summary>
+    private static async Task<IResult> StepsAsync(Guid runId, ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
+        => UserId(aUser) is not { } vUserId ? Results.Unauthorized()
+            : await aService.StepsAsync(runId, vUserId, aCancellationToken) is { } vSteps ? Results.Ok(vSteps) : Results.NotFound(new { error = "That episode was not found, or it was not made in steps." });
 
     private static async Task<IResult> QuoteAsync(EpisodeRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, IComfyServerStore aServers, CancellationToken aCancellationToken)
     {
@@ -175,6 +187,29 @@ public static class EpisodeEndpoints
         }
     }
 
+    /// <summary>A paid shot that was left out: its order is fetched, or a new one is placed (REQ-NFR-007).</summary>
+    private static async Task<IResult> OrderAsync(Guid runId, OrderShotRequest aRequest, ClaimsPrincipal aUser, EpisodeService aService, CancellationToken aCancellationToken)
+    {
+        if (UserId(aUser) is not { } vUserId)
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await aService.OrderShotAsync(runId, aRequest.Take, aRequest.NewOrder, vUserId, aCancellationToken);
+            return Results.Ok(new { runId });
+        }
+        catch (InvalidOperationException vException)
+        {
+            return Results.Json(new { error = vException.Message }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (Exception vException) when (vException is ArgumentException or KeyNotFoundException or TrStudio.Engine.Domain.Venice.VeniceApiException or TrStudio.Engine.Domain.Cost.SpendCapExceededException or TrStudio.Engine.Domain.Safety.SafetyBlockedException)
+        {
+            return Results.BadRequest(new { error = vException.Message });
+        }
+    }
+
     private static Task<IResult> StopAsync(ClaimsPrincipal aUser, EpisodeService aService)
     {
         var vUserId = UserId(aUser);
@@ -197,7 +232,7 @@ public static class EpisodeEndpoints
             // REQ-FN-165: the run card names the server the run was made on.
             var vRunServer = await aServers.ResolveAsync(await aServers.GetRunServerAsync(vRun.EpisodeRunId, aCancellationToken), aCancellationToken);
             vView["serverName"] = vRunServer?.Name;
-            vView["serverLabel"] = vRunServer is null ? null : $"Local (ComfyUI on {vRunServer.Name})";
+            vView["serverLabel"] = LocalEpisodeMaker.OnThisMac(vRun) ? "This Mac" : vRunServer is null ? null : $"Local (ComfyUI on {vRunServer.Name})";
             if (vIndex < 6)
             {
                 // BRD-271: every call with its record while it works, and the table's totals at the end.
@@ -207,6 +242,7 @@ public static class EpisodeEndpoints
                 vView["resolution"] = vRun.Resolution;
                 vView["csvPath"] = vRun.OutputPath is null ? null : Path.ChangeExtension(vRun.OutputPath, ".csv");
                 vView["finalEstimate"] = await aService.FinalEstimateAsync(vRun, aCancellationToken);
+                vView["orders"] = await aService.LeftOutOrdersAsync(vRun, aCancellationToken);
             }
 
             vViews.Add(vView);
@@ -262,6 +298,11 @@ public static class EpisodeEndpoints
     private static string? UserId(ClaimsPrincipal aUser)
         => aUser.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? aUser.FindFirst("sub")?.Value;
 }
+
+/// <summary>What the buttons of a paid shot that was left out send.</summary>
+/// <param name="Take">The shot's place in the run.</param>
+/// <param name="NewOrder">Whether a new paid order is placed; otherwise the same one is fetched.</param>
+public sealed record OrderShotRequest(int Take, bool NewOrder);
 
 /// <summary>What Make this shot again sends: the shot and what was wrong in it (BRD-298).</summary>
 public sealed class RemakeShotRequest

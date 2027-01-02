@@ -1,0 +1,34 @@
+@* What tools may do (BRD-393). Everything is off until it is turned on here, and each use still asks. *@
+<div data-testid="chat-tools">
+    <p class="muted-sm">Tools are off until you turn them on. Each time a model wants one, you see what it would read or change, and you say yes or no.</p>
+    <div class="chat-line">
+        <Switch Checked="@Board.Settings.ReadOnly" CheckedChanged="@((bool aOn) => OnSave.InvokeAsync(Board.Settings with { ReadOnly = aOn }))" AriaLabel="Read-only mode" data-testid="chat-read-only" />
+        <span><strong>Read-only mode</strong> <span class="muted-sm">Tools that change something stay off.</span></span>
+    </div>
+    <div class="chat-line">
+        <Switch Checked="@Board.Settings.DesktopActions" CheckedChanged="@((bool aOn) => OnSave.InvokeAsync(Board.Settings with { DesktopActions = aOn }))" AriaLabel="Desktop actions" data-testid="chat-desktop-actions" />
+        <span><strong>Desktop actions</strong> <span class="muted-sm">Tools that look at or use other programs. Password programs, banks, System Settings and Terminal, and fields with passwords, PINs or card numbers, are always refused.</span></span>
+    </div>
+    @if (Board.Settings.DesktopActions && !Board.Tools.Any(aTool => aTool.IsDesktop))
+    {
+        <p class="muted-sm" data-testid="chat-no-desktop">This version of the app has no desktop tools yet.</p>
+    }
+    @foreach (var vTool in Board.Tools)
+    {
+        <div class="chat-line" @key="vTool.Name">
+            <Checkbox Checked="@Board.Settings.TurnedOn.Contains(vTool.Name)" CheckedChanged="@((bool aOn) => ToggleAsync(vTool.Name, aOn))" Id="@($"tool-{vTool.Name}")" data-testid="@($"chat-tool-{vTool.Name}")" />
+            <label for="@($"tool-{vTool.Name}")"><strong>@ChatLabels.Tool(vTool.Name)</strong> <span class="muted-sm">@vTool.Line @(vTool.IsReadOnly ? string.Empty : "It changes something.")</span></label>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The settings and the tools.</summary>
+    [Parameter] public ChatToolBoardDto Board { get; set; } = new(new ChatToolSettingsDto(true, false, []), []);
+
+    /// <summary>Raised with changed settings.</summary>
+    [Parameter] public EventCallback<ChatToolSettingsDto> OnSave { get; set; }
+
+    private Task ToggleAsync(string aName, bool aOn) =>
+        OnSave.InvokeAsync(Board.Settings with { TurnedOn = aOn ? [.. Board.Settings.TurnedOn, aName] : Board.Settings.TurnedOn.Where(aOne => aOne != aName).ToArray() });
+}

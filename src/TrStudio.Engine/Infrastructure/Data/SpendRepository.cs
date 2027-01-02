@@ -29,6 +29,7 @@ public class SpendRepository : ISpendRepository
         const string Sql = """
             INSERT INTO "SpendRecord" ("SpendRecordId", "UserId", "GenerationJobId", "ModelId", "Channel", "AmountUsd", "CreatedUtc")
             VALUES (@aSpendRecordId, @aUserId, @aJobId, @aModelId, @aChannel, @aAmountUsd, @aCreatedUtc)
+            ON CONFLICT ("SpendRecordId") DO NOTHING
             """;
 
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);

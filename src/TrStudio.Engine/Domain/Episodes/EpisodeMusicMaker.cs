@@ -225,7 +225,7 @@ public sealed class EpisodeMusicMaker
     /// <summary>The same maker on another ComfyUI.</summary>
     internal EpisodeMusicMaker On(ComfyApiClient aComfy) => new(aComfy, objAssets, objStorage, objRepository, objLogger);
 
-    /// <summary>Makes one tune and gives its file back, outside an episode's calls (Cartoon reels, BRD-342).</summary>
+    /// <summary>Makes one tune and gives its file back, outside an episode's calls (Films, BRD-342).</summary>
     /// <param name="aSeconds">The seconds wanted.</param>
     /// <param name="aSeed">The seed.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>

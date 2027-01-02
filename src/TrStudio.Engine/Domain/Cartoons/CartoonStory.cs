@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using TrStudio.Engine.Domain.Film;
+using TrStudio.Models.Contracts;
 
 namespace TrStudio.Engine.Domain.Cartoons;
 
@@ -19,6 +21,9 @@ public sealed class CartoonScene
     /// <summary>Where the scene is.</summary>
     public string Place { get; set; } = string.Empty;
 
+    /// <summary>The place in full, with the light it has in this scene, when <see cref="Place"/> only points back to one of before; written by <see cref="StoryPlaces"/> and not kept.</summary>
+    internal string? Setting { get; set; }
+
     /// <summary>Who stands where and where every hand is.</summary>
     public string Hands { get; set; } = string.Empty;
 
@@ -28,7 +33,7 @@ public sealed class CartoonScene
     /// <summary>What happens.</summary>
     public string Action { get; set; } = string.Empty;
 
-    /// <summary>Original shot direction, before combining it with the list of actions for Cartoon reels.</summary>
+    /// <summary>Original shot direction, before combining it with the list of actions for Films.</summary>
     internal string? OriginalSeen { get; init; }
 
     /// <summary>The spoken lines, in order.</summary>
@@ -59,10 +64,14 @@ public sealed class CartoonStory
     /// <summary>The title.</summary>
     public string Title { get; set; } = string.Empty;
 
+    /// <summary>Whether the story gave no title, so <see cref="Title"/> is only what it is called until it has one.</summary>
+    [JsonIgnore]
+    internal bool HasNoTitle { get; set; }
+
     /// <summary>The language of the spoken lines, e.g. Hindi.</summary>
     public string Language { get; set; } = "English";
 
-    /// <summary>The words of the closing picture when the story names them, or empty (then the last spoken line is used).</summary>
+    /// <summary>The story's own closing line, or empty. A cartoon shows it on its closing picture (without one, the last spoken line); realistic people show it low over the end of the last scene.</summary>
     public string EndText { get; set; } = string.Empty;
 
     /// <summary>Other clothes for this story only, by the person's name.</summary>
@@ -71,7 +80,33 @@ public sealed class CartoonStory
     /// <summary>The scenes, in order.</summary>
     public List<CartoonScene> Scenes { get; set; } = new();
 
-    /// <summary>The words on the closing picture: the story's own, else its last spoken line, else its title (BRD-342).</summary>
+    /// <summary>What makes the film ("local" for TrStudio's own engines); empty for a film from before the choice was kept.</summary>
+    public string MadeOn { get; set; } = string.Empty;
+
+    /// <summary>The saved characters picked for a realistic film, by the name the story uses.</summary>
+    public Dictionary<string, Guid> Cast { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The chat the story was taken from, or null.</summary>
+    public FilmFromChat? FromChat { get; set; }
+
+    /// <summary>Whether the film's sheets need the person's approval before a voice, a first picture or a clip is made.</summary>
+    public bool ReviewSheets { get; set; }
+
+    /// <summary>What a film without a title is called, by its look.</summary>
+    /// <param name="aCartoon">The look.</param>
+    /// <returns>The name.</returns>
+    internal static string NoTitle(bool aCartoon) => aCartoon ? "Cartoon" : "Film";
+
+    /// <summary>Calls a story without a title by its look.</summary>
+    /// <param name="aCartoon">The look.</param>
+    /// <returns>The same story.</returns>
+    internal CartoonStory Named(bool aCartoon)
+    {
+        Title = HasNoTitle ? NoTitle(aCartoon) : Title;
+        return this;
+    }
+
+    /// <summary>The words on a cartoon's closing picture: the story's own, else its last spoken line, else its title (BRD-342).</summary>
     [JsonIgnore]
     public string ClosingWords => EndText.Trim().Length > 0
         ? EndText.Trim()

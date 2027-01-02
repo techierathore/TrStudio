@@ -1,0 +1,35 @@
+@* Who answers. The app never changes this by itself; a model that is not there now stays chosen and is named as such. *@
+<StudioSelect Value="@(Value.Provider == StudioChatProvider.None ? null : ChatLabels.Key(Value))" ValueChanged="PickAsync" Items="Items"
+              AriaLabel="@Label" Placeholder="@Placeholder" TestId="@TestId" Class="chat-model" />
+
+@code {
+    /// <summary>The models there are.</summary>
+    [Parameter] public IReadOnlyList<StudioChatModel> Models { get; set; } = [];
+
+    /// <summary>The chosen model.</summary>
+    [Parameter] public StudioChatModelChoice Value { get; set; } = new();
+
+    /// <summary>Raised when the user chooses another one.</summary>
+    [Parameter] public EventCallback<StudioChatModelChoice> ValueChanged { get; set; }
+
+    /// <summary>The accessible name.</summary>
+    [Parameter] public string Label { get; set; } = "Who answers";
+
+    /// <summary>What stands in the box while nobody is chosen.</summary>
+    [Parameter] public string Placeholder { get; set; } = "Choose who answers";
+
+    /// <summary>The control name for automation.</summary>
+    [Parameter] public string TestId { get; set; } = "chat-model";
+
+    private IEnumerable<(string Value, string Text)> Items
+    {
+        get
+        {
+            var vItems = Models.Select(aModel => (ChatLabels.Key(aModel.Choice), ChatLabels.Line(aModel)));
+            return Value.Provider == StudioChatProvider.None || Models.Any(aModel => aModel.Choice == Value) ? vItems : vItems.Prepend((ChatLabels.Key(Value), ChatLabels.Line(Value)));
+        }
+    }
+
+    private Task PickAsync(string? aKey) =>
+        Models.FirstOrDefault(aModel => ChatLabels.Key(aModel.Choice) == aKey) is { } vModel ? ValueChanged.InvokeAsync(vModel.Choice) : Task.CompletedTask;
+}

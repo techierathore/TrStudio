@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.ML.OnnxRuntime;
 using TrStudio.Engine.Domain.Image;
+using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
@@ -231,12 +232,13 @@ public class OnnxLocalProvider : IGenerationProvider
     {
         var (vWidth, vHeight) = objImageProcessor.Probe(aBytes);
         var vUserFolder = SanitizeForPath(aJob.UserId);
-        var vStoragePath = await objAssetStorage.SaveAsync(Path.Combine(vUserFolder, $"{aJob.JobId}.png"), aBytes).ConfigureAwait(false);
-        var vThumbnailPath = await objAssetStorage.SaveAsync(Path.Combine(vUserFolder, $"{aJob.JobId}_thumb.png"), aBytes).ConfigureAwait(false);
+        var vName = JobOutput.FileName(aJob, ".png");
+        var vStoragePath = await objAssetStorage.SaveAsync(Path.Combine(vUserFolder, vName), aBytes).ConfigureAwait(false);
+        var vThumbnailPath = await objAssetStorage.SaveAsync(Path.Combine(vUserFolder, JobOutput.SmallName(vName)), aBytes).ConfigureAwait(false);
 
         var vAsset = new GeneratedAsset
         {
-            AssetId = Guid.NewGuid(),
+            AssetId = JobOutput.AssetId(vStoragePath),
             JobId = aJob.JobId,
             UserId = aJob.UserId,
             ProjectId = aJob.ProjectId,

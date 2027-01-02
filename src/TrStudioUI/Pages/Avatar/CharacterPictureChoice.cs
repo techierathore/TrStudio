@@ -35,7 +35,7 @@ public static class CharacterPictureChoice
            ?? aListed.FirstOrDefault()?.Id;
 
     /// <summary>The line in place of the price for SD-Turbo through TechieRag (BRD-365): made on this Mac, nothing paid.</summary>
-    public const string TechieRagLine = "The picture is made by SD-Turbo on this Mac (TechieRag), and nothing is paid. Before it draws, TechieRag asks huggingface.co for the list of the model's files; the prompt and the picture stay on this Mac.";
+    public const string TechieRagLine = "The picture is made by SD-Turbo on this Mac (TechieRag), and nothing is paid. The prompt and the picture stay on this Mac; only Get downloads, from huggingface.co.";
 
     /// <summary>The line that tells the price of one picture before anything is sent.</summary>
     /// <param name="aModelName">The model's name.</param>

@@ -13,6 +13,11 @@ public static class CartoonClosingPicture
     /// <summary>How long the closing picture stays, in seconds.</summary>
     public const double Seconds = 3.6;
 
+    /// <summary>The seconds of the closing picture at the end of a film: only a cartoon has one, realistic people end on the last scene.</summary>
+    /// <param name="aCartoon">The look.</param>
+    /// <returns>The seconds, 0 without one.</returns>
+    public static double SecondsOf(bool aCartoon) => aCartoon ? Seconds : 0;
+
     /// <summary>Writes the picture.</summary>
     /// <param name="aPath">The PNG to write.</param>
     /// <param name="aWords">The words.</param>

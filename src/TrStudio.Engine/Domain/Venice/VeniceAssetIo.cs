@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TrStudio.Engine.Domain.Image;
+using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Providers;
@@ -102,7 +103,7 @@ public class VeniceAssetIo
     {
         var vExtension = aKind == "video" ? "mp4" : SniffImageExtension(aBytes);
         var vFolder = SanitizeForPath(aJob.UserId);
-        var vPath = await objAssetStorage.SaveAsync(Path.Combine(vFolder, "venice", $"{aJob.JobId}.{vExtension}"), aBytes, aCancellationToken).ConfigureAwait(false);
+        var vPath = await JobOutput.SaveAsync(objAssetStorage, Path.Combine(vFolder, "venice", JobOutput.FileName(aJob, "." + vExtension)), () => Task.FromResult(aBytes), aCancellationToken).ConfigureAwait(false);
 
         int? vWidth = null;
         int? vHeight = null;
@@ -120,7 +121,7 @@ public class VeniceAssetIo
 
         var vAsset = new GeneratedAsset
         {
-            AssetId = Guid.NewGuid(),
+            AssetId = JobOutput.AssetId(vPath),
             JobId = aJob.JobId,
             UserId = aJob.UserId,
             ProjectId = aJob.ProjectId,

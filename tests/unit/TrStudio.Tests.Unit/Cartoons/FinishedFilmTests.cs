@@ -120,7 +120,7 @@ public sealed class FinishedFilmTests : IDisposable
         File.Copy(vFilm, vWrongKind);
         foreach (var (vTitle, vFile, vWords) in new[]
         {
-            (" rain DAY", vFilm, "A cartoon called rain DAY is already in Your cartoons. Nothing was changed."),
+            (" rain DAY", vFilm, "A film called rain DAY is already in Your films. Nothing was changed."),
             ("Another", vText, "cannot be opened as a video"),
             ("Another", vWrongKind, "must be an MP4"),
             (" ", vFilm, "Type the video's title first."),

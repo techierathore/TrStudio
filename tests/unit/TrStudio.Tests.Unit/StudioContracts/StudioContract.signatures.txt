@@ -1,0 +1,479 @@
+TrStudio local studio contract 2.0.0
+
+interface TrStudio.Models.Contracts.IStudioEvent
+  long Sequence { get; }
+  bool IsLast { get; }
+
+interface TrStudio.Models.Services.IHeavyModelHolder
+  string? LoadedVersionId { get; }
+  long? LoadedBytes { get; }
+  Task LetGoAsync(CancellationToken aCancellationToken = default)
+
+interface TrStudio.Models.Services.IHeavyModelQueue
+  Task<IHeavyModelTurn> EnterAsync(HeavyModelWork aWork, IProgress<int>? aPlace = default, CancellationToken aCancellationToken = default)
+  IReadOnlyList<HeavyModelQueueEntry> GetEntries(string aUserId)
+  IDisposable AddHolder(IHeavyModelHolder aHolder)
+
+interface TrStudio.Models.Services.IHeavyModelTurn
+  Guid WorkId { get; }
+  TimeSpan Waited { get; }
+
+interface TrStudio.Models.Services.IStudioChatService
+  Task<IReadOnlyList<StudioChatModel>> GetModelsAsync(string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioChatSession> CreateSessionAsync(StudioChatSessionRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task<IReadOnlyList<StudioChatSession>> GetSessionsAsync(Guid? aProjectId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioChatSession> GetSessionAsync(Guid aSessionId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioChatSession> ChooseModelAsync(Guid aSessionId, StudioChatModelChoice aModel, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioChatSession> RenameSessionAsync(Guid aSessionId, PromptChatSessionRenameRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task DeleteSessionAsync(Guid aSessionId, string aUserId, CancellationToken aCancellationToken = default)
+  IAsyncEnumerable<StudioChatEvent> SendAsync(Guid aSessionId, StudioChatSendRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task<bool> StopAsync(Guid aSessionId, string aUserId, CancellationToken aCancellationToken = default)
+  Task AnswerToolAsync(Guid aSessionId, Guid aCallId, StudioToolAnswer aAnswer, string aUserId, CancellationToken aCancellationToken = default)
+
+interface TrStudio.Models.Services.IStudioGenerationService
+  Task<StudioGenerationCheck> CheckAsync(StudioGenerationRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioGenerationJob> StartAsync(StudioGenerationRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioGenerationJob> GetAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default)
+  IAsyncEnumerable<StudioGenerationEvent> WatchAsync(Guid aJobId, string aUserId, long aAfter = 0, CancellationToken aCancellationToken = default)
+  Task<StudioGenerationJob> CancelAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default)
+
+interface TrStudio.Models.Services.IStudioModelLibrary
+  Task<StudioModelCatalogue> GetCatalogueAsync(StudioModelKind? aKind = default, CancellationToken aCancellationToken = default)
+  Task<StudioModelVersion> GetVersionAsync(string aVersionId, CancellationToken aCancellationToken = default)
+  Task<StudioModelInspection> InspectAsync(StudioModelInspectRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioModelTransfer> StartGetAsync(string aVersionId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioModelTransfer> ResumeGetAsync(Guid aTransferId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioModelTransfer> CancelGetAsync(Guid aTransferId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<IReadOnlyList<StudioModelTransfer>> GetTransfersAsync(CancellationToken aCancellationToken = default)
+  Task<StudioModelRemovalPreview> PreviewRemovalAsync(string aVersionId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioModelRemoval> ConfirmRemovalAsync(Guid aPreviewId, string aUserId, CancellationToken aCancellationToken = default)
+  Task<StudioModelVersion> UndoRemovalAsync(Guid aRemovalId, string aUserId, CancellationToken aCancellationToken = default)
+
+interface TrStudio.Models.Services.IStudioVoiceService
+  Task<StudioVoiceStatus> GetStatusAsync(CancellationToken aCancellationToken = default)
+  Task<StudioVoiceStatus> StartAsync(CancellationToken aCancellationToken = default)
+  Task<StudioVoiceStatus> StopAsync(CancellationToken aCancellationToken = default)
+  IAsyncEnumerable<StudioListenEvent> ListenAsync(StudioListenRequest aRequest, IAsyncEnumerable<ReadOnlyMemory<byte>> aAudio, string aUserId, CancellationToken aCancellationToken = default)
+  IAsyncEnumerable<StudioSpeakEvent> SpeakAsync(StudioSpeakRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+  Task<bool> InterruptAsync(Guid aSessionId, string aUserId, CancellationToken aCancellationToken = default)
+
+class TrStudio.Models.Contracts.HeavyModelQueueEntry
+  new(Guid WorkId, string? Label, int Place, DateTime SinceUtc)
+  Guid WorkId { get; init; }
+  string? Label { get; init; }
+  int Place { get; init; }
+  DateTime SinceUtc { get; init; }
+
+class TrStudio.Models.Contracts.HeavyModelWork
+  Guid WorkId { get; init; }
+  string UserId { get; init; }
+  string ModelVersionId { get; init; }
+  long? NeededBytes { get; init; }
+  string Label { get; init; }
+
+class TrStudio.Models.Contracts.StudioAdapterUse
+  new(string VersionId, double Strength)
+  string VersionId { get; init; }
+  double Strength { get; init; }
+
+class TrStudio.Models.Contracts.StudioAssetReference
+  Guid AssetId { get; set; }
+  StudioReferenceRole Role { get; set; }
+  string? Sha256 { get; set; }
+  Guid? CharacterId { get; set; }
+  string? PersonName { get; set; }
+
+class TrStudio.Models.Contracts.StudioChatEvent
+  long Sequence { get; init; }
+  StudioChatEventKind Kind { get; init; }
+  string? Text { get; init; }
+  StudioToolCall? Tool { get; init; }
+  StudioChatMessage? Message { get; init; }
+  int? InputTokens { get; init; }
+  int? OutputTokens { get; init; }
+  StudioError? Error { get; init; }
+  bool IsLast { get; }
+
+enum TrStudio.Models.Contracts.StudioChatEventKind
+  Starting = 0, Text = 1, Summary = 2, ToolAsked = 3, ToolAnswered = 4, Completed = 5, Stopped = 6, Failed = 7
+
+class TrStudio.Models.Contracts.StudioChatMessage
+  Guid MessageId { get; init; }
+  string Role { get; init; }
+  string Text { get; init; }
+  IReadOnlyList<Guid> PictureAssetIds { get; init; }
+  StudioChatModelChoice? Model { get; init; }
+  bool IsWhole { get; init; }
+  DateTime CreatedUtc { get; init; }
+
+class TrStudio.Models.Contracts.StudioChatModel
+  StudioChatModelChoice Choice { get; init; }
+  string Name { get; init; }
+  bool TakesPictures { get; init; }
+  bool TakesTools { get; init; }
+  IReadOnlyList<string> Efforts { get; init; }
+  bool IsRemote { get; init; }
+  StudioError? Problem { get; init; }
+  string Note { get; init; }
+
+class TrStudio.Models.Contracts.StudioChatModelChoice
+  StudioChatProvider Provider { get; set; }
+  string ModelId { get; set; }
+  string? Revision { get; set; }
+  string? Format { get; set; }
+
+enum TrStudio.Models.Contracts.StudioChatProvider
+  None = 0, ThisApp = 1, LmStudio = 2, Connected = 3
+
+class TrStudio.Models.Contracts.StudioChatSendRequest
+  string Text { get; set; }
+  List<Guid> PictureAssetIds { get; set; }
+  Guid? RetryMessageId { get; set; }
+  string? Effort { get; set; }
+  List<string> AllowedTools { get; set; }
+
+class TrStudio.Models.Contracts.StudioChatSession
+  Guid SessionId { get; init; }
+  string Title { get; init; }
+  StudioChatModelChoice Model { get; init; }
+  Guid? ProjectId { get; init; }
+  string? Instructions { get; init; }
+  IReadOnlyList<StudioChatMessage> Messages { get; init; }
+  DateTime UpdatedUtc { get; init; }
+
+class TrStudio.Models.Contracts.StudioChatSessionRequest
+  string Title { get; set; }
+  StudioChatModelChoice Model { get; set; }
+  Guid? ProjectId { get; set; }
+  string? Instructions { get; set; }
+
+static class TrStudio.Models.Contracts.StudioContract
+  const string Version = "2.0.0"
+
+class TrStudio.Models.Contracts.StudioContractException
+  new(StudioError aError, Exception? aInner = default)
+  StudioError Error { get; }
+
+class TrStudio.Models.Contracts.StudioError
+  new(StudioErrorCode Code, string Message, bool CanRetry = false, string? Detail = default)
+  StudioErrorCode Code { get; init; }
+  string Message { get; init; }
+  bool CanRetry { get; init; }
+  string? Detail { get; init; }
+
+enum TrStudio.Models.Contracts.StudioErrorCode
+  Unknown = 0, NotAvailable = 1, NotFound = 2, InvalidRequest = 3, PermissionDenied = 4, ModelNotReady = 5, ModelIncompatible = 6, InputNotSupported = 7, NotEnoughMemory = 8, NotEnoughDisk = 9, ConsentMissing = 10, SafetyRefused = 11, BytesChanged = 12, PreviewExpired = 13, InUse = 14, NetworkFailed = 15, ProviderUnreachable = 16, VoiceNotReady = 17, MicrophoneRefused = 18, EngineFailed = 19
+
+class TrStudio.Models.Contracts.StudioEventPage<TEvent>
+  new(IReadOnlyList<TEvent> Events, long Next, bool Ended)
+  IReadOnlyList<TEvent> Events { get; init; }
+  long Next { get; init; }
+  bool Ended { get; init; }
+
+enum TrStudio.Models.Contracts.StudioFit
+  Unknown = 0, Fits = 1, Tight = 2, TooLarge = 3
+
+class TrStudio.Models.Contracts.StudioGenerationCheck
+  bool CanRun { get; init; }
+  IReadOnlyList<StudioError> Problems { get; init; }
+  StudioGenerationSettings EffectiveSettings { get; init; }
+  IReadOnlyList<StudioSettingDifference> Differences { get; init; }
+
+class TrStudio.Models.Contracts.StudioGenerationEvent
+  new(long Sequence, StudioGenerationJob Job)
+  long Sequence { get; init; }
+  StudioGenerationJob Job { get; init; }
+  bool IsLast { get; }
+
+class TrStudio.Models.Contracts.StudioGenerationJob
+  Guid JobId { get; init; }
+  Guid RequestId { get; init; }
+  GenerationTaskType Task { get; init; }
+  string ModelVersionId { get; init; }
+  string Label { get; init; }
+  JobState State { get; init; }
+  int? Progress { get; init; }
+  string Line { get; init; }
+  int? QueuePlace { get; init; }
+  IReadOnlyList<StudioResultAsset> Results { get; init; }
+  string? MadeVersionId { get; init; }
+  long? SeedUsed { get; init; }
+  StudioGenerationSettings EffectiveSettings { get; init; }
+  IReadOnlyList<StudioSettingDifference> Differences { get; init; }
+  StudioMeasurements Measurements { get; init; }
+  StudioError? Error { get; init; }
+  DateTime CreatedUtc { get; init; }
+  DateTime? EndedUtc { get; init; }
+  bool IsOver { get; }
+
+class TrStudio.Models.Contracts.StudioGenerationRequest
+  Guid RequestId { get; set; }
+  GenerationTaskType Task { get; set; }
+  string ModelVersionId { get; set; }
+  string Prompt { get; set; }
+  List<StudioAssetReference> References { get; set; }
+  long? Seed { get; set; }
+  StudioGenerationSettings Settings { get; set; }
+  string Label { get; set; }
+  Guid? ProjectId { get; set; }
+
+class TrStudio.Models.Contracts.StudioGenerationSettings
+  int? Width { get; set; }
+  int? Height { get; set; }
+  double? Seconds { get; set; }
+  double? FramesPerSecond { get; set; }
+  int? Steps { get; set; }
+  double? Guidance { get; set; }
+  double? Change { get; set; }
+  string? NegativePrompt { get; set; }
+  bool? WithSound { get; set; }
+  List<StudioAdapterUse> Adapters { get; set; }
+  Dictionary<string, string> Extra { get; set; }
+
+class TrStudio.Models.Contracts.StudioListenAudio
+  new(long Sequence, byte[] Audio, bool IsLast)
+  long Sequence { get; init; }
+  byte[] Audio { get; init; }
+  bool IsLast { get; init; }
+
+class TrStudio.Models.Contracts.StudioListenEvent
+  long Sequence { get; init; }
+  StudioListenEventKind Kind { get; init; }
+  string? Text { get; init; }
+  string? Language { get; init; }
+  StudioError? Error { get; init; }
+  bool IsLast { get; }
+
+enum TrStudio.Models.Contracts.StudioListenEventKind
+  Starting = 0, Listening = 1, Partial = 2, Final = 3, Completed = 4, Interrupted = 5, Failed = 6
+
+class TrStudio.Models.Contracts.StudioListenRequest
+  Guid SessionId { get; set; }
+  string? ModelVersionId { get; set; }
+  string? Language { get; set; }
+  int SampleRate { get; set; }
+
+class TrStudio.Models.Contracts.StudioMeasurements
+  double? WaitSeconds { get; init; }
+  double? LoadSeconds { get; init; }
+  double? MakeSeconds { get; init; }
+  long? PeakMemoryBytes { get; init; }
+  bool? WasWarm { get; init; }
+
+class TrStudio.Models.Contracts.StudioMemoryFit
+  new(StudioFit Fit, long? NeededBytes, long? UsableBytes, string Line)
+  StudioFit Fit { get; init; }
+  long? NeededBytes { get; init; }
+  long? UsableBytes { get; init; }
+  string Line { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelCatalogue
+  IReadOnlyList<StudioModelVersion> Versions { get; init; }
+  int BuiltIn { get; init; }
+  long DiskBytes { get; init; }
+  DateTime ReadUtc { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelInput
+  new(StudioReferenceRole Role, int Minimum, int Maximum)
+  StudioReferenceRole Role { get; init; }
+  int Minimum { get; init; }
+  int Maximum { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelInspectRequest
+  string? Address { get; set; }
+
+class TrStudio.Models.Contracts.StudioModelInspection
+  new(IReadOnlyList<StudioModelVersion> Versions, string Line)
+  IReadOnlyList<StudioModelVersion> Versions { get; init; }
+  string Line { get; init; }
+
+enum TrStudio.Models.Contracts.StudioModelKeeper
+  None = 0, TrStudio = 1, Linked = 2
+
+enum TrStudio.Models.Contracts.StudioModelKind
+  Unknown = 0, Text = 1, Picture = 2, Video = 3, SpeechOut = 4, SpeechIn = 5, Adapter = 6, Music = 7, ThreeD = 8
+
+class TrStudio.Models.Contracts.StudioModelPart
+  string PartId { get; init; }
+  string Role { get; init; }
+  string FileName { get; init; }
+  string? SourceAddress { get; init; }
+  string? SourceRevision { get; init; }
+  long? SizeBytes { get; init; }
+  long BytesHere { get; init; }
+  string? Sha256 { get; init; }
+  string? FoundSha256 { get; init; }
+  string? LocalPath { get; init; }
+  bool IsShared { get; init; }
+
+enum TrStudio.Models.Contracts.StudioModelReadiness
+  Unknown = 0, Available = 1, Incomplete = 2, Incompatible = 3, Verified = 4
+
+class TrStudio.Models.Contracts.StudioModelRemoval
+  Guid RemovalId { get; init; }
+  string VersionId { get; init; }
+  DateTime RemovedUtc { get; init; }
+  DateTime? UndoUntilUtc { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelRemovalPreview
+  Guid PreviewId { get; init; }
+  string VersionId { get; init; }
+  IReadOnlyList<StudioModelPart> Removes { get; init; }
+  IReadOnlyList<StudioModelPart> Keeps { get; init; }
+  long BytesFreed { get; init; }
+  StudioError? Refusal { get; init; }
+  DateTime ExpiresUtc { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelTask
+  GenerationTaskType Task { get; init; }
+  IReadOnlyList<StudioModelInput> Inputs { get; init; }
+  bool TakesPrompt { get; init; }
+  bool TakesSeed { get; init; }
+  bool MakesSound { get; init; }
+  IReadOnlyList<ModelParamSpec> Settings { get; init; }
+  bool Proven { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelTransfer
+  Guid TransferId { get; init; }
+  string VersionId { get; init; }
+  StudioTransferState State { get; init; }
+  long BytesHere { get; init; }
+  long? BytesLeft { get; init; }
+  long BytesFetched { get; init; }
+  string Line { get; init; }
+  StudioError? Error { get; init; }
+
+class TrStudio.Models.Contracts.StudioModelVersion
+  string VersionId { get; init; }
+  string ModelId { get; init; }
+  string ModelName { get; init; }
+  string VersionName { get; init; }
+  StudioModelKind Kind { get; init; }
+  string Engine { get; init; }
+  string Format { get; init; }
+  string? SourceRevision { get; init; }
+  IReadOnlyList<StudioModelPart> Parts { get; init; }
+  IReadOnlyList<string> PartIds { get; }
+  long? SizeBytes { get; init; }
+  long? BytesLeft { get; init; }
+  IReadOnlyList<StudioModelTask> Tasks { get; init; }
+  bool CanRun { get; init; }
+  StudioMemoryFit MemoryFit { get; init; }
+  StudioModelReadiness Readiness { get; init; }
+  string ReadinessLine { get; init; }
+  StudioModelKeeper Keeper { get; init; }
+  bool IsOwnFile { get; init; }
+  bool IsAccepted { get; init; }
+
+static class TrStudio.Models.Contracts.StudioModelVersionId
+  string Create(string aModelId, string aEngine, string aFormat, IEnumerable<StudioModelPart> aParts)
+
+enum TrStudio.Models.Contracts.StudioReferenceRole
+  Reference = 0, SourcePicture = 1, Mask = 2, FirstFrame = 3, LastFrame = 4, SourceClip = 5, MotionClip = 6, VoiceSample = 7, Soundtrack = 8, TrainingPicture = 9
+
+class TrStudio.Models.Contracts.StudioResultAsset
+  Guid AssetId { get; init; }
+  string Kind { get; init; }
+  int? Width { get; init; }
+  int? Height { get; init; }
+  double? Seconds { get; init; }
+  double? FramesPerSecond { get; init; }
+  bool HasSound { get; init; }
+  string? Sha256 { get; init; }
+
+class TrStudio.Models.Contracts.StudioSettingDifference
+  new(string Key, string Asked, string? Used, string Line)
+  string Key { get; init; }
+  string Asked { get; init; }
+  string? Used { get; init; }
+  string Line { get; init; }
+
+class TrStudio.Models.Contracts.StudioSpeakEvent
+  long Sequence { get; init; }
+  StudioSpeakEventKind Kind { get; init; }
+  byte[]? Audio { get; init; }
+  int? SampleRate { get; init; }
+  Guid? AssetId { get; init; }
+  double? Seconds { get; init; }
+  StudioError? Error { get; init; }
+  bool IsLast { get; }
+
+enum TrStudio.Models.Contracts.StudioSpeakEventKind
+  Starting = 0, Audio = 1, Completed = 2, Interrupted = 3, Failed = 4
+
+class TrStudio.Models.Contracts.StudioSpeakRequest
+  Guid SessionId { get; set; }
+  string Text { get; set; }
+  string VoiceId { get; set; }
+  Guid? CharacterId { get; set; }
+  string? ModelVersionId { get; set; }
+  string Language { get; set; }
+  double Speed { get; set; }
+  bool KeepInLibrary { get; set; }
+  Guid? ProjectId { get; set; }
+
+class TrStudio.Models.Contracts.StudioStreamStarted
+  new(Guid StreamId)
+  Guid StreamId { get; init; }
+
+class TrStudio.Models.Contracts.StudioToolAnswer
+  new(bool Allow)
+  bool Allow { get; init; }
+
+class TrStudio.Models.Contracts.StudioToolCall
+  new(Guid CallId, string Tool, string Scope, bool IsReadOnly)
+  Guid CallId { get; init; }
+  string Tool { get; init; }
+  string Scope { get; init; }
+  bool IsReadOnly { get; init; }
+
+enum TrStudio.Models.Contracts.StudioTransferState
+  Waiting = 0, Downloading = 1, Checking = 2, Cancelled = 3, Failed = 4, Completed = 5
+
+enum TrStudio.Models.Contracts.StudioVoiceState
+  Stopped = 0, Starting = 1, Ready = 2, Failed = 3
+
+class TrStudio.Models.Contracts.StudioVoiceStatus
+  new(StudioVoiceState State, string Line, StudioError? Error = default)
+  StudioVoiceState State { get; init; }
+  string Line { get; init; }
+  StudioError? Error { get; init; }
+
+enum TrStudio.Models.Enums.GenerationTaskType
+  TextToImage = 0, ImageToImage = 1, Inpaint = 2, Upscale = 3, BackgroundRemove = 4, LipSync = 5, TextToSpeech = 6, ImageToVideo = 7, TextToVideo = 8, WorkflowRun = 9, TextChat = 10, SpeechToText = 11, TextToMusic = 12, ImageToThreeD = 13, AdapterTraining = 14
+
+static class TrStudio.Models.StudioRoutes
+  const string ModelCatalogue = ""
+  const string ModelVersion = "versions/{aVersionId}"
+  const string ModelInspect = "inspect"
+  const string ModelGet = "versions/{aVersionId}/get"
+  const string ModelTransfers = "transfers"
+  const string ModelTransferResume = "transfers/{aTransferId}/resume"
+  const string ModelTransferCancel = "transfers/{aTransferId}/cancel"
+  const string ModelRemovalPreview = "versions/{aVersionId}/removal-preview"
+  const string ModelRemovalConfirm = "removal-previews/{aPreviewId}/confirm"
+  const string ModelRemovalUndo = "removals/{aRemovalId}/undo"
+  const string ModelQueue = "queue"
+  const string GenerationCheck = "check"
+  const string GenerationStart = ""
+  const string GenerationJob = "{aJobId}"
+  const string GenerationEvents = "{aJobId}/events"
+  const string GenerationCancel = "{aJobId}/cancel"
+  const string VoiceStatus = "status"
+  const string VoiceStart = "start"
+  const string VoiceStop = "stop"
+  const string VoiceListen = "listen"
+  const string VoiceListenAudio = "listen/{aStreamId}/audio"
+  const string VoiceListenEvents = "listen/{aStreamId}/events"
+  const string VoiceSpeak = "speak"
+  const string VoiceSpeakEvents = "speak/{aStreamId}/events"
+  const string VoiceInterrupt = "sessions/{aSessionId}/interrupt"
+  const string ChatModels = "models"
+  const string ChatSessions = "sessions"
+  const string ChatSession = "sessions/{aSessionId}"
+  const string ChatSessionModel = "sessions/{aSessionId}/model"
+  const string ChatSessionTitle = "sessions/{aSessionId}/title"
+  const string ChatMessages = "sessions/{aSessionId}/messages"
+  const string ChatEvents = "sessions/{aSessionId}/answers/{aStreamId}/events"
+  const string ChatStop = "sessions/{aSessionId}/stop"
+  const string ChatToolAnswer = "sessions/{aSessionId}/tools/{aCallId}"

@@ -43,6 +43,8 @@
 
     @* ---- LEFT: model + schema-driven params ---- *@
     <div class="studio-col">
+        @* REQ-UI-218: one exact version on this Mac, chosen here or by Try it in the Model Library. *@
+        <LocalVersionCard Kind="StudioModelKind.Picture" Sources="@LocalSources" OnMade="AddLocalAsync" />
         <Card Class="image-card" data-testid="card-model">
             <h3 class="card-h3">Model</h3>
             @* A closed native select shows one line and cuts a long name such as "Wan 3.0 text to video — Cloud ·
@@ -146,6 +148,20 @@
             <label class="param-label">Prompt</label>
                 <Textarea @bind-Value="PromptText" Placeholder="Describe the image to generate…" data-testid="field-prompt" />
                 <StyleChip Name="@objStyleName" Text="@objStyleText" OnRemove="RemoveStyle" />
+                @if (objChat is not null)
+                {
+                    @* REQ-UI-221: words from a chat go only to this Mac or to the provider chosen in that chat. *@
+                    <p class="muted-sm" style="margin:8px 0 0;overflow-wrap:anywhere" data-testid="studio-from-chat">@objChat.Line <a href="@objChat.Address" style="text-decoration:underline">Open the chat</a></p>
+                    <div style="margin-top:6px"><Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => PromptText = string.Empty)" data-testid="studio-own-words">Write my own description</Button></div>
+                    @if (SelectedModel is null)
+                    {
+                        <p class="muted-sm" style="margin:4px 0 0" data-testid="studio-choose-model">Choose a model on the left first.</p>
+                    }
+                    else if (!objChat.May(Place))
+                    {
+                        <p class="muted-sm" role="alert" style="margin:4px 0 0;color:var(--alert-warning)" data-testid="studio-may-not-go">@Place.Name is not chosen in that chat, so nothing is sent there. Choose another computer, or choose @Place.Name in the chat first.</p>
+                    }
+                }
                 <div class="flex-between" style="margin-top:8px">
                     <span class="muted-sm">
                         @(objGenerating ? $"Making your picture — {objProgress}%" : "Ready")
@@ -154,7 +170,7 @@
                         <LucideIcon Name="book-open" Size="14" />
                         <span>Save style</span>
                     </Button>
-                    <Button OnClick="GenerateAsync" Disabled="@objGenerating" data-testid="btn-generate">
+                    <Button OnClick="GenerateAsync" Disabled="@(!CanGenerate)" data-testid="btn-generate">
                         @if (objGenerating)
                         {
                             <Spinner Size="SpinnerSize.Small" Class="mr-2" />
@@ -163,13 +179,17 @@
                         else
                         {
                             <LucideIcon Name="sparkles" Size="14" />
-                            <span>Generate</span>
+                            <span>Generate@(Place.With)</span>
                         }
                     </Button>
                 </div>
                 @if (objGenerating)
                 {
                     <Progress Value="@objProgress" Class="mt-2" data-testid="progress" />
+                    @if (objWaitLine is not null)
+                    {
+                        <p class="muted-sm" role="status" style="margin:6px 0 0;overflow-wrap:anywhere" data-testid="job-wait-line">@objWaitLine</p>
+                    }
                 }
                 @if (objTechieRagLine is not null)
                 {
@@ -187,7 +207,7 @@
                     @* REQ-FN-085: over the monthly cap (402 SPEND_CAP_EXCEEDED) — nothing was sent. *@
                     <Alert Variant="AlertVariant.Warning" Class="mt-2" data-testid="alert-over-cap">
                         <LucideIcon Name="wallet" Size="16" />
-                        <AlertTitle>Monthly spend cap reached</AlertTitle>
+                        <AlertTitle>@(objIsBalanceShort ? "Not enough money with the provider" : "Monthly spend cap reached")</AlertTitle>
                         <AlertDescription>@objOverCapMessage</AlertDescription>
                     </Alert>
                 }
@@ -200,6 +220,7 @@
                         <AlertDescription>@objProviderFailure</AlertDescription>
                     </Alert>
                 }
+                <PaidOrders @ref="objOrders" Tasks="OrderTasks" Busy="objGenerating" OnGoingOn="FollowOrderAsync" />
         </Card>
 
         <Card Class="image-card" data-testid="card-canvas">
@@ -262,7 +283,8 @@
                 {
                     @foreach (var vResult in objResults)
                     {
-                        <div class="res-item" @key="vResult.Seed" data-testid="result-tile">
+                        @* Two results can have one seed, such as a picture and its edit, so the kept file is part of the key. *@
+                        <div class="res-item" @key="(vResult.AssetId, vResult.Seed)" data-testid="result-tile">
                             <div class="restile @vResult.Art">
                                 @if (!string.IsNullOrEmpty(vResult.PictureDataUrl))
                                 {
@@ -338,9 +360,9 @@
             <div class="flex-row" style="margin-top:10px;flex-wrap:wrap">
                 <Button Variant="ButtonVariant.Outline" OnClick="UpscaleAsync" style="white-space:nowrap" data-testid="btn-upscaling-face-restore">
                     <LucideIcon Name="maximize-2" Size="14" />
-                    Upscale to @objUpscale
+                    Upscale to @objUpscale@(StudioPlace.Of(UpscaleRow).With)
                 </Button>
-                <div style="flex:1 1 180px;min-width:0"><StudioSelect @bind-Value="objUpscaleModelId" Items="@ImageModelFilter.UpscaleChoices(objModels).Select(aChoice => (aChoice.Key, aChoice.Value))" AriaLabel="Upscale model" TestId="field-upscale-model" /></div>
+                <div style="flex:1 1 180px;min-width:0"><StudioSelect @bind-Value="objUpscaleModelId" Items="@ImageModelFilter.UpscaleChoices(objModels.Where(MayBeUsed)).Select(aChoice => (aChoice.Key, aChoice.Value))" AriaLabel="Upscale model" TestId="field-upscale-model" /></div>
             </div>
         </Card>
     </div>
@@ -364,6 +386,7 @@
     private IReadOnlyList<FileUploadItem>? objReferenceFiles;
     private string objUpscaleModelId = ImageModelFilter.LocalUpscalerId;
     private string? objOverCapMessage;
+    private bool objIsBalanceShort;
     private string? objProviderFailure;
 
     private readonly Dictionary<string, double> objNumeric = new();
@@ -385,7 +408,25 @@
 
     /// <summary>The rows the model Select offers under the current reference / mask state.</summary>
     private IReadOnlyList<CatalogModelResponse> VisibleModels =>
-        ImageModelFilter.Filter(OnPickedServer(objModels), HasReferencePicture, HasMask);
+        ImageModelFilter.Filter(OnPickedServer(objModels), HasReferencePicture, HasMask).Where(MayBeUsed).ToList();
+
+    /// <summary>The chat the description came from, or null when it was written here (REQ-UI-221).</summary>
+    private StudioChat? objChat;
+    private PaidOrders? objOrders;
+    private string? objWaitLine;
+    private static readonly GenerationTaskType[] OrderTasks = [GenerationTaskType.TextToImage, GenerationTaskType.ImageToImage, GenerationTaskType.Upscale];
+
+    private bool MayBeUsed(CatalogModelResponse aModel) => objChat is null || objChat.May(StudioPlace.Of(aModel));
+
+    /// <summary>Where the chosen model runs; its button names it when that is not this Mac.</summary>
+    private StudioPlace Place => StudioPlace.Of(SelectedModel, objComfyServer);
+
+    private bool CanGenerate => !objGenerating && SelectedModel is not null && (objChat is null || objChat.May(Place));
+
+    private CatalogModelResponse? UpscaleRow => objModels.FirstOrDefault(aModel => aModel.Id == objUpscaleModelId);
+
+    /// <summary>The model the page starts on. With words from a chat that is one on this Mac; when there is none, the user chooses.</summary>
+    private string? FirstChoice() => (objChat is null ? VisibleModels.FirstOrDefault() : VisibleModels.FirstOrDefault(aModel => StudioPlace.Of(aModel, objComfyServer) is { Name: null }))?.Id;
 
     /// <summary>A model read from a ComfyUI server shows only while a server that holds it is picked (REQ-UI-193).</summary>
     private List<CatalogModelResponse> OnPickedServer(IEnumerable<CatalogModelResponse> aModels) =>
@@ -445,7 +486,15 @@
     private string PromptText
     {
         get => objText.TryGetValue("prompt", out var vValue) ? vValue ?? string.Empty : string.Empty;
-        set => objText["prompt"] = value;
+        set
+        {
+            objText["prompt"] = value;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                // Nothing of the chat is left; what is written now is written here.
+                objChat = null;
+            }
+        }
     }
 
     /// <summary>
@@ -464,7 +513,8 @@
 
         var vHasSession = await AuthSession.EnsureLoadedAsync();
         await TryLoadModelsAsync(vHasSession);
-        objSelectedModelId = VisibleModels.FirstOrDefault()?.Id;
+        objChat = await ReadChatAsync(StudioChat.InAddress(Navigation.Uri));
+        objSelectedModelId = FirstChoice();
         RebuildParamValues();
         // REQ-UI-141: arriving from Prompt Studio with a new prompt shows no earlier picture.
         if (StudioPresets.ShouldReopenLastRun(Navigation.Uri))
@@ -493,10 +543,19 @@
         {
             objResults.Clear();
             objSeedText = string.Empty;
+            objChat = await ReadChatAsync(StudioChat.InAddress(aArgs.Location));
+            if (objChat is not null)
+            {
+                objSelectedModelId = FirstChoice();
+                RebuildParamValues();
+            }
+
             await ApplyArrivalAsync(await AuthSession.EnsureLoadedAsync());
             StateHasChanged();
         });
     }
+
+    private Task<StudioChat?> ReadChatAsync(Guid? aChat) => StudioChat.ReadAsync(HttpClientFactory.CreateClient("TrStudioApi"), aChat, objCts.Token);
 
     /// <summary>Puts the arriving preset or Prompt studio prompt on the controls.</summary>
     /// <param name="aHasSession">Whether a signed-in session is present.</param>
@@ -585,6 +644,8 @@
                 return;
             }
 
+            // A picture made from a chat's words keeps that chat, also when the page opens again with its settings.
+            objChat = await ReadChatAsync(ChatMaterial.Read(vNewest.ParamsJson));
             objSelectedModelId = vNewest.ModelId;
             RebuildParamValues();
             ApplyParams(vNewest.ParamsJson);
@@ -650,7 +711,7 @@
         objComfyServer = aPick;
         if (objModels.Count > 0 && !VisibleModels.Any(aModel => aModel.Id == objSelectedModelId))
         {
-            await OnModelChangedAsync(VisibleModels.FirstOrDefault()?.Id);
+            await OnModelChangedAsync(FirstChoice());
         }
     }
 
@@ -687,7 +748,7 @@
             return;
         }
 
-        objSelectedModelId = VisibleModels.FirstOrDefault()?.Id;
+        objSelectedModelId = FirstChoice();
         RebuildParamValues();
     }
 
@@ -714,7 +775,9 @@
         switch (vFailure.Kind)
         {
             case SubmitFailureKind.OverCap:
+            case SubmitFailureKind.BalanceShort:
                 objOverCapMessage = vFailure.Message;
+                objIsBalanceShort = vFailure.Kind == SubmitFailureKind.BalanceShort;
                 break;
             case SubmitFailureKind.ProviderFailed:
                 objProviderFailure = vFailure.Message;
@@ -728,9 +791,16 @@
     /// <summary>Rebuilds the per-type value stores from the selected model's schema defaults.</summary>
     private void RebuildParamValues()
     {
+        // What the user wants to see stays when another model is chosen; only the model's own settings change.
+        var vWords = PromptText;
         objNumeric.Clear();
         objText.Clear();
         objBool.Clear();
+        if (vWords.Length > 0)
+        {
+            objText["prompt"] = vWords;
+        }
+
         if (SelectedModel is null)
         {
             return;
@@ -746,6 +816,8 @@
                     break;
                 case "bool":
                     objBool[vSpec.Key] = string.Equals(vSpec.DefaultValue, "true", StringComparison.OrdinalIgnoreCase);
+                    break;
+                case var _ when vSpec.Key == "prompt" && vWords.Length > 0:
                     break;
                 default:
                     objText[vSpec.Key] = vSpec.DefaultValue;
@@ -763,7 +835,7 @@
     /// <summary>Submits the job through the spine, then shows result tiles with per-tile seeds.</summary>
     private async Task GenerateAsync()
     {
-        if (SelectedModel is null)
+        if (!CanGenerate)
         {
             return;
         }
@@ -775,6 +847,9 @@
 
         var vBaseSeed = long.TryParse(objSeedText, out var vParsed) ? vParsed : Random.Shared.Next(100000, 999999);
 
+        // Everything is taken here, at the click. What is changed while this is on its way is for the next picture.
+        var vSent = Taken();
+
         for (var vStep = 1; vStep <= 4; vStep++)
         {
             objProgress = vStep * 22;
@@ -782,7 +857,7 @@
             await Task.Delay(160);
         }
 
-        var vSubmitted = await TrySubmitJobAsync();
+        var vSubmitted = await TrySubmitJobAsync(vSent);
 
         if (objOverCapMessage is not null || objProviderFailure is not null)
         {
@@ -819,26 +894,17 @@
     /// </summary>
     private static bool IsLocalModel(CatalogModelResponse? aModel) => aModel is not null && !ImageModelFilter.IsVenice(aModel);
 
-    private async Task<bool> TrySubmitJobAsync()
+    private async Task<bool> TrySubmitJobAsync((TechieRagPictureRequest? Picture, JobSubmitRequest? Job) aSent)
     {
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            if (TechieRagModels.Is(SelectedModel!.Id))
+            if (aSent.Picture is { } vPicture)
             {
-                return await TryTechieRagAsync(vClient);
+                return await TryTechieRagAsync(vClient, vPicture);
             }
 
-            var vRequest = new JobSubmitRequest
-            {
-                ModelId = SelectedModel!.Id,
-                Task = SelectedModel.Task,
-                Tier = SelectedModel.Tier,
-                ParamsJson = ComfyServerPicker.WithServer(BuildParamsJson(), IsLocalModel(SelectedModel) ? objComfyServer : null),
-                Seed = long.TryParse(objSeedText, out var vSeed) ? vSeed : null
-            };
-
-            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, vRequest);
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, aSent.Job);
             if (!vResponse.IsSuccessStatusCode)
             {
                 await ShowSubmitFailureAsync(vResponse);
@@ -851,37 +917,87 @@
                 return false;
             }
 
-            var vWait = await WaitForJobAsync(vClient, vSubmit.JobId);
-            if (objCts.IsCancellationRequested)
-            {
-                return true;
-            }
-
-            if (ReportJobEnd(vWait))
-            {
-                return true;
-            }
-
-            var vAssets = await vClient.GetFromJsonAsync<List<AssetResponse>>($"{ApiRoutes.Jobs}/{vSubmit.JobId}/result");
-            if (vAssets is { Count: > 0 })
-            {
-                var vArts = new[] { "art-a", "art-b", "art-c" };
-                for (var vIndex = 0; vIndex < vAssets.Count; vIndex++)
-                {
-                    var vSeedValue = vAssets[vIndex].SeedUsed ?? vSubmit.JobId.GetHashCode() & 0xFFFFF;
-                    var vFromVenice = string.Equals(vAssets[vIndex].ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
-                    var vPicture = await LoadPictureDataUrlAsync(vClient, vAssets[vIndex].AssetId);
-                    objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath, StudioPresets.ReadStyleName(vAssets[vIndex].ParamsJson), ComfyServerPicker.ReadServerName(vAssets[vIndex].ParamsJson)));
-                }
-            }
-
-            return true;
+            return await TakeResultAsync(vClient, vSubmit.JobId);
         }
         catch
         {
             // Unauthenticated / API down — the caller falls back to representative seeds.
             return false;
         }
+    }
+
+    /// <summary>The model, where it runs, the words, the chat they came from and the settings, as they stand on the page now.</summary>
+    private (TechieRagPictureRequest? Picture, JobSubmitRequest? Job) Taken()
+    {
+        long? vSeed = long.TryParse(objSeedText, out var vTyped) ? vTyped : null;
+        return TechieRagModels.Is(SelectedModel!.Id)
+            ? (new TechieRagPictureRequest
+            {
+                Prompt = (PromptText ?? string.Empty).Trim(),
+                Width = (int)Math.Round(objNumeric.GetValueOrDefault("width", 512)),
+                Height = (int)Math.Round(objNumeric.GetValueOrDefault("height", 512)),
+                Steps = (int)Math.Round(objNumeric.GetValueOrDefault("steps", 4)),
+                Seed = vSeed,
+                FromChat = objChat?.Id,
+            }, null)
+            : (null, new JobSubmitRequest
+            {
+                ModelId = SelectedModel.Id,
+                Task = SelectedModel.Task,
+                Tier = SelectedModel.Tier,
+                ParamsJson = ComfyServerPicker.WithServer(BuildParamsJson(), IsLocalModel(SelectedModel) ? objComfyServer : null),
+                Seed = vSeed
+            });
+    }
+
+    /// <summary>The user's click on a paid order that had ended without a result: the page waits for it as for any other.</summary>
+    private async Task FollowOrderAsync(PaidOrderView aOrder)
+    {
+        objGenerating = true;
+        objResults.Clear();
+        objProgress = 0;
+        ClearAlerts();
+        try
+        {
+            await TakeResultAsync(HttpClientFactory.CreateClient("TrStudioApi"), aOrder.JobId);
+        }
+        catch (HttpRequestException)
+        {
+            objProviderFailure = "TrStudio did not answer. The order goes on; look in the Gallery in a moment.";
+        }
+
+        objGenerating = false;
+    }
+
+    /// <summary>Waits for a job and puts its pictures among the results. True: there is nothing to stand in for.</summary>
+    private async Task<bool> TakeResultAsync(HttpClient vClient, Guid aJobId)
+    {
+        var vWait = await WaitForJobAsync(vClient, aJobId);
+        if (objCts.IsCancellationRequested)
+        {
+            return true;
+        }
+
+        if (ReportJobEnd(vWait))
+        {
+            await (objOrders?.LookAsync() ?? Task.CompletedTask);
+            return true;
+        }
+
+        var vAssets = await vClient.GetFromJsonAsync<List<AssetResponse>>($"{ApiRoutes.Jobs}/{aJobId}/result");
+        if (vAssets is { Count: > 0 })
+        {
+            var vArts = new[] { "art-a", "art-b", "art-c" };
+            for (var vIndex = 0; vIndex < vAssets.Count; vIndex++)
+            {
+                var vSeedValue = vAssets[vIndex].SeedUsed ?? aJobId.GetHashCode() & 0xFFFFF;
+                var vFromVenice = string.Equals(vAssets[vIndex].ProviderKind, nameof(ProviderKind.Venice), StringComparison.OrdinalIgnoreCase);
+                var vPicture = await LoadPictureDataUrlAsync(vClient, vAssets[vIndex].AssetId);
+                objResults.Add(new ResultTile(vSeedValue, vArts[vIndex % vArts.Length], vAssets[vIndex].AssetId, vFromVenice, vPicture, string.IsNullOrWhiteSpace(vAssets[vIndex].StoragePath) ? null : vAssets[vIndex].StoragePath, StudioPresets.ReadStyleName(vAssets[vIndex].ParamsJson), ComfyServerPicker.ReadServerName(vAssets[vIndex].ParamsJson)));
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The line under Generate while TechieRag fetches, draws or waits for the one before (BRD-364, BRD-371).</summary>
@@ -894,17 +1010,9 @@
     /// BRD-364: SD-Turbo through TechieRag in this program, from the prompt, the size (multiples of 64), the steps and the
     /// seed; the PNG is kept in the library, so it shows here and in the Gallery. A refusal is one plain line (BRD-370).
     /// </summary>
-    private async Task<bool> TryTechieRagAsync(HttpClient aClient)
+    private async Task<bool> TryTechieRagAsync(HttpClient aClient, TechieRagPictureRequest vRequest)
     {
         objTechieRagLine = "Starting TechieRag.";
-        var vRequest = new TechieRagPictureRequest
-        {
-            Prompt = (PromptText ?? string.Empty).Trim(),
-            Width = (int)Math.Round(objNumeric.GetValueOrDefault("width", 512)),
-            Height = (int)Math.Round(objNumeric.GetValueOrDefault("height", 512)),
-            Steps = (int)Math.Round(objNumeric.GetValueOrDefault("steps", 4)),
-            Seed = long.TryParse(objSeedText, out var vSeed) ? vSeed : null,
-        };
         var vStarted = await TrStudioUI.Services.TechieRagClient.PictureAsync(aClient, vRequest, objCts.Token);
         objTechieRagJob = vStarted.JobId;
         var vEnd = await TrStudioUI.Services.TechieRagClient.FollowAsync(aClient, vStarted, async aView =>
@@ -933,6 +1041,21 @@
         objTechieRagLine = "Cancelling: a picture already being drawn finishes first (about ten seconds).";
     }
 
+    /// <summary>The pictures on the page that a version on this Mac can work on further (REQ-UI-218).</summary>
+    private List<LocalVersionCard.LocalSource> LocalSources =>
+        [.. objResults.Where(aTile => aTile.AssetId is not null).Select((aTile, aIndex) => new LocalVersionCard.LocalSource(aTile.AssetId!.Value, "picture", $"result {aIndex + 1} (seed {aTile.Seed})"))];
+
+    /// <summary>Puts pictures made on this Mac among the results; other kinds stay in their card and the Gallery.</summary>
+    private async Task AddLocalAsync(StudioGenerationJob aJob)
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        foreach (var vMade in aJob.Results.Where(aResult => aResult.Kind == "image"))
+        {
+            var vAsset = await TrStudioUI.Services.TechieRagClient.AssetAsync(vClient, vMade.AssetId, objCts.Token);
+            objResults.Add(new ResultTile(aJob.SeedUsed ?? 0, "art-a", vMade.AssetId, false, await LoadPictureDataUrlAsync(vClient, vMade.AssetId), vAsset?.StoragePath, null, "This Mac"));
+        }
+    }
+
     /// <summary>
     /// Follows the job until it reaches a final state (REQ-UI-086): the studio stays on its busy
     /// state, with the job's own progress, and never reads a result of a job that is still running.
@@ -947,6 +1070,8 @@
                 async aStatus =>
                 {
                     objProgress = Math.Max(objProgress, Math.Min(99, aStatus.Progress));
+                    // A job that goes on with a note waits for the same order or for room on the disk.
+                    objWaitLine = TrStudioUI.Services.JobWaiter.IsFinal(aStatus.State) ? null : aStatus.FailureMessage;
                     await InvokeAsync(StateHasChanged);
                 },
                 objCts.Token);
@@ -1000,7 +1125,7 @@
     private readonly CancellationTokenSource objCts = new();
 
     /// <summary>Serialises the current dynamic control values into the job's ParamsJson document.</summary>
-    private string BuildParamsJson() => StudioPresets.BuildParamsJson(objText, objNumeric, objBool, objStyleText, objStyleName);
+    private string BuildParamsJson() => ChatMaterial.With(StudioPresets.BuildParamsJson(objText, objNumeric, objBool, objStyleText, objStyleName), objChat?.Id);
 
     /// <summary>
     /// Upscales the first result. The local choice keeps the face-restore path; a Venice upscale row
@@ -1008,8 +1133,8 @@
     /// </summary>
     private async Task UpscaleAsync()
     {
-        var vVeniceRow = objModels.FirstOrDefault(aModel => aModel.Id == objUpscaleModelId);
-        if (vVeniceRow is null)
+        var vVeniceRow = UpscaleRow;
+        if (vVeniceRow is null || !MayBeUsed(vVeniceRow))
         {
             ToastService.Show($"Upscaling to {objUpscale} with face restoration…", "Upscale");
             return;
@@ -1031,11 +1156,11 @@
                 ModelId = vVeniceRow.Id,
                 Task = GenerationTaskType.Upscale,
                 Tier = vVeniceRow.Tier,
-                ParamsJson = JsonSerializer.Serialize(new Dictionary<string, object?>
+                ParamsJson = ChatMaterial.With(JsonSerializer.Serialize(new Dictionary<string, object?>
                 {
                     ["scale"] = ImageModelFilter.ScaleOf(objUpscale),
                     ["sourceAssetId"] = vSource.AssetId
-                })
+                }), objChat?.Id)
             };
 
             var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, vRequest);
@@ -1049,6 +1174,7 @@
             var vWait = vSubmit is null ? null : await WaitForJobAsync(vClient, vSubmit.JobId);
             if (objCts.IsCancellationRequested || ReportJobEnd(vWait))
             {
+                await (objOrders?.LookAsync() ?? Task.CompletedTask);
                 return;
             }
 

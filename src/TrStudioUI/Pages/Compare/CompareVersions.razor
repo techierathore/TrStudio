@@ -1,0 +1,944 @@
+@page "/compare/versions"
+@implements IDisposable
+@using System.Globalization
+@using TrBlazeUI.Components.Table
+@inject IHttpClientFactory HttpClientFactory
+@inject IAuthSession AuthSession
+@inject NavigationManager Navigation
+
+@*
+    Compare two versions (REQ-UI-217, BRD-383). Two exact versions on this Mac make the same thing from the same frozen inputs, or two
+    results of the library stand next to each other. "Check both" shows what each version would really use; only then can it start.
+    Runs go one after the other. One side can be made again while the other stays. Times say cold or warm, each run and the median;
+    what was not measured is said in words, never as zero. The user's own opinion has its own card, away from the times.
+    Addresses that lead here are built by CompareLinks. Per-user: every call is the signed-in user's own.
+*@
+
+<PageTitle>TrStudio — Compare versions</PageTitle>
+
+<div class="stack cmpv-page" data-testid="compare-versions">
+    <div>
+        @if (CompareLinks.Back(objFrom, objKind) is { } vBack)
+        {
+            <a class="cmpv-back" href="@vBack.Href" data-testid="link-back">← @vBack.Label</a>
+        }
+        <h1 class="page-title">Compare two versions</h1>
+        <p class="page-sub" style="margin-bottom:0">
+            Two versions on this Mac make the same thing from the same words and settings, one after the other. Nothing is downloaded, nothing is paid, and no other version is used.
+        </p>
+    </div>
+
+    <div class="cmpv-row">
+        <div class="cmpv-seg" role="group" aria-label="What to compare">
+            <button type="button" aria-pressed="@Pressed(!IsVideo)" @onclick="@(() => SetKindAsync(ComparisonKinds.Pictures))" data-testid="btn-kind-pictures">Pictures</button>
+            <button type="button" aria-pressed="@Pressed(IsVideo)" @onclick="@(() => SetKindAsync(ComparisonKinds.Video))" data-testid="btn-kind-video">Video</button>
+        </div>
+        <div class="cmpv-seg" role="group" aria-label="Where the results come from">
+            <button type="button" aria-pressed="@Pressed(objView is null && !objUseSaved)" @onclick="@(() => ShowForm(false))" data-testid="btn-source-new">Make new results</button>
+            <button type="button" aria-pressed="@Pressed(objView is null && objUseSaved)" @onclick="@(() => ShowForm(true))" data-testid="btn-source-saved">Use saved results</button>
+        </div>
+    </div>
+
+    @if (objProblem is not null)
+    {
+        <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="compare-problem">
+            <AlertDescription>@objProblem</AlertDescription>
+        </Alert>
+    }
+
+    @if (objLoading)
+    {
+        <Skeleton Class="h-24 w-full" />
+    }
+    else if (objView is not null)
+    {
+        @* The kept comparison stands alone; the form comes back, still filled in, with "Make new results". *@
+    }
+    else if (objUseSaved)
+    {
+        <Card data-testid="card-saved-setup">
+            <CardContent Class="pt-6 cmpv-form">
+                <h2 class="card-h3">Two saved @(IsVideo ? "clips" : "pictures")</h2>
+                <div class="cmpv-two">
+                    <div>
+                        <label class="param-label">A</label>
+                        <StudioSelect Value="@objSavedA" ValueChanged="@(aValue => objSavedA = aValue)" Items="AssetChoices" AriaLabel="Saved result A" Placeholder="Choose a result" TestId="field-saved-a" />
+                    </div>
+                    <div>
+                        <label class="param-label">B</label>
+                        <StudioSelect Value="@objSavedB" ValueChanged="@(aValue => objSavedB = aValue)" Items="AssetChoices" AriaLabel="Saved result B" Placeholder="Choose a result" TestId="field-saved-b" />
+                    </div>
+                </div>
+                <p class="muted-sm cmpv-flat">Nothing is made or measured. You see what was kept when each one was made.</p>
+                <div><Button OnClick="KeepSavedAsync" Disabled="@(objBusy || string.IsNullOrEmpty(objSavedA) || string.IsNullOrEmpty(objSavedB))" data-testid="btn-show-saved">Show side by side</Button></div>
+            </CardContent>
+        </Card>
+    }
+    else
+    {
+        <Card data-testid="card-new-setup">
+            <CardContent Class="pt-6 cmpv-form">
+                <div class="cmpv-two">
+                    <div>
+                        <label class="param-label">Version A</label>
+                        <StudioSelect Value="@objVersionA" ValueChanged="@(aValue => PickVersion(true, aValue))" Items="VersionChoices" AriaLabel="Version A" Placeholder="Choose a version" TestId="field-version-a" />
+                        @if (Find(objVersionA) is { } vA)
+                        {
+                            <p class="muted-sm cmpv-id" data-testid="version-id-a">@vA.VersionId @NotReady(vA)</p>
+                        }
+                    </div>
+                    <div>
+                        <label class="param-label">Version B</label>
+                        <StudioSelect Value="@objVersionB" ValueChanged="@(aValue => PickVersion(false, aValue))" Items="VersionChoices" AriaLabel="Version B" Placeholder="Choose a version" TestId="field-version-b" />
+                        @if (Find(objVersionB) is { } vB)
+                        {
+                            <p class="muted-sm cmpv-id" data-testid="version-id-b">@vB.VersionId @NotReady(vB)</p>
+                        }
+                    </div>
+                </div>
+                @if (objVersions.Count < 2)
+                {
+                    <p class="muted-sm cmpv-flat" data-testid="too-few-versions">This needs two @(IsVideo ? "video" : "picture") versions on this Mac. <a href="/admin/models">Open Models</a></p>
+                }
+
+                <div>
+                    <label class="param-label" for="cmpv-prompt">Words</label>
+                    <Textarea Id="cmpv-prompt" Value="@objPrompt" ValueChanged="@((string? aValue) => Change(() => objPrompt = aValue ?? string.Empty))" Rows="3" Placeholder="Describe what both should make" data-testid="field-prompt" />
+                </div>
+                <div>
+                    <label class="param-label">@(IsVideo ? "First picture of the clip" : "Picture to start from")</label>
+                    <StudioSelect Value="@objReference" ValueChanged="@(aValue => Change(() => objReference = aValue))" Items="ReferenceChoices" AriaLabel="Picture to start from" TestId="field-reference" />
+                </div>
+                <div class="cmpv-fields">
+                    @foreach (var vField in Fields)
+                    {
+                        <div>
+                            <label class="param-label" for="@($"cmpv-{vField.Key}")">@vField.Label @OnlyFor(vField.Key)</label>
+                            @if (vField.Key == "WithSound")
+                            {
+                                <StudioSelect Value="@Setting(vField.Key)" ValueChanged="@(aValue => Change(() => objSettings[vField.Key] = aValue ?? string.Empty))" Items="objSoundChoices" AriaLabel="Sound" TestId="field-withsound" />
+                            }
+                            else
+                            {
+                                <Input Id="@($"cmpv-{vField.Key}")" Value="@Setting(vField.Key)" ValueChanged="@((string? aValue) => Change(() => objSettings[vField.Key] = aValue ?? string.Empty))" Placeholder="@vField.Empty" data-testid="@($"field-{vField.Key.ToLowerInvariant()}")" />
+                            }
+                        </div>
+                    }
+                    <div>
+                        <label class="param-label">Runs for each version</label>
+                        <StudioSelect Value="@objRepeats" ValueChanged="@(aValue => Change(() => objRepeats = aValue ?? "1"))" Items="objRepeatChoices" AriaLabel="Runs for each version" TestId="field-repeats" />
+                    </div>
+                </div>
+                <p class="muted-sm cmpv-flat">With more runs you also see how fast each version is when its model is loaded already.</p>
+                <div><Button OnClick="CheckAsync" Disabled="@(objBusy || string.IsNullOrEmpty(objVersionA) || string.IsNullOrEmpty(objVersionB))" data-testid="btn-check">Check both</Button></div>
+            </CardContent>
+        </Card>
+
+        @if (objPlan is { } vPlan)
+        {
+            <Card data-testid="card-plan">
+                <CardContent Class="pt-6 cmpv-form">
+                    <h2 class="card-h3">What each version would use</h2>
+                    @foreach (var vProblem in vPlan.Problems)
+                    {
+                        <p class="cmpv-warn" data-testid="plan-problem">@vProblem.Message</p>
+                    }
+                    @foreach (var vSide in vPlan.Sides.Where(aSide => aSide.Problems.Count > 0))
+                    {
+                        <p class="cmpv-warn" data-testid="@($"plan-problem-{Low(vSide.Side)}")"><b>@vSide.Side:</b> @string.Join(" ", vSide.Problems.Select(aProblem => aProblem.Message))</p>
+                    }
+                    @if (vPlan.Settings.Count > 0)
+                    {
+                        <p class="cmpv-flat" data-testid="plan-differences">@DifferenceLine(vPlan.Settings)</p>
+                        @SettingsTable(vPlan.Settings, "table-plan", "Asked", true)
+                    }
+                    @if (vPlan.WorkAhead > 0)
+                    {
+                        <p class="muted-sm cmpv-flat" data-testid="plan-ahead">Heavy work ahead of this one: @vPlan.WorkAhead. It waits for its turn.</p>
+                    }
+                    <div><Button OnClick="StartAsync" Disabled="@(objBusy || !vPlan.CanRun)" data-testid="btn-start">Make @(vPlan.Frozen.Repeats * 2) results, one at a time</Button></div>
+                </CardContent>
+            </Card>
+        }
+    }
+
+    @if (objView is { } vView)
+    {
+        <section class="stack" aria-label="The comparison" data-testid="comparison">
+            <div class="cmpv-row">
+                <h2 class="cmpv-h2" tabindex="-1" @ref="objHeading">@(IsMeasured(vView) ? "Made for this comparison" : "Two saved results")</h2>
+                <span class="cmpv-tag" data-testid="comparison-source">@(IsMeasured(vView) ? "Measured on this Mac" : "Not measured here")</span>
+                <span class="muted-sm">@CompareFormat.When(vView.CreatedUtc)</span>
+                @if (vView.Running)
+                {
+                    <Button Variant="ButtonVariant.Outline" OnClick="StopAsync" Disabled="objStopping" data-testid="btn-stop">@(objStopping ? "Stopping…" : "Stop")</Button>
+                    <span class="muted-sm">You can leave this page; it goes on.</span>
+                }
+            </div>
+            @if (vView.Mismatches.Count > 0)
+            {
+                <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="mismatch-alert">
+                    <AlertDescription>These two were not made from the same inputs, or it is not known: @string.Join(", ", vView.Mismatches). Do not read them as a test of the models.</AlertDescription>
+                </Alert>
+            }
+
+            <CompareStage @key="@($"{vView.ComparisonId}-{vView.Kind}")" Kind="@ResultKind(vView)">
+                <div class="cmpv-two" data-testid="panes">
+                    @foreach (var vSide in vView.Sides)
+                    {
+                        var vShown = Shown(vSide);
+                        <div class="cmpv-pane" data-testid="@($"pane-{Low(vSide.Side)}")">
+                            <div class="cmpv-pane-head"><b class="cmpv-letter">@vSide.Side</b> <span>@NameOf(vSide.Version)</span></div>
+                            @if (vShown?.Job?.Results.FirstOrDefault(aResult => aResult.Kind == ResultKind(vView)) is { } vResult)
+                            {
+                                @if (vShown.ResultIsHere)
+                                {
+                                    <CompareTile @key="vResult.AssetId" AssetId="vResult.AssetId" Kind="@ResultKind(vView)" Side="@vSide.Side" Alt="@($"Result {vSide.Side}, run {vShown.Number}")" />
+                                }
+                                else
+                                {
+                                    <div class="cmpv-empty" data-testid="@($"gone-{Low(vSide.Side)}")">This result is no longer in the Gallery. Its times and settings are still here.</div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="cmpv-empty" data-testid="@($"empty-{Low(vSide.Side)}")">@Waiting(vSide)</div>
+                            }
+                            @if (vSide.Runs.Count(aRun => aRun.State == "Succeeded") > 1)
+                            {
+                                <div class="cmpv-seg" role="group" aria-label="@($"Run of {vSide.Side} to show")">
+                                    @foreach (var vRun in vSide.Runs.Where(aRun => aRun.State == "Succeeded"))
+                                    {
+                                        <button type="button" aria-pressed="@Pressed(vRun.RunId == vShown?.RunId)" @onclick="@(() => objShown[vSide.Side] = vRun.RunId)" data-testid="@($"btn-show-{Low(vSide.Side)}-{vRun.Number}")">Run @vRun.Number</button>
+                                    }
+                                </div>
+                            }
+                            <div class="cmpv-row">
+                                @if (vSide.CanRetry)
+                                {
+                                    <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => RetryAsync(vSide.Side))" Disabled="objBusy" data-testid="@($"btn-retry-{Low(vSide.Side)}")">Make @vSide.Side again</Button>
+                                }
+                                @if (vShown?.ResultIsHere == true)
+                                {
+                                    <a class="cmpv-link" href="/gallery" data-testid="@($"link-gallery-{Low(vSide.Side)}")">Open Gallery</a>
+                                }
+                                @if (vSide.Version.VersionId.Length > 0)
+                                {
+                                    <a class="cmpv-link" href="@CompareLinks.TryIt(vView.Kind, vSide.Version.VersionId)" data-testid="@($"link-try-{Low(vSide.Side)}")">Use @vSide.Side in Try it</a>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </CompareStage>
+
+            <Card data-testid="card-measured">
+                <CardContent Class="pt-6 cmpv-form">
+                    <h3 class="card-h3">Times and memory</h3>
+                    <div class="table-scroll">
+                        <Table data-testid="table-times">
+                            <TableHeader><TableRow><TableHead>Version and start</TableHead><TableHead>Runs</TableHead><TableHead>Making, median</TableHead><TableHead>Loading, median</TableHead><TableHead>Peak memory</TableHead></TableRow></TableHeader>
+                            <TableBody>
+                                @foreach (var vSide in vView.Sides)
+                                {
+                                    @foreach (var vTimes in vSide.Times)
+                                    {
+                                        <TableRow data-testid="@($"times-{Low(vSide.Side)}-{Low(vTimes.Start)}")">
+                                            <TableCell><b>@vSide.Side</b> · @CompareFormat.Start(vTimes.Start)</TableCell>
+                                            <TableCell>@vTimes.Runs@(vTimes.Measured < vTimes.Runs ? $" ({vTimes.Measured} measured)" : "")</TableCell>
+                                            <TableCell>@CompareFormat.Seconds(vTimes.MedianMakeSeconds)</TableCell>
+                                            <TableCell>@CompareFormat.Seconds(vTimes.MedianLoadSeconds)</TableCell>
+                                            <TableCell>@CompareFormat.Bytes(vTimes.PeakMemoryBytes)</TableCell>
+                                        </TableRow>
+                                    }
+                                }
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <h3 class="card-h3">Each run</h3>
+                    <div class="table-scroll">
+                        <Table data-testid="table-runs">
+                            <TableHeader><TableRow><TableHead>Run</TableHead><TableHead>How it went</TableHead><TableHead>Start</TableHead><TableHead>Making</TableHead><TableHead>Loading</TableHead><TableHead>Waiting</TableHead><TableHead>Peak memory</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
+                            <TableBody>
+                                @foreach (var vSide in vView.Sides)
+                                {
+                                    @foreach (var vRun in vSide.Runs)
+                                    {
+                                        var vDone = vRun.State == "Succeeded";
+                                        var vTimes = vDone ? vRun.Job?.Measurements : null;
+                                        <TableRow data-testid="@($"run-{Low(vSide.Side)}-{vRun.Number}")">
+                                            <TableCell><b>@vSide.Side</b> @vRun.Number</TableCell>
+                                            <TableCell>@HowItWent(vRun)</TableCell>
+                                            <TableCell>@(vDone ? vTimes?.WasWarm switch { true => "Warm", false => "Cold", _ => "Not known" } : "—")</TableCell>
+                                            <TableCell>@(vDone ? CompareFormat.Seconds(vTimes?.MakeSeconds) : "—")@(vRun.LoggedSeconds is { } vLogged ? $" (whole time in the log: {CompareFormat.Seconds(vLogged)})" : "")</TableCell>
+                                            <TableCell>@(vDone ? CompareFormat.Seconds(vTimes?.LoadSeconds) : "—")</TableCell>
+                                            <TableCell>@(vDone ? CompareFormat.Seconds(vTimes?.WaitSeconds) : "—")</TableCell>
+                                            <TableCell>@(vDone ? CompareFormat.Bytes(vTimes?.PeakMemoryBytes) : "—")</TableCell>
+                                            <TableCell>@(vDone ? Output(vRun) : "—")</TableCell>
+                                        </TableRow>
+                                    }
+                                }
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card data-testid="card-details">
+                <CardContent Class="pt-6 cmpv-form">
+                    <h3 class="card-h3">Versions, inputs and settings</h3>
+                    <div class="cmpv-two">
+                        @foreach (var vSide in vView.Sides)
+                        {
+                            <div data-testid="@($"version-{Low(vSide.Side)}")">
+                                <div class="kv"><span class="muted">@vSide.Side, model</span><b>@CompareFormat.Text(vSide.Version.ModelId)</b></div>
+                                <div class="kv"><span class="muted">Exact version</span><b class="cmpv-id">@CompareFormat.Text(vSide.Version.VersionId)</b></div>
+                                <div class="kv"><span class="muted">Name</span><b>@CompareFormat.Text(NameOf(vSide.Version))</b></div>
+                                <div class="kv"><span class="muted">Runs on</span><b>@CompareFormat.Text(string.Join(", ", new[] { vSide.Version.Engine, vSide.Version.Format }.Where(aPart => aPart.Length > 0)))</b></div>
+                                <div class="kv"><span class="muted">Source revision</span><b class="cmpv-id">@CompareFormat.Text(vSide.Version.SourceRevision)</b></div>
+                                <div class="kv"><span class="muted">Size</span><b>@CompareFormat.Bytes(vSide.Version.SizeBytes, CompareFormat.NotKnown)</b></div>
+                            </div>
+                        }
+                    </div>
+                    @if (IsMeasured(vView))
+                    {
+                        <p class="cmpv-flat">@(vView.Used.Count > 0 ? "What was really used:" : "What each version was asked to use:")</p>
+                        @SettingsTable(vView.Used.Count > 0 ? vView.Used : vView.Settings, "table-settings", "Asked", true)
+                    }
+                    else
+                    {
+                        <p class="cmpv-flat">What was kept with each result:</p>
+                        @SettingsTable(vView.Settings, "table-settings", string.Empty, false)
+                    }
+                    @if (vView.Inputs.References.Count > 0)
+                    {
+                        <p class="muted-sm cmpv-id cmpv-flat" data-testid="reference-line">Both started from the same file: @string.Join(", ", vView.Inputs.References.Select(aReference => $"{aReference.AssetId} (SHA-256 {aReference.Sha256?[..12]}…)"))</p>
+                    }
+                </CardContent>
+            </Card>
+
+            <Card data-testid="card-opinion">
+                <CardContent Class="pt-6 cmpv-form">
+                    <h3 class="card-h3">Your opinion</h3>
+                    <p class="muted-sm cmpv-flat">This is what you see and like. It is kept apart from the times above.</p>
+                    <div class="cmpv-seg" role="group" aria-label="Which one is better">
+                        @foreach (var vChoice in objChoices)
+                        {
+                            <button type="button" aria-pressed="@Pressed(objOpinion.Choice == vChoice.Value)" @onclick="@(() => objOpinion.Choice = objOpinion.Choice == vChoice.Value ? null : vChoice.Value)" data-testid="@($"btn-choice-{Low(vChoice.Value)}")">@vChoice.Text</button>
+                        }
+                    </div>
+                    <div class="cmpv-two">
+                        <div>
+                            <label class="param-label" for="cmpv-note-a">Quality notes on A</label>
+                            <Textarea Id="cmpv-note-a" Value="@objOpinion.NoteA" ValueChanged="@((string? aValue) => objOpinion.NoteA = aValue)" Rows="2" data-testid="field-note-a" />
+                        </div>
+                        <div>
+                            <label class="param-label" for="cmpv-note-b">Quality notes on B</label>
+                            <Textarea Id="cmpv-note-b" Value="@objOpinion.NoteB" ValueChanged="@((string? aValue) => objOpinion.NoteB = aValue)" Rows="2" data-testid="field-note-b" />
+                        </div>
+                    </div>
+                    <div class="cmpv-row">
+                        <Button Variant="ButtonVariant.Outline" OnClick="SaveOpinionAsync" Disabled="objBusy" data-testid="btn-save-opinion">Save opinion</Button>
+                        @if (objOpinionSaved)
+                        {
+                            <span class="muted-sm" role="status" data-testid="opinion-saved">Saved.</span>
+                        }
+                    </div>
+                </CardContent>
+            </Card>
+        </section>
+    }
+
+    @foreach (var vGroup in objGroups)
+    {
+        var vItems = objItems.Where(aItem => aItem.Source == vGroup.Source).ToList();
+        <Card data-testid="@($"card-list-{Low(vGroup.Source)}")">
+            <CardContent Class="pt-6">
+                <h2 class="card-h3" style="margin:0 0 8px">@vGroup.Title</h2>
+                @if (vItems.Count == 0)
+                {
+                    <p class="muted-sm cmpv-flat">None yet.</p>
+                }
+                @foreach (var vItem in vItems)
+                {
+                    <div class="cmpv-item">
+                        <div class="cmpv-item-text">
+                            <div><b>@vItem.NameA</b> and <b>@vItem.NameB</b></div>
+                            <div class="muted-sm">@CompareFormat.When(vItem.CreatedUtc) · @Shorten(vItem.Prompt)</div>
+                            <div class="muted-sm">@(vItem.Running ? "Being made now" : vItem.Source == "Runs" ? $"{vItem.Made} of {vItem.Asked} results" : "Two saved results")@(vItem.Choice is null ? "" : vItem.Choice == "Same" ? " · you found them the same" : $" · you liked {vItem.Choice} better")</div>
+                        </div>
+                        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => OpenAsync(vItem.ComparisonId))" data-testid="@($"btn-open-{vItem.ComparisonId}")">Open</Button>
+                    </div>
+                }
+            </CardContent>
+        </Card>
+    }
+</div>
+
+<style>
+    .cmpv-page { max-width: 1100px; }
+    .cmpv-page > *, .cmpv-page section > * { min-width: 0; }
+    .cmpv-back, .cmpv-link { font-size: 15px; color: var(--brand-ink); text-decoration: underline; }
+    .cmpv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .cmpv-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .cmpv-form .card-h3, .cmpv-h2 { margin: 0; }
+    .cmpv-h2 { font-size: 20px; font-weight: 650; outline: none; scroll-margin-top: 90px; }
+    .cmpv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+    .cmpv-two > * { min-width: 0; }
+    .cmpv-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; align-items: start; }
+    .cmpv-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; width: fit-content; max-width: 100%; }
+    .cmpv-seg button { min-height: 36px; padding: 6px 14px; border: 0; background: var(--card); color: var(--foreground); font: inherit; font-size: 15px; cursor: pointer; }
+    .cmpv-seg button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+    .cmpv-seg button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+    .cmpv-id { font-family: ui-monospace, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+    .cmpv-flat { margin: 0; }
+    .cmpv-warn { margin: 0; padding: 8px 12px; border-left: 3px solid #d97706; background: var(--muted); border-radius: 6px; }
+    .cmpv-tag { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 14px; }
+    .cmpv-pane { display: flex; flex-direction: column; gap: 10px; }
+    .cmpv-pane-head { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
+    .cmpv-letter { font-size: 20px; }
+    .cmpv-empty { aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; border: 1px dashed var(--border); border-radius: 10px; }
+    .cmpv-differs { font-weight: 650; }
+    .cmpv-line { display: block; font-size: 14px; font-weight: 400; color: var(--muted-foreground); }
+    .cmpv-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border); }
+    .cmpv-item-text { min-width: 0; overflow-wrap: anywhere; }
+</style>
+
+@code {
+    private static readonly (string Value, string Text)[] objSoundChoices = [("", "The version's own"), ("true", "With sound"), ("false", "Silent")];
+    private static readonly (string Value, string Text)[] objRepeatChoices = [("1", "1 run"), ("2", "2 runs"), ("3", "3 runs"), ("4", "4 runs"), ("5", "5 runs")];
+    private static readonly (string Value, string Text)[] objChoices = [("A", "A is better"), ("B", "B is better"), ("Same", "The same")];
+    private static readonly (string Source, string Title)[] objGroups = [("Runs", "Measured on this Mac"), ("SavedResults", "Put together from saved results")];
+    private static readonly (string Key, string Label, string Empty, bool VideoOnly)[] objAllFields =
+    [
+        ("Width", "Width", "Own default", false), ("Height", "Height", "Own default", false), ("Seconds", "Length in seconds", "Own default", true), ("FramesPerSecond", "Frames in a second", "Own default", true),
+        ("WithSound", "Sound", "", true), ("Seed", "Seed", "Picked for both", false), ("Steps", "Steps", "Own default", false), ("Guidance", "Guidance", "Own default", false),
+        ("Change", "How much may change, 0 to 1", "Own default", false), ("NegativePrompt", "Must not be in it", "Nothing", false),
+    ];
+
+    private readonly CancellationTokenSource objCts = new();
+    private readonly Dictionary<string, string> objSettings = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> objShown = new();
+    private List<StudioModelVersion> objVersions = [];
+    private List<AssetResponse> objAssets = [];
+    private List<LocalComparisonItem> objItems = [];
+    private LocalComparisonPlan? objPlan;
+    private LocalComparisonView? objView;
+    private LocalOpinion objOpinion = new();
+    private string objKind = ComparisonKinds.Pictures;
+    private string? objFrom;
+    private string? objVersionA;
+    private string? objVersionB;
+    private string? objSavedA;
+    private string? objSavedB;
+    private string objReference = string.Empty;
+    private string objPrompt = string.Empty;
+    private string objRepeats = "1";
+    private string? objProblem;
+    private string objAddress = string.Empty;
+    private bool objUseSaved;
+    private bool objLoading = true;
+    private bool objBusy;
+    private bool objStopping;
+    private bool objOpinionSaved;
+    private bool objGoToResult;
+    private Guid? objFollowing;
+    private ElementReference objHeading;
+
+    private bool IsVideo => objKind == ComparisonKinds.Video;
+
+    // ---- the form ----
+
+    private IEnumerable<(string Value, string Text)> VersionChoices
+        => objVersions.OrderBy(aVersion => aVersion.Readiness == StudioModelReadiness.Verified ? 0 : 1)
+            .Select(aVersion => (aVersion.VersionId, $"{aVersion.ModelName}, {aVersion.VersionName}{(aVersion.Readiness == StudioModelReadiness.Verified ? "" : " (not ready)")}"));
+
+    private IEnumerable<(string Value, string Text)> AssetChoices
+        => objAssets.Where(aAsset => aAsset.Kind == (IsVideo ? "video" : "image")).Select(aAsset => (aAsset.AssetId.ToString(), Name(aAsset)));
+
+    private IEnumerable<(string Value, string Text)> ReferenceChoices
+        => new[] { ("", "None") }.Concat(objAssets.Where(aAsset => aAsset.Kind == "image").Select(aAsset => (aAsset.AssetId.ToString(), Name(aAsset))));
+
+    /// <summary>The settings to show: those one of the two takes. Before two are chosen, the ones every version has.</summary>
+    private IEnumerable<(string Key, string Label, string Empty, bool VideoOnly)> Fields
+        => objAllFields.Where(aField => (IsVideo || !aField.VideoOnly) && (Takes(objVersionA, aField.Key) || Takes(objVersionB, aField.Key) || aField.Key is "Width" or "Height" or "Seed" || aField.VideoOnly));
+
+    private GenerationTaskType Task => (IsVideo, objReference.Length > 0) switch
+    {
+        (true, true) => GenerationTaskType.ImageToVideo,
+        (true, false) => GenerationTaskType.TextToVideo,
+        (false, true) => GenerationTaskType.ImageToImage,
+        _ => GenerationTaskType.TextToImage,
+    };
+
+    private StudioModelVersion? Find(string? aVersionId) => objVersions.FirstOrDefault(aVersion => aVersion.VersionId == aVersionId);
+
+    private StudioModelTask? TaskOf(string? aVersionId) => Find(aVersionId)?.Tasks.FirstOrDefault(aTask => aTask.Task == Task);
+
+    private ModelParamSpec? SpecOf(string? aVersionId, string aKey) => TaskOf(aVersionId)?.Settings.FirstOrDefault(aSpec => string.Equals(aSpec.Key, aKey, StringComparison.OrdinalIgnoreCase));
+
+    private bool Takes(string? aVersionId, string aKey) => aKey switch
+    {
+        "Seed" => TaskOf(aVersionId)?.TakesSeed ?? false,
+        "WithSound" => TaskOf(aVersionId)?.MakesSound ?? false,
+        _ => SpecOf(aVersionId, aKey) is not null,
+    };
+
+    private string OnlyFor(string aKey) => (TaskOf(objVersionA), TaskOf(objVersionB)) is ({ }, { }) && Takes(objVersionA, aKey) != Takes(objVersionB, aKey) ? $"(only {(Takes(objVersionA, aKey) ? "A" : "B")})" : string.Empty;
+
+    private static string NotReady(StudioModelVersion aVersion) => aVersion.Readiness == StudioModelReadiness.Verified ? string.Empty : $"· {aVersion.ReadinessLine}";
+
+    private string Setting(string aKey) => objSettings.GetValueOrDefault(aKey) ?? string.Empty;
+
+    /// <summary>Any change makes the plan that was shown out of date, so it goes.</summary>
+    private void Change(Action aChange)
+    {
+        aChange();
+        objPlan = null;
+        objProblem = null;
+    }
+
+    private void PickVersion(bool aIsA, string? aVersionId) => Change(() =>
+    {
+        (objVersionA, objVersionB) = aIsA ? (aVersionId, objVersionB) : (objVersionA, aVersionId);
+
+        // The same size and length for both: an empty field takes the default of A, else of B, and the user sees it before the check.
+        foreach (var vKey in new[] { "Width", "Height", "Seconds", "FramesPerSecond" }.Where(aKey => Setting(aKey).Length == 0))
+        {
+            objSettings[vKey] = SpecOf(objVersionA, vKey)?.DefaultValue ?? SpecOf(objVersionB, vKey)?.DefaultValue ?? string.Empty;
+        }
+    });
+
+    private LocalComparisonRequest? BuildRequest()
+    {
+        var vWrong = new List<string>();
+        T? Number<T>(string aKey) where T : struct, IParsable<T>
+        {
+            var vText = Fields.Any(aField => aField.Key == aKey) ? Setting(aKey).Trim() : string.Empty;
+            if (vText.Length == 0)
+            {
+                return null;
+            }
+
+            if (T.TryParse(vText, CultureInfo.InvariantCulture, out var vValue))
+            {
+                return vValue;
+            }
+
+            vWrong.Add(objAllFields.First(aField => aField.Key == aKey).Label);
+            return null;
+        }
+
+        var vRequest = new LocalComparisonRequest
+        {
+            Task = Task, VersionA = objVersionA ?? string.Empty, VersionB = objVersionB ?? string.Empty, Prompt = objPrompt, Seed = Number<long>("Seed"), Repeats = int.Parse(objRepeats, CultureInfo.InvariantCulture),
+            Settings = new StudioGenerationSettings
+            {
+                Width = Number<int>("Width"), Height = Number<int>("Height"), Seconds = Number<double>("Seconds"), FramesPerSecond = Number<double>("FramesPerSecond"), Steps = Number<int>("Steps"),
+                Guidance = Number<double>("Guidance"), Change = Number<double>("Change"), NegativePrompt = Setting("NegativePrompt") is { Length: > 0 } vNot ? vNot : null,
+                WithSound = IsVideo && bool.TryParse(Setting("WithSound"), out var vSound) ? vSound : null,
+            },
+            References = objReference.Length == 0 ? [] : [new StudioAssetReference { AssetId = Guid.Parse(objReference), Role = ReferenceRole }],
+        };
+        objProblem = vWrong.Count == 0 ? null : $"Write a number, or leave it empty: {string.Join(", ", vWrong)}.";
+        return vWrong.Count == 0 ? vRequest : null;
+    }
+
+    /// <summary>What the picture is for: a role both versions take when there is one, else the usual one, and the check says who refuses it.</summary>
+    private StudioReferenceRole ReferenceRole
+    {
+        get
+        {
+            var vUsual = IsVideo ? StudioReferenceRole.FirstFrame : StudioReferenceRole.SourcePicture;
+            var vRoles = new[] { vUsual, StudioReferenceRole.Reference };
+            return vRoles.Cast<StudioReferenceRole?>().FirstOrDefault(aRole => new[] { objVersionA, objVersionB }.All(aId => TaskOf(aId)?.Inputs.Any(aInput => aInput.Role == aRole) == true)) ?? vUsual;
+        }
+    }
+
+    // ---- what the calls do ----
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Navigation.LocationChanged += OnAddressChanged;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (aFirstRender)
+        {
+            if (await AuthSession.EnsureLoadedAsync())
+            {
+                await ApplyAddressAsync();
+            }
+
+            objLoading = false;
+            StateHasChanged();
+        }
+        else if (objGoToResult && objView is not null)
+        {
+            // Opened from the list below, the comparison stands above it; the focus brings it into view and tells a screen reader.
+            objGoToResult = false;
+            await objHeading.FocusAsync();
+        }
+    }
+
+    private void OnAddressChanged(object? aSender, LocationChangedEventArgs aArgs)
+    {
+        // A link to this screen from this screen changes the address only; the own Go below has noted its address already.
+        if (new Uri(aArgs.Location).AbsolutePath == CompareLinks.Page && aArgs.Location != objAddress)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await ApplyAddressAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    /// <summary>Goes back to the form, still filled in, for another comparison. One that is being made goes on.</summary>
+    private void ShowForm(bool aSaved)
+    {
+        (objUseSaved, objProblem) = (aSaved, null);
+        if (objView is not null)
+        {
+            objView = null;
+            Go(CompareLinks.New(objKind, aFrom: objFrom));
+        }
+    }
+
+    private void Go(string aAddress)
+    {
+        objAddress = Navigation.ToAbsoluteUri(aAddress).ToString();
+        Navigation.NavigateTo(aAddress, replace: true);
+    }
+
+    private async Task ApplyAddressAsync()
+    {
+        objAddress = Navigation.Uri;
+        var vValues = CompareLinks.Read(Navigation.Uri);
+        objFrom = vValues.GetValueOrDefault("from");
+        objKind = vValues.GetValueOrDefault("kind") == ComparisonKinds.Video ? ComparisonKinds.Video : ComparisonKinds.Pictures;
+        (objVersionA, objVersionB, objPrompt) = (vValues.GetValueOrDefault("a"), vValues.GetValueOrDefault("b"), vValues.GetValueOrDefault("prompt") ?? string.Empty);
+        (objPlan, objView, objProblem) = (null, null, null);
+        var vResults = (vValues.GetValueOrDefault("results") ?? string.Empty).Split(',').Where(aId => Guid.TryParse(aId, out _)).ToArray();
+        objUseSaved = vResults.Length > 0;
+        if (Guid.TryParse(vValues.GetValueOrDefault("id"), out var vId) && await CallAsync<LocalComparisonView>(HttpMethod.Get, $"/{vId}") is { } vView)
+        {
+            Show(vView);
+            objKind = vView.Kind;
+        }
+
+        await LoadListsAsync();
+        if (vResults.Length > 0)
+        {
+            // The kind follows the first result, so a link from the Gallery needs no more than the two ids.
+            objKind = objAssets.FirstOrDefault(aAsset => aAsset.AssetId.ToString() == vResults[0])?.Kind == "video" ? ComparisonKinds.Video : ComparisonKinds.Pictures;
+            await LoadListsAsync();
+            (objSavedA, objSavedB) = (vResults[0], vResults.ElementAtOrDefault(1));
+        }
+
+        // Filling in the form clears a message about the form; one from the calls above stays.
+        var vProblem = objProblem;
+        PickVersion(true, objVersionA);
+        objProblem = vProblem;
+    }
+
+    private async Task SetKindAsync(string aKind)
+    {
+        if (aKind == objKind)
+        {
+            return;
+        }
+
+        (objKind, objVersionA, objVersionB, objSavedA, objSavedB, objPlan, objView, objProblem, objReference) = (aKind, null, null, null, null, null, null, null, string.Empty);
+        objSettings.Clear();
+        Go(CompareLinks.New(aKind, aFrom: objFrom));
+        await LoadListsAsync();
+    }
+
+    private async Task LoadListsAsync()
+    {
+        objVersions = await CallAsync<List<StudioModelVersion>>(HttpMethod.Get, $"/versions?kind={objKind}") ?? [];
+        objItems = await CallAsync<List<LocalComparisonItem>>(HttpMethod.Get, $"?kind={objKind}") ?? [];
+        try
+        {
+            objAssets = (await Client().GetFromJsonAsync<PagedResult<AssetResponse>>($"{ApiRoutes.Assets}?aPageSize=100", objCts.Token))?.Items.ToList() ?? [];
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            objAssets = [];
+        }
+    }
+
+    private Task CheckAsync() => BusyAsync(async () =>
+    {
+        if (BuildRequest() is { } vRequest)
+        {
+            objPlan = await CallAsync<LocalComparisonPlan>(HttpMethod.Post, "/check", vRequest);
+        }
+    });
+
+    private Task StartAsync() => BusyAsync(async () =>
+    {
+        if (objPlan is not { CanRun: true } vPlan)
+        {
+            return;
+        }
+
+        if (await CallAsync<LocalComparisonView>(HttpMethod.Post, string.Empty, vPlan.Frozen) is { } vView)
+        {
+            objPlan = null;
+            await OpenedAsync(vView);
+        }
+    });
+
+    private Task KeepSavedAsync() => BusyAsync(async () =>
+    {
+        if (await CallAsync<LocalComparisonView>(HttpMethod.Post, "/saved", new LocalSavedRequest { AssetA = Guid.Parse(objSavedA!), AssetB = Guid.Parse(objSavedB!) }) is { } vView)
+        {
+            await OpenedAsync(vView);
+        }
+    });
+
+    private Task OpenAsync(Guid aComparisonId) => BusyAsync(async () =>
+    {
+        if (await CallAsync<LocalComparisonView>(HttpMethod.Get, $"/{aComparisonId}") is { } vView)
+        {
+            await OpenedAsync(vView);
+        }
+    });
+
+    private Task RetryAsync(string aSide) => BusyAsync(async () =>
+    {
+        if (await CallAsync<LocalComparisonView>(HttpMethod.Post, $"/{objView!.ComparisonId}/sides/{aSide}/retry") is { } vView)
+        {
+            Show(vView, true);
+        }
+    });
+
+    private async Task StopAsync()
+    {
+        objStopping = true;
+        if (await CallAsync<LocalComparisonView>(HttpMethod.Post, $"/{objView!.ComparisonId}/stop") is { } vView)
+        {
+            Show(vView, true);
+        }
+
+        objStopping = false;
+        await LoadItemsAsync();
+    }
+
+    private Task SaveOpinionAsync() => BusyAsync(async () =>
+    {
+        objOpinionSaved = false;
+        if (await CallAsync<LocalComparisonView>(HttpMethod.Put, $"/{objView!.ComparisonId}/opinion", objOpinion) is { } vView)
+        {
+            Show(vView);
+            objOpinionSaved = true;
+            await LoadItemsAsync();
+        }
+    });
+
+    private async Task OpenedAsync(LocalComparisonView aView)
+    {
+        Go(CompareLinks.Open(aView.ComparisonId, objFrom));
+        Show(aView);
+        objGoToResult = true;
+        await LoadItemsAsync();
+    }
+
+    private async Task LoadItemsAsync() => objItems = await CallAsync<List<LocalComparisonItem>>(HttpMethod.Get, $"?kind={objKind}") ?? objItems;
+
+    /// <summary>Shows a comparison and follows it while it is made. What the user is writing about it stays when only its state is new.</summary>
+    private void Show(LocalComparisonView aView, bool aKeepOpinion = false)
+    {
+        if (objView?.ComparisonId != aView.ComparisonId)
+        {
+            objShown.Clear();
+        }
+
+        objView = aView;
+        if (!aKeepOpinion)
+        {
+            objOpinion = new LocalOpinion { Choice = aView.Choice, NoteA = aView.Sides[0].Note, NoteB = aView.Sides[1].Note };
+            objOpinionSaved = false;
+        }
+
+        if (aView.Running && objFollowing != aView.ComparisonId)
+        {
+            objFollowing = aView.ComparisonId;
+            _ = InvokeAsync(() => FollowAsync(aView.ComparisonId));
+        }
+    }
+
+    private async Task FollowAsync(Guid aComparisonId)
+    {
+        try
+        {
+            while (objView?.ComparisonId == aComparisonId && objView.Running)
+            {
+                await System.Threading.Tasks.Task.Delay(700, objCts.Token);
+                var vView = await CallAsync<LocalComparisonView>(HttpMethod.Get, $"/{aComparisonId}");
+                if (vView is not null && objView?.ComparisonId == aComparisonId)
+                {
+                    Show(vView, true);
+                }
+
+                StateHasChanged();
+            }
+
+            await LoadItemsAsync();
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // The screen closed; the comparison goes on.
+        }
+        finally
+        {
+            objFollowing = objFollowing == aComparisonId ? null : objFollowing;
+        }
+    }
+
+    private async Task BusyAsync(Func<Task> aWork)
+    {
+        if (objBusy)
+        {
+            return;
+        }
+
+        (objBusy, objProblem) = (true, null);
+        try
+        {
+            await aWork();
+        }
+        finally
+        {
+            objBusy = false;
+        }
+    }
+
+    private HttpClient Client() => HttpClientFactory.CreateClient("TrStudioApi");
+
+    /// <summary>One call; what went wrong is shown in the words the app gives for it.</summary>
+    private async Task<T?> CallAsync<T>(HttpMethod aMethod, string aPath, object? aBody = null) where T : class
+    {
+        const string cNoAnswer = "TrStudio did not answer. Try again.";
+        try
+        {
+            using var vRequest = new HttpRequestMessage(aMethod, $"{ApiRoutes.Comparisons}/local{aPath}") { Content = aBody is null ? null : JsonContent.Create(aBody, aBody.GetType()) };
+            using var vResponse = await Client().SendAsync(vRequest, objCts.Token);
+            if (vResponse.IsSuccessStatusCode)
+            {
+                return await vResponse.Content.ReadFromJsonAsync<T>(objCts.Token);
+            }
+
+            objProblem = (await vResponse.Content.ReadFromJsonAsync<StudioError>(objCts.Token))?.Message ?? cNoAnswer;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            objProblem = cNoAnswer;
+        }
+
+        return null;
+    }
+
+    // ---- how it is written ----
+
+    private RenderFragment SettingsTable(IReadOnlyList<ComparedSetting> aRows, string aTestId, string aAskedHead, bool aWithAsked) =>
+        @<div class="table-scroll">
+            <Table data-testid="@aTestId">
+                <TableHeader><TableRow><TableHead>Setting</TableHead>@if (aWithAsked) {<TableHead>@aAskedHead</TableHead>}<TableHead>A</TableHead><TableHead>B</TableHead></TableRow></TableHeader>
+                <TableBody>
+                    @foreach (var vRow in aRows)
+                    {
+                        <TableRow data-testid="@($"{aTestId}-{Low(vRow.Key)}")" data-differs="@(vRow.Differs ? "true" : "false")">
+                            <TableCell>
+                                <span class="@(vRow.Differs ? "cmpv-differs" : null)">@vRow.Label@(vRow.Differs ? " (differs)" : "")</span>
+                                @if (vRow.Line is not null)
+                                {
+                                    <span class="cmpv-line">@vRow.Line</span>
+                                }
+                            </TableCell>
+                            @if (aWithAsked)
+                            {
+                                <TableCell>@(vRow.Asked ?? "Own default")</TableCell>
+                            }
+                            <TableCell>@Value(vRow.A, aWithAsked)</TableCell>
+                            <TableCell>@Value(vRow.B, aWithAsked)</TableCell>
+                        </TableRow>
+                    }
+                </TableBody>
+            </Table>
+        </div>;
+
+    private static string Value(string? aText, bool aWasAsked) => aText ?? (aWasAsked ? "Not used" : CompareFormat.NotKnown);
+
+    private static string DifferenceLine(IReadOnlyList<ComparedSetting> aRows)
+    {
+        var vNames = aRows.Where(aRow => aRow.Differs).Select(aRow => aRow.Label).ToArray();
+        return vNames.Length == 0 ? "Both would use the same inputs and settings." : $"Look before you start. These would not be the same: {string.Join(", ", vNames)}.";
+    }
+
+    private LocalRunView? Shown(LocalSideView aSide)
+    {
+        var vDone = aSide.Runs.Where(aRun => aRun.State == "Succeeded").ToArray();
+        return vDone.FirstOrDefault(aRun => objShown.TryGetValue(aSide.Side, out var vId) && aRun.RunId == vId) ?? vDone.FirstOrDefault();
+    }
+
+    private static string Waiting(LocalSideView aSide)
+    {
+        var vRun = aSide.Runs.FirstOrDefault(aItem => aItem.State is "Running" or "Queued" or "Waiting") ?? aSide.Runs.LastOrDefault(aItem => aItem.State == "Failed") ?? aSide.Runs.LastOrDefault();
+        return vRun is null ? "Nothing made yet." : HowItWent(vRun);
+    }
+
+    private static string HowItWent(LocalRunView aRun) => aRun.State switch
+    {
+        "Waiting" => "Waits for the one before it",
+        "Queued" => aRun.Job?.QueuePlace is > 0 and var vPlace ? $"Waits for its turn, place {vPlace}" : "Waits for its turn",
+        "Running" => $"{(aRun.Job?.Line is { Length: > 0 } vLine ? vLine : "Being made")}{(aRun.Job?.Progress is { } vProgress ? $" ({vProgress}%)" : "")}",
+        "Succeeded" => "Made",
+        "Cancelled" => $"Stopped. {aRun.Message}",
+        "Interrupted" => aRun.Message ?? "Not finished",
+        _ => $"Did not work. {aRun.Message}",
+    };
+
+    private static string Output(LocalRunView aRun)
+    {
+        if (aRun.Job?.Results.FirstOrDefault() is not { } vResult)
+        {
+            return CompareFormat.NotKnown;
+        }
+
+        var vParts = new List<string> { vResult.Width is { } vWidth && vResult.Height is { } vHeight ? $"{vWidth} × {vHeight}" : "Size not known" };
+        if (vResult.Kind == "video")
+        {
+            vParts.Add(vResult.Seconds is { } vSeconds ? CompareFormat.Seconds(vSeconds) : "length not known");
+            vParts.Add(vResult.FramesPerSecond is { } vFrames ? string.Create(CultureInfo.InvariantCulture, $"{vFrames:0.##} frames a second") : "frame rate not known");
+            vParts.Add(vResult.HasSound ? "with sound" : "no sound");
+        }
+
+        return string.Join(", ", vParts) + (aRun.ResultIsHere ? string.Empty : " (no longer in the Gallery)");
+    }
+
+    private static bool IsMeasured(LocalComparisonView aView) => aView.Source == "Runs";
+
+    private static string ResultKind(LocalComparisonView aView) => aView.Kind == ComparisonKinds.Video ? "video" : "image";
+
+    private static string NameOf(LocalVersionStamp aVersion) => aVersion.VersionName.Length == 0 ? aVersion.ModelName : $"{aVersion.ModelName}, {aVersion.VersionName}";
+
+    private static string Name(AssetResponse aAsset) => $"{aAsset.ModelId} · {CompareFormat.When(aAsset.CreatedUtc)} · {aAsset.AssetId.ToString()[..4]}";
+
+    private static string Shorten(string aText) => aText.Length == 0 ? "No words kept" : aText.Length <= 90 ? aText : aText[..90] + "…";
+
+    private static string Low(string aText) => aText.ToLowerInvariant();
+
+    private static string Pressed(bool aOn) => aOn ? "true" : "false";
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnAddressChanged;
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+}

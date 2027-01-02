@@ -48,13 +48,12 @@ public sealed class TalkingModelFactAttribute : FactAttribute
 
 /// <summary>
 /// REQ-NFR-037 (BRD-372; Codex review of 30 Dec 2026, finding 9): a picture or shot made through TechieRag never leaves this Mac, and the
-/// only thing TechieRag sends out is the model fetch from Hugging Face, with the saved key if there is one. Every web request this program
+/// models come only through Model Library's own Get (its tests: REQ-FN-196). Every web request this program
 /// starts and every connection it opens are watched while TechieRag works; a web request is stopped before it leaves, so nothing is fetched.
 /// </summary>
 [Collection(NetworkWatchCollection.Name)]
 public sealed class TechieRagNetworkTests : IDisposable
 {
-    private const string Key = "test-key-not-a-real-one";
     private readonly string strFolder = Path.Combine(TestTemp.Root, "techierag-network-" + Guid.NewGuid().ToString("N"));
 
     public TechieRagNetworkTests() => Directory.CreateDirectory(strFolder);
@@ -67,52 +66,22 @@ public sealed class TechieRagNetworkTests : IDisposable
         }
     }
 
-    [Fact(DisplayName = "REQ-NFR-037 the only place TechieRag's model fetch goes is huggingface.co, with the saved key, and nothing is fetched in the test")]
-    public async Task TheFetchGoesOnlyToHuggingFace()
-    {
-        var vKeys = Substitute.For<ITechieRagKeySource>();
-        vKeys.GetHuggingFaceKeyAsync().Returns(Key);
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, vKeys, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
-        using var vWatch = new NetworkWatch(aStopRequests: true);
-
-        var vId = vMedia.StartFetch(TechieRagModel.Picture);
-        var vEnd = await UntilOverAsync(vMedia, vId);
-
-        Assert.NotEmpty(vWatch.Requests);
-        Assert.All(vWatch.Requests, aAsked =>
-        {
-            Assert.Equal("https", aAsked.Uri.Scheme);
-            Assert.Equal("huggingface.co", aAsked.Uri.Host);
-            Assert.Equal($"Bearer {Key}", aAsked.Authorization);
-        });
-        Assert.Empty(vWatch.Connections);
-        Assert.Equal("failed", vEnd.State);
-        var vModels = Path.Combine(strFolder, "models");
-        Assert.True(!Directory.Exists(vModels) || !Directory.EnumerateFiles(vModels, "*", SearchOption.AllDirectories).Any(), "nothing may be fetched in the test");
-    }
-
     /// <summary>
-    /// What a picture sends out while its model is already on this Mac. TechieRag 1.2.3 asks huggingface.co for the model's file list before
-    /// every picture and shot (filed in the TechieRag feedback, 30 Dec 2026); that ask is all that goes out, and nothing of the picture.
+    /// What a picture sends out while its model is already on this Mac: nothing. TechieRag 1.2.3's own call asked huggingface.co for the model's file list
+    /// before every picture and shot (filed in the TechieRag feedback, 30 Dec 2026); since 1 Jan 2027 the app gives the checked file to the engine itself.
     /// </summary>
-    [PictureModelFact(DisplayName = "REQ-NFR-037 a picture with its model on this Mac sends out only TechieRag's ask for the model's file list on huggingface.co, nothing of the picture")]
+    [PictureModelFact(DisplayName = "REQ-NFR-037 a picture with its model on this Mac sends nothing out, not even an ask for the model's file list")]
     public async Task APictureSendsOutOnlyTheModelListAsk()
     {
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, null, new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, new ComfyRunGate());
         using var vWatch = new NetworkWatch(aStopRequests: true);
         var vPrompt = "a red kite over a green field, cartoon";
 
         var vEnd = await vMedia.MakePictureAsync(new TechieRagPicture(vPrompt, Path.Combine(strFolder, "picture.png")), "NFR-037 test", null, CancellationToken.None);
 
-        var vAsked = Assert.Single(vWatch.Requests);
-        Assert.Equal("https://huggingface.co", vAsked.Uri.GetLeftPart(UriPartial.Authority));
-        Assert.StartsWith("/api/models/", vAsked.Uri.AbsolutePath, StringComparison.Ordinal);
-        Assert.Contains("/tree/", vAsked.Uri.AbsolutePath, StringComparison.Ordinal);
-        Assert.DoesNotContain("kite", vAsked.Uri.ToString(), StringComparison.OrdinalIgnoreCase);
-        Assert.Null(vAsked.Authorization);
+        Assert.Empty(vWatch.Requests);
         Assert.Empty(vWatch.Connections);
-        // The ask was stopped here, so TechieRag 1.2.3 makes no picture: it cannot make one with no network (filed upstream).
-        Assert.Equal("failed", vEnd.State);
+        Assert.Equal("done", vEnd.State);
     }
 
     /// <summary>
@@ -123,7 +92,7 @@ public sealed class TechieRagNetworkTests : IDisposable
     [PictureModelFact(DisplayName = "REQ-NFR-037 a finished TechieRag picture opened connections only to huggingface.co, and nothing of the picture went out")]
     public async Task AFinishedPictureWentOnlyToHuggingFace()
     {
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, null, new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, new ComfyRunGate());
         using var vWatch = new NetworkWatch(aStopRequests: false);
         var vPicture = Path.Combine(strFolder, "finished.png");
 
@@ -147,7 +116,7 @@ public sealed class TechieRagNetworkTests : IDisposable
     [TalkingModelFact(DisplayName = "REQ-NFR-037 a finished TechieRag talking shot opened connections only to huggingface.co, and nothing of the shot went out")]
     public async Task AFinishedTalkingShotWentOnlyToHuggingFace()
     {
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, null, new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, new ComfyRunGate());
         var vFace = Path.Combine(strFolder, "face.png");
         Assert.Equal("done", (await vMedia.MakePictureAsync(new TechieRagPicture("a smiling cartoon boy facing the camera, plain wall", vFace), "NFR-037 face", null, CancellationToken.None)).State);
         var vVoice = Path.Combine(strFolder, "voice.wav");

@@ -15,7 +15,10 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.9" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.0.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.3" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.27.0" />
+    <!-- BRD-381: TechieRag.Local, which runs text models inside the app, asks for 1.30.0. A build with the published TechieRag has no TechieRag.Local yet and stays as it was. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.27.0" Condition="'$(TechieRagSource)' != 'local'" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" Condition="'$(TechieRagSource)' == 'local'" />
+    <PackageReference Include="TechieRag.Local" Version="$(TechieRagVersion)" Condition="'$(TechieRagSource)' == 'local'" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
     <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="2.1.7" />
@@ -31,6 +34,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- BRD-377: TechieRag's own store of exact model versions, for a TechieRag that has it (dotnet build -p:TechieRagModelStore=true).
+         The published one has none yet, and then the app's own list and downloads are used. -->
+    <DefineConstants Condition="'$(TechieRagModelStore)' == 'true'">$(DefineConstants);TECHIERAG_MODEL_STORE</DefineConstants>
+    <DefineConstants Condition="'$(TechieRagSource)' == 'local'">$(DefineConstants);TECHIERAG_LOCAL</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

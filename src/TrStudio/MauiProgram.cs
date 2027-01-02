@@ -50,6 +50,11 @@ public static class MauiProgram
 #endif
         var vDataFolder = vLibrary.DataFolder;
         var vLoggerFactory = CreateFileLogging(vDataFolder);
+        if (vLibrary.IsWorkspace)
+        {
+            Log.Information("{Ready} {Name}; the owner's library is not open", TestWorkspace.ReadyLine, vLibrary.TestName);
+        }
+
         vBuilder.Logging.AddSerilog(dispose: false);
 
         // The engine inside the app: one library per signed-in user (BRD-212); create the first engine,
@@ -57,6 +62,7 @@ public static class MauiProgram
         var vLibraries = CreateLibraries(vLibrary, vLoggerFactory);
         Task.Run(() => vLibraries.StartAsync()).GetAwaiter().GetResult();
         var vHost = vLibraries.Root;
+        objLibraries = vLibraries;
         vBuilder.Services.AddSingleton(vLibraries);
         vBuilder.Services.AddSingleton(vHost);
         DesktopDevSession.Host = vHost;
@@ -65,12 +71,17 @@ public static class MauiProgram
 #if MACCATALYST
         // REQ-UI-146: "Show in Finder" opens the folder of a saved picture or clip.
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudio.Platforms.MacCatalyst.FinderFileReveal>();
+        // REQ-UI-222: Save the film asks with the Mac's own save window. Nothing is ever saved into TrStudio's library or the folder with models that all apps share.
+        vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileSaver>(
+            new TrStudioUI.Services.WindowFileSaver(new TrStudio.Platforms.MacCatalyst.MacSaveWindow(), () => [vLibrary.DataFolder,
+                vHost.Services.GetRequiredService<TrStudio.Engine.Domain.ModelSources.LocalModelOptions>().ModelRoot]));
         // REQ-UI-153: Export MP4 writes to Movies/TrStudio; a test library exports to its own Exports folder instead.
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport>(
             new TrStudioUI.Services.FolderClipExport(TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, MoviesFolder())));
 #else
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport, TrStudioUI.Services.NoClipExport>();
         vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
+        vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileSaver, TrStudioUI.Services.NoFileSaver>();
 #endif
         vBuilder.Services.AddTransient<MauiAuthTokenHandler>();
 
@@ -109,7 +120,100 @@ public static class MauiProgram
             }
         }
 
+        // A test workspace has an account of its own; no AppManager account is used, and the owner's kept sign-in is not there.
+        if (vLibrary.IsWorkspace && vApp.Services.GetService<IAuthSession>() is MauiAuthSession vWorkspaceSession)
+        {
+            var vToken = "test-" + Guid.NewGuid().ToString("N");
+            vHost.Sessions.SignIn(vToken, TestWorkspace.UserId, null, TrStudio.Models.Enums.UserRole.Owner);
+            var vLanding = DesktopDevSession.LandingFor(TrStudio.Models.Enums.UserRole.Owner);
+            vWorkspaceSession.Seed(new AuthSessionState(vToken, string.Empty, TestWorkspace.UserId, TrStudio.Models.Enums.UserRole.Owner, vLanding));
+            DesktopDevSession.RequestedNavPath = vLanding;
+        }
+
         return vApp;
+    }
+
+    private static LibraryRouter? objLibraries;
+
+    /// <summary>The app is closing (BRD-380): the engine's helpers get a few seconds to end by themselves and are then ended, so none is left behind.</summary>
+    internal static void Close()
+    {
+        try
+        {
+            if (Interlocked.Exchange(ref objLibraries, null) is { } vLibraries)
+            {
+                Task.Run(async () => await vLibraries.DisposeAsync().ConfigureAwait(false)).Wait(EngineHost.CloseTime);
+            }
+        }
+        catch (AggregateException vException)
+        {
+            Log.Warning(vException, "The engine did not close cleanly");
+        }
+        finally
+        {
+            TrStudio.Engine.Providers.LocalVoice.LocalVoiceRuntime.StopEverythingNow();
+            Log.CloseAndFlush();
+        }
+    }
+
+    /// <summary>The name of the open test workspace, or null when the app has its own library open.</summary>
+    internal static string? WorkspaceName { get; private set; }
+
+    /// <summary>Before anything is written: makes the test workspace ready that the arguments ask for, or says why the app must end.</summary>
+    /// <param name="aArguments">The process arguments.</param>
+    /// <returns>Null to carry on; otherwise the line to say and the exit code (3 refused, 0 removed).</returns>
+    internal static (string Line, int Code)? PrepareWorkspace(string[] aArguments)
+    {
+        // Every copy says first that it is open; the next one, and the commands without a window, look for that.
+        OpenCopies.Enter(FileSystem.AppDataDirectory);
+#if DEBUG || TRSTUDIO_TEST_LIBRARIES
+        return LibraryCopy.Asked(aArguments) is null ? null : ($"{TestWorkspace.Refused} Only a released copy puts a library back.", 3);
+#else
+        var vLibrary = DesktopLibrary.Choose(FileSystem.AppDataDirectory, aArguments, false);
+        if (TestWorkspace.Prepare(vLibrary, FileSystem.AppDataDirectory, EpisodeCommandHost.AnotherAppProcessRunning) is { } vRefusal)
+        {
+            return ($"{TestWorkspace.Refused} {vRefusal}", 3);
+        }
+
+        // REQ-NFR-026: the way back. The app itself puts the copy in the library's place, and ends; nothing is opened.
+        if (LibraryCopy.Asked(aArguments) is { } vCopy)
+        {
+            return LibraryCopy.PutBack(vLibrary.DataFolder, LibraryCopies.Of(vLibrary)!, vCopy,
+                () => EpisodeCommandHost.AnotherAppProcessRunning() || !LibraryLock.Keep(LibraryLock.Alone(FileSystem.AppDataDirectory, vLibrary.DataFolder)));
+        }
+
+        if (vLibrary.IsWorkspace && aArguments.Contains(TestWorkspace.RemoveArgument))
+        {
+            if (!LibraryLock.Keep(LibraryLock.Alone(FileSystem.AppDataDirectory, vLibrary.DataFolder)))
+            {
+                return ($"{TestWorkspace.Refused} The test workspace is in use, so it was not removed.", 3);
+            }
+
+            TestWorkspace.Remove(vLibrary);
+            return ($"Test workspace removed: {vLibrary.TestName}", 0);
+        }
+
+        // Held until this process ends, so that nobody replaces a library that is in use.
+        if (!LibraryLock.Keep(LibraryLock.Together(FileSystem.AppDataDirectory, vLibrary.DataFolder, TimeSpan.FromSeconds(30))))
+        {
+            return ($"{TestWorkspace.Refused} {LibraryLock.BeingReplaced}", 3);
+        }
+
+        if (!vLibrary.IsWorkspace)
+        {
+            return null;
+        }
+
+        WorkspaceName = vLibrary.TestName;
+        BlazorZoom.KeepsLevel = false;
+        // Temporary files of the app, of its packages and of the helpers it starts: all inside the workspace.
+        Environment.SetEnvironmentVariable("TMPDIR", Path.Combine(vLibrary.DataFolder, TestWorkspace.TemporaryFolder) + Path.DirectorySeparatorChar);
+#if MACCATALYST
+        // No cached answers of the owner's sessions are read, and none are added to them.
+        Foundation.NSUrlCache.SharedCache = new Foundation.NSUrlCache(0, 0, (string?)null);
+#endif
+        return null;
+#endif
     }
 
     internal static DesktopLibrary ChooseLibrary(string[] aArguments)
@@ -144,18 +248,30 @@ public static class MauiProgram
             ? Path.Combine(MoviesFolder(), "TrStudio")
             : TrStudioUI.Services.ExportFolder.For(vLibrary.DataFolder, vLibrary.TestName, MoviesFolder());
 #endif
+        if (vLibrary.IsWorkspace)
+        {
+            // The checks of a released app use this Mac's models where they are; they are read and never changed.
+            vEngineSettings[TrStudio.Engine.DependencyInjection.StudioModelsModule.ReadOnlyKey] = "true";
+        }
+
         return LibraryRouter.Create(new EngineHostOptions
         {
             DataFolder = vDataFolder,
+            Copies = LibraryCopies.Of(vLibrary),
             StartWorkers = aStartWorkers,
             StartupRefusal = vLibrary.Refusal,
-            SignIn = AppManagerBuildSettings.Load(),
-            KeyProtector = new SecureStorageKeyProtector(),
+            SignIn = vLibrary.IsWorkspace ? SignInSettings.None : AppManagerBuildSettings.Load(),
+            KeyProtector = vLibrary.IsWorkspace ? new WorkspaceKeyProtector(vDataFolder) : new SecureStorageKeyProtector(),
             LoggerFactory = vLoggerFactory,
 #if MACCATALYST
             // REQ-NFR-023: the Mac app joins clips with Apple's AVFoundation (ffmpeg cannot be relied on in the sandbox).
             ConfigureServices = aServices =>
             {
+                if (AppManagerBuildSettings.KnownVoices() is { } vKnown)
+                {
+                    aServices.AddSingleton(vKnown);
+                }
+
                 Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.Replace(aServices, ServiceDescriptor.Singleton<TrStudio.Engine.Domain.Video.IClipJoiner, TrStudio.Platforms.MacCatalyst.AvFoundationClipJoiner>());
                 // REQ-UI-120: previews and poster frames come from AVFoundation too.
                 Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.Replace(aServices, ServiceDescriptor.Singleton<TrStudio.Engine.Domain.Media.IMediaThumbnailer, TrStudio.Platforms.MacCatalyst.AvFoundationMediaThumbnailer>());

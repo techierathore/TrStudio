@@ -72,7 +72,7 @@ public sealed class ComparisonSlotRow
 }
 
 /// <summary>Dapper-backed keeping of comparisons. Every read and write carries the owner (REQ-FN-121, BRD-81).</summary>
-public class ComparisonStore
+public partial class ComparisonStore
 {
     private readonly IDbConnectionFactory objConnectionFactory;
 
@@ -191,10 +191,12 @@ public class ComparisonStore
     public async Task<int> CountSlotsUsingAssetAsync(Guid aAssetId, string aUserId, Guid? aExceptComparisonId, CancellationToken aCancellationToken = default)
     {
         using var vConnection = await objConnectionFactory.CreateOpenConnectionAsync(aCancellationToken).ConfigureAwait(false);
-        return await vConnection.ExecuteScalarAsync<int>(new CommandDefinition(
+        var vSlots = await vConnection.ExecuteScalarAsync<int>(new CommandDefinition(
             "SELECT COUNT(1) FROM \"ModelComparisonSlot\" s JOIN \"ModelComparison\" c ON c.\"ComparisonId\" = s.\"ComparisonId\" " +
             "WHERE s.\"AssetId\" = @aAssetId AND c.\"UserId\" = @aUserId AND s.\"ComparisonId\" <> @aExcept",
             new { aAssetId, aUserId, aExcept = aExceptComparisonId ?? Guid.Empty }, cancellationToken: aCancellationToken)).ConfigureAwait(false);
+        // BRD-383: a result that a comparison of versions shows counts too, so deleting another comparison leaves it.
+        return vSlots + await CountLocalRunsUsingAssetAsync(aAssetId, aUserId, aCancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

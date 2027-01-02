@@ -1,0 +1,103 @@
+@using System.Net.Http.Json
+@using TrStudio.Models.Contracts
+@using TrStudio.Models.Enums
+@inject IHttpClientFactory HttpClientFactory
+@*
+    BRD-379: the card "This photo is a real person" in the character's Bible. The realistic look needs both Adult and this person's agreement to this
+    very photo; the server keeps and checks them. Withdraw ends it at once. It records nothing about the voice.
+*@
+@if (objNow is { FromPhoto: true } vNow)
+{
+    <Card Class="char-bible-card" data-testid="card-photo-consent">
+        <h3 style="margin:0 0 4px;font-size:15px">This photo is a real person</h3>
+        @if (vNow.AgreedUtc is { } vAgreed)
+        {
+            <p class="muted-sm" style="margin:6px 0" data-testid="photo-consent-line">Adult. Agreed on @vAgreed.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) for this photo.</p>
+            <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => OnLook.InvokeAsync(!Realistic))" Disabled="@objBusy" data-testid="btn-photo-look">@(Realistic ? "Use the cartoon look" : "Use the realistic look")</Button>
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="WithdrawAsync" Disabled="@objBusy" data-testid="btn-photo-consent-withdraw">Withdraw</Button>
+            </div>
+        }
+        else
+        {
+            <LikenessChoice @bind-Age="objAge" @bind-Agreed="objAgreed" Disabled="@objBusy" />
+            <div class="flex-row" style="gap:8px"><Button Size="ButtonSize.Small" OnClick="SaveAsync" Disabled="@(objBusy || (objAge == CharacterAge.Adult && !objAgreed) || objAge == CharacterAge.NotChosen)" data-testid="btn-photo-consent-save">Save</Button></div>
+        }
+        @if (objProblem.Length > 0)
+        {
+            <p role="alert" class="cartoon-message" style="margin:6px 0 0" data-testid="photo-consent-problem">@objProblem</p>
+        }
+    </Card>
+}
+
+@code {
+    /// <summary>The open character.</summary>
+    [Parameter] public Guid CharacterId { get; set; }
+
+    /// <summary>Whether the character has the realistic look now.</summary>
+    [Parameter] public bool Realistic { get; set; }
+
+    /// <summary>Under 18 was saved, or Adult together with the agreement.</summary>
+    [Parameter] public EventCallback<CharacterAge> OnAge { get; set; }
+
+    /// <summary>The other look was asked for; true is realistic.</summary>
+    [Parameter] public EventCallback<bool> OnLook { get; set; }
+
+    private PhotoStanding? objNow;
+    private CharacterAge objAge;
+    private bool objAgreed;
+    private bool objBusy;
+    private string objProblem = string.Empty;
+
+    private string Route => $"{TrStudio.Models.ApiRoutes.Characters}/{CharacterId:D}/photo-consent";
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            objNow = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<PhotoStanding>(Route);
+            objAge = objNow?.Age ?? CharacterAge.NotChosen;
+        }
+        catch (HttpRequestException)
+        {
+            objNow = null;
+        }
+    }
+
+    private Task SaveAsync() => objAge == CharacterAge.Under18 ? OnAge.InvokeAsync(CharacterAge.Under18) : SendAsync(Route, new { photoHash = objNow!.PhotoHash, adult = true, agreed = objAgreed }, true);
+
+    private Task WithdrawAsync() => SendAsync(Route + "/withdraw", new { }, false);
+
+    private async Task SendAsync(string aRoute, object aBody, bool aAdult)
+    {
+        objBusy = true;
+        objProblem = string.Empty;
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(aRoute, aBody);
+            if (vResponse.IsSuccessStatusCode)
+            {
+                objNow = await vResponse.Content.ReadFromJsonAsync<PhotoStanding>();
+                objAgreed = false;
+                if (aAdult)
+                {
+                    await OnAge.InvokeAsync(CharacterAge.Adult);
+                }
+
+                return;
+            }
+
+            var vError = await vResponse.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+            objProblem = vError?.GetValueOrDefault("error") ?? "It was not saved. Try again.";
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            objProblem = "It was not saved. Try again.";
+        }
+        finally
+        {
+            objBusy = false;
+        }
+    }
+}

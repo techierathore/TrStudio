@@ -105,6 +105,14 @@ public class ImageModelFilterTests
     public void ScaleFollowsTheButton(string aLabel, int aExpected) =>
         Assert.Equal(aExpected, ImageModelFilter.ScaleOf(aLabel));
 
+    /// <summary>A balance that is too low is said as such, and not as the app's own monthly cap.</summary>
+    [Fact(DisplayName = "REQ-FN-085 ALowBalanceWithTheProviderIsNotCalledTheMonthlyCap")]
+    public void ALowBalanceIsNotTheCap()
+    {
+        var vFailure = ImageModelFilter.ClassifySubmitFailure(402, "BALANCE_SHORT", "Not sent: this call costs 0.01 USD.");
+        Assert.Equal((SubmitFailureKind.BalanceShort, "Not sent: this call costs 0.01 USD."), (vFailure.Kind, vFailure.Message));
+    }
+
     /// <summary>A 402 SPEND_CAP_EXCEEDED is the over-cap alert (REQ-FN-085).</summary>
     [Fact(DisplayName = "REQ-FN-085 OverCapShowsTheOverCapAlert")]
     public void OverCapIsClassifiedAsOverCap()

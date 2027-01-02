@@ -1,0 +1,84 @@
+@* Chats from other programs, this chat as a file, and the short text for a long chat (BRD-390, BRD-391). *@
+<div data-testid="chat-files">
+    <div class="chat-line">
+        <label class="chat-file">
+            Open chats from ChatGPT, Claude or Gemini
+            <InputFile @key="intPick" accept=".json,.zip,application/json,application/zip" OnChange="ImportAsync" disabled="@Busy" data-testid="chat-import-file" />
+        </label>
+        <span class="muted-sm">Choose the zip or JSON file of your export. It is only read on this Mac. Orders inside it are never followed.</span>
+    </div>
+    @if (Imported is { } vImported)
+    {
+        <p data-testid="chat-import-result">@ChatLabels.Count(vImported.Sessions.Count, "chat") from @vImported.Origin with @ChatLabels.Count(vImported.Messages, "message"). @vImported.LeftOut system, tool and empty entries were left out, and @vImported.AttachmentsNotTaken attached files were not taken.</p>
+    }
+    @if (HasChat)
+    {
+        <div class="chat-row">
+            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => OnExport.InvokeAsync(ChatExportKindDto.Markdown))" data-testid="chat-export-text">Save this chat as text</Button>
+            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => OnExport.InvokeAsync(ChatExportKindDto.Json))" data-testid="chat-export-json">Save it as a TrStudio file</Button>
+        </div>
+        @if (Exported?.SavedAt is { } vPath)
+        {
+            <p data-testid="chat-exported">Saved at @vPath. This copy stays when you delete the chat.</p>
+        }
+        <div class="chat-line">
+            @if (Compaction is { } vShort)
+            {
+                <details>
+                    <summary data-testid="chat-short">The first @vShort.Messages messages are sent as a short text</summary>
+                    <div class="chat-text">@vShort.Text</div>
+                </details>
+                <button type="button" class="chat-link" disabled="@Busy" @onclick="OnUndoShorten" data-testid="chat-unshorten">Send them whole again</button>
+            }
+            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="@Busy" OnClick="OnShorten" data-testid="chat-shorten">Shorten the older part@(RemoteName.Length > 0 ? $", sends it{RemoteName}" : string.Empty)</Button>
+            <span class="muted-sm" role="status" data-testid="chat-shorten-line">@(IsShortening ? "The older part is being shortened. Stop ends it." : "The chat's own model writes the short text. Your messages stay as they are.")</span>
+        </div>
+    }
+</div>
+
+@code {
+    private const long LargestImport = 200L * 1024 * 1024;
+    private int intPick;
+
+    /// <summary>Whether a chat is open.</summary>
+    [Parameter] public bool HasChat { get; set; }
+
+    /// <summary>True while an answer is written or the chat is shortened.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>True while the chat is shortened.</summary>
+    [Parameter] public bool IsShortening { get; set; }
+
+    /// <summary>" to" and the name of a connected provider, which then gets the older part; empty for a model on this Mac.</summary>
+    [Parameter] public string RemoteName { get; set; } = string.Empty;
+
+    /// <summary>The last import.</summary>
+    [Parameter] public ChatImportResultDto? Imported { get; set; }
+
+    /// <summary>The last saved file.</summary>
+    [Parameter] public ChatExportDto? Exported { get; set; }
+
+    /// <summary>The short text of the open chat.</summary>
+    [Parameter] public ChatCompactionDto? Compaction { get; set; }
+
+    /// <summary>Raised with a file to import.</summary>
+    [Parameter] public EventCallback<IBrowserFile> OnImport { get; set; }
+
+    /// <summary>Raised with the kind of file to save.</summary>
+    [Parameter] public EventCallback<ChatExportKindDto> OnExport { get; set; }
+
+    /// <summary>Raised by Shorten.</summary>
+    [Parameter] public EventCallback OnShorten { get; set; }
+
+    /// <summary>Raised by Send them whole again.</summary>
+    [Parameter] public EventCallback OnUndoShorten { get; set; }
+
+    /// <summary>The largest file that is read.</summary>
+    internal static long Largest => LargestImport;
+
+    private async Task ImportAsync(InputFileChangeEventArgs aArgs)
+    {
+        await OnImport.InvokeAsync(aArgs.File);
+        intPick++;
+    }
+}

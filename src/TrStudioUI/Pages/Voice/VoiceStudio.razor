@@ -1,22 +1,26 @@
 @page "/voice"
 @using TrBlazeUI.Components.FileUpload
 @using System.Text.Json
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
+@inject IJSRuntime Js
+@inject NavigationManager Navigation
 
 @*
     Voice Studio (REQ-UI-030). Narration composer over the voice endpoints (synthesize / preset-voice
     list / clone list / consent-gated clone). Language (EN/HI/Hinglish) + one voice picker hide provider
     routing behind a single control; the picker lists every preset voice (play a short sample of any
-    voice) and the creator's own clones, which stay gated until their model is ready. The emotion select
+    voice) and the creator's own clones; a clone of a real person can be chosen only while its consent is in force. The emotion select
     and speed slider disable themselves when the selected voice doesn't support them. The player reopens
     the creator's newest narration (its voice, language, emotion, speed and text go back on the
-    controls) and plays it over the clip's real length; Export WAV hands over the clip's own bytes.
+    controls) and really plays it; Export WAV hands over the clip's own bytes.
     Cloning is inline: the creator says whose voice the recording is (one of the characters, or someone who
     is not one), then confirms the consent in that person's words; the consent is bound to the person and the
-    recording's own bytes, never to a file name (SAFE-02/03). A synthetic voice skips the gate. Everything is
+    recording's own bytes, never to a file name (SAFE-02/03); the recording itself is given to TrStudio, which reads the bytes again.
+    Every consent stands in its own card with Withdraw; what was recorded stays as history (BRD-382). TrStudio's own voice starts by itself
+    when it is first used and says so (BRD-380). A synthetic voice skips the gate. Everything is
     live from the API — no representative seed; an empty catalog renders the honest "no voices
     installed" state and an unreachable API raises a warning Alert.
 *@
@@ -33,6 +37,36 @@
             <LucideIcon Name="circle-alert" Size="16" />
             <AlertTitle>Couldn't load your data</AlertTitle>
             <AlertDescription>The preset-voice catalog couldn't be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
+        </Alert>
+    </div>
+}
+
+@if (objAskedVersion is not null)
+{
+    @* REQ-FN-190: Try it in Models opens this page with one exact version. It is used as it is, or said to be gone; none takes its place. *@
+    <div style="margin-bottom:14px" data-testid="voice-version" data-version="@objTried?.VersionId">
+        <Alert Variant="@(objTried is null ? AlertVariant.Warning : AlertVariant.Info)" AccentBorder="true">
+            <LucideIcon Name="@(objTried is null ? "circle-alert" : "circle-check")" Size="16" />
+            <AlertTitle>@(objTried is null ? "That exact version is not on this Mac any more" : StudioModelsClient.Name(objTried))</AlertTitle>
+            <AlertDescription>
+                @if (objTried is null)
+                {
+                    <span>Choose another one in Model Library. Nothing was chosen for you.</span>
+                }
+                else if (objTried.Kind == StudioModelKind.SpeechIn)
+                {
+                    <span data-testid="voice-version-use">Press Talk: it listens with exactly this version.</span>
+                }
+                else if (IsCopying && SelectedVoice is { } vReadyMade && objVoices.Contains(vReadyMade))
+                {
+                    <span data-testid="voice-version-use">This version speaks in the voice of a recording. Choose a cloned voice below first.</span>
+                }
+                else
+                {
+                    <span data-testid="voice-version-use">It speaks the text below with exactly this version.</span>
+                    <div style="margin-top:8px"><Button Size="ButtonSize.Small" OnClick="SayWithVersionAsync" Disabled="@(objGenerating || objPreviewing || objScript.Trim().Length == 0)" data-testid="btn-say-with-version"><LucideIcon Name="volume-2" Size="14" /><span>Say it with this version</span></Button></div>
+                }
+            </AlertDescription>
         </Alert>
     </div>
 }
@@ -78,6 +112,9 @@
 
             <label class="param-label">Text to speak</label>
             <Textarea @bind-Value="objScript" Placeholder="Type the narration to synthesize…" MaxLength="5000" Rows="5" data-testid="field-3" />
+            <div style="margin-top:8px">
+                <VoiceTalk @ref="objTalk" SessionId="objTalkSession" Language="@objLanguage" VoiceId="@(objSelectedVoiceId ?? string.Empty)" SpeakWith="@(objTried?.Kind == StudioModelKind.SpeechOut ? objTried.VersionId : null)" ListenWith="@(objTried?.Kind == StudioModelKind.SpeechIn ? objTried.VersionId : null)" ShowChoices="false" Disabled="@(objGenerating || objPreviewing)" OnHeard="AddHeard" />
+            </div>
 
             <div class="flex-between" style="margin-top:8px">
                 <span class="muted-sm">@objScript.Length / 5000 characters</span>
@@ -85,7 +122,7 @@
                     @if (objGenerating)
                     {
                         <Spinner Size="SpinnerSize.Small" Class="mr-2" />
-                        <span>Synthesizing…</span>
+                        <span data-testid="text-voice-doing">@objDoing</span>
                     }
                     else
                     {
@@ -97,6 +134,7 @@
             @if (objGenerating)
             {
                 <Progress Value="@objProgress" Class="mt-2" data-testid="voice-progress" />
+                <div style="margin-top:8px"><Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="StopMaking" data-testid="btn-stop-voice">Stop</Button></div>
             }
         </Card>
 
@@ -115,7 +153,7 @@
                 <label class="param-label">Selected voice</label>
                 <div class="voice-combo" data-testid="voice-combobox">
                     <Combobox TItem="VoiceRow"
-                              Items="objVoices"
+                              Items="Choices"
                               Value="@objSelectedVoiceId"
                               ValueChanged="OnVoiceChangedAsync"
                               ValueSelector="@(aVoice => aVoice.Id)"
@@ -158,15 +196,34 @@
                     @for (var vIndex = 0; vIndex < objClones.Count; vIndex++)
                     {
                         var vClone = objClones[vIndex];
-                        <div class="voiceitem is-gated" @key="vClone.CloneId">
-                            <span class="voice-av voice-av-x">+</span>
-                            <div style="flex:1;min-width:0">
-                                <strong>@vClone.VoiceName</strong>
-                                <div class="muted-sm">Custom (@EngineName(vClone.RoutedModel)) · @CloneStatusText(vClone.Status)</div>
+                        var vCloneId = vClone.CloneId.ToString("D");
+                        if (IsUsable(vClone))
+                        {
+                            <div class="voiceitem @(vCloneId == objSelectedVoiceId ? "sel" : "")" @key="vClone.CloneId" role="button" tabindex="0" data-testid="voice-clone-usable"
+                                 aria-pressed="@(vCloneId == objSelectedVoiceId ? "true" : "false")" @onclick="() => OnVoiceChangedAsync(vCloneId)">
+                                <span class="voice-av voice-av-x">+</span>
+                                <div style="flex:1;min-width:0">
+                                    <strong>@vClone.VoiceName</strong>
+                                    <div class="muted-sm">@(vClone.IsRealPerson ? "Your cloned voice · consent given" : "Your cloned voice · no real person")</div>
+                                </div>
+                                @if (vCloneId == objSelectedVoiceId)
+                                {
+                                    <Badge Class="badge-brand">selected</Badge>
+                                }
                             </div>
-                            <Badge Class="badge-warn" title="This clone can't be used until its voice model is ready."
-                                   data-testid="@(vIndex == 0 ? "badge-gated" : $"badge-gated-{vIndex + 1}")">gated</Badge>
-                        </div>
+                        }
+                        else
+                        {
+                            <div class="voiceitem is-gated" @key="vClone.CloneId">
+                                <span class="voice-av voice-av-x">+</span>
+                                <div style="flex:1;min-width:0">
+                                    <strong>@vClone.VoiceName</strong>
+                                    <div class="muted-sm">Your cloned voice · no consent in force</div>
+                                </div>
+                                <Badge Class="badge-warn" title="This voice can't be used: its consent was withdrawn, or was never given for this recording."
+                                       data-testid="@(vIndex == 0 ? "badge-gated" : $"badge-gated-{vIndex + 1}")">gated</Badge>
+                            </div>
+                        }
                     }
                 </div>
             }
@@ -211,7 +268,7 @@
             <Progress Value="@PlayPercent" Class="voice-prog mb-3" data-testid="progress" />
             <div class="flex-between" style="gap:10px;flex-wrap:wrap">
                 <div class="flex-row" style="gap:10px;align-items:center">
-                    <Button OnClick="TogglePlay" Disabled="@(objClip is null)" data-testid="btn-pause">
+                    <Button OnClick="TogglePlayAsync" Disabled="@(objClip?.DataUrl is null)" data-testid="btn-pause">
                         <LucideIcon Name="@(objPlaying ? "pause" : "play")" Size="13" />
                         <span>@(objPlaying ? "Pause" : "Play")</span>
                     </Button>
@@ -229,8 +286,9 @@
         {
             <Card Class="voice-card" data-testid="card-generating-preview">
                 <h3 class="card-h3">Generating preview</h3>
-                <div class="muted-sm" style="margin-bottom:6px">Synthesizing “@objPreviewVoice.Name” sample…</div>
+                <div class="muted-sm" style="margin-bottom:6px">“@objPreviewVoice.Name” sample: @objDoing</div>
                 <Progress Value="@objPreviewProgress" Class="voice-prog" data-testid="progress-2" />
+                <div style="margin-top:8px"><Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="StopMaking" data-testid="btn-stop-preview">Stop</Button></div>
             </Card>
         }
 
@@ -269,7 +327,7 @@
                 </select>
                 @if (objSampleUnread)
                 {
-                    <p class="muted-sm" style="margin-top:6px" data-testid="text-clone-unread">This recording could not be read. Add it again.</p>
+                    <p class="muted-sm" style="margin-top:6px" data-testid="text-clone-unread">This recording could not be read, or is larger than 48 MB. Add it again, or a shorter one.</p>
                 }
                 @if (OwnerNeedsChoice)
                 {
@@ -284,6 +342,46 @@
             <Button Class="w-full" OnClick="CreateCloneAsync" Disabled="@(!CanCreateClone || objCloning)" data-testid="btn-create-clone-blocked-until-c">
                 @CreateCloneLabel
             </Button>
+        </Card>
+
+        <Card Class="voice-card" data-testid="card-voice-consents">
+            <h3 class="card-h3">Voice consents</h3>
+            @if (objConsents is null)
+            {
+                <div class="muted-sm" data-testid="text-voice-consents-unread">The consents could not be read. Open this page again.</div>
+            }
+            else if (objConsents.Count == 0)
+            {
+                <div class="muted-sm" data-testid="text-voice-consents-none">No consent was given here yet.</div>
+            }
+            else
+            {
+                <p class="muted-sm" style="margin-bottom:8px">Withdraw stops the voice at once, also while it speaks. For a character it ends every earlier consent for that character's voice. The record of what was given stays.</p>
+                @foreach (var vConsent in objConsents)
+                {
+                    <div class="flex-between" style="gap:10px;padding:8px 0;border-top:1px solid var(--border, #e5e7eb)" @key="@($"{vConsent.CharacterId}{vConsent.RecordingHash}")" data-testid="voice-consent-row">
+                        <div style="flex:1;min-width:0">
+                            <strong>@vConsent.PersonName</strong>
+                            <div class="muted-sm">
+                                @(vConsent.VoiceNames.Length > 0 ? $"Voice: {string.Join(", ", vConsent.VoiceNames)} · " : "")Recording @vConsent.RecordingHash[..Math.Min(8, vConsent.RecordingHash.Length)] · given on @Day(vConsent.GivenUtc)
+                            </div>
+                            @if (Withdrawn(vConsent))
+                            {
+                                <div class="muted-sm" data-testid="text-voice-consent-withdrawn">Withdrawn on @Day(vConsent.WithdrawnUtc!.Value)</div>
+                            }
+                            else if (!vConsent.InForce)
+                            {
+                                <div class="muted-sm" data-testid="text-voice-consent-ended">Not in force any more: the voice consent was withdrawn elsewhere, or Adult or Under 18 was changed.</div>
+                            }
+                        </div>
+                        @if (!Withdrawn(vConsent))
+                        {
+                            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="() => WithdrawAsync(vConsent)" Disabled="@(objWithdrawing || objCloning)"
+                                    AriaLabel="@($"Withdraw the voice consent for {vConsent.PersonName}")" data-testid="btn-withdraw-consent">Withdraw</Button>
+                        }
+                    </div>
+                }
+            }
         </Card>
     </div>
 </div>
@@ -339,7 +437,24 @@
     private Clip? objClip;
     private bool objPlaying;
     private double objPosition;
-    private CancellationTokenSource? objPlayback;
+    private DotNetObjectReference<VoiceStudio>? objSelf;
+    private IJSObjectReference? objModule;
+    private IJSObjectReference? objPlayer;
+
+    /// <summary>Ends what is being made when Stop is pressed or the page goes away.</summary>
+    private CancellationTokenSource? objMaking;
+    private bool objGone;
+
+    /// <summary>What happens while a voice is made: "Starting Local voice…" while it starts.</summary>
+    private string objDoing = Making;
+    private const string Making = "Synthesizing…";
+
+    private readonly Guid objTalkSession = Guid.NewGuid();
+    private VoiceTalk? objTalk;
+
+    /// <summary>The consents given on this page; null when they could not be read.</summary>
+    private List<ConsentRow>? objConsents = new();
+    private bool objWithdrawing;
 
     private bool objCloneSynthetic;
     private bool objConsentConfirmed;
@@ -348,6 +463,10 @@
 
     /// <summary>The recording itself, as the SHA-256 of its bytes; null while it is read, or when it could not be.</summary>
     private string? objSampleHash;
+
+    /// <summary>The bytes that were read, so the ones that are sent are the ones the fingerprint is of.</summary>
+    private byte[]? objSample;
+    private const long LargestSample = 48L * 1024 * 1024;
     private bool objSampleUnread;
 
     /// <summary>Counts the recordings put in, so an answer for an earlier one is never used for the one now shown.</summary>
@@ -374,7 +493,21 @@
 
     /// <summary>The currently selected voice, or null before selection.</summary>
     private VoiceRow? SelectedVoice =>
-        objVoices.FirstOrDefault(aVoice => aVoice.Id == objSelectedVoiceId);
+        Choices.FirstOrDefault(aVoice => aVoice.Id == objSelectedVoiceId);
+
+    /// <summary>Every voice that can be chosen now: the ready-made ones and the clones that may be used.</summary>
+    private List<VoiceRow> Choices =>
+    [
+        .. objVoices,
+        .. objClones.Where(IsUsable).Select(aClone => new VoiceRow(aClone.CloneId.ToString("D"), aClone.VoiceName, "Local voice", "Your cloned voice", string.Empty, "+", false, false, [], aClone.Language)),
+    ];
+
+    /// <summary>A clone of a real person can be used while the consent it was made with is in force; the clone's id says which, never its name.</summary>
+    private bool IsUsable(VoiceCloneListItemResponse aClone) => !aClone.IsRealPerson || objConsents?.Any(aConsent => aConsent.InForce && aConsent.CloneIds.Contains(aClone.CloneId)) == true;
+
+    private static bool Withdrawn(ConsentRow aConsent) => aConsent.WithdrawnUtc is { } vEnded && vEnded >= aConsent.GivenUtc;
+
+    private static string Day(DateTime aUtc) => aUtc.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Whether the emotion select is enabled for the selected voice.</summary>
     private bool EmotionSupported => SelectedVoice?.SupportsEmotion ?? true;
@@ -397,12 +530,13 @@
     private bool CanConfirmConsent => objSampleHash is not null && !objCloneSynthetic && (objOwner == Someone || OwnerPerson is not null) && !OwnerNeedsChoice;
 
     /// <summary>A clone can be created with a sample and either a synthetic voice or confirmed consent.</summary>
-    private bool CanCreateClone => !string.IsNullOrEmpty(objSampleName) && (objCloneSynthetic || objConsentConfirmed);
+    private bool CanCreateClone => !string.IsNullOrEmpty(objSampleName) && objSample is not null && (objCloneSynthetic || objConsentConfirmed);
 
     /// <summary>The create button says what still blocks the clone.</summary>
     private string CreateCloneLabel =>
         !objCloneSynthetic && !objConsentConfirmed ? "Create clone (blocked until consent)"
         : string.IsNullOrEmpty(objSampleName) ? "Create clone (add a sample first)"
+        : objSample is null ? "Create clone (reading the sample)"
         : objCloning ? "Creating clone…"
         : "Create clone";
 
@@ -424,6 +558,7 @@
         {
             await TryLoadVoicesAsync();
             await TryLoadClonesAsync();
+            await ArriveAsync();
             if (!objApiDown)
             {
                 await TryReopenLastClipAsync();
@@ -434,6 +569,31 @@
         StateHasChanged();
     }
 
+    private string? objAskedVersion;
+    private StudioModelVersion? objTried;
+
+    private bool IsCopying => objTried?.Tasks.Any(aTask => aTask.Inputs.Any(aInput => aInput.Role == StudioReferenceRole.VoiceSample)) == true;
+
+    /// <summary>Takes the exact version of the page's address (Try it in Models), with a voice that can speak with it.</summary>
+    private async Task ArriveAsync()
+    {
+        objAskedVersion = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)["version"];
+        if (string.IsNullOrEmpty(objAskedVersion))
+        {
+            objAskedVersion = null;
+            return;
+        }
+
+        var vAll = (await StudioModelsClient.GetAsync<StudioModelCatalogue>(HttpClientFactory.CreateClient("TrStudioApi"), ApiRoutes.StudioModels, CancellationToken.None)).Value?.Versions ?? [];
+        objTried = vAll.FirstOrDefault(aVersion => aVersion.VersionId == objAskedVersion && aVersion.Kind is StudioModelKind.SpeechIn or StudioModelKind.SpeechOut && StudioModelsClient.IsReady(aVersion));
+        if (IsCopying && Choices.FirstOrDefault(aVoice => !objVoices.Contains(aVoice)) is { } vCopied)
+        {
+            await OnVoiceChangedAsync(vCopied.Id);
+        }
+    }
+
+    private Task SayWithVersionAsync() => objTalk?.SpeakAsync(objScript.Trim()) ?? Task.CompletedTask;
+
     /// <summary>Loads the live preset-voice catalog; failures raise the Alert, never a seed list.</summary>
     private async Task TryLoadVoicesAsync()
     {
@@ -442,6 +602,12 @@
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
             var vVoices = await vClient.GetFromJsonAsync<List<PresetVoiceResponse>>($"{VoiceApiRoute}/preset-voices");
             objVoices = (vVoices ?? new List<PresetVoiceResponse>()).Select(MapPresetVoice).ToList();
+            if (await TryStatusAsync() is not null)
+            {
+                // TrStudio's own voice speaks them all: the models of the older plan are not what is heard, and it takes no emotion.
+                objVoices = objVoices.Select(aVoice => aVoice with { Engine = "Local voice", SupportsEmotion = false }).ToList();
+            }
+
             objSelectedVoiceId = objVoices.FirstOrDefault()?.Id;
             AlignEmotion();
         }
@@ -452,9 +618,18 @@
         }
     }
 
-    /// <summary>Loads the creator's registered voice clones; an unreadable list simply shows none.</summary>
+    /// <summary>Loads the creator's registered voice clones and the consents; an unreadable list shows none, and then no clone of a real person can be chosen.</summary>
     private async Task TryLoadClonesAsync()
     {
+        try
+        {
+            objConsents = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<ConsentRow>>($"{VoiceApiRoute}/consents") ?? new();
+        }
+        catch
+        {
+            objConsents = null;
+        }
+
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
@@ -465,7 +640,64 @@
         {
             objClones = new List<VoiceCloneListItemResponse>();
         }
+
+        if (SelectedVoice is null)
+        {
+            objSelectedVoiceId = objVoices.FirstOrDefault()?.Id;
+            AlignEmotion();
+        }
     }
+
+    /// <summary>Takes a consent back. The voice is ended by TrStudio, not by this page; the record stays (BRD-382).</summary>
+    /// <param name="aConsent">The consent.</param>
+    private async Task WithdrawAsync(ConsentRow aConsent)
+    {
+        if (objWithdrawing)
+        {
+            return;
+        }
+
+        objWithdrawing = true;
+        try
+        {
+            using var vAnswer = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{VoiceApiRoute}/consent", new VoiceConsentRequest
+            {
+                CharacterId = aConsent.CharacterId,
+                NotACharacter = aConsent.NotACharacter,
+                RecordingHash = aConsent.RecordingHash,
+                EvidenceDetail = "Withdrawn in Voice studio.",
+                ConsentGranted = false,
+            });
+            var vBody = await vAnswer.Content.ReadFromJsonAsync<VoiceConsentResponse>();
+            if (!vAnswer.IsSuccessStatusCode || vBody is not { Recorded: true })
+            {
+                ToastService.Error(string.IsNullOrWhiteSpace(vBody?.Message) ? "The consent was not withdrawn. Try again." : vBody.Message, "Voice consent");
+                return;
+            }
+
+            await TryLoadClonesAsync();
+            ToastService.Success(vBody.Message, "Voice consent");
+        }
+        catch
+        {
+            ToastService.Error("The consent was not withdrawn. Try again.", "Voice consent");
+        }
+        finally
+        {
+            objWithdrawing = false;
+        }
+    }
+
+    /// <summary>Puts what was said behind the text. It is text only; nothing is started by it.</summary>
+    /// <param name="aText">What was heard.</param>
+    private void AddHeard(string aText)
+    {
+        var vAll = string.IsNullOrWhiteSpace(objScript) ? aText : $"{objScript.TrimEnd()} {aText}";
+        objScript = vAll.Length > 5000 ? vAll[..5000] : vAll;
+    }
+
+    /// <summary>Stops the voice that is being made.</summary>
+    private void StopMaking() => objMaking?.Cancel();
 
     /// <summary>
     /// Reopens the creator's newest narration (voice samples played from the picker are skipped): its voice, language, emotion, speed and text go back on
@@ -547,7 +779,7 @@
     /// </summary>
     private async Task LoadClipAsync(HttpClient aClient, Guid aAssetId, string aVoiceName, double aDurationSeconds)
     {
-        StopPlayback();
+        await StopPlaybackAsync();
         string? vDataUrl = null;
         try
         {
@@ -597,16 +829,6 @@
         _ => aModel!,
     };
 
-    /// <summary>Plain words for a clone's registration status.</summary>
-    /// <param name="aStatus">The status the API reports.</param>
-    private static string CloneStatusText(string? aStatus) => aStatus switch
-    {
-        "ConsentVerifiedModelPending" => "model pending",
-        "BlockedNoConsent" => "pending consent",
-        null or "" => "pending",
-        _ => aStatus,
-    };
-
     /// <summary>The avatar gradient for the picker row at a position.</summary>
     private static string AvatarClassAt(int aIndex) => AvatarClasses[aIndex % AvatarClasses.Length];
 
@@ -653,9 +875,15 @@
             return;
         }
 
+        if (objGenerating || objPreviewing)
+        {
+            return;
+        }
+
         objGenerating = true;
         objProgress = 0;
         StateHasChanged();
+        await SilenceAsync();
 
         var vResult = await SynthesizeWithProgressAsync(vVoice, objScript, aPercent => objProgress = aPercent);
         objGenerating = false;
@@ -669,10 +897,16 @@
     /// <param name="aVoice">The voice to sample.</param>
     private async Task PreviewAsync(VoiceRow aVoice)
     {
+        if (objGenerating || objPreviewing)
+        {
+            return;
+        }
+
         objPreviewing = true;
         objPreviewVoice = aVoice;
         objPreviewProgress = 0;
         StateHasChanged();
+        await SilenceAsync();
 
         var vLine = aVoice.Language is "hi" or "hinglish" ? SampleLines[0] : SampleLines[1];
         var vResult = await SynthesizeWithProgressAsync(aVoice, vLine, aPercent => objPreviewProgress = aPercent);
@@ -680,26 +914,55 @@
         objPreviewing = false;
         objPreviewVoice = null;
         await ReportAndLoadAsync(vResult, aVoice, "Sample ready");
-        if (objClip is not null && vResult?.AssetId is not null)
+        if (objClip is not null && vResult?.AssetId is not null && !objGone)
         {
-            StartPlayback();
+            await StartPlaybackAsync();
         }
     }
 
-    /// <summary>Shows progress while the synthesize call runs; returns the API result, or null on failure.</summary>
+    /// <summary>Shows progress while the synthesize call runs; returns the API result, or null on failure. The one call waits while the voice starts, so the click is finished once.</summary>
     private async Task<VoiceSynthesizeResponse?> SynthesizeWithProgressAsync(VoiceRow aVoice, string aText, Action<int> aSetProgress)
     {
-        var vCall = TrySynthesizeAsync(aVoice, aText);
-        for (var vStep = 1; vStep <= 4 && !vCall.IsCompleted; vStep++)
+        objDoing = Making;
+        using var vMaking = new CancellationTokenSource();
+        objMaking = vMaking;
+        try
         {
-            aSetProgress(vStep * 20);
-            StateHasChanged();
-            await Task.WhenAny(vCall, Task.Delay(140));
-        }
+            var vCall = TrySynthesizeAsync(aVoice, aText, vMaking.Token);
+            var vAsk = true;
+            for (var vStep = 1; !vCall.IsCompleted; vStep++)
+            {
+                aSetProgress(Math.Min(vStep, 4) * 20);
+                var vStatus = vAsk ? await TryStatusAsync() : null;
+                vAsk = vStatus is not null;
+                objDoing = vStatus?.State == StudioVoiceState.Starting ? vStatus.Line : Making;
+                StateHasChanged();
+                await Task.WhenAny(vCall, Task.Delay(vStep < 5 ? 140 : 500));
+            }
 
-        var vResult = await vCall;
-        aSetProgress(100);
-        return vResult;
+            var vResult = await vCall;
+            aSetProgress(100);
+            return vMaking.IsCancellationRequested ? new VoiceSynthesizeResponse { Mode = Stopped } : vResult;
+        }
+        finally
+        {
+            objMaking = null;
+        }
+    }
+
+    private const string Stopped = "stopped";
+
+    /// <summary>How TrStudio's own voice stands; null when this build does not say.</summary>
+    private async Task<StudioVoiceStatus?> TryStatusAsync()
+    {
+        try
+        {
+            return await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<StudioVoiceStatus>($"{ApiRoutes.StudioVoice}/{StudioRoutes.VoiceStatus}");
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>Reports a synthesis result honestly and, when it produced audio, loads it into the player.</summary>
@@ -708,6 +971,12 @@
         if (aResult is null)
         {
             ToastService.Error("Something went wrong — nothing was synthesized.", "Voice");
+            return;
+        }
+
+        if (aResult.Mode == Stopped)
+        {
+            ToastService.Show("Stopped. Nothing was kept.", "Voice");
             return;
         }
 
@@ -730,7 +999,7 @@
     }
 
     /// <summary>Synthesize round-trip; returns the API result, or null when the call failed.</summary>
-    private async Task<VoiceSynthesizeResponse?> TrySynthesizeAsync(VoiceRow aVoice, string aText)
+    private async Task<VoiceSynthesizeResponse?> TrySynthesizeAsync(VoiceRow aVoice, string aText, CancellationToken aCancellationToken)
     {
         try
         {
@@ -744,13 +1013,13 @@
                 Speed = aVoice.SupportsSpeed ? objSpeed : 1.0d,
             };
 
-            var vResponse = await vClient.PostAsJsonAsync($"{VoiceApiRoute}/synthesize", vRequest);
+            var vResponse = await vClient.PostAsJsonAsync($"{VoiceApiRoute}/synthesize", vRequest, aCancellationToken);
             if (!vResponse.IsSuccessStatusCode)
             {
                 return null;
             }
 
-            return await vResponse.Content.ReadFromJsonAsync<VoiceSynthesizeResponse>();
+            return await vResponse.Content.ReadFromJsonAsync<VoiceSynthesizeResponse>(aCancellationToken);
         }
         catch
         {
@@ -760,72 +1029,97 @@
     }
 
     /// <summary>Plays or pauses the clip; playing from the end starts it over.</summary>
-    private void TogglePlay()
+    private async Task TogglePlayAsync()
     {
         if (objPlaying)
         {
-            StopPlayback();
+            await StopPlaybackAsync();
             return;
         }
 
-        StartPlayback();
+        await StartPlaybackAsync();
     }
 
-    /// <summary>Moves the playhead over the clip's real length until it ends or is paused.</summary>
-    private void StartPlayback()
+    /// <summary>Plays the clip's own sound from the playhead. What cannot be played is said, never shown as if it played.</summary>
+    private async Task StartPlaybackAsync()
     {
-        if (objClip is null)
+        if (objClip is not { DataUrl: { } vSound } vClip)
         {
             return;
         }
 
-        StopPlayback();
-        if (objPosition >= objClip.DurationSeconds)
+        if (objTalk is not null)
+        {
+            await objTalk.InterruptAsync();
+        }
+
+        if (objPosition >= vClip.DurationSeconds - 0.05)
         {
             objPosition = 0;
         }
 
-        objPlaying = true;
-        objPlayback = new CancellationTokenSource();
-        _ = RunPlaybackAsync(objPlayback.Token);
-    }
-
-    private async Task RunPlaybackAsync(CancellationToken aToken)
-    {
-        const double cTick = 0.25d;
-        using var vTimer = new PeriodicTimer(TimeSpan.FromSeconds(cTick));
         try
         {
-            while (await vTimer.WaitForNextTickAsync(aToken))
-            {
-                if (objClip is null)
-                {
-                    break;
-                }
-
-                objPosition = Math.Min(objClip.DurationSeconds, objPosition + cTick);
-                if (objPosition >= objClip.DurationSeconds)
-                {
-                    objPlaying = false;
-                    await InvokeAsync(StateHasChanged);
-                    break;
-                }
-
-                await InvokeAsync(StateHasChanged);
-            }
+            objModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/TrStudioUI/Pages/Voice/VoiceTalk.razor.js");
+            objPlayer ??= await objModule.InvokeAsync<IJSObjectReference>("openClip", objSelf ??= DotNetObjectReference.Create(this));
+            objPlaying = await objPlayer.InvokeAsync<bool>("play", vSound, objPosition);
         }
-        catch (OperationCanceledException)
+        catch (Exception vException) when (vException is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
         {
-            // Paused or left the page.
+            objPlaying = false;
+        }
+
+        if (!objPlaying && !objGone)
+        {
+            ToastService.Error("The sound could not be played. Press Play to try again.", "Voice");
         }
     }
 
-    private void StopPlayback()
+    /// <summary>Told by the player where it is, and that it ended or was paused.</summary>
+    /// <param name="aSeconds">The position.</param>
+    /// <param name="aPlaying">Whether it plays.</param>
+    /// <returns>A task.</returns>
+    [JSInvokable]
+    public Task OnClipMoved(double aSeconds, bool aPlaying)
+    {
+        if (objClip is null || objGone)
+        {
+            return Task.CompletedTask;
+        }
+
+        (objPosition, objPlaying) = (objClip.DurationSeconds > 0 ? Math.Min(objClip.DurationSeconds, aSeconds) : aSeconds, aPlaying);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private async Task StopPlaybackAsync()
     {
         objPlaying = false;
-        objPlayback?.Cancel();
-        objPlayback?.Dispose();
-        objPlayback = null;
+        await TellPlayerAsync("pause");
+    }
+
+    private async Task TellPlayerAsync(string aWhat)
+    {
+        if (objPlayer is not null)
+        {
+            try
+            {
+                await objPlayer.InvokeVoidAsync(aWhat);
+            }
+            catch (Exception vException) when (vException is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+            {
+                // The page is gone, and its sound with it.
+            }
+        }
+    }
+
+    /// <summary>Stops the clip and the microphone before something new is made.</summary>
+    private async Task SilenceAsync()
+    {
+        await StopPlaybackAsync();
+        if (objTalk is not null)
+        {
+            await objTalk.InterruptAsync();
+        }
     }
 
     /// <summary>
@@ -842,18 +1136,22 @@
 
         var vTurn = ++objSampleTurn;
         objSampleName = aFiles.Count > 0 ? aFiles[0].Name : null;
-        (objSampleHash, objSampleUnread, objOwner, objConsentConfirmed) = (null, false, string.Empty, false);
+        (objSample, objSampleHash, objSampleUnread, objOwner, objConsentConfirmed) = (null, null, false, string.Empty, false);
         if (aFiles.Count == 0)
         {
             return;
         }
 
         string? vHash = null;
+        byte[]? vBytes = null;
         List<CharacterResponse>? vPeople = null;
         try
         {
-            await using var vRecording = aFiles[0].File.OpenReadStream(aFiles[0].File.Size);
-            vHash = Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(vRecording));
+            await using var vRecording = aFiles[0].File.OpenReadStream(LargestSample);
+            using var vKept = new MemoryStream();
+            await vRecording.CopyToAsync(vKept);
+            vBytes = vKept.ToArray();
+            vHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(vBytes));
             vPeople = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<CharacterResponse>>("/api/v1/characters");
         }
         catch
@@ -864,7 +1162,7 @@
 
         if (vTurn == objSampleTurn)
         {
-            (objSampleHash, objSampleUnread, objPeople) = (vHash, vHash is null, vPeople ?? new List<CharacterResponse>());
+            (objSample, objSampleHash, objSampleUnread, objPeople) = (vHash is null ? null : vBytes, vHash, vHash is null, vPeople ?? new List<CharacterResponse>());
         }
     }
 
@@ -883,13 +1181,13 @@
     }
 
     /// <summary>
-    /// Creates the clone. A real person's voice first records the owner's consent evidence
+    /// Creates the clone. The recording's own bytes go to TrStudio first; a real person's voice then records the owner's consent evidence
     /// (<c>POST /voice/consent</c>), then requests the clone; the API keeps the SAFE-03 gate either way,
     /// and its answer — success or block — is reported as it is.
     /// </summary>
     private async Task CreateCloneAsync()
     {
-        if (!CanCreateClone || objSampleName is null)
+        if (!CanCreateClone || objSampleName is null || objSample is not { } vBytes || objCloning)
         {
             return;
         }
@@ -900,6 +1198,14 @@
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vKeep = await vClient.PostAsJsonAsync($"{VoiceApiRoute}/samples", new { content = vBytes });
+            var vSample = vKeep.IsSuccessStatusCode ? await vKeep.Content.ReadFromJsonAsync<SampleKept>() : null;
+            if (vSample is null || vSample.RecordingHash != vHash)
+            {
+                ToastService.Error("TrStudio could not keep this recording, so no clone was made. Add it again.", "Clone");
+                return;
+            }
+
             if (!vSynthetic)
             {
                 var vConsent = await vClient.PostAsJsonAsync($"{VoiceApiRoute}/consent", new VoiceConsentRequest
@@ -927,7 +1233,7 @@
                 CharacterId = vSynthetic ? null : vPerson?.CharacterId,
                 NotACharacter = !vSynthetic && vPerson is null,
                 RecordingHash = vSynthetic ? null : vHash,
-                SampleReference = vFile,
+                SampleReference = vSample.SampleReference,
             });
             var vBody = await vResponse.Content.ReadFromJsonAsync<VoiceCloneResponse>();
             if (vResponse.IsSuccessStatusCode && vBody is { Blocked: false })
@@ -935,7 +1241,7 @@
                 ToastService.Success(vBody.Message, "Clone");
                 if (vTurn == objSampleTurn)
                 {
-                    (objSampleName, objSampleHash, objOwner, objConsentConfirmed, objCloneSynthetic) = (null, null, string.Empty, false, false);
+                    (objSampleName, objSample, objSampleHash, objOwner, objConsentConfirmed, objCloneSynthetic) = (null, null, null, string.Empty, false, false);
                 }
 
                 await TryLoadClonesAsync();
@@ -954,8 +1260,54 @@
         }
     }
 
-    /// <summary>Stops the playhead when the page goes away.</summary>
-    public void Dispose() => StopPlayback();
+    /// <summary>Stops the sound and what is being made when the page goes away.</summary>
+    /// <returns>A task.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        objGone = true;
+        objMaking?.Cancel();
+        await TellPlayerAsync("close");
+        foreach (var vPart in new[] { objPlayer, objModule })
+        {
+            try
+            {
+                await (vPart?.DisposeAsync() ?? ValueTask.CompletedTask);
+            }
+            catch (Exception vException) when (vException is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+            {
+                // The page is gone.
+            }
+        }
+
+        objSelf?.Dispose();
+    }
+
+    /// <summary>A recording TrStudio keeps.</summary>
+    /// <param name="SampleReference">How it is named when a clone is asked for.</param>
+    /// <param name="RecordingHash">The SHA-256 of the bytes TrStudio has.</param>
+    private sealed record SampleKept(string SampleReference, string RecordingHash);
+
+    /// <summary>One consent given on this page.</summary>
+    private sealed class ConsentRow
+    {
+        public Guid? CharacterId { get; set; }
+
+        public bool NotACharacter { get; set; }
+
+        public string PersonName { get; set; } = string.Empty;
+
+        public string RecordingHash { get; set; } = string.Empty;
+
+        public string[] VoiceNames { get; set; } = [];
+
+        public Guid[] CloneIds { get; set; } = [];
+
+        public DateTime GivenUtc { get; set; }
+
+        public DateTime? WithdrawnUtc { get; set; }
+
+        public bool InForce { get; set; }
+    }
 
     /// <summary>A selectable voice in the picker; routing (engine) is shown, not chosen.</summary>
     /// <param name="Id">Stable voice id.</param>

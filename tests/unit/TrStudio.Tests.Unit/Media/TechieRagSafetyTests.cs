@@ -58,37 +58,42 @@ public sealed class TechieRagSafetyTests : IDisposable
         objMedia.StartShot(Arg.Any<TechieRagShot>(), Arg.Any<string>()).Returns("rag-2");
         objMedia.Get(Arg.Any<string>()).Returns(aCall => new TechieRagStatus(aCall.Arg<string>(), "x", "making", "Making."));
         objStudio = new TechieRagStudio(objMedia, objAssets, new LocalAssetStorage(vConfiguration), objCharacters,
-            new TechieRagSafety(objCharacters, objAssets, vPipeline, new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory)), NullLogger<TechieRagStudio>.Instance);
+            new TechieRagSafety(objCharacters, objAssets, vPipeline, new ConsentRepository(objFactory), new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory), new KnownVoices(string.Empty))), NullLogger<TechieRagStudio>.Instance,
+            aVoices: new VoiceSampleGate(Substitute.For<IVoiceCloneRepository>(), Substitute.For<TrStudio.Models.Services.IVoiceConsentService>(), new VoiceSampleStore(new LocalAssetStorage(vConfiguration)), objCharacters, objAssets,
+                new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory), new KnownVoices(string.Empty))));
     }
 
     public void Dispose()
     {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         Directory.Delete(strFolder, true);
     }
 
-    [Fact(DisplayName = "REQ-UI-212 a real person's picture without recorded face consent is refused in one line before TechieRag is asked, and audited")]
-    public async Task ARealFaceWithoutConsentIsRefused()
+    [Theory(DisplayName = "REQ-UI-212 a real person's picture without recorded face consent is refused in one line before TechieRag is asked, and audited")]
+    [InlineData(CharacterRealism.Photoreal)]
+    [InlineData(CharacterRealism.Stylized)]
+    public async Task ARealFaceWithoutConsentIsRefused(CharacterRealism aLook)
     {
-        var vMum = await CharacterAsync("Mummy", aReal: true);
+        var vMum = await CharacterAsync("Mummy", aReal: true, aPicture: await AssetAsync("image", "mummy.png"), aLook: aLook);
 
         var vView = await objStudio.StartPictureAsync(new TechieRagPictureRequest { Prompt = "Mummy in the garden", CharacterId = vMum.CharacterId }, User);
 
         Assert.Equal("failed", vView.State);
         Assert.Equal(string.Empty, vView.JobId);
         Assert.Contains("Mummy", vView.Line, StringComparison.Ordinal);
-        Assert.Contains("consent", vView.Line, StringComparison.Ordinal);
+        Assert.Contains(aLook == CharacterRealism.Photoreal ? "agreed to this photo" : "consent", vView.Line, StringComparison.Ordinal);
         Assert.DoesNotContain('\n', vView.Line);
         objMedia.DidNotReceive().StartPicture(Arg.Any<TechieRagPicture>(), Arg.Any<string>());
         Assert.Contains(await AuditAsync(), aEntry => !aEntry.Allowed && aEntry.Floor == SafetyFloor.Consent && aEntry.ModelId == TechieRagModels.PictureId);
     }
 
-    [Fact(DisplayName = "REQ-UI-212 a talking shot with a real person's kept voice and face consent only is refused for the voice")]
-    public async Task ARealVoiceWithoutVoiceConsentIsRefused()
+    [Theory(DisplayName = "REQ-UI-212 a talking shot with a real person's kept voice and face consent only is refused for the voice")]
+    [InlineData(CharacterRealism.Photoreal)]
+    [InlineData(CharacterRealism.Stylized)]
+    public async Task ARealVoiceWithoutVoiceConsentIsRefused(CharacterRealism aLook)
     {
         var vPicture = await AssetAsync("image", "papa.png");
         var vVoice = await AssetAsync("audio", "papa.wav");
-        var vPapa = await CharacterAsync("Papa", aReal: true, aPicture: vPicture, aVoice: vVoice);
+        var vPapa = await CharacterAsync("Papa", aReal: true, aPicture: vPicture, aVoice: vVoice, aLook: aLook);
         await ConsentAsync(vPapa, ConsentModality.Face, true);
 
         var vView = await objStudio.StartShotAsync(new TechieRagShotRequest { Prompt = "Picture 1 says: \"Ek, do, teen\"", PictureAssetIds = [vPicture], VoiceAssetIds = [vVoice] }, User);
@@ -100,12 +105,14 @@ public sealed class TechieRagSafetyTests : IDisposable
         Assert.Contains(await AuditAsync(), aEntry => !aEntry.Allowed && aEntry.Floor == SafetyFloor.Consent);
     }
 
-    [Fact(DisplayName = "REQ-UI-212 withdrawn consent refuses again: an uploaded voice sample of a real person is checked like a kept one")]
-    public async Task WithdrawnConsentIsRefused()
+    [Theory(DisplayName = "REQ-UI-212 withdrawn consent refuses again: an uploaded voice sample of a real person is checked like a kept one")]
+    [InlineData(CharacterRealism.Photoreal)]
+    [InlineData(CharacterRealism.Stylized)]
+    public async Task WithdrawnConsentIsRefused(CharacterRealism aLook)
     {
         var vPicture = await AssetAsync("image", "dadi.png");
         var vUpload = await AssetAsync("audio", "dadi-upload.mp3");
-        var vDadi = await CharacterAsync("Dadi", aReal: true, aPicture: vPicture, aVoice: vUpload);
+        var vDadi = await CharacterAsync("Dadi", aReal: true, aPicture: vPicture, aVoice: vUpload, aLook: aLook);
         await ConsentAsync(vDadi, ConsentModality.Face, true);
         await ConsentAsync(vDadi, ConsentModality.Voice, true);
         await ConsentAsync(vDadi, ConsentModality.Voice, false);
@@ -117,12 +124,14 @@ public sealed class TechieRagSafetyTests : IDisposable
         objMedia.DidNotReceive().StartShot(Arg.Any<TechieRagShot>(), Arg.Any<string>());
     }
 
-    [Fact(DisplayName = "REQ-UI-212 with face and voice consent recorded the talking shot goes to TechieRag, and the allowed checks are audited")]
-    public async Task WithConsentTheShotGoes()
+    [Theory(DisplayName = "REQ-UI-212 with face and voice consent recorded the talking shot goes to TechieRag, and the allowed checks are audited")]
+    [InlineData(CharacterRealism.Photoreal)]
+    [InlineData(CharacterRealism.Stylized)]
+    public async Task WithConsentTheShotGoes(CharacterRealism aLook)
     {
         var vPicture = await AssetAsync("image", "avik.png");
         var vVoice = await AssetAsync("audio", "avik.wav");
-        var vAvik = await CharacterAsync("Avik", aReal: true, aPicture: vPicture, aVoice: vVoice);
+        var vAvik = await CharacterAsync("Avik", aReal: true, aPicture: vPicture, aVoice: vVoice, aLook: aLook);
         await ConsentAsync(vAvik, ConsentModality.Face, true);
         await ConsentAsync(vAvik, ConsentModality.Voice, true);
 
@@ -145,16 +154,18 @@ public sealed class TechieRagSafetyTests : IDisposable
         Assert.Contains(await AuditAsync(), aEntry => !aEntry.Allowed && aEntry.Floor == SafetyFloor.Csam);
     }
 
-    [Fact(DisplayName = "REQ-UI-212 a cartoon or episode scene names its people: a real person heard without voice consent is refused")]
-    public async Task ASceneByNamesIsChecked()
+    [Theory(DisplayName = "REQ-UI-212 a cartoon or episode scene names its people: a real person heard without voice consent is refused")]
+    [InlineData(CharacterRealism.Photoreal)]
+    [InlineData(CharacterRealism.Stylized)]
+    public async Task ASceneByNamesIsChecked(CharacterRealism aLook)
     {
         var vPicture = await AssetAsync("image", "nakul.png");
         var vVoice = await AssetAsync("audio", "nakul.wav");
-        var vNakul = await CharacterAsync("Nakul (Chhupan-Chhupai)", aReal: true, aPicture: vPicture, aVoice: vVoice);
+        var vNakul = await CharacterAsync("Nakul (Chhupan-Chhupai)", aReal: true, aPicture: vPicture, aVoice: vVoice, aLook: aLook);
         await ConsentAsync(vNakul, ConsentModality.Face, true);
         var vSafety = new TechieRagSafety(objCharacters, objAssets, new SafetyPipeline(new HeuristicContentClassifier(new SafetyOptions(), NullLogger<HeuristicContentClassifier>.Instance),
             new UnavailableHashMatcher(), new HeuristicPublicFigureMatcher(new SafetyOptions()), objConsent, new PublicFigureRightsRepository(objFactory),
-            Substitute.For<TrStudio.Models.Services.ISafetyPolicyService>(), objAudit, NullLogger<SafetyPipeline>.Instance), new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory));
+            Substitute.For<TrStudio.Models.Services.ISafetyPolicyService>(), objAudit, NullLogger<SafetyPipeline>.Instance), new ConsentRepository(objFactory), new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory), new KnownVoices(string.Empty)));
 
         var vRefusal = await vSafety.RefusalAsync(new TechieRagAsk(User, TechieRagModels.ShotId, GenerationTaskType.ImageToVideo, "Nakul says: \"Laddoo?\"")
         {
@@ -251,16 +262,18 @@ public sealed class TechieRagSafetyTests : IDisposable
         Assert.Equal("rag-2", vView.JobId);
     }
 
-    [Fact(DisplayName = "REQ-UI-212 a scene's person is found by name the same way the cast finds them, so a kept person of another title is checked")]
-    public async Task ThePersonIsFoundAsTheCastFindsThem()
+    [Theory(DisplayName = "REQ-UI-212 a scene's person is found by name the same way the cast finds them, so a kept person of another title is checked")]
+    [InlineData(CharacterRealism.Photoreal)]
+    [InlineData(CharacterRealism.Stylized)]
+    public async Task ThePersonIsFoundAsTheCastFindsThem(CharacterRealism aLook)
     {
         var vPicture = await AssetAsync("image", "gopi.png");
         var vVoice = await AssetAsync("audio", "gopi.wav");
-        var vGopi = await CharacterAsync("Gopi (The Lost Kite)", aReal: true, aPicture: vPicture, aVoice: vVoice);
+        var vGopi = await CharacterAsync("Gopi (The Lost Kite)", aReal: true, aPicture: vPicture, aVoice: vVoice, aLook: aLook);
         await ConsentAsync(vGopi, ConsentModality.Face, true);
         var vSafety = new TechieRagSafety(objCharacters, objAssets, new SafetyPipeline(new HeuristicContentClassifier(new SafetyOptions(), NullLogger<HeuristicContentClassifier>.Instance),
             new UnavailableHashMatcher(), new HeuristicPublicFigureMatcher(new SafetyOptions()), objConsent, new PublicFigureRightsRepository(objFactory),
-            Substitute.For<TrStudio.Models.Services.ISafetyPolicyService>(), objAudit, NullLogger<SafetyPipeline>.Instance), new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory));
+            Substitute.For<TrStudio.Models.Services.ISafetyPolicyService>(), objAudit, NullLogger<SafetyPipeline>.Instance), new ConsentRepository(objFactory), new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory), new KnownVoices(string.Empty)));
         var vCast = TrStudio.Engine.Domain.Cartoons.CartoonCast.Match(await objCharacters.ListAsync(User), "Gopi");
 
         var vRefusal = await vSafety.RefusalAsync(new TechieRagAsk(User, TechieRagModels.ShotId, GenerationTaskType.ImageToVideo, "Gopi says: \"Patang!\"")
@@ -288,7 +301,7 @@ public sealed class TechieRagSafetyTests : IDisposable
         // As Voice studio recorded it until 31 Dec 2026: under the recording's file name. A name cannot say whose voice it is.
         await vVoices.RecordConsentAsync(new VoiceConsentRequest { SubjectReference = "papa", EvidenceType = "recorded-consent", ConsentGranted = true }, User);
         var vByName = await vSafety.RefusalAsync(vAsk, CancellationToken.None);
-        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = TechieRagSafety.VoiceSubjectOf(vPapa, vVoice), Modality = ConsentModality.Voice, EvidenceType = "ticked", ConsentGranted = true }, User);
+        await TickAsync(vPapa, vVoice);
         var vGiven = await vSafety.RefusalAsync(vAsk, CancellationToken.None);
 
         Assert.NotNull(vByName);
@@ -330,12 +343,12 @@ public sealed class TechieRagSafetyTests : IDisposable
     [Fact(DisplayName = "REQ-UI-212 two real people of one name do not share a consent recorded under the name")]
     public async Task TwoPeopleOfOneNameAskAgain()
     {
-        var vOne = await CharacterAsync("Papa", aReal: true);
+        var vOne = await CharacterAsync("Papa", aReal: true, aLook: CharacterRealism.Stylized);
         await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = "Papa", Modality = ConsentModality.Face, EvidenceType = "signed form", ConsentGranted = true }, User);
         var vAsk = new TechieRagAsk(User, TechieRagModels.PictureId, GenerationTaskType.TextToImage, "Papa smiling") { Characters = [vOne.CharacterId] };
 
         var vAlone = await Safety().RefusalAsync(vAsk, CancellationToken.None);
-        await CharacterAsync("papa", aReal: true);
+        await CharacterAsync("papa", aReal: true, aLook: CharacterRealism.Stylized);
         var vTwo = await Safety().RefusalAsync(vAsk, CancellationToken.None);
 
         Assert.Null(vAlone);
@@ -346,7 +359,7 @@ public sealed class TechieRagSafetyTests : IDisposable
     [Fact(DisplayName = "REQ-UI-212 a consent withdrawn under the character's own identity overrides an older grant by name")]
     public async Task AWithdrawalByIdentityOverridesTheName()
     {
-        var vPapa = await CharacterAsync("Papa", aReal: true);
+        var vPapa = await CharacterAsync("Papa", aReal: true, aLook: CharacterRealism.Stylized);
         await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = "Papa", Modality = ConsentModality.Face, EvidenceType = "signed form", ConsentGranted = true }, User);
         await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = TechieRagSafety.SubjectOf(vPapa), Modality = ConsentModality.Face, EvidenceType = "withdrawn", ConsentGranted = false }, User);
 
@@ -393,7 +406,7 @@ public sealed class TechieRagSafetyTests : IDisposable
         var vVoice = await AssetAsync("audio", "mira.wav", "character-voice-sample");
         var vMira = await CharacterAsync("Mira", aReal: false, aVoice: vVoice);
         await Task.Delay(20);
-        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = TechieRagSafety.VoiceSubjectOf(vMira, vVoice), Modality = ConsentModality.Voice, EvidenceType = "ticked", ConsentGranted = true }, User);
+        await TickAsync(vMira, vVoice);
         var vAsk = new TechieRagAsk(User, TechieRagModels.ShotId, GenerationTaskType.ImageToVideo, "Mira says: \"Hi\"") { Speakers = ["Mira"] };
         var vGiven = await Safety().RefusalAsync(vAsk, CancellationToken.None);
         await Task.Delay(20);
@@ -411,7 +424,7 @@ public sealed class TechieRagSafetyTests : IDisposable
         var vOld = await AssetAsync("audio", "tara-old.wav", CharacterVoiceOrigin.RecordingModelId);
         var vTara = await CharacterAsync("Tara", aReal: false, aVoice: vOld);
         await Task.Delay(20);
-        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = TechieRagSafety.VoiceSubjectOf(vTara, vOld), Modality = ConsentModality.Voice, EvidenceType = "ticked", ConsentGranted = true }, User);
+        await TickAsync(vTara, vOld);
         await objCharacters.SetVoiceSampleAsync(vTara.CharacterId, await AssetAsync("audio", "tara-new.wav", CharacterVoiceOrigin.SpokenModelId), 3, User);
         var vPicture = await AssetAsync("image", "drawn.png", "sd-turbo");
         var vAsk = new TechieRagAsk(User, TechieRagModels.ShotId, GenerationTaskType.ImageToVideo, "Picture 1 says: \"Hi\"") { Pictures = [vPicture], Voices = [vOld] };
@@ -429,7 +442,7 @@ public sealed class TechieRagSafetyTests : IDisposable
     [Fact(DisplayName = "REQ-UI-212 a face consent taken back by name is not hidden by an older one under the character's own identity")]
     public async Task AFaceWithdrawnByNameIsRefused()
     {
-        var vTara = await CharacterAsync("Tara", aReal: true);
+        var vTara = await CharacterAsync("Tara", aReal: true, aLook: CharacterRealism.Stylized);
         await ConsentAsync(vTara, ConsentModality.Face, true);
         var vAsk = new TechieRagAsk(User, TechieRagModels.PictureId, GenerationTaskType.TextToImage, "Tara smiling") { Characters = [vTara.CharacterId] };
         var vGiven = await Safety().RefusalAsync(vAsk, CancellationToken.None);
@@ -438,6 +451,26 @@ public sealed class TechieRagSafetyTests : IDisposable
 
         Assert.Null(vGiven);
         Assert.NotNull(await Safety().RefusalAsync(vAsk, CancellationToken.None));
+    }
+
+    /// <summary>BRD-379: a realistic person goes by the agreement to this very photo; a namesake, the older consent and another photo do not stand for it.</summary>
+    [Fact(DisplayName = "REQ-FN-192 a realistic person needs the agreement to this very photo, whoever shares the name and whatever older consent there is")]
+    public async Task ARealisticPersonNeedsTheAgreementToThisPhoto()
+    {
+        var vOne = await CharacterAsync("Papa", aReal: true, aPicture: await AssetAsync("image", "papa-one.png"));
+        var vTwo = await CharacterAsync("papa", aReal: true, aPicture: await AssetAsync("image", "papa-two.png"));
+        TechieRagAsk Ask(Character aPerson) => new(User, TechieRagModels.PictureId, GenerationTaskType.TextToImage, "Papa smiling") { Characters = [aPerson.CharacterId] };
+        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = TechieRagSafety.SubjectOf(vTwo), Modality = ConsentModality.Face, EvidenceType = "signed form", ConsentGranted = true }, User);
+        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = "Papa", Modality = ConsentModality.Face, EvidenceType = "signed form", ConsentGranted = true }, User);
+        Assert.NotNull(await Safety().RefusalAsync(Ask(vOne), CancellationToken.None));
+
+        await ConsentAsync(vOne, ConsentModality.Face, true);
+
+        Assert.Null(await Safety().RefusalAsync(Ask(vOne), CancellationToken.None));
+        Assert.Contains("agreed to this photo", await Safety().RefusalAsync(Ask(vTwo), CancellationToken.None), StringComparison.Ordinal);
+        await Task.Delay(20);
+        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = TechieRagSafety.SubjectOf(vOne), Modality = ConsentModality.Face, EvidenceType = "withdrawn", ConsentGranted = false }, User);
+        Assert.NotNull(await Safety().RefusalAsync(Ask(vOne), CancellationToken.None));
     }
 
     /// <summary>Point 2, the same fault on Voice studio: any grant ever recorded counted, so a withdrawal was never seen.</summary>
@@ -460,13 +493,13 @@ public sealed class TechieRagSafetyTests : IDisposable
     private VoiceConsentService VoiceStudio()
     {
         var vVoices = new VoiceConsentRepository(objFactory);
-        return new VoiceConsentService(vVoices, new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), vVoices), objCharacters, NullLogger<VoiceConsentService>.Instance);
+        return new VoiceConsentService(vVoices, new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), vVoices, new KnownVoices(string.Empty)), objCharacters, NullLogger<VoiceConsentService>.Instance);
     }
 
     private TechieRagSafety Safety() => new(objCharacters, objAssets, new SafetyPipeline(new HeuristicContentClassifier(new SafetyOptions(), NullLogger<HeuristicContentClassifier>.Instance),
         new UnavailableHashMatcher(), new HeuristicPublicFigureMatcher(new SafetyOptions()), objConsent, new PublicFigureRightsRepository(objFactory),
         Substitute.For<TrStudio.Models.Services.ISafetyPolicyService>(), objAudit, NullLogger<SafetyPipeline>.Instance),
-        new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory));
+        new ConsentRepository(objFactory), new CharacterVoiceRule(objAssets, new ConsentRepository(objFactory), new VoiceConsentRepository(objFactory), new KnownVoices(string.Empty)));
 
     private async Task<Guid> AssetAsync(string aKind, string aName, string aModel = "upload")
     {
@@ -480,19 +513,43 @@ public sealed class TechieRagSafetyTests : IDisposable
         return vId;
     }
 
-    private async Task<Character> CharacterAsync(string aName, bool aReal, Guid? aPicture = null, Guid? aVoice = null)
+    private async Task<Character> CharacterAsync(string aName, bool aReal, Guid? aPicture = null, Guid? aVoice = null, CharacterRealism aLook = CharacterRealism.Photoreal)
     {
         var vCharacter = new Character
         {
-            CharacterId = Guid.NewGuid(), UserId = User, Name = aName, Description = aName + " smiling", Realism = CharacterRealism.Photoreal, IsRealPerson = aReal, AgeChoice = CharacterAge.Adult,
+            CharacterId = Guid.NewGuid(), UserId = User, Name = aName, Description = aName + " smiling", Realism = aLook, IsRealPerson = aReal, AgeChoice = CharacterAge.Adult, AgeChosenUtc = DateTime.UtcNow.AddMinutes(-5),
             ReferenceAssetsJson = aPicture is { } vPicture ? $"[\"{vPicture:D}\"]" : "[]", VoiceSampleAssetId = aVoice, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow,
         };
         await objCharacters.InsertAsync(vCharacter);
         return vCharacter;
     }
 
-    private Task ConsentAsync(Character aCharacter, ConsentModality aModality, bool aGranted) =>
-        objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = aModality == ConsentModality.Voice && aCharacter.VoiceSampleAssetId is { } vVoice ? TechieRagSafety.VoiceSubjectOf(aCharacter, vVoice) : TechieRagSafety.SubjectOf(aCharacter), Modality = aModality, EvidenceType = "signed form", ConsentGranted = aGranted }, User);
+    private async Task ConsentAsync(Character aCharacter, ConsentModality aModality, bool aGranted)
+    {
+        if (aGranted && aModality == ConsentModality.Voice && aCharacter.VoiceSampleAssetId is { } vRecording)
+        {
+            await TickAsync(aCharacter, vRecording);
+            return;
+        }
+
+        await objConsent.RecordAsync(new ConsentRecordRequest { SubjectReference = aModality == ConsentModality.Voice && aCharacter.VoiceSampleAssetId is { } vVoice ? TechieRagSafety.VoiceSubjectOf(aCharacter, vVoice) : await FaceSubjectAsync(aCharacter), Modality = aModality, EvidenceType = "signed form", ConsentGranted = aGranted }, User);
+    }
+
+    /// <summary>As the card gives it: for the recording's bytes.</summary>
+    private async Task TickAsync(Character aCharacter, Guid aRecording)
+    {
+        var vHash = await CharacterVoiceBinding.HashAsync((await objAssets.GetAsync(aRecording, User))!, CancellationToken.None);
+        await CharacterVoiceBinding.GrantAsync(objFactory, new ConsentEvidence
+        {
+            EvidenceId = Guid.NewGuid(), UserId = User, SubjectReference = TechieRagSafety.VoiceSubjectOf(aCharacter, aRecording), Modality = ConsentModality.Voice,
+            EvidenceType = "ticked", ConsentGranted = true, CreatedUtc = DateTime.UtcNow,
+        }, aRecording, vHash!, CancellationToken.None);
+    }
+
+    /// <summary>A drawn person's face consent is kept under the character; a realistic person's agreement under the character and this very photo.</summary>
+    private async Task<string> FaceSubjectAsync(Character aCharacter) =>
+        aCharacter.Realism == CharacterRealism.Photoreal && await new CharacterLikenessRule(objAssets, new ConsentRepository(objFactory), objCharacters).JudgeAsync(aCharacter, User) is { PhotoHash.Length: > 0 } vStanding
+            ? CharacterLikenessRule.SubjectOf(aCharacter.CharacterId, vStanding.PhotoHash) : TechieRagSafety.SubjectOf(aCharacter);
 
     private async Task<IReadOnlyList<SafetyAuditEntry>> AuditAsync() => (await objAudit.ListAsync(1, 100)).Items;
 }

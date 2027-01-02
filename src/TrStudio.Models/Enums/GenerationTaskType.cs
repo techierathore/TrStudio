@@ -45,5 +45,17 @@ public enum GenerationTaskType
     /// deliberately outside the <see cref="TrStudio.Models.Providers.IGenerationProvider"/>
     /// job spine — a text-chat row is never resolved to a generation provider.
     /// </summary>
-    TextChat
+    TextChat,
+
+    /// <summary>Turn speech into text (local studio, BRD-374).</summary>
+    SpeechToText,
+
+    /// <summary>Make music from a text prompt (local studio, BRD-374).</summary>
+    TextToMusic,
+
+    /// <summary>Make a 3D object from a picture (local studio, BRD-374).</summary>
+    ImageToThreeD,
+
+    /// <summary>Teach an adapter a look or a subject from pictures (local studio, BRD-374).</summary>
+    AdapterTraining
 }

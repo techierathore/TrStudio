@@ -207,6 +207,95 @@ public sealed class CartoonRentedTests
         Assert.Equal(2, vKit.Studio.Clips.Count);
     }
 
+    private static FilmMakeRequest OfAChat(string aStory, bool aRented = false, bool aFromChat = true) =>
+        new() { Text = aStory, FileName = "kite.json", Cartoon = true, Rented = aRented, FromChat = aFromChat ? new FilmFromChat(Guid.NewGuid(), "A chat") : null };
+
+    [Fact(DisplayName = "REQ-UI-220 a film whose story came from a chat is made on this Mac: the rented computer is refused for Make film and for Make this scene again, and gets nothing")]
+    public async Task AChatsFilmIsMadeHere()
+    {
+        var vRented = new FakeRentedClips();
+        await using var vKit = await KitAsync(vRented);
+        vRented.Services = () => vKit.Engine.Host.Services;
+
+        Assert.Equal(cOnlyHere, (await vKit.Maker.MakeAsync(OfAChat(CartoonKit.TwoScenes(), aRented: true), CartoonKit.UserId)).Problem);
+        Assert.Empty(await vKit.Maker.ListAsync(CartoonKit.UserId));
+
+        Assert.Equal(string.Empty, (await vKit.Maker.MakeAsync(OfAChat(CartoonKit.TwoScenes()), CartoonKit.UserId)).Problem);
+        await vKit.Maker.IdleAsync();
+        var vFilm = await vKit.OnlyAsync();
+        Assert.Equal(CartoonStates.Ready, vFilm.State);
+        Assert.Equal(cOnlyHere, (await vKit.Maker.AgainAsync(vFilm.Id, 1, "The kite is missing.", CartoonKit.UserId, aRented: true)).Problem);
+        await vKit.Maker.IdleAsync();
+        Assert.Equal(CartoonStates.Ready, (await vKit.OnlyAsync()).State);
+        Assert.Equal((0, 0), (vRented.Asked, vRented.Started.Count));
+
+        // A story that was typed may still go there.
+        Assert.Equal(string.Empty, (await vKit.Maker.AgainAsync(await TypedFilmAsync(vKit), 1, "The kite is missing.", CartoonKit.UserId, aRented: true)).Problem);
+        await vKit.Maker.IdleAsync();
+        Assert.NotEmpty(vRented.Started);
+    }
+
+    private const string cOnlyHere = "This story came from a chat, so its film is made on this Mac. A rented computer cannot be used for it.";
+
+    private static async Task<Guid> TypedFilmAsync(CartoonKit aKit)
+    {
+        var vMade = await aKit.Maker.MakeAsync(OfAChat(CartoonKit.TwoScenes().Replace("The Lost Kite", "The Kite Is Back", StringComparison.Ordinal), aFromChat: false), CartoonKit.UserId);
+        Assert.Equal(string.Empty, vMade.Problem);
+        await aKit.Maker.IdleAsync();
+        return (await aKit.Maker.ListAsync(CartoonKit.UserId)).Single(aFilm => aFilm.Title == "The Kite Is Back").Id;
+    }
+
+    [Fact(DisplayName = "REQ-UI-221 a ComfyUI computer on the internet that is the default gets no story of a chat through This Mac; one on the home network and a typed story stay as they were")]
+    public async Task TheDefaultComputerOnTheInternet()
+    {
+        await using var vKit = await KitAsync();
+        var vServers = vKit.Engine.Host.Services.GetRequiredService<IComfyServerStore>();
+        var vAsked = new List<string?>();
+        vKit.Studio.BeforeClip = (_, _) =>
+        {
+            vAsked.Add(ComfyServerScope.Current?.Address);
+            return Task.CompletedTask;
+        };
+
+        foreach (var (vAddress, vFromChat, vGoesTo) in new (string, bool, string?)[] { ("https://comfy.example.com", true, null), ("https://comfy.example.com", false, "https://comfy.example.com"), ("http://192.168.1.20:8188", true, "http://192.168.1.20:8188") })
+        {
+            var vSaved = await vServers.SaveAsync(new ComfyServerSaveRequest { Name = $"Card {vAddress} {vFromChat}", Address = vAddress });
+            await vServers.MakeDefaultAsync(vSaved.Server!.ServerId);
+            vAsked.Clear();
+            var vStory = CartoonKit.TwoScenes().Replace("The Lost Kite", $"Kite {vAddress} {vFromChat}", StringComparison.Ordinal);
+            Assert.Equal(string.Empty, (await vKit.Maker.MakeAsync(OfAChat(vStory, aFromChat: vFromChat), CartoonKit.UserId)).Problem);
+            await vKit.Maker.IdleAsync();
+            Assert.Equal([vGoesTo, vGoesTo], vAsked);
+        }
+    }
+
+    [Fact(DisplayName = "REQ-UI-221 the address is looked at again when the film's turn comes: one on the internet gets no story of a chat, at the click or after it")]
+    public async Task TheAddressWhenItsTurnComes()
+    {
+        await using var vKit = await KitAsync();
+        vKit.Studio.Addresses = ["http://127.0.0.1:8188", "https://comfy.example.com"];
+        var vNo = (await vKit.Maker.MakeAsync(OfAChat(CartoonKit.TwoScenes()), CartoonKit.UserId)).Problem;
+        Assert.Contains("comfy.example.com, an address on Hardware and Setup, is on the internet. Nothing was sent.", vNo, StringComparison.Ordinal);
+
+        // A typed film is being made; the chat's film waits for its turn, and meanwhile the address is changed.
+        vKit.Studio.Addresses = ["http://127.0.0.1:8188"];
+        var vOpen = new TaskCompletionSource();
+        vKit.Studio.BeforeClip = (_, aStop) => vOpen.Task.WaitAsync(aStop);
+        Assert.Equal(string.Empty, (await vKit.Maker.MakeAsync(OfAChat(CartoonKit.TwoScenes(), aFromChat: false), CartoonKit.UserId)).Problem);
+        var vTurn = (await vKit.Maker.MakeAsync(OfAChat(CartoonKit.TwoScenes().Replace("The Lost Kite", "Out Of A Chat", StringComparison.Ordinal)), CartoonKit.UserId)).Problem;
+        Assert.Equal(string.Empty, vTurn);
+        vKit.Studio.Addresses = ["https://comfy.example.com"];
+        vOpen.SetResult();
+        await vKit.Maker.IdleAsync();
+
+        var vFilms = await vKit.Maker.ListAsync(CartoonKit.UserId);
+        Assert.Equal(CartoonStates.Ready, vFilms.Single(aFilm => aFilm.Title == "The Lost Kite").State);
+        var vStopped = vFilms.Single(aFilm => aFilm.Title == "Out Of A Chat");
+        Assert.Equal(CartoonStates.Failed, vStopped.State);
+        Assert.Contains("is on the internet. Nothing was sent.", vStopped.Message, StringComparison.Ordinal);
+        Assert.Equal(2, vKit.Studio.Clips.Count);
+    }
+
     [Fact(DisplayName = "REQ-UI-206 the H3 graph of a shot starts on the uploaded first picture and draws none itself")]
     public void ShotGraph()
     {

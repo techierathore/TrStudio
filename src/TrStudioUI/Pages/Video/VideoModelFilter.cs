@@ -1,3 +1,4 @@
+using System.Text.Json;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Enums;
 
@@ -101,6 +102,39 @@ public static class VideoModelFilter
     {
         var vText = (aDuration ?? string.Empty).Trim().TrimEnd('s', 'S');
         return int.TryParse(vText, out var vSec) ? vSec : 0;
+    }
+
+    /// <summary>
+    /// What a refusal about money (402) says. Two things can refuse: the app's own monthly cap, and the balance with the provider. The
+    /// server's words name the right one, so they are shown, and never "cap" for a balance (1 Jan 2027).
+    /// </summary>
+    /// <param name="aBody">The refused answer's body: <c>title</c> and <c>detail</c>.</param>
+    /// <returns>The title and the words to show.</returns>
+    public static (string Title, string Text) MoneyRefusal(string? aBody)
+    {
+        string? vTitle = null, vDetail = null;
+        try
+        {
+            using var vDoc = JsonDocument.Parse(aBody ?? string.Empty);
+            if (vDoc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                vTitle = Words(vDoc.RootElement, "title");
+                vDetail = Words(vDoc.RootElement, "detail");
+            }
+        }
+        catch (JsonException)
+        {
+            // Not a problem body: the plain words below are shown.
+        }
+
+        return vTitle == "BALANCE_SHORT"
+            ? ("Not enough money with the provider", vDetail ?? "Your balance with the provider is too low for this. Nothing was sent.")
+            : ("Over the cap", vDetail ?? "This month's spending cap is reached; nothing was sent.");
+
+        static string? Words(JsonElement aRoot, string aName)
+            => aRoot.TryGetProperty(aName, out var vValue) && vValue.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(vValue.GetString())
+                ? vValue.GetString()
+                : null;
     }
 
     /// <summary>

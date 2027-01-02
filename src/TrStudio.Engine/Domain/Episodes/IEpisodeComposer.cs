@@ -12,7 +12,7 @@ public sealed record EpisodeSegment(string? ClipPath, double Seconds, string? Ca
     /// <summary>A card of text on black.</summary>
     public static EpisodeSegment Card(string aText, double aSeconds) => new(null, aSeconds, aText);
 
-    /// <summary>A still picture shown for its seconds, without sound (the closing picture of Cartoon reels, BRD-342).</summary>
+    /// <summary>A still picture shown for its seconds, without sound (the closing picture of Films, BRD-342).</summary>
     public static EpisodeSegment Still(string aPicturePath, double aSeconds) => new(null, aSeconds, null) { PicturePath = aPicturePath };
 
     /// <summary>The still picture's file, or null for a clip or a card.</summary>

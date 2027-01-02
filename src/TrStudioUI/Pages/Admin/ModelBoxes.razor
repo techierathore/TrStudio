@@ -1,0 +1,66 @@
+@*
+    The four equal boxes at the top of Model Library (owner, 1 January 2027): where models come from, where they go, what is coming now, and the way to
+    Registry & Providers. Mockup: docs/mockups/admin-models.html.
+*@
+
+<div class="models-boxes" data-testid="model-boxes">
+    <section class="models-box" data-testid="card-sources">
+        <div class="models-box-h"><LucideIcon Name="link" Size="17" /><h2>Sources</h2></div>
+        <p data-testid="text-sources-line">Built-in list@(Overview is null ? string.Empty : $": {Overview.BuiltIn} versions"), downloaded from Hugging Face. @AddedLine</p>
+        <Button Href="/admin/sources" Variant="ButtonVariant.Outline" Class="mt-btn w-full" data-testid="link-manage-sources">Manage sources</Button>
+    </section>
+    <section class="models-box" data-testid="card-destination">
+        <div class="models-box-h"><LucideIcon Name="folder" Size="17" /><h2>Destination</h2>@if (FreeDiskGb is { } vFree) {<span data-testid="text-disk-free">@vFree.ToString("0", System.Globalization.CultureInfo.InvariantCulture) GB free</span>}</div>
+        <p>This Mac: one folder that all apps share. ComfyUI files go to:</p>
+        <div class="models-server"><ComfyServerPicker Value="@Installs.ServerId" ValueChanged="@(aServer => Installs.ServerId = aServer)" PickChanged="Installs.PickServerAsync" ShowHelper="true" TestId="select-install-server" LabelFor="dest-server" LabelStyle="display:none" /></div>
+    </section>
+    <section class="models-box" data-testid="card-downloads">
+        <div class="models-box-h"><LucideIcon Name="download" Size="17" /><h2>Downloads</h2><span data-testid="badge-2-active">@InstallQueueText.Heading(ActiveCount, FailedCount)</span></div>
+        <p data-testid="text-downloads-line">@DownloadsLine</p>
+        <Button Variant="ButtonVariant.Outline" Class="mt-btn w-full" Disabled="@(!HasDownloads)" OnClick="OnShowDownloads" aria-expanded="@(IsDownloadsOpen ? "true" : "false")" data-testid="btn-downloads-show">@(IsDownloadsOpen ? "Hide downloads" : "Show downloads")</Button>
+    </section>
+    <section class="models-box" data-testid="card-registry">
+        <div class="models-box-h"><LucideIcon Name="database" Size="17" /><h2>Registry &amp; Providers</h2></div>
+        <p>Online services, and which model does which job.</p>
+        <Button Href="/admin/registry" Variant="ButtonVariant.Outline" Class="mt-btn w-full" data-testid="link-registry-providers">Open Registry &amp; Providers</Button>
+    </section>
+</div>
+
+@code {
+    /// <summary>What the table says of this Mac; null while it is read.</summary>
+    [Parameter] public ModelsOverview? Overview { get; set; }
+
+    /// <summary>The added sources that are on; null while they are not read.</summary>
+    [Parameter] public IReadOnlyList<ModelSource>? Sources { get; set; }
+
+    /// <summary>The downloads to a ComfyUI server.</summary>
+    [Parameter, EditorRequired] public ServerModelInstalls Installs { get; set; } = default!;
+
+    /// <summary>The free space of this Mac's disk; null when it was not measured.</summary>
+    [Parameter] public double? FreeDiskGb { get; set; }
+
+    /// <summary>Whether the list of downloads is open.</summary>
+    [Parameter] public bool IsDownloadsOpen { get; set; }
+
+    /// <summary>Raised to open or close the list of downloads.</summary>
+    [Parameter] public EventCallback OnShowDownloads { get; set; }
+
+    private string AddedLine => Sources switch
+    {
+        null => string.Empty,
+        { Count: 0 } => "You added no other source.",
+        _ => $"Added by you: {string.Join(", ", Sources.Select(aSource => aSource.Name))}.",
+    };
+
+    private int ActiveCount => Installs.Queue.Count(aItem => aItem.IsActive) + (Overview?.Downloads.Count ?? 0);
+
+    private int FailedCount => Installs.Queue.Count(aItem => aItem.State == "failed");
+
+    private bool HasDownloads => Installs.Queue.Count + (Overview?.Downloads.Count ?? 0) > 0;
+
+    private string DownloadsLine => Overview?.Downloads is [{ } vFirst, ..]
+        ? $"{vFirst.Name}: {ModelRowWords.Say(ModelRowState.Busy, vFirst.Transfer).Words.ToLowerInvariant()}."
+        : Installs.Queue.FirstOrDefault(aItem => aItem.IsActive) is { } vItem ? $"{vItem.DisplayName}: {vItem.StateLabel}."
+        : FailedCount > 0 ? "A download did not come through."
+        : "Nothing is downloading.";
+}

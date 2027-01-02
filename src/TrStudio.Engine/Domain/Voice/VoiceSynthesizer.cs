@@ -11,9 +11,9 @@ namespace TrStudio.Engine.Domain.Voice;
 /// <summary>
 /// Default <see cref="IVoiceSynthesizer"/> (FN-031/033/034/BRD-22..25). Resolves the preset voice,
 /// routes to the per-language model (FN-033), reconciles the requested emotion/style/speed against
-/// the voice's capability descriptor (FN-034), and — because no real model is installed — either
-/// degrades with an actionable "voice model not installed" message or emits a deterministic silent
-/// WAV asset (dev synthetic path) carrying realistic timing metadata for the avatar handoff (FN-035).
+/// the voice's capability descriptor (FN-034), and speaks with the app's own voice (BRD-380); when that cannot speak its reason
+/// is given and no audio is made up. Only a build without that voice, or one whose settings ask for the placeholder, still emits the
+/// deterministic silent WAV asset (dev synthetic path) with timing metadata for the avatar handoff (FN-035).
 /// </summary>
 public class VoiceSynthesizer : IVoiceSynthesizer
 {
@@ -22,6 +22,7 @@ public class VoiceSynthesizer : IVoiceSynthesizer
     private readonly VoiceOptions objOptions;
     private readonly IAssetStorage objAssetStorage;
     private readonly IAssetRepository objAssetRepository;
+    private readonly IStudioVoiceService? objVoice;
     private readonly ILogger<VoiceSynthesizer> objLogger;
 
     /// <summary>
@@ -33,14 +34,17 @@ public class VoiceSynthesizer : IVoiceSynthesizer
     /// <param name="aAssetStorage">Local object store receiving the audio binary.</param>
     /// <param name="aAssetRepository">Asset metadata persistence.</param>
     /// <param name="aLogger">Structured logger.</param>
+    /// <param name="aVoice">The app's own voice; null in a build without it.</param>
     public VoiceSynthesizer(
         IPresetVoiceCatalog aCatalog,
         IVoiceModelRouter aRouter,
         VoiceOptions aOptions,
         IAssetStorage aAssetStorage,
         IAssetRepository aAssetRepository,
-        ILogger<VoiceSynthesizer> aLogger)
+        ILogger<VoiceSynthesizer> aLogger,
+        IStudioVoiceService? aVoice = null)
     {
+        objVoice = aVoice;
         objCatalog = aCatalog;
         objRouter = aRouter;
         objOptions = aOptions;
@@ -63,6 +67,13 @@ public class VoiceSynthesizer : IVoiceSynthesizer
             ResolvedModel = vRoute.Model
         };
 
+        var vSpeaks = objVoice is not null && !objOptions.SyntheticAskedFor;
+        if (vVoice is null && vSpeaks && Guid.TryParse(aRequest.VoiceId, out _))
+        {
+            // One of the user's clones; its recording and consent are checked where it speaks.
+            return await SpeakAsync(aRequest, vResponse, aUserId, aCancellationToken).ConfigureAwait(false);
+        }
+
         if (vVoice is null)
         {
             vResponse.Degraded = true;
@@ -74,6 +85,18 @@ public class VoiceSynthesizer : IVoiceSynthesizer
 
         // FN-034 — reconcile requested controls against the voice's capability descriptor.
         ReconcileControls(aRequest, vVoice, vResponse);
+
+        if (vSpeaks)
+        {
+            // The app's voice takes the language and the speed; a tone that was asked for is said to be left out, not claimed.
+            foreach (var vTone in vResponse.AppliedControls.Where(aControl => !aControl.StartsWith("speed:", StringComparison.Ordinal)).ToArray())
+            {
+                vResponse.AppliedControls.Remove(vTone);
+                vResponse.UnsupportedControls.Add(vTone);
+            }
+
+            return await SpeakAsync(aRequest, vResponse, aUserId, aCancellationToken).ConfigureAwait(false);
+        }
 
         var vModelReady = objOptions.SynthesisEnabled && vRoute.Installed;
         if (vModelReady)
@@ -109,6 +132,37 @@ public class VoiceSynthesizer : IVoiceSynthesizer
         vResponse.StoragePath = vAsset.StoragePath;
         vResponse.DurationSeconds = vDuration;
         return vResponse;
+    }
+
+    /// <summary>Speaks for real; the clip is in the library when it is done, and a failure gives its reason and no clip.</summary>
+    private async Task<VoiceSynthesizeResponse> SpeakAsync(VoiceSynthesizeRequest aRequest, VoiceSynthesizeResponse aResponse, string aUserId, CancellationToken aCancellationToken)
+    {
+        (aResponse.Degraded, aResponse.Mode, aResponse.Message) = (true, "model-not-installed", "The Local voice made no sound.");
+        try
+        {
+            await foreach (var vEvent in objVoice!.SpeakAsync(new StudioSpeakRequest
+            {
+                SessionId = Guid.NewGuid(), Text = aRequest.Text, VoiceId = aRequest.VoiceId, Language = aRequest.Language, Speed = aRequest.Speed, KeepInLibrary = true, ProjectId = aRequest.ProjectId,
+            }, aUserId, aCancellationToken).ConfigureAwait(false))
+            {
+                if (vEvent is { Kind: StudioSpeakEventKind.Completed, AssetId: { } vAssetId })
+                {
+                    (aResponse.Degraded, aResponse.Mode, aResponse.Message, aResponse.AssetId, aResponse.DurationSeconds) = (false, "synthesized", null, vAssetId, vEvent.Seconds ?? 0);
+                    aResponse.ResolvedModel = "TrStudio Local voice";
+                    aResponse.StoragePath = (await objAssetRepository.GetAsync(vAssetId, aUserId, aCancellationToken).ConfigureAwait(false))?.StoragePath;
+                }
+                else if (vEvent.IsLast)
+                {
+                    aResponse.Message = vEvent.Error?.Message ?? "The Local voice was stopped, so nothing was kept.";
+                }
+            }
+        }
+        catch (StudioContractException vException)
+        {
+            aResponse.Message = vException.Error.Message;
+        }
+
+        return aResponse;
     }
 
     private const string ApiVoiceListHint = "/api/v1/voice/preset-voices";

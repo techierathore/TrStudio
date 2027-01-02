@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using TrStudio.Engine.Domain.Characters;
 using TrStudio.Engine.Domain.Media.TechieRag;
+using TrStudio.Engine.Domain.Voice;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
@@ -18,8 +19,10 @@ namespace TrStudio.Tests.Unit.Voice;
 public sealed class VoiceCloneOwnerTests
 {
     private const string UserId = "user-a";
-    private static readonly string RecordingA = new('a', 64);
-    private static readonly string RecordingB = new('b', 64);
+    private static readonly string RecordingA = HashOf("recording A");
+    private static readonly string RecordingB = HashOf("recording B");
+
+    private static string HashOf(string aSound) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(aSound)));
 
     [Fact(DisplayName = "REQ-FN-032 a consent bound only to a file name opens no clone, whether or not a character has that name; it stays as history")]
     public async Task AConsentByNameOpensNoClone()
@@ -212,7 +215,17 @@ public sealed class VoiceCloneOwnerTests
 
         public DesktopEngine Engine { get; }
 
-        public static async Task<Kit> StartAsync() => new(await DesktopEngine.StartAsync());
+        /// <summary>The engine with both disposable recordings kept, as the page keeps one before it asks for a clone.</summary>
+        public static async Task<Kit> StartAsync()
+        {
+            var vKit = new Kit(await DesktopEngine.StartAsync());
+            foreach (var vSound in new[] { "recording A", "recording B" })
+            {
+                Assert.Equal(HashOf(vSound), (await vKit.PostAsync<VoiceSampleKept>("samples", new VoiceSampleUpload { Content = System.Text.Encoding.UTF8.GetBytes(vSound) })).RecordingHash);
+            }
+
+            return vKit;
+        }
 
         public T Service<T>()
             where T : notnull => Engine.Host.Services.GetRequiredService<T>();
@@ -251,7 +264,8 @@ public sealed class VoiceCloneOwnerTests
 
         public Task<VoiceCloneResponse> CloneAsync(VoiceCloneRequest aRequest)
         {
-            (aRequest.VoiceName, aRequest.IsRealPerson, aRequest.SampleReference) = ("tara", true, "tara.wav");
+            (aRequest.VoiceName, aRequest.IsRealPerson) = ("tara", true);
+            aRequest.SampleReference ??= VoiceSampleStore.Mark + aRequest.RecordingHash;
             return PostAsync<VoiceCloneResponse>("clone", aRequest);
         }
 

@@ -26,7 +26,20 @@ public interface ICartoonMedia
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <returns>The sound, or null when the file has none.</returns>
     Task<CartoonTrack?> ReadSoundAsync(string aPath, CancellationToken aCancellationToken = default);
+
+    /// <summary>Reads every picture of a clip: small grey copies to judge its movement by, and its very last picture in full.</summary>
+    /// <param name="aPath">The clip.</param>
+    /// <param name="aWidth">The width of the small copies; the clip's own shape is not kept.</param>
+    /// <param name="aHeight">Their height.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The pictures; null when the clip cannot be opened.</returns>
+    Task<CartoonFrames?> FramesAsync(string aPath, int aWidth, int aHeight, CancellationToken aCancellationToken = default);
 }
+
+/// <summary>The pictures of a clip.</summary>
+/// <param name="Small">A small grey copy of every picture in order, as PNG bytes.</param>
+/// <param name="Last">The last picture in its own size, as PNG bytes.</param>
+public sealed record CartoonFrames(IReadOnlyList<byte[]> Small, byte[] Last);
 
 /// <summary>The ffmpeg <see cref="ICartoonMedia"/> for the test host and the unit tests.</summary>
 public sealed partial class FfmpegCartoonMedia : ICartoonMedia
@@ -54,6 +67,30 @@ public sealed partial class FfmpegCartoonMedia : ICartoonMedia
             vSize.Success ? int.Parse(vSize.Groups[1].Value, CultureInfo.InvariantCulture) : 0,
             vSize.Success ? int.Parse(vSize.Groups[2].Value, CultureInfo.InvariantCulture) : 0,
             vSaid.Contains("Audio:", StringComparison.Ordinal));
+    }
+
+    /// <inheritdoc />
+    public async Task<CartoonFrames?> FramesAsync(string aPath, int aWidth, int aHeight, CancellationToken aCancellationToken = default)
+    {
+        var vFolder = Directory.CreateTempSubdirectory("trstudio-frames-").FullName;
+        try
+        {
+            var vLast = Path.Combine(vFolder, "last.png");
+            await objFfmpeg.RunAsync(string.Create(CultureInfo.InvariantCulture, $"-y -v error -i \"{aPath}\" -map 0:v:0 -fps_mode passthrough -vf scale={aWidth}:{aHeight},format=gray \"{Path.Combine(vFolder, "f%06d.png")}\""), aCancellationToken).ConfigureAwait(false);
+            // Each picture of the last half second is written over the one before, so the very last one stays.
+            await objFfmpeg.RunAsync($"-y -v error -sseof -0.5 -i \"{aPath}\" -map 0:v:0 -fps_mode passthrough -update 1 \"{vLast}\"", aCancellationToken).ConfigureAwait(false);
+            var vSmall = new List<byte[]>();
+            foreach (var vFile in Directory.GetFiles(vFolder, "f*.png").Order(StringComparer.Ordinal))
+            {
+                vSmall.Add(await File.ReadAllBytesAsync(vFile, aCancellationToken).ConfigureAwait(false));
+            }
+
+            return vSmall.Count == 0 || !File.Exists(vLast) ? null : new CartoonFrames(vSmall, await File.ReadAllBytesAsync(vLast, aCancellationToken).ConfigureAwait(false));
+        }
+        finally
+        {
+            Directory.Delete(vFolder, true);
+        }
     }
 
     /// <inheritdoc />

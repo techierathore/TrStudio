@@ -267,7 +267,14 @@ async function chooseLocal(page: Page, file: string, voice: 'local' | 'none') {
   await page.waitForLoadState('networkidle');
   await page.locator('[data-testid="btn-pick-file"] input[type="file"]').setInputFiles(file);
   await expect(page.getByTestId('episode-read')).toBeVisible({ timeout: 20000 });
-  await pickOption(page, 'select-episode-model', /Local \(ComfyUI on /);
+  await pickOption(page, 'select-episode-model', /^Local/);
+  await page.waitForLoadState('networkidle');
+  // Another way than This Mac shows only after Look for ComfyUI is pressed.
+  const look = page.getByTestId('btn-other-ways');
+  if (await look.isVisible()) {
+    await look.click();
+    await expect(look).toBeHidden({ timeout: 20000 });
+  }
   // Local makes film shots when the film's ComfyUI has their models; these rows check the other choice, the saved ComfyUI video model.
   await expect(page.getByTestId('text-local-note')).toBeVisible({ timeout: 20000 });
   await page.waitForLoadState('networkidle');

@@ -123,4 +123,7 @@ public class ComfyServerSaveResult
 /// <param name="Name">The name.</param>
 /// <param name="IsDefault">True for the default.</param>
 /// <param name="HasHelper">True when it has a TrStudio helper.</param>
-public sealed record ComfyServerPick(Guid ServerId, string Name, bool IsDefault, bool HasHelper, bool IsRunPod = false);
+/// <param name="IsRunPod">True for a computer rented from RunPod.</param>
+/// <param name="IsElsewhere">True when it is not this Mac, so its button says where the work goes.</param>
+/// <param name="IsOnline">True when it is on the internet, so it is not a machine of the user.</param>
+public sealed record ComfyServerPick(Guid ServerId, string Name, bool IsDefault, bool HasHelper, bool IsRunPod = false, bool IsElsewhere = false, bool IsOnline = false);

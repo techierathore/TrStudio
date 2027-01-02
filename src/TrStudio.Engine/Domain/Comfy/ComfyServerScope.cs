@@ -1,3 +1,5 @@
+using TrStudio.Engine.Infrastructure.ComfyServers;
+
 namespace TrStudio.Engine.Domain.Comfy;
 
 /// <summary>
@@ -15,6 +17,9 @@ public sealed record ComfyServerContext(Guid ServerId, string Name, string Addre
 {
     /// <summary>True when the server is a RunPod computer.</summary>
     public bool IsRunPod => RunPodPodId.Length > 0;
+
+    /// <summary>True when the server and its helper are machines of the user: this Mac or the home network. One on the internet is not, rented or not.</summary>
+    public bool IsOwn => !IsRunPod && HomeNetworkBlock.IsOwnMachine(Address) && (!HasHelper || HomeNetworkBlock.IsOwnMachine(HelperAddress));
 
     /// <summary>True when the server has a helper address and a key.</summary>
     public bool HasHelper => HelperAddress.Length > 0 && HelperKey.Length > 0;

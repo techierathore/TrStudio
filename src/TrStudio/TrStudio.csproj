@@ -40,6 +40,8 @@
         <!-- Unpackaged Windows app so the head launches as a plain .exe for the native-window smoke. -->
         <WindowsPackageType>None</WindowsPackageType>
 
+        <AppManagerLocalFile Condition="'$(AppManagerLocalFile)' == ''">appmanager.local.json</AppManagerLocalFile>
+
         <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
         <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
         <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
@@ -77,7 +79,10 @@
         <Content Remove="appmanager.local.json;appmanager.template.json" />
         <None Remove="appmanager.local.json;appmanager.template.json" />
         <EmbeddedResource Include="appmanager.template.json" LogicalName="TrStudio.appmanager.template.json" />
-        <EmbeddedResource Include="appmanager.local.json" Condition="Exists('appmanager.local.json')" LogicalName="TrStudio.appmanager.local.json" />
+        <!-- A build from a copy of the source names the file where it is (dotnet build -p:AppManagerLocalFile=<path>), so it is never copied about. -->
+        <EmbeddedResource Include="$(AppManagerLocalFile)" Condition="'$(AppManagerLocalFile)' != '' And Exists('$(AppManagerLocalFile)')" LogicalName="TrStudio.appmanager.local.json" />
+        <!-- REQ-FN-194: -p:KnownVoicesFile=<path> names the private list of recordings checked for this one Mac; a name that is not there stops the build. -->
+        <EmbeddedResource Include="$(KnownVoicesFile)" Condition="'$(KnownVoicesFile)' != ''" LogicalName="TrStudio.known-voices.local.txt" />
     </ItemGroup>
 
     <!-- Phase 3: the engine (and with it ONNX Runtime's managed assembly) runs inside the app. That
@@ -170,6 +175,31 @@
     </Target>
     <Target Name="TechieRagBundledStamp" AfterTargets="Build" DependsOnTargets="TechieRagAppNames" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' And '$(TechieRagFreshBundle)' != 'false'">
         <WriteLinesToFile File="$(_TechieRagBundledStamp)" Lines="$(_TechieRagNow)" Overwrite="true" />
+    </Target>
+
+    <!-- BRD-380: TrStudio's own voice, into Contents/Resources/voice. -p:VoiceComponentFolder=<folder> names a component that voice_package.py staged
+         and signed; without it the app carries none and says so. It is checked here before it is copied, and an app folder never keeps an older one.
+         -p:VoiceComponentForThisMac=true is the one setting for a component that uses Homebrew's two FFmpeg programs where they are (owner, 1 Jan 2027,
+         this Mac only); without it such a component stops the build. The app is signed after this step: its libraries keep the signature they have
+         (SkipCodesignItems), and the touched manifest makes the build sign the app again, because copied files keep their old dates. -->
+    <Target Name="VoiceIntoTheApp" BeforeTargets="BeforeCodesign" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+        <PropertyGroup>
+            <_VoiceApp>$(AppBundleDir)</_VoiceApp>
+            <_VoiceApp Condition="'$(_VoiceApp)' == ''">$(OutDir)$(ApplicationTitle).app</_VoiceApp>
+            <_VoiceApp>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_VoiceApp)'))</_VoiceApp>
+            <_VoicePlace>$(_VoiceApp)/Contents/Resources/voice</_VoicePlace>
+            <_VoiceFrom Condition="'$(VoiceComponentFolder)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(VoiceComponentFolder)'))</_VoiceFrom>
+            <_VoiceForThisMac Condition="'$(VoiceComponentForThisMac)' == 'true'">--this-mac-homebrew-ffmpeg</_VoiceForThisMac>
+        </PropertyGroup>
+        <Exec Condition="'$(_VoiceFrom)' != ''" Command="/usr/bin/env python3 -B &quot;$(MSBuildProjectDirectory)/../../tools/local-voice/package/voice_package.py&quot; check &quot;$(_VoiceFrom)&quot; --signed $(_VoiceForThisMac)" />
+        <RemoveDir Directories="$(_VoicePlace)" Condition="Exists('$(_VoicePlace)')" />
+        <MakeDir Directories="$(_VoiceApp)/Contents/Resources" Condition="'$(_VoiceFrom)' != ''" />
+        <Exec Condition="'$(_VoiceFrom)' != ''" Command="/bin/cp -Rcp &quot;$(_VoiceFrom)&quot; &quot;$(_VoicePlace)&quot;" />
+        <Touch Condition="'$(_VoiceFrom)' != ''" Files="$(_VoicePlace)/voice-component.json" />
+        <ItemGroup Condition="'$(_VoiceFrom)' != ''">
+            <_VoiceLibrary Include="$(_VoicePlace)/**/*.dylib;$(_VoicePlace)/**/*.so;$(_VoicePlace)/**/*.metallib" />
+            <SkipCodesignItems Include="@(_VoiceLibrary->'$([System.IO.Path]::GetFileName($(_VoiceApp)))/Contents/Resources/voice/%(RecursiveDir)%(Filename)%(Extension)')" />
+        </ItemGroup>
     </Target>
 
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">

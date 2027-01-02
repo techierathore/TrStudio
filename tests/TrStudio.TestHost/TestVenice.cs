@@ -20,6 +20,31 @@ public sealed class TestVeniceDelay
     }
 }
 
+/// <summary>TEST ONLY: every order the pretended Venice took, and what goes wrong after it: "lost" the answer of a picture, "fetch" the fetching of a clip.</summary>
+internal static class TestVeniceOrders
+{
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<object> objTaken = new();
+
+    internal static volatile string How = string.Empty;
+
+    internal static void Take(string aKind, string? aBody) => objTaken.Enqueue(new { kind = aKind, body = System.Text.Json.Nodes.JsonNode.Parse(aBody ?? "{}") });
+
+    internal static void Map(WebApplication aApp)
+    {
+        aApp.MapGet("/test/venice", () => Results.Ok(objTaken.ToArray()));
+        aApp.MapPost("/test/venice", (string? how, bool? keep) =>
+        {
+            How = how ?? string.Empty;
+            if (keep != true)
+            {
+                objTaken.Clear();
+            }
+
+            return Results.Ok(new { how = How });
+        });
+    }
+}
+
 /// <summary>
 /// TEST ONLY: answers every call the engine makes to Venice, so no check ever reaches the network or
 /// spends money. A picture answers after <see cref="TestVeniceDelay"/>; a clip is queued at once and
@@ -57,7 +82,13 @@ public sealed class TestVeniceHandler : DelegatingHandler
 
         if (vPath.EndsWith("/image/generate", StringComparison.OrdinalIgnoreCase))
         {
+            TestVeniceOrders.Take("picture", vBody);
             await Task.Delay(objDelay.Delay, aCancellationToken);
+            if (TestVeniceOrders.How == "lost")
+            {
+                throw new HttpRequestException("The connection ended before the answer came (test).");
+            }
+
             return Json($"{{\"images\":[\"{cPngBase64}\"]}}");
         }
 
@@ -68,6 +99,7 @@ public sealed class TestVeniceHandler : DelegatingHandler
 
         if (vPath.EndsWith("/video/queue", StringComparison.OrdinalIgnoreCase))
         {
+            TestVeniceOrders.Take("clip", vBody);
             var vId = "stand-in-" + Guid.NewGuid().ToString("N");
             objQueued[vId] = DateTime.UtcNow;
             return Json($"{{\"queue_id\":\"{vId}\"}}");
@@ -75,6 +107,11 @@ public sealed class TestVeniceHandler : DelegatingHandler
 
         if (vPath.EndsWith("/video/retrieve", StringComparison.OrdinalIgnoreCase))
         {
+            if (TestVeniceOrders.How == "fetch")
+            {
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"error\":\"busy (test)\"}", Encoding.UTF8, "application/json") };
+            }
+
             var vQueueId = System.Text.Json.JsonDocument.Parse(vBody ?? "{}").RootElement.TryGetProperty("queue_id", out var vValue) ? vValue.GetString() : null;
             var vStarted = vQueueId is not null && objQueued.TryGetValue(vQueueId, out var vWhen) ? vWhen : DateTime.UtcNow.AddHours(-1);
             var vElapsed = DateTime.UtcNow - vStarted;

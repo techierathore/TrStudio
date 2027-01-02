@@ -32,6 +32,9 @@ public class VeniceApiException : Exception
     /// <summary>The HTTP status Venice returned, or null when no response arrived.</summary>
     public int? StatusCode { get; }
 
+    /// <summary>How the connection failed when no response arrived; a request that never reached Venice ordered nothing.</summary>
+    public HttpRequestError? Connection { get; init; }
+
     /// <summary>Venice's <c>suggested_prompt</c> on a content-policy refusal, if given.</summary>
     public string? SuggestedPrompt { get; }
 

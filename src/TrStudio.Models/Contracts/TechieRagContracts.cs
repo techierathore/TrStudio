@@ -40,6 +40,9 @@ public sealed class TechieRagPictureRequest
 
     /// <summary>When set, the finished picture is kept as this character's picture (New Character, BRD-365).</summary>
     public Guid? CharacterId { get; set; }
+
+    /// <summary>The chat the line came from, or null. It is kept with the picture, so that a repeat knows it too (REQ-UI-221).</summary>
+    public Guid? FromChat { get; set; }
 }
 
 /// <summary>A shot through TechieRag (BRD-366, BRD-367): pictures, a direction and none to three voice samples.</summary>
@@ -53,6 +56,9 @@ public sealed class TechieRagShotRequest
 
     /// <summary>The voice samples, as library asset ids (characters' kept samples or picked files).</summary>
     public List<Guid> VoiceAssetIds { get; set; } = [];
+
+    /// <summary>The chat the direction or a picture came from, or null. It is kept with the clip, so that a repeat knows it too (REQ-UI-221).</summary>
+    public Guid? FromChat { get; set; }
 
     /// <summary>The length in seconds, up to 15.</summary>
     public double Seconds { get; set; } = 5;
@@ -113,7 +119,7 @@ public sealed class TechieRagJobView
     public bool IsOver => State is "done" or "failed" or "cancelled";
 }
 
-/// <summary>One TechieRag model on Model Library (BRD-363).</summary>
+/// <summary>One of TechieRag's two models, and whether it is ready here (BRD-363).</summary>
 public sealed class TechieRagModelView
 {
     /// <summary>picture or shot.</summary>
@@ -124,9 +130,6 @@ public sealed class TechieRagModelView
 
     /// <summary>The folder its files land in.</summary>
     public string Folder { get; set; } = string.Empty;
-
-    /// <summary>The last Get, if any.</summary>
-    public TechieRagJobView? Fetch { get; set; }
 
     /// <summary>True when the model's files are on disk, so it can make pictures or shots on this Mac now (finding 8).</summary>
     public bool Ready { get; set; }

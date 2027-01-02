@@ -6,9 +6,16 @@ namespace TrStudio.Engine.Domain.Film;
 /// <summary>Only visual directions pass through here. Speech, names and titles are never rewritten.</summary>
 internal static partial class FilmLook
 {
-    internal static string Direction(bool aCartoon) => aCartoon
+    /// <summary>The look of a whole film. The light of a realistic one is the story's own and never daylight by itself.</summary>
+    /// <param name="aCartoon">The look.</param>
+    /// <param name="aLight">The light in the story's words; empty when it says nothing.</param>
+    internal static string Direction(bool aCartoon, string aLight = "") => aCartoon
         ? "Animated cartoon. Match the saved character art exactly, including colours, proportions and materials. Use that same illustrated style for the entire set and every object."
-        : "Live-action colour photography, real physical materials and natural daylight. People are real human actors with natural skin pores, individual hair strands and woven fabric clothing.";
+        : $"Live-action colour photography, real physical materials. {StoryLight.Sentence(aLight)} People are real human actors with natural skin pores, individual hair strands and woven fabric clothing.";
+
+    /// <summary>The look of one still picture of a realistic film.</summary>
+    /// <param name="aLight">The light in the story's words; empty when it says nothing.</param>
+    internal static string Still(string aLight) => $"Natural colour film still, live action, unretouched. {StoryLight.Sentence(aLight)} Real people with real skin.";
 
     // Keep genuine materials such as a clay pot; remove modelling directions about the people and style.
     [GeneratedRegex(@"\b(?:(?:sculpted|modelled|modeled|made) (?:in|of|from|out of) (?:warm )?(?:brown )?(?:clay|plasticine|plastic)|(?:handmade |playful |stylized |3[dD] |the same )*(?:clay(?:mation)?[ -])?(?:stop[ -]motion[ -]?)?(?:animated[ -]?)?(?:cartoons?|animation|figurines?|dolls?|toys?|puppets?)|(?:clay|plasticine|plastic|wax|doll|toy)[ -](?:skin|texture|face|figure|like|model)|stop[ -]motion|claymation|fingerprint(?:s| texture)?|3d render(?:ing)?|anime|cgi)\b", RegexOptions.IgnoreCase)]

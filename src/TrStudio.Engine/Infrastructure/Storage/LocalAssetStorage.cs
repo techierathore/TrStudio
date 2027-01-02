@@ -9,6 +9,9 @@ namespace TrStudio.Engine.Infrastructure.Storage;
 /// </summary>
 public class LocalAssetStorage : IAssetStorage
 {
+    /// <summary>How the name of a file ends that is still being written.</summary>
+    public const string Unfinished = ".part";
+
     private readonly string objRootPath;
 
     /// <summary>
@@ -32,9 +35,8 @@ public class LocalAssetStorage : IAssetStorage
     /// <inheritdoc />
     public async Task<string> SaveAsync(string aRelativePath, byte[] aContent, CancellationToken aCancellationToken = default)
     {
-        var vFullPath = Prepare(aRelativePath);
-        await File.WriteAllBytesAsync(vFullPath, aContent, aCancellationToken).ConfigureAwait(false);
-        return vFullPath;
+        using var vContent = new MemoryStream(aContent, false);
+        return await SaveAsync(aRelativePath, vContent, aCancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -43,13 +45,17 @@ public class LocalAssetStorage : IAssetStorage
         var vFullPath = Prepare(aRelativePath);
         try
         {
-            await using var vFile = new FileStream(vFullPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true);
-            await aContent.CopyToAsync(vFile, 1 << 20, aCancellationToken).ConfigureAwait(false);
+            await using (var vFile = new FileStream(vFullPath + Unfinished, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true))
+            {
+                await aContent.CopyToAsync(vFile, 1 << 20, aCancellationToken).ConfigureAwait(false);
+            }
+
+            File.Move(vFullPath + Unfinished, vFullPath, true);
         }
         catch
         {
-            // Half a file is no file.
-            TryDelete(vFullPath);
+            // Half a file is no file, and what was there before stays.
+            TryDelete(vFullPath + Unfinished);
             throw;
         }
 

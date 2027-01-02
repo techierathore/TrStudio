@@ -328,7 +328,7 @@ public class VeniceClient
         }
         catch (HttpRequestException vException)
         {
-            throw new VeniceApiException(null, $"{VeniceApiException.Prefix}{vException.Message}");
+            throw new VeniceApiException(null, $"{VeniceApiException.Prefix}{vException.Message}") { Connection = vException.HttpRequestError };
         }
 
         if (vResponse.IsSuccessStatusCode)

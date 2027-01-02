@@ -176,6 +176,22 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
     <button class="btn brand" type="button" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-start">Start, $0.90</button>
   </div>
 
+  <!-- 1 Jan 2027 (BRD-383): two exact versions on this Mac, or two saved results; the blind comparison stays as it is -->
+  <div class="card" style="margin:16px 0" data-testid="card-local-compare">
+    <h3 style="margin:0 0 8px">Two versions on this Mac</h3>
+    <div class="row" style="flex-wrap:wrap"><label>A <select class="select" data-testid="local-version-a"><option>MiniMax H3 · talking</option></select></label><label>B <select class="select" data-testid="local-version-b"><option>LTX 2.5 · distilled, Q8</option></select></label><button class="btn outline" type="button" data-testid="btn-local-saved" onclick="alert('Mockup: this button works in the app')">Use saved results</button></div>
+    <p class="muted" style="font-size:13px;margin:8px 0" data-testid="local-same">Both get the same words, picture, seed, size, length and sound.</p>
+    <p class="muted" style="font-size:13px;margin:8px 0" data-testid="local-differences">B makes 4 steps, not 8: it takes no more.</p>
+    <div class="row" style="flex-wrap:wrap"><button class="btn brand" type="button" data-testid="btn-local-start" onclick="alert('Mockup: this button works in the app')">Make both</button><button class="btn outline" type="button" data-testid="btn-local-stop" onclick="alert('Mockup: this button works in the app')">Stop</button><button class="btn outline" type="button" data-testid="btn-local-benchmark" onclick="alert('Mockup: this button works in the app')">Benchmark · 3 runs each</button><span class="spacer"></span><button class="btn outline" type="button" data-testid="btn-local-together" onclick="alert('Mockup: this button works in the app')">Play both</button><label>Sound <select class="select" data-testid="local-sound"><option>From A</option><option>From B</option><option>Off</option></select></label></div>
+    <table style="margin-top:10px" data-testid="table-local-results">
+      <thead><tr><th>Side</th><th>State</th><th>Time</th><th>Loading</th><th>Most memory</th><th></th></tr></thead>
+      <tbody>
+        <tr data-tf-sample><td>A</td><td>Done</td><td>median 41 s · 44, 41, 40</td><td>first 9 s, then loaded</td><td>14 GB</td><td><button class="btn ghost" type="button" data-testid="btn-local-open-a" onclick="alert('Mockup: this button works in the app')">Gallery</button></td></tr>
+        <tr data-tf-sample><td>B</td><td>Failed: no memory left</td><td>not measured</td><td>not measured</td><td>not measured</td><td><button class="btn ghost" type="button" data-testid="btn-local-retry-b" onclick="alert('Mockup: this button works in the app')">Retry B</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+
   <div class="cmpgrid" id="grid">
     <div class="card slot v" data-testid="card-slot-a">
       <div class="letter">A</div>

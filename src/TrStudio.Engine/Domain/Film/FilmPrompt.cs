@@ -15,6 +15,9 @@ internal sealed record FilmShot(decimal Seconds, string Lens, string Move, strin
 {
     /// <summary>What the first picture shows, what the action changes, the small reaction after it, and the movement.</summary>
     public FilmMoment? Moment { get; init; }
+
+    /// <summary>The light of this shot in the story's words, empty when it says nothing; null in a plan from before this was kept.</summary>
+    public string? Light { get; init; }
 }
 internal sealed record FilmMoment(string Opening, string Closing, string Settling, string Motion);
 
@@ -137,7 +140,9 @@ internal static partial class FilmPrompt
         }
 
         var vText = new StringBuilder();
-        vText.AppendLine(FilmLook.Direction(aDraft.Settings.Cartoon));
+        var vPlaced = string.Join(", ", aDraft.Subjects.Where(aSubject => aSequence.Names.Contains(aSubject.Name) && aSubject.Name.StartsWith("location_", StringComparison.Ordinal)).Select(aSubject => StoryLight.Of(aSubject.Description)).Where(aLight => aLight.Length > 0));
+        var vLight = aSequence.Shots.Select(aShot => aShot.Light).FirstOrDefault() ?? vPlaced;
+        vText.AppendLine(FilmLook.Direction(aDraft.Settings.Cartoon, vLight));
         vText.AppendLine($"LOCATION: {Describe("location")}");
         vText.AppendLine($"LAYOUT (all shots): {aSequence.Layout}");
         vText.AppendLine($"CONTINUITY (all shots): {aSequence.Continuity}");
@@ -154,7 +159,7 @@ internal static partial class FilmPrompt
             var vEnd = vStart + vShot.Seconds;
             var vSupport = vShot.Move == "Hand-held" ? "Hand-held, slight operator drift" : $"Supported, {vShot.Move}";
             vText.Append(FormattableString.Invariant($"SHOT {++vNumber} ({vStart:0.###}–{vEnd:0.###} s): "));
-            vText.Append($"{vSupport}, {vShot.Lens}, {vShot.Angle}. {vShot.Action}");
+            vText.Append($"{vSupport}, {vShot.Lens}, {vShot.Angle}. {(vShot.Light is { } vOwn && vOwn != vLight ? StoryLight.Sentence(vOwn) + " " : "")}{vShot.Action}");
             if (!string.IsNullOrWhiteSpace(vShot.Speech))
                 vText.Append($" Say once — {vShot.Speech}");
             vText.AppendLine();

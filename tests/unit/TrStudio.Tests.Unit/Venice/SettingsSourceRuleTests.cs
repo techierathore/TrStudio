@@ -15,13 +15,12 @@ public class SettingsSourceRuleTests
         "process" + ".env"
     };
 
-    private static readonly string[] SkippedFolders = { "bin", "obj", "node_modules", ".artifacts", "TestResults" };
-
     /// <summary>REQ-NFR-014: no file under tests/ reads an environment variable.</summary>
     [Fact(DisplayName = "REQ-NFR-014 TestsReadNoEnvironmentVariables")]
     public void TestsReadNoEnvironmentVariables()
     {
-        var vHits = Scan(Path.Combine(RepoPaths.Root, "tests"), new[] { ".cs", ".ts", ".js" }, EnvironmentReads);
+        var vHits = Scan("REQ-NFR-014 tests", "tests", new[] { ".cs", ".ts", ".js" }, EnvironmentReads,
+            "tests/unit/TrStudio.Tests.Unit/Venice/SettingsSourceRuleTests.cs", "tests/TrStudio.TestHost/Program.cs", "tests/verify/ui-sweep.spec.ts");
         Assert.True(vHits.Count == 0, "Environment-variable reads under tests/: " + string.Join("; ", vHits));
     }
 
@@ -30,7 +29,7 @@ public class SettingsSourceRuleTests
     public void DesktopReadsSettingsFromFile()
     {
         var vDesktop = Path.Combine(RepoPaths.Root, "src", "TrStudio");
-        var vHits = Scan(vDesktop, new[] { ".cs", ".razor" }, EnvironmentReads);
+        var vHits = Scan("REQ-NFR-015 desktop head", "src/TrStudio", new[] { ".cs", ".razor" }, EnvironmentReads, "src/TrStudio/MauiProgram.cs", "src/TrStudio/Components/Routes.razor");
         Assert.True(vHits.Count == 0, "Environment-variable reads in the desktop head: " + string.Join("; ", vHits));
 
         var vProgram = File.ReadAllText(Path.Combine(vDesktop, "MauiProgram.cs"));
@@ -57,9 +56,8 @@ public class SettingsSourceRuleTests
     [Fact(DisplayName = "REQ-FN-078 VeniceLivesOnlyInTheDatabase")]
     public void VeniceLivesOnlyInTheDatabase()
     {
-        var vSrc = Path.Combine(RepoPaths.Root, "src");
-        var vSettingsHits = Directory.EnumerateFiles(vSrc, "appsettings*.json", SearchOption.AllDirectories)
-            .Where(aPath => !IsSkipped(aPath))
+        var vSettingsHits = RepoScan.Files("REQ-FN-078 appsettings", ["src"], [".json"], ["src/TrStudio/appsettings.template.json"],
+                aPath => Path.GetFileName(aPath).StartsWith("appsettings", StringComparison.OrdinalIgnoreCase))
             .Where(aPath => File.ReadAllText(aPath).Contains("venice", StringComparison.OrdinalIgnoreCase))
             .ToList();
         Assert.True(vSettingsHits.Count == 0, "Venice in appsettings: " + string.Join("; ", vSettingsHits));
@@ -67,22 +65,18 @@ public class SettingsSourceRuleTests
         // ADR-032 (owner run of 22 Nov 2026, BRD-205): the app knows each provider's PUBLIC address, so the
         // user never types it. It may appear in exactly one place, the known-providers list; a key never does.
         var vKnownList = Path.Combine("src", "TrStudio.Engine", "Domain", "Registry", "ProviderSetupService.cs");
-        var vCodeHits = Scan(vSrc, new[] { ".cs", ".razor", ".sql", ".json" }, new[] { "api." + "venice", "venice" + ".ai" });
+        var vCodeHits = Scan("REQ-FN-078 code", "src", new[] { ".cs", ".razor", ".sql", ".json" }, new[] { "api." + "venice", "venice" + ".ai" },
+            "src/TrStudio.Engine/Domain/Registry/ProviderSetupService.cs", "src/TrStudioUI/Pages/Image/ImageStudio.razor");
         Assert.True(vCodeHits.All(aHit => aHit.StartsWith(vKnownList + ":", StringComparison.Ordinal)),
             "Venice address in code outside the known-providers list: " + string.Join("; ", vCodeHits));
         Assert.Single(vCodeHits);
     }
 
-    private static List<string> Scan(string aRoot, string[] aExtensions, string[] aNeedles)
+    private static List<string> Scan(string aRule, string aRoot, string[] aExtensions, string[] aNeedles, params string[] aMustHold)
     {
         var vHits = new List<string>();
-        foreach (var vPath in Directory.EnumerateFiles(aRoot, "*", SearchOption.AllDirectories))
+        foreach (var vPath in RepoScan.Files(aRule, [aRoot], aExtensions, aMustHold))
         {
-            if (IsSkipped(vPath) || !aExtensions.Contains(Path.GetExtension(vPath), StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             var vLines = File.ReadAllLines(vPath);
             for (var vIndex = 0; vIndex < vLines.Length; vIndex++)
             {
@@ -95,8 +89,4 @@ public class SettingsSourceRuleTests
 
         return vHits;
     }
-
-    private static bool IsSkipped(string aPath)
-        => aPath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .Any(aPart => SkippedFolders.Contains(aPart, StringComparer.OrdinalIgnoreCase));
 }

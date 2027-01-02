@@ -7,7 +7,8 @@ namespace TrStudio.InProcess;
 /// <c>TrStudio</c> under the app's data area. A Debug build started with <c>--library test-&lt;name&gt;</c>
 /// opens a test library instead, <c>TrStudio-test-libraries/&lt;name&gt;</c> beside it, so the checks on the
 /// real app never open or change the owner's library. A name that is not <c>test-</c> followed by small
-/// letters, digits and dashes opens nothing: the app shows why.
+/// letters, digits and dashes opens nothing: the app shows why. A released copy started with the same argument opens a marked
+/// test workspace there (<see cref="TestWorkspace"/>) or ends; until 1 January 2027 it opened the owner's library instead.
 /// </summary>
 public sealed partial class DesktopLibrary
 {
@@ -50,27 +51,29 @@ public sealed partial class DesktopLibrary
     /// <summary>The test library's name, or null for the app's own library.</summary>
     public string? TestName { get; }
 
+    /// <summary>True for the test workspace of a released copy. It opens only after <see cref="TestWorkspace.Prepare"/> has accepted it.</summary>
+    public bool IsWorkspace { get; private init; }
+
     /// <summary>True when a test library was opened with <see cref="EpisodesToMoviesArgument"/>.</summary>
     public bool EpisodesToMovies { get; private init; }
 
     /// <summary>Chooses the data folder from the start-up arguments.</summary>
     /// <param name="aAppDataArea">The app's data area (Mac: the container's Library folder).</param>
     /// <param name="aArguments">The process's arguments.</param>
-    /// <param name="aTestLibrariesAllowed">True in a Debug build; a released copy always opens its own library.</param>
+    /// <param name="aTestLibrariesAllowed">True in a Debug build; a released copy opens its own library, or a test workspace.</param>
     /// <param name="aRepoRoot">The repository root baked into a Debug build, or null; needed for <see cref="LibraryRootArgument"/>.</param>
     /// <returns>The choice.</returns>
     public static DesktopLibrary Choose(string aAppDataArea, IReadOnlyList<string> aArguments, bool aTestLibrariesAllowed, string? aRepoRoot = null)
     {
         var vOwn = Path.Combine(aAppDataArea, "TrStudio");
         var vName = NamedLibrary(aArguments);
-        if (vName is null)
-        {
-            return new DesktopLibrary(vOwn, null, null);
-        }
-
         if (!aTestLibrariesAllowed)
         {
-            // A released copy always opens the app's own library.
+            return ChooseReleased(aAppDataArea, vOwn, vName, aArguments);
+        }
+
+        if (vName is null)
+        {
             return new DesktopLibrary(vOwn, null, null);
         }
 
@@ -102,6 +105,29 @@ public sealed partial class DesktopLibrary
         {
             EpisodesToMovies = aArguments.Any(aArgument => string.Equals(aArgument, EpisodesToMoviesArgument, StringComparison.Ordinal))
         };
+    }
+
+    /// <summary>
+    /// A released copy: its own library when no argument asks for another one, a test workspace when a proper name does, and otherwise nothing. A
+    /// check that names a library wrongly, or leaves the name out, must not end in the owner's.
+    /// </summary>
+    private static DesktopLibrary ChooseReleased(string aAppDataArea, string aOwn, string? aName, IReadOnlyList<string> aArguments)
+    {
+        var vTests = Path.Combine(aAppDataArea, TestLibrariesFolder);
+        var vOther = new[] { LibraryRootArgument, EpisodesToMoviesArgument }.FirstOrDefault(aArgument => ValueOf(aArguments, aArgument) is not null);
+        if (vOther is not null || (aName is null && ValueOf(aArguments, TestWorkspace.RemoveArgument) is not null))
+        {
+            return new DesktopLibrary(Path.Combine(vTests, "refused"), $"This copy does not accept {vOther ?? TestWorkspace.RemoveArgument + " without a library name"}. No library was opened.", null);
+        }
+
+        if (aName is null)
+        {
+            return new DesktopLibrary(aOwn, null, null);
+        }
+
+        return TestNamePattern().IsMatch(aName)
+            ? new DesktopLibrary(Path.Combine(vTests, aName), null, aName) { IsWorkspace = true }
+            : new DesktopLibrary(Path.Combine(vTests, "refused"), $"This copy was started with a library name it does not accept (\"{aName}\"). A test library is named test- followed by small letters, digits or dashes. No library was opened.", null);
     }
 
     private static string? NamedLibrary(IReadOnlyList<string> aArguments) => ValueOf(aArguments, Argument);

@@ -56,6 +56,7 @@ public static partial class CartoonParts
         Number = aScene.Number,
         People = [.. aScene.People],
         Place = aScene.Place,
+        Setting = aScene.Setting,
         Hands = aScene.Hands,
         Props = aScene.Props,
         Action = aScene.Action,

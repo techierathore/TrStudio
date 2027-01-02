@@ -42,6 +42,7 @@ public sealed class CharacterPhotoService
     private readonly IAssetRepository objAssets;
     private readonly IAssetStorage objStorage;
     private readonly LocalVoiceClient? objVoice;
+    private readonly CharacterLikenessService? objLikeness;
 
     /// <summary>Initialises the service.</summary>
     /// <param name="aCatalog">The models a creator can pick.</param>
@@ -51,6 +52,7 @@ public sealed class CharacterPhotoService
     /// <param name="aAssets">Assets (owner-scoped).</param>
     /// <param name="aStorage">Where the files are kept on this Mac.</param>
     /// <param name="aVoice">The Local voice (null: it is not in this build).</param>
+    /// <param name="aLikeness">Records that an adult agreed to the use of their photo; without it only the cartoon look is made.</param>
     public CharacterPhotoService(
         IModelCatalogService aCatalog,
         IJobOrchestrator aOrchestrator,
@@ -58,8 +60,10 @@ public sealed class CharacterPhotoService
         ICharacterRepository aCharacters,
         IAssetRepository aAssets,
         IAssetStorage aStorage,
-        LocalVoiceClient? aVoice = null)
+        LocalVoiceClient? aVoice = null,
+        CharacterLikenessService? aLikeness = null)
     {
+        objLikeness = aLikeness;
         objCatalog = aCatalog;
         objOrchestrator = aOrchestrator;
         objCharacterService = aCharacterService;
@@ -131,6 +135,17 @@ public sealed class CharacterPhotoService
             throw new ArgumentException("The photo is empty or too big (30 MB at most).");
         }
 
+        if (aRequest.Realism == CharacterRealism.Photoreal)
+        {
+            // BRD-379: the realistic look keeps the photo itself as the picture; a film makes its sheets from it. No picture model is asked.
+            var vKept = await AddAsIsAsync(new CharacterAsIsRequest
+            {
+                Name = aRequest.Name, Look = string.IsNullOrWhiteSpace(aRequest.Look) ? "as in the photo" : aRequest.Look, Picture = vBytes, Realism = CharacterRealism.Photoreal,
+                IsRealPersonPhoto = true, Adult = aRequest.Adult, Agreed = aRequest.Agreed,
+            }, aUserId, aCancellationToken).ConfigureAwait(false);
+            return new CharacterFromPhotoStarted { CharacterId = vKept.CharacterId, JobId = null, Character = vKept };
+        }
+
         var (vModel, _) = await ModelAsync(aCancellationToken).ConfigureAwait(false);
         if (vModel is null)
         {
@@ -139,7 +154,7 @@ public sealed class CharacterPhotoService
 
         var vName = aRequest.Name.Trim();
         var vLook = string.IsNullOrWhiteSpace(aRequest.Look) ? DefaultLook(vName) : aRequest.Look.Trim();
-        var vPhotoId = await KeepAsync(aUserId, "image", "character-photo", $"photo{vExtension}", vBytes, aCancellationToken).ConfigureAwait(false);
+        var vPhotoId = await KeepAsync(aUserId, "image", CharacterLikenessRule.PhotoModelId, $"photo{vExtension}", vBytes, aCancellationToken).ConfigureAwait(false);
 
         var vCharacter = await objCharacterService.CreateAsync(new CharacterUpsertRequest
         {
@@ -206,6 +221,11 @@ public sealed class CharacterPhotoService
             throw new ArgumentException("The picture is empty or too big (30 MB at most).");
         }
 
+        if (aRequest is { IsRealPersonPhoto: true, Realism: CharacterRealism.Photoreal } and not { Adult: true, Agreed: true })
+        {
+            throw new ArgumentException(CharacterLikenessService.BothNeeded);
+        }
+
         var vEnding = PictureEnding(aRequest.Picture) ?? throw new ArgumentException("The picture must be a PNG, JPG or WEBP picture.");
         if (aRequest.Voice is { } vVoice)
         {
@@ -229,18 +249,24 @@ public sealed class CharacterPhotoService
     public async Task<CharacterResponse> AddAsIsAsync(CharacterAsIsRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
     {
         var vEnding = CheckAsIs(aRequest);
+        var vRealistic = aRequest is { IsRealPersonPhoto: true, Realism: CharacterRealism.Photoreal };
+        if (vRealistic && objLikeness is null)
+        {
+            throw new ArgumentException("The person's agreement cannot be kept in this build, so only the cartoon look can be used.");
+        }
+
         var vName = aRequest.Name.Trim();
         if ((await objCharacters.ListAsync(aUserId, aCancellationToken).ConfigureAwait(false)).Any(aCharacter => string.Equals(aCharacter.Name.Trim(), vName, StringComparison.OrdinalIgnoreCase)))
         {
             throw new CharacterExistsException(vName);
         }
 
-        var vPictureId = await KeepAsync(aUserId, "image", "character-picture", $"picture{vEnding}", aRequest.Picture, aCancellationToken).ConfigureAwait(false);
+        var vPictureId = await KeepAsync(aUserId, "image", aRequest.IsRealPersonPhoto ? CharacterLikenessRule.PhotoModelId : CharacterLikenessRule.PictureModelId, $"picture{vEnding}", aRequest.Picture, aCancellationToken).ConfigureAwait(false);
         var vCharacter = await objCharacterService.CreateAsync(new CharacterUpsertRequest
         {
             Name = vName,
             Description = aRequest.Look.Trim(),
-            Realism = aRequest.Realism,
+            Realism = vRealistic ? CharacterRealism.Stylized : aRequest.Realism,
             ReferenceAssets = new List<string> { vPictureId.ToString("D") },
             IsRealPerson = aRequest.IsRealPersonPhoto,
             IsAdult = false
@@ -250,6 +276,16 @@ public sealed class CharacterPhotoService
             if (aRequest.IsRealPersonPhoto)
             {
                 await objCharacters.SetPhotoAsync(vCharacter.CharacterId, vPictureId, aUserId, aCancellationToken).ConfigureAwait(false);
+            }
+
+            if (vRealistic)
+            {
+                // The agreement is written first and the look after it, through the same check as any later change.
+                await objLikeness!.AgreeAsync(vCharacter.CharacterId, CharacterLikenessRule.HashOf(aRequest.Picture), aRequest.Adult, aRequest.Agreed, aUserId, aCancellationToken).ConfigureAwait(false);
+                await objCharacterService.UpdateAsync(vCharacter.CharacterId, new CharacterUpsertRequest
+                {
+                    Name = vName, Description = aRequest.Look.Trim(), Realism = CharacterRealism.Photoreal, IsRealPerson = true, IsAdult = false,
+                }, aUserId, aCancellationToken).ConfigureAwait(false);
             }
 
             return aRequest.Voice is { } vVoice
@@ -389,6 +425,15 @@ public sealed class CharacterFromPhotoRequest
 
     /// <summary>A fixed seed, or null to make one.</summary>
     public long? Seed { get; set; }
+
+    /// <summary>The look: the cartoon made from the photo, or photoreal, which keeps the photo itself.</summary>
+    public CharacterRealism Realism { get; set; } = CharacterRealism.Stylized;
+
+    /// <summary>The owner chose Adult for the person in the photo; needed for the realistic look.</summary>
+    public bool Adult { get; set; }
+
+    /// <summary>The owner ticked that this person agreed to the use of their likeness from this photo; needed for the realistic look.</summary>
+    public bool Agreed { get; set; }
 }
 
 /// <summary>The character made from a photo and the picture job to follow.</summary>
@@ -397,8 +442,8 @@ public sealed class CharacterFromPhotoStarted
     /// <summary>The new character.</summary>
     public Guid CharacterId { get; set; }
 
-    /// <summary>The keep-the-face job to follow; keep its picture with the keep route.</summary>
-    public Guid JobId { get; set; }
+    /// <summary>The keep-the-face job to follow; keep its picture with the keep route. Null for the realistic look: the photo itself is the picture.</summary>
+    public Guid? JobId { get; set; }
 
     /// <summary>The character as saved, marked as made from a real person's photo.</summary>
     public CharacterResponse? Character { get; set; }
@@ -421,6 +466,12 @@ public sealed class CharacterAsIsRequest
 
     /// <summary>Whether the picture is a photo of a real person.</summary>
     public bool IsRealPersonPhoto { get; set; }
+
+    /// <summary>The owner chose Adult for the person in the photo; needed for a realistic real person.</summary>
+    public bool Adult { get; set; }
+
+    /// <summary>The owner ticked that this person agreed to the use of their likeness from this photo; needed for a realistic real person.</summary>
+    public bool Agreed { get; set; }
 
     /// <summary>The voice clip's file name (WAV or MP3), when there is one.</summary>
     public string? VoiceFileName { get; set; }

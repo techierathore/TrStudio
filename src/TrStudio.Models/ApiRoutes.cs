@@ -9,6 +9,15 @@ public static class ApiRoutes
     /// <summary>Generation job endpoints (submit, status, list, cancel).</summary>
     public const string Jobs = "/api/v1/jobs";
 
+    /// <summary>After a job's address: the user asks for the paid order that was placed, by its number (<c>POST</c>).</summary>
+    public const string FetchOrder = "/fetch-order";
+
+    /// <summary>After a job's address: the user places a new paid order for it (<c>POST</c>).</summary>
+    public const string NewOrder = "/new-order";
+
+    /// <summary>Below the jobs: the paid orders that ended without a result here.</summary>
+    public const string PaidOrders = "/paid-orders";
+
     /// <summary>REQ-FN-051/052: upload of a frame pinned on Video studio (the creator's own picture).</summary>
     public const string FrameUploads = "/api/v1/video/frames";
 
@@ -141,8 +150,23 @@ public static class ApiRoutes
     /// <summary>Owner's local sheet and sequence workspace.</summary>
     public const string FilmSteps = "/api/v1/film-steps";
 
+    /// <summary>The sheets of one film for the person's look: read, each picture, one sheet again, and the approval that lets the film go on.</summary>
+    public const string FilmSheets = "/api/v1/film-sheets";
+
     /// <summary>The provider's balance (owner brief of 30 Nov 2026, BRD-273 and BRD-274): <c>?modelId=</c> or <c>?provider=</c>.</summary>
     public const string Balance = "/api/v1/balance";
+
+    /// <summary>The local studio's models: catalogue, links, downloads, removal, the shared queue (BRD-374). Below it: StudioRoutes.Model*.</summary>
+    public const string StudioModels = "/api/v1/studio/models";
+
+    /// <summary>The local studio's generations with one exact model version (BRD-374). Below it: StudioRoutes.Generation*.</summary>
+    public const string StudioGenerations = "/api/v1/studio/generations";
+
+    /// <summary>The app's own voice: speak, listen, interrupt (BRD-374). Below it: StudioRoutes.Voice*.</summary>
+    public const string StudioVoice = "/api/v1/studio/voice";
+
+    /// <summary>Chat with the chosen text model (BRD-374). Below it: StudioRoutes.Chat*.</summary>
+    public const string StudioChat = "/api/v1/studio/chat";
 }
 
 /// <summary>Request headers the app's own screens send with an API call.</summary>

@@ -97,12 +97,14 @@ public class CostOpsReverifyTests
         Assert.Equal("Succeeded", await vEngine.WaitForEndAsync(vFreeJob));
     }
 
-    /// <summary>REQ-FN-029: a RunPod job's cost accrues on the RunPod channel and the worker is idle-stopped (scaled to zero) after it.</summary>
-    [Fact(DisplayName = "REQ-FN-029 RunPodJobAccruesSpendAndIdleStops")]
-    public async Task RunPodJobAccruesSpendAndIdleStopsAsync()
+    /// <summary>
+    /// REQ-FN-029, REQ-NFR-007: a RunPod job shows its estimate, orders nothing and counts nothing, because its result cannot be read yet; a run that
+    /// was ordered before is followed, and the worker is idle-stopped (scaled to zero) after it.
+    /// </summary>
+    [Fact(DisplayName = "REQ-FN-029 RunPodJobOrdersNothingAndAnEarlierRunIdleStops")]
+    public async Task RunPodJobOrdersNothingAndAnEarlierRunIdleStopsAsync()
     {
         var vRunPod = Substitute.For<IRunPodClient>();
-        vRunPod.SubmitAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("run-1");
         vRunPod.GetRunStatusAsync("run-1", Arg.Any<CancellationToken>()).Returns(new RunPodRunStatus("COMPLETED", 100, "{}", null));
         vRunPod.GetHealthAsync(Arg.Any<CancellationToken>()).Returns(new RunPodHealth(0, 0, 0, true));
         await using var vEngine = await DesktopEngine.StartAsync(aConfigure: aServices => aServices.AddSingleton(vRunPod));
@@ -130,12 +132,14 @@ public class CostOpsReverifyTests
         var vSubmitted = await ReadAsync<JobSubmitResponse>(vSubmit);
         Assert.Equal(0.012m, vSubmitted.CostEstimate);
 
-        Assert.Equal("Succeeded", await vEngine.WaitForEndAsync(vSubmitted.JobId));
+        Assert.Equal("Failed", await vEngine.WaitForEndAsync(vSubmitted.JobId));
+        await vRunPod.DidNotReceive().SubmitAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        Assert.False((await GetJsonAsync<SpendSummaryResponse>(vOwner, "/api/v1/admin/spend")).ByChannel.ContainsKey("RunPod"));
+
+        var vEarlier = new GenerationJob { JobId = Guid.NewGuid(), UserId = "user-a", ModelId = RunPodModelId, Task = GenerationTaskType.TextToImage, ParamsJson = "{}" };
+        Assert.True(await vEngine.Host.Services.GetServices<TrStudio.Models.Providers.IGenerationProvider>().OfType<TrStudio.Engine.Providers.RunPodProvider>().Single().ResumeAsync(vEarlier, "run-1", CancellationToken.None));
         await WaitUntilAsync(() => vRunPod.ReceivedCalls().Any(aCall => aCall.GetMethodInfo().Name == nameof(IRunPodClient.SetMinWorkersAsync)));
         await vRunPod.Received().SetMinWorkersAsync(0, Arg.Any<CancellationToken>());
-
-        var vSpend = await GetJsonAsync<SpendSummaryResponse>(vOwner, "/api/v1/admin/spend");
-        Assert.Equal(0.012m, vSpend.ByChannel["RunPod"]);
 
         var vToggled = await ReadAsync<RunPodStatusResponse>(await vOwner.PostAsync("/api/v1/admin/runpod/auto-idle-stop?enabled=false", null));
         Assert.False(vToggled.AutoIdleStop);

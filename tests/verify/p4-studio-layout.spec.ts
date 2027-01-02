@@ -1,25 +1,10 @@
-import { test, expect, Page, APIRequestContext } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { openSession, settle } from './steps';
 
 // Phase 4 rows from the owner's tests of 24 and 26 Nov 2026, checked black box on the test host with the
 // screens' seeds (tests/verify/seed/*.sh): the Library list view (REQ-UI-137), Image studio's prompt at the
 // top with Upscale and Restore under Export (REQ-UI-145), and its results with the seed beside the picture
 // and Show in Finder (REQ-UI-146). Signs in through the test host's dev session; no real account.
-
-async function openSession(page: Page, request: APIRequestContext) {
-  const response = await request.post('/test/session?role=Owner&userId=4242');
-  expect(response.ok()).toBeTruthy();
-  const body = await response.json();
-  await page.goto('/dev/session');
-  const field = page.locator('#devtoken');
-  await expect(async () => {
-    await field.fill(body.token);
-    await field.press('Tab');
-    await expect(field).toHaveValue(body.token, { timeout: 2000 });
-  }).toPass({ timeout: 30000 });
-  await expect(page.getByTestId('dev-establish')).toBeEnabled({ timeout: 30000 });
-  await page.getByTestId('dev-establish').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/dev/session'), { timeout: 30000 });
-}
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -59,6 +44,8 @@ test('REQ-UI-145 Image studio has the prompt at the top with Generate under it, 
   await page.goto('/image');
   const prompt = page.getByTestId('field-prompt');
   await expect(prompt).toBeVisible({ timeout: 30000 });
+  // The page is drawn once more when it is connected; a place measured before that is no place.
+  await settle(page);
   const p = (await prompt.boundingBox())!;
   const gen = (await page.getByTestId('btn-generate').boundingBox())!;
   const canvas = (await page.getByTestId('card-canvas').boundingBox())!;

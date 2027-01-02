@@ -10,6 +10,12 @@ public class PromptChatCompletionRequest
     /// <summary>The registry id of the picked <c>text-chat</c> model (must be a <c>text-chat</c> row).</summary>
     public string ModelId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// What the model is told to do. Null keeps Prompt Studio's own instruction. When it is given, it is the only system message, word for word;
+    /// an empty text sends none.
+    /// </summary>
+    public string? Instructions { get; set; }
+
     /// <summary>Prior conversation turns, oldest first (excludes the new message).</summary>
     public List<PromptChatTurn> History { get; set; } = new();
 

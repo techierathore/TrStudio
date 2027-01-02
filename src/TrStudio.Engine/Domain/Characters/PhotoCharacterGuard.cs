@@ -1,4 +1,5 @@
 using TrStudio.Engine.Domain.Comfy;
+using TrStudio.Engine.Infrastructure.ComfyServers;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Repositories;
@@ -14,21 +15,24 @@ public sealed class PhotoCharacterGuard
 {
     private readonly ICharacterRepository objCharacters;
     private readonly IComfyServerResolver? objServers;
+    private readonly ComfyUiOptions? objComfy;
 
     /// <summary>Initialises the guard.</summary>
     /// <param name="aCharacters">The characters (owner-scoped).</param>
     /// <param name="aServers">The ComfyUI servers, so a ComfyUI job on a RunPod computer counts as not Local (BRD-324).</param>
-    public PhotoCharacterGuard(ICharacterRepository aCharacters, IComfyServerResolver? aServers = null)
+    /// <param name="aComfy">The address ComfyUI is called at when no server is in the list.</param>
+    public PhotoCharacterGuard(ICharacterRepository aCharacters, IComfyServerResolver? aServers = null, ComfyUiOptions? aComfy = null)
     {
+        objComfy = aComfy;
         objCharacters = aCharacters;
         objServers = aServers;
     }
 
     /// <summary>
     /// Whether a model's job stays on the owner's own machines: a Local provider, unless it is ComfyUI on a RunPod computer (BRD-324,
-    /// owner of 10 Dec 2026: a character made from a photo is never sent to RunPod).
+    /// owner of 10 Dec 2026: a character made from a photo is never sent to RunPod) or on any other server that is not this Mac or on the home network.
     /// </summary>
-    private async Task<(bool Local, ProviderKind Kind)> WhereAsync(RegistryModel aModel, string? aParamsJson, CancellationToken aCancellationToken)
+    internal static async Task<(bool Local, ProviderKind Kind)> WhereAsync(RegistryModel aModel, string? aParamsJson, IComfyServerResolver? aServers, CancellationToken aCancellationToken, ComfyUiOptions? aComfy = null)
     {
         if (!IsLocal(aModel.ProviderKind))
         {
@@ -41,12 +45,17 @@ public sealed class PhotoCharacterGuard
         }
 
         var vServer = ComfyServerScope.Current;
-        if (vServer is null && objServers is not null)
+        if (vServer is null && aServers is not null)
         {
-            vServer = await objServers.ResolveAsync(TrStudio.Engine.Providers.ComfyUiProvider.ReadServerId(aParamsJson), aCancellationToken).ConfigureAwait(false);
+            vServer = await aServers.ResolveAsync(TrStudio.Engine.Providers.ComfyUiProvider.ReadServerId(aParamsJson), aCancellationToken).ConfigureAwait(false);
         }
 
-        return vServer is { IsRunPod: true } ? (false, ProviderKind.RunPod) : (true, aModel.ProviderKind);
+        if (vServer is { IsRunPod: true })
+        {
+            return (false, ProviderKind.RunPod);
+        }
+
+        return (vServer?.IsOwn ?? (aComfy is not { IsConfigured: true } || HomeNetworkBlock.IsOwnMachine(aComfy.BaseUrl)), aModel.ProviderKind);
     }
 
     /// <summary>Whether a provider runs on the owner's own machines. RunPod and every paid or hosted provider are not Local.</summary>
@@ -61,7 +70,8 @@ public sealed class PhotoCharacterGuard
     /// <returns>The sentence the screen shows.</returns>
     public static string Refusal(string aCharacterName, string aModelName, ProviderKind aKind)
     {
-        var vWhere = aKind == ProviderKind.RunPod ? "RunPod is not Local (a RunPod computer is rented, not one of your own machines), so it would send them off your own machines" : $"{aModelName} is a paid model that sends them over the internet";
+        var vWhere = aKind == ProviderKind.RunPod ? "RunPod is not Local (a RunPod computer is rented, not one of your own machines), so it would send them off your own machines"
+            : aKind == ProviderKind.ComfyUi ? "The ComfyUI computer that is chosen is on the internet, not one of your own machines" : $"{aModelName} is a paid model that sends them over the internet";
         return $"{aCharacterName} was made from a real person's photo, so the photo, the picture and the voice sample stay on this Mac. {vWhere}, so nothing was sent. Pick a Local model instead.";
     }
 
@@ -81,7 +91,7 @@ public sealed class PhotoCharacterGuard
             return null;
         }
 
-        var (vLocal, vKind) = await WhereAsync(aModel, aParamsJson, aCancellationToken).ConfigureAwait(false);
+        var (vLocal, vKind) = await WhereAsync(aModel, aParamsJson, objServers, aCancellationToken, objComfy).ConfigureAwait(false);
         if (vLocal)
         {
             return null;
@@ -110,7 +120,7 @@ public sealed class PhotoCharacterGuard
     /// <returns>The plain refusal, or null when the episode may go.</returns>
     public async Task<string?> RefusalForNamesAsync(RegistryModel aModel, IEnumerable<string> aNames, string? aTitle, string aUserId, CancellationToken aCancellationToken = default)
     {
-        var (vLocal, vKind) = await WhereAsync(aModel, null, aCancellationToken).ConfigureAwait(false);
+        var (vLocal, vKind) = await WhereAsync(aModel, null, objServers, aCancellationToken, objComfy).ConfigureAwait(false);
         if (vLocal)
         {
             return null;

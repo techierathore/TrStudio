@@ -66,7 +66,7 @@ public class VenicePriceRecordTests
         await vLog.Received(1).InsertAsync(
             Arg.Is<GenerationLogEntry>(aEntry => aEntry.Outcome == "succeeded" && aEntry.ActualCost == 0.05m && aEntry.PriceSource == VenicePriceSources.List),
             Arg.Any<CancellationToken>());
-        await vLedger.Received(1).RecordAsync("user-1", vJob.JobId, "venice-pic", SpendChannel.ClosedApi, 0.05m, Arg.Any<CancellationToken>());
+        await vLedger.Received(1).RecordCallAsync(Arg.Any<Guid>(), "user-1", vJob.JobId, "venice-pic", SpendChannel.ClosedApi, 0.05m, Arg.Any<CancellationToken>());
     }
 
     /// <summary>The log SQL writes PriceSource and reads it back with the registry row's provider kind.</summary>

@@ -44,7 +44,11 @@ public class SpendLedger : ISpendLedger
     }
 
     /// <inheritdoc />
-    public async Task RecordAsync(string aUserId, Guid aJobId, string aModelId, SpendChannel aChannel, decimal aAmountUsd, CancellationToken aCancellationToken = default)
+    public Task RecordAsync(string aUserId, Guid aJobId, string aModelId, SpendChannel aChannel, decimal aAmountUsd, CancellationToken aCancellationToken = default)
+        => RecordCallAsync(Guid.NewGuid(), aUserId, aJobId, aModelId, aChannel, aAmountUsd, aCancellationToken);
+
+    /// <inheritdoc />
+    public async Task RecordCallAsync(Guid aCallId, string aUserId, Guid aJobId, string aModelId, SpendChannel aChannel, decimal aAmountUsd, CancellationToken aCancellationToken = default)
     {
         if (aAmountUsd <= 0m || aChannel == SpendChannel.Local)
         {
@@ -54,7 +58,7 @@ public class SpendLedger : ISpendLedger
 
         await objSpendRepository.InsertAsync(new SpendRecord
         {
-            SpendRecordId = Guid.NewGuid(),
+            SpendRecordId = aCallId,
             UserId = aUserId,
             JobId = aJobId,
             ModelId = aModelId,

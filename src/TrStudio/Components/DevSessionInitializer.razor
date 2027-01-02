@@ -6,14 +6,15 @@
     (before this first render) and recorded the target route in DesktopDevSession.RequestedNavPath.
     This helper performs the single client-side navigation to that route — a pure SPA nav, NO page
     reload — so the role-based shell (already initialised on the correct role) lands there cleanly.
-    Inert in Release and when no role was requested (the manual /dev/desktop picker is used instead).
+    Inert in Release and when no role was requested (the manual /dev/desktop picker is used instead). A released copy's
+    test workspace (REQ-NFR-026) has its own account and opens signed in the same way.
 *@
 
 @code {
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool aFirstRender)
     {
-        if (!aFirstRender || !DesktopDevSession.IsEnabled)
+        if (!aFirstRender || !(DesktopDevSession.IsEnabled || MauiProgram.WorkspaceName is not null))
         {
             return;
         }

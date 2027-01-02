@@ -1,0 +1,107 @@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+@*
+    CompareStage (REQ-UI-217, REQ-FN-065): the bar that moves two results as one, around whatever shows them (CompareTile inside).
+    Pictures: one zoom and one middle for both. Clips: one play button, one time slider, replay, and sound from one clip or none.
+    The bar's own state lives in CompareStage.razor.js; this file draws it once and never redraws it.
+*@
+
+<div class="cmps" @ref="objStage" data-testid="compare-stage">
+    @if (Kind == "video")
+    {
+        <div class="cmps-bar" role="group" aria-label="Both clips">
+            <button type="button" class="cmps-btn" data-cmp-act="play" data-testid="btn-play-both" disabled>Play both</button>
+            <button type="button" class="cmps-btn" data-cmp-act="replay" data-testid="btn-replay-both" disabled>Replay</button>
+            <input type="range" class="cmps-range" min="0" max="0" step="0.05" value="0" disabled data-cmp-seek aria-label="Time in both clips" data-testid="seek-both" />
+            <span class="cmps-text" data-cmp-time data-testid="time-both">0.0 of 0.0 s</span>
+            <span class="cmps-group" role="group" aria-label="Sound">
+                <span class="cmps-text">Sound</span>
+                @foreach (var vSide in Sides)
+                {
+                    <button type="button" class="cmps-btn" data-cmp-act="sound" data-cmp-value="@vSide" data-testid="@($"btn-sound-{vSide.ToLowerInvariant()}")">@vSide</button>
+                }
+                <button type="button" class="cmps-btn" data-cmp-act="sound" data-cmp-value="off" data-testid="btn-sound-off">Off</button>
+            </span>
+        </div>
+    }
+    else
+    {
+        <div class="cmps-bar" role="group" aria-label="Both pictures">
+            <button type="button" class="cmps-btn" data-cmp-act="zoom" data-cmp-value="out" aria-label="Zoom out" data-testid="btn-zoom-out">−</button>
+            <input type="range" class="cmps-range" min="1" max="8" step="0.1" value="1" data-cmp-zoom aria-label="Zoom of both pictures" data-testid="zoom-both" />
+            <button type="button" class="cmps-btn" data-cmp-act="zoom" data-cmp-value="in" aria-label="Zoom in" data-testid="btn-zoom-in">+</button>
+            <span class="cmps-text" data-cmp-zoom-text data-testid="zoom-text">100%</span>
+            <button type="button" class="cmps-btn" data-cmp-act="zoom" data-cmp-value="fit" data-testid="btn-zoom-fit">Fit</button>
+            <span class="cmps-group" role="group" aria-label="Move both pictures">
+                <button type="button" class="cmps-btn" data-cmp-act="move" data-cmp-value="left" aria-label="Move left" data-testid="btn-move-left">←</button>
+                <button type="button" class="cmps-btn" data-cmp-act="move" data-cmp-value="right" aria-label="Move right" data-testid="btn-move-right">→</button>
+                <button type="button" class="cmps-btn" data-cmp-act="move" data-cmp-value="up" aria-label="Move up" data-testid="btn-move-up">↑</button>
+                <button type="button" class="cmps-btn" data-cmp-act="move" data-cmp-value="down" aria-label="Move down" data-testid="btn-move-down">↓</button>
+            </span>
+        </div>
+    }
+    @ChildContent
+</div>
+
+<style>
+    .cmps { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .cmps-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+    .cmps-group { display: inline-flex; align-items: center; gap: 4px; }
+    .cmps-btn { min-width: 36px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 15px; cursor: pointer; }
+    .cmps-btn:hover:not(:disabled) { background: var(--muted); }
+    .cmps-btn:disabled { opacity: .5; cursor: default; }
+    .cmps-btn[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand-ink); border-color: var(--brand); font-weight: 600; }
+    .cmps-range { flex: 1 1 140px; min-width: 100px; accent-color: var(--brand); }
+    .cmps-text { font-size: 15px; font-variant-numeric: tabular-nums; }
+</style>
+
+@code {
+    private ElementReference objStage;
+    private IJSObjectReference? objModule;
+
+    /// <summary>image or video.</summary>
+    [Parameter] public string Kind { get; set; } = "image";
+
+    /// <summary>The letters of the clips that can give the sound.</summary>
+    [Parameter] public IReadOnlyList<string> Sides { get; set; } = ["A", "B"];
+
+    /// <summary>What shows the results.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        objModule = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/TrStudioUI/Pages/Compare/CompareStage.razor.js");
+        if (objModule is not null)
+        {
+            await objModule.InvokeVoidAsync("attach", objStage);
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (objModule is not null)
+            {
+                await objModule.InvokeVoidAsync("detach", objStage);
+                await objModule.DisposeAsync();
+            }
+        }
+        catch (JSException)
+        {
+            // The page is gone already.
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone already.
+        }
+    }
+}

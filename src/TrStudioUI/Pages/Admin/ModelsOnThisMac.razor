@@ -1,0 +1,433 @@
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject NavigationManager Navigation
+
+@*
+    The one table of Model Library (REQ-UI-215, REQ-FN-196, BRD-377, BRD-385; owner, 1 January 2027): every exact version is one row, what is on this Mac
+    first. Opening the page only reads this Mac; an address is looked at after Look, and files come after Download. Remove shows what goes and what
+    stays, asks again and can be undone. Try it opens the studio with exactly that version. The three numbers of the filter follow the type and the
+    search and add up; what nothing in the app can run stands below the table, without a button. Control names follow docs/mockups/admin-models.html;
+    a version without a name there uses its version id.
+*@
+
+@{
+    var vRows = ReadRows();
+}
+
+<div class="models-bar" data-testid="model-filters">
+    <div class="models-seg" role="group" aria-label="Which models">
+        @foreach (var (vShow, vTitle, vNumber) in new[] { ("all", "All", vRows.Here.Count + vRows.Get.Count), ("here", "On this Mac", vRows.Here.Count), ("get", "Can be downloaded", vRows.Get.Count) })
+        {
+            <button type="button" class="@(objShow == vShow ? "active" : "")" aria-pressed="@(objShow == vShow ? "true" : "false")" @onclick="@(() => objShow = vShow)" data-testid="btn-@vShow">@vTitle <span>@vNumber</span></button>
+        }
+    </div>
+    <div class="models-type"><StudioSelect Value="@objType" ValueChanged="@(aType => objType = aType ?? "all")" Items="@TypeItems" AriaLabel="Type" TestId="select-model-type" /></div>
+    <input class="models-input" type="search" placeholder="Search by name" aria-label="Search models" @bind="objSearch" @bind:event="oninput" data-testid="field-search-models-e-g-avatar" />
+    <span class="grow"></span>
+    <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => objAdding = !objAdding)" aria-expanded="@(objAdding ? "true" : "false")" data-testid="btn-add-model"><LucideIcon Name="plus" Size="16" /><span>Add a model</span></Button>
+</div>
+
+@if (objAdding)
+{
+    <ModelAddPanel IsBusy="objBusy" OnLook="LookAsync" Line="@objLook?.Line" Sources="Sources" Installs="Installs">
+        @if (objLook is { } vLook && vLook.Versions.Where(aVersion => !objCatalogue.Versions.Any(aKnown => IsSame(aKnown, aVersion))).ToArray() is { Length: > 0 } vFound)
+        {
+            <div class="mt-scroll"><table class="mt" data-testid="list-model-look">@foreach (var vVersion in vFound) { @Row(vVersion) }</table></div>
+        }
+    </ModelAddPanel>
+}
+
+@for (var vIndex = 0; vIndex < objRemovals.Count; vIndex++)
+{
+    var vRemoval = objRemovals[vIndex];
+    var vNumber = vIndex == 0 ? string.Empty : $"-{vIndex + 1}";
+    <div class="models-note" @key="vRemoval.RemovalId" data-testid="@($"row-removed{vNumber}")">
+        <span>@NameOf(vRemoval.VersionId) was removed.@(vRemoval.UndoUntilUtc is { } vUntil ? $" You can undo it until {vUntil.ToLocalTime():d MMM, HH:mm}." : string.Empty)</span>
+        <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => UndoAsync(vRemoval))" Disabled="@objBusy" data-testid="@($"btn-remove-undo{vNumber}")">Undo</Button>
+    </div>
+}
+@if (objError is not null)
+{
+    <p class="models-note mt-bad" role="alert" data-testid="text-models-error">@objError</p>
+}
+
+<Card Class="p-0 overflow-hidden" data-testid="card-techierag-models">
+    <table class="mt" data-testid="table-models">
+        <colgroup><col class="mt-w1" /><col class="mt-w2" /><col class="mt-w3" /><col class="mt-w4" /><col class="mt-w5" /><col class="mt-w6" /><col class="mt-w7" /></colgroup>
+        <thead><tr><th>Model</th><th>Type</th><th>Source</th><th>Details</th><th>Parts and size</th><th>State</th><th>Action</th></tr></thead>
+        @if (objShow != "get")
+        {
+            foreach (var vVersion in vRows.Here)
+            {
+                @Row(vVersion, true)
+            }
+        }
+        @if (objShow != "here")
+        {
+            foreach (var vOne in vRows.Get)
+            {
+                @if (vOne.Version is { } vVersion)
+                {
+                    @Row(vVersion)
+                }
+                else if (Installs is not null && vOne.Server is { } vServer)
+                {
+                    <ServerModelRow @key="vServer.Name" Model="vServer" Installs="Installs" Source="Sources!.First(aSource => aSource.Name.Equals(vServer.Source, StringComparison.OrdinalIgnoreCase))" />
+                }
+            }
+        }
+    </table>
+    @if ((objShow == "get" ? 0 : vRows.Here.Count) + (objShow == "here" ? 0 : vRows.Get.Count) == 0)
+    {
+        <p class="models-none" data-testid="text-no-models">No model fits these filters.</p>
+    }
+    @if (vRows.Others.Count > 0)
+    {
+        <div class="models-others">
+            <button type="button" aria-expanded="@(objShowOthers ? "true" : "false")" @onclick="@(() => objShowOthers = !objShowOthers)" data-testid="btn-cannot-run"><LucideIcon Name="@(objShowOthers ? "chevron-down" : "chevron-right")" Size="16" /><span>@OthersLine(vRows.Others)</span></button>
+            @if (objShowOthers)
+            {
+                <ul data-testid="list-cannot-run">
+                    @foreach (var vVersion in vRows.Others)
+                    {
+                        <li @key="vVersion.VersionId" data-version="@vVersion.VersionId"><b>@StudioModelsClient.Name(vVersion)</b><span>@ModelRowWords.Type(vVersion.Kind) · @ModelRowWords.Source(vVersion).Name @ModelRowWords.Source(vVersion).Place@(vVersion.SizeBytes is { } vSize ? $" · {StudioModelsClient.Size(vSize)}" : string.Empty)</span><span>@ModelRowWords.WhyNot(vVersion)</span></li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</Card>
+
+@code {
+    private readonly CancellationTokenSource objClosed = new();
+    private readonly HashSet<string> objOpen = [];
+    private StudioModelCatalogue objCatalogue = new();
+    private IReadOnlyList<StudioModelTransfer> objTransfers = [];
+    private StudioModelInspection? objLook;
+    private (string Name, StudioModelRemovalPreview Preview)? objAsked;
+    private (string VersionId, CancellationTokenSource Stop)? objLooking;
+    private IReadOnlyList<StudioModelRemoval> objRemovals = [];
+    private string? objOwn;
+    private string? objError;
+    private string objShow = "all";
+    private string objType = "all";
+    private string objSearch = string.Empty;
+    private bool objAdding;
+    private bool objShowOthers;
+    private bool objBusy;
+    private bool objPolling;
+
+    /// <summary>The list as it was read when the page opened.</summary>
+    [Parameter, EditorRequired] public StudioModelCatalogue Catalogue { get; set; } = new();
+
+    /// <summary>The sources that are on; null while they are not read.</summary>
+    [Parameter] public IReadOnlyList<ModelSource>? Sources { get; set; }
+
+    /// <summary>The downloads to a ComfyUI server; null when the table stands alone.</summary>
+    [Parameter] public ServerModelInstalls? Installs { get; set; }
+
+    /// <summary>Raised when the list or a download changed, for the boxes of the page.</summary>
+    [Parameter] public EventCallback<ModelsOverview> OnChanged { get; set; }
+
+    /// <summary>How often a running download is looked at; component tests use a shorter time.</summary>
+    [Parameter] public int PollMilliseconds { get; set; } = 1000;
+
+    protected override async Task OnInitializedAsync()
+    {
+        objCatalogue = Catalogue;
+        await ReadTransfersAsync();
+        await ReadRemovalsAsync();
+        await TellAsync();
+        _ = PollAsync();
+    }
+
+    // ----- Showing -----
+
+    /// <summary>A row of what can be downloaded: a version for this Mac, or a model for a ComfyUI server.</summary>
+    private sealed record GetRow(StudioModelVersion? Version, ServerModel? Server);
+
+    private sealed record TableRows(List<StudioModelVersion> Here, List<GetRow> Get, List<StudioModelVersion> Others);
+
+    /// <summary>The rows for the chosen type and search. What is here and what can be downloaded make All; the rest is what cannot run here.</summary>
+    private TableRows ReadRows()
+    {
+        var vFit = objCatalogue.Versions.Where(aVersion => Fits(ModelRowWords.TypeKey(aVersion.Kind), $"{StudioModelsClient.Name(aVersion)} {ModelRowWords.Type(aVersion.Kind)} {ModelRowWords.Source(aVersion).Name} {ModelRowWords.Source(aVersion).Place}"))
+            .OrderBy(aVersion => ModelRowWords.Types.ToList().FindIndex(aType => aType.Key == ModelRowWords.TypeKey(aVersion.Kind))).ToList();
+        var vAway = vFit.Where(aVersion => !IsHere(aVersion)).ToList();
+        var vServer = Installs is null ? [] : ServerModelList.Models.Where(aModel => Sources?.Any(aSource => aSource.Name.Equals(aModel.Source, StringComparison.OrdinalIgnoreCase)) == true
+            && Fits(ModelRowWords.TypeKey(aModel.Kind), $"{aModel.Name} {aModel.Subtitle} {ModelRowWords.Type(aModel.Kind)} {aModel.Source} ComfyUI"));
+        return new TableRows([.. vFit.Where(IsHere)], [.. vAway.Where(ModelRowWords.CanRun).Select(aVersion => new GetRow(aVersion, null)), .. vServer.Select(aModel => new GetRow(null, aModel))], [.. vAway.Where(aVersion => !ModelRowWords.CanRun(aVersion))]);
+    }
+
+    private bool IsHere(StudioModelVersion aVersion) => aVersion.Keeper != StudioModelKeeper.None || Running(aVersion) is not null;
+
+    private bool Fits(string aType, string aWords) => (objType == "all" || objType == aType)
+        && objSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(aWord => aWords.Contains(aWord, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<(string, string)> TypeItems => ModelRowWords.Types.Where(aType => objCatalogue.Versions.Any(aVersion => ModelRowWords.TypeKey(aVersion.Kind) == aType.Key)).Prepend(("all", "All types"));
+
+    private static string OthersLine(List<StudioModelVersion> aOthers)
+    {
+        var vNumber = $"{aOthers.Count} more {(aOthers.Count == 1 ? "version" : "versions")}";
+        return aOthers.Exists(aVersion => aVersion.CanRun) ? $"{vNumber} that cannot run on this Mac" : $"{vNumber} that nothing in this app can run yet";
+    }
+
+    /// <summary>The name of a row's controls. The two models of the first TechieRag card keep the names they had; every other version is named by its id.</summary>
+    private string KeyOf(StudioModelVersion aVersion) =>
+        IsFirst(aVersion, static aOne => aOne.ModelId == "sd-turbo") ? "techierag-picture"
+        : IsFirst(aVersion, static aOne => aOne.ModelId.StartsWith("minimax-h3", StringComparison.Ordinal) && aOne.Tasks.Any(aTask => aTask.Task == GenerationTaskType.LipSync)) ? "techierag-shot" : aVersion.VersionId;
+
+    private bool IsFirst(StudioModelVersion aVersion, Func<StudioModelVersion, bool> aIsOne) => aIsOne(aVersion) && objCatalogue.Versions.FirstOrDefault(aIsOne)?.VersionId == aVersion.VersionId;
+
+    private StudioModelTransfer? Running(StudioModelVersion aVersion) => objTransfers.FirstOrDefault(aTransfer => aTransfer.VersionId == aVersion.VersionId && ModelRowWords.IsRunning(aTransfer));
+
+    private RenderFragment Row(StudioModelVersion aVersion, bool aIsHere = false)
+    {
+        var vLast = Running(aVersion) ?? objTransfers.FirstOrDefault(aTransfer => aTransfer.VersionId == aVersion.VersionId);
+        return @<ModelRow @key="aVersion.VersionId" Version="aVersion" Key="@KeyOf(aVersion)" IsHere="aIsHere" IsOpen="@objOpen.Contains(aVersion.VersionId)" IsBusy="objBusy" Last="vLast" OnAct="@(aAct => ActAsync(aVersion, vLast, aAct))" Asks="AsksOf(aVersion)" />;
+    }
+
+    /// <summary>The question below a row; null when nothing is asked.</summary>
+    private RenderFragment? AsksOf(StudioModelVersion aVersion)
+    {
+        if (objOwn == aVersion.VersionId && aVersion is { IsOwnFile: true, IsAccepted: false } && Running(aVersion) is null)
+        {
+            return @<div data-testid="card-own-file">
+                <b>Use this file in Chat?</b>
+                <p data-testid="text-own-file">Your own file, not compared with a list: TrStudio cannot tell whether it is what its name says. Say yes only when you know where it comes from. It is read through once, which can take some minutes. Nothing is downloaded, and the file is not changed.</p>
+                <div class="mt-acts">
+                    <Button Class="mt-btn" OnClick="@(() => ActAsync(aVersion, null, ModelRowAct.OwnYes))" Disabled="@objBusy" data-testid="btn-own-yes">Yes, use it</Button>
+                    <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => ActAsync(aVersion, null, ModelRowAct.OwnNo))" data-testid="btn-own-no">No</Button>
+                </div>
+            </div>;
+        }
+
+        if (objLooking is { } vLooking && vLooking.VersionId == aVersion.VersionId)
+        {
+            @* The files that are not surely TrStudio's own are read through first, so that none of somebody else's goes. *@
+            return @<div data-testid="card-remove-looking">
+                <p>Looking at what would be removed. Large files are read through first; that can take some minutes. Nothing is removed yet.</p>
+                <div class="mt-acts"><Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => ActAsync(aVersion, null, ModelRowAct.StopLooking))" data-testid="btn-remove-stop">Stop</Button></div>
+            </div>;
+        }
+
+        if (objAsked is not { } vAsked || vAsked.Preview.VersionId != aVersion.VersionId)
+        {
+            return null;
+        }
+
+        var vGoes = vAsked.Preview.Removes;
+        var vStays = vAsked.Preview.Keeps;
+        return @<div data-testid="card-remove-preview">
+            <b>Remove @vAsked.Name?</b>
+            @if (vAsked.Preview.Refusal is { } vNo)
+            {
+                <p data-testid="text-remove-refused">@vNo.Message</p>
+            }
+            else
+            {
+                <p data-testid="text-remove-preview">@ModelRowWords.Count(vGoes.Count, "file") @(vGoes.Count == 1 ? "goes" : "go"), @StudioModelsClient.Size(vAsked.Preview.BytesFreed) come free when the undo time is over. @(vStays.Count == 0 ? "No shared file." : $"{ModelRowWords.Count(vStays.Count, "file")} stay: {string.Join(", ", vStays.Select(aPart => aPart.FileName))}.") You can undo it.</p>
+                <p class="mt-dim">@string.Join(", ", vGoes.Select(aPart => aPart.LocalPath ?? aPart.FileName))</p>
+            }
+            <div class="mt-acts">
+                @if (vAsked.Preview.Refusal is null)
+                {
+                    <Button Variant="ButtonVariant.Destructive" Class="mt-btn" OnClick="@(() => ActAsync(aVersion, null, ModelRowAct.RemoveYes))" Disabled="@objBusy" data-testid="btn-remove-confirm">Remove</Button>
+                }
+                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => ActAsync(aVersion, null, ModelRowAct.RemoveNo))" data-testid="btn-remove-keep">Keep</Button>
+            </div>
+        </div>;
+    }
+
+    /// <summary>Whether a version found by its address is in the list by now. Its id changes once when Download has read the digests its source did not give.</summary>
+    private static bool IsSame(StudioModelVersion aKnown, StudioModelVersion aFound) =>
+        aKnown.VersionId == aFound.VersionId || (aKnown.ModelId == aFound.ModelId && aKnown.VersionName == aFound.VersionName && aKnown.SourceRevision is not null && aKnown.SourceRevision == aFound.SourceRevision
+            && aKnown.Parts.Select(aPart => aPart.FileName).SequenceEqual(aFound.Parts.Select(aPart => aPart.FileName)));
+
+    private Task TellAsync() => OnChanged.InvokeAsync(new ModelsOverview(objCatalogue.BuiltIn, [.. objTransfers.Where(ModelRowWords.IsRunning).Select(aTransfer => new ModelDownload(NameOf(aTransfer.VersionId), aTransfer))]));
+
+    // ----- Doing -----
+
+    private HttpClient Client() => HttpClientFactory.CreateClient("TrStudioApi");
+
+    /// <summary>One press at a time: sends it, shows a refusal in its own words, and reads the list again.</summary>
+    private async Task<T?> ActAsync<T>(string aRoute, object? aBody = null, CancellationToken? aStop = null) where T : class
+    {
+        if (objBusy)
+        {
+            return null;
+        }
+
+        objBusy = true;
+        try
+        {
+            var vReply = await StudioModelsClient.PostAsync<T>(Client(), aRoute, aBody, aStop ?? objClosed.Token);
+            objError = vReply.Error?.Message;
+            await ReadAsync();
+            _ = PollAsync();
+            return vReply.Value;
+        }
+        finally
+        {
+            objBusy = false;
+        }
+    }
+
+    /// <summary>A stop is never kept waiting by another press that is still being answered.</summary>
+    /// <param name="aTransfer">The download or check.</param>
+    /// <returns>Done when it was asked.</returns>
+    public async Task CancelAsync(StudioModelTransfer aTransfer)
+    {
+        var vReply = await StudioModelsClient.PostAsync<StudioModelTransfer>(Client(), $"{ApiRoutes.StudioModels}/transfers/{aTransfer.TransferId}/cancel", null, objClosed.Token);
+        objError = vReply.Error?.Message;
+        await ReadAsync();
+    }
+
+    private async Task AskRemoveAsync(StudioModelVersion aVersion)
+    {
+        if (objBusy)
+        {
+            return;
+        }
+
+        using var vStop = CancellationTokenSource.CreateLinkedTokenSource(objClosed.Token);
+        (objAsked, objLooking) = (null, (aVersion.VersionId, vStop));
+        try
+        {
+            objAsked = await ActAsync<StudioModelRemovalPreview>($"{ApiRoutes.StudioModels}/versions/{Uri.EscapeDataString(aVersion.VersionId)}/removal-preview", null, vStop.Token) is { } vPreview ? (StudioModelsClient.Name(aVersion), vPreview) : null;
+        }
+        catch (OperationCanceledException) when (vStop.IsCancellationRequested)
+        {
+            // Stopped: nothing was removed and nothing is asked.
+        }
+        finally
+        {
+            objLooking = null;
+        }
+    }
+
+    private async Task ConfirmRemoveAsync()
+    {
+        if (objAsked is { } vAsked)
+        {
+            await ActAsync<StudioModelRemoval>($"{ApiRoutes.StudioModels}/removal-previews/{vAsked.Preview.PreviewId}/confirm");
+            objAsked = null;
+        }
+    }
+
+    private async Task UseOwnAsync(StudioModelVersion aVersion)
+    {
+        await ActAsync<StudioModelTransfer>($"{ApiRoutes.StudioModels}/versions/{Uri.EscapeDataString(aVersion.VersionId)}/use-own");
+        objOwn = null;
+    }
+
+    private Task UndoAsync(StudioModelRemoval aRemoval) => ActAsync<StudioModelVersion>($"{ApiRoutes.StudioModels}/removals/{aRemoval.RemovalId}/undo");
+
+    private string NameOf(string aVersionId) => objCatalogue.Versions.FirstOrDefault(aVersion => aVersion.VersionId == aVersionId) is { } vVersion ? StudioModelsClient.Name(vVersion) : "A version";
+
+    /// <summary>Reads the list of files at an address. Nothing is downloaded.</summary>
+    private async Task LookAsync(string aAddress)
+    {
+        objLook = null;
+        objLook = await ActAsync<StudioModelInspection>($"{ApiRoutes.StudioModels}/inspect", new StudioModelInspectRequest { Address = aAddress.Trim() });
+    }
+
+    private Task ActAsync(StudioModelVersion aVersion, StudioModelTransfer? aLast, ModelRowAct aAct)
+    {
+        var vRoute = $"{ApiRoutes.StudioModels}/versions/{Uri.EscapeDataString(aVersion.VersionId)}";
+        switch (aAct)
+        {
+            case ModelRowAct.Open:
+                _ = objOpen.Remove(aVersion.VersionId) || objOpen.Add(aVersion.VersionId);
+                return Task.CompletedTask;
+            case ModelRowAct.Try:
+                Navigation.NavigateTo(StudioModelsClient.TryAddress(aVersion) ?? "/admin/models");
+                return Task.CompletedTask;
+            case ModelRowAct.Get:
+                return ActAsync<StudioModelTransfer>(vRoute + "/get");
+            case ModelRowAct.Check:
+                return ActAsync<StudioModelTransfer>(vRoute + "/check");
+            case ModelRowAct.Cancel:
+                return aLast is null ? Task.CompletedTask : CancelAsync(aLast);
+            case ModelRowAct.AskOwn:
+                objOwn = aVersion.VersionId;
+                return Task.CompletedTask;
+            case ModelRowAct.OwnNo:
+                objOwn = null;
+                return Task.CompletedTask;
+            case ModelRowAct.OwnYes:
+                return UseOwnAsync(aVersion);
+            case ModelRowAct.AskRemove:
+                return AskRemoveAsync(aVersion);
+            case ModelRowAct.StopLooking:
+                return objLooking?.Stop.CancelAsync() ?? Task.CompletedTask;
+            case ModelRowAct.RemoveYes:
+                return ConfirmRemoveAsync();
+            default:
+                objAsked = null;
+                return Task.CompletedTask;
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        await ReadTransfersAsync();
+        await ReadRemovalsAsync();
+        var vReply = await StudioModelsClient.GetAsync<StudioModelCatalogue>(Client(), ApiRoutes.StudioModels, objClosed.Token);
+        objCatalogue = vReply.Value ?? objCatalogue;
+        objError ??= vReply.Error?.Message;
+        await TellAsync();
+    }
+
+    /// <summary>What can still be undone is read from the app's notes, so it is there after another preview and after the page was opened again. Who may not change models has none.</summary>
+    private async Task ReadRemovalsAsync() =>
+        objRemovals = (await StudioModelsClient.GetAsync<List<StudioModelRemoval>>(Client(), $"{ApiRoutes.StudioModels}/removals", objClosed.Token)).Value ?? objRemovals;
+
+    private async Task ReadTransfersAsync() =>
+        objTransfers = (await StudioModelsClient.GetAsync<List<StudioModelTransfer>>(Client(), $"{ApiRoutes.StudioModels}/transfers", objClosed.Token)).Value ?? objTransfers;
+
+    /// <summary>Looks only while something is fetched or checked; the whole list is read again when one ends or gets its exact list.</summary>
+    private async Task PollAsync()
+    {
+        if (objPolling)
+        {
+            return;
+        }
+
+        objPolling = true;
+        try
+        {
+            while (objTransfers.Any(ModelRowWords.IsRunning))
+            {
+                await Task.Delay(PollMilliseconds, objClosed.Token);
+                var vBefore = objTransfers.Where(ModelRowWords.IsRunning).Select(aTransfer => (aTransfer.TransferId, aTransfer.VersionId)).ToHashSet();
+                await ReadTransfersAsync();
+                if (!vBefore.SetEquals(objTransfers.Where(ModelRowWords.IsRunning).Select(aTransfer => (aTransfer.TransferId, aTransfer.VersionId))))
+                {
+                    await ReadAsync();
+                }
+
+                await InvokeAsync(async () =>
+                {
+                    await TellAsync();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (Exception vClosed) when (vClosed is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page was closed; the download goes on.
+        }
+        finally
+        {
+            objPolling = false;
+        }
+    }
+
+    /// <summary>Stops looking.</summary>
+    public void Dispose()
+    {
+        objClosed.Cancel();
+        objClosed.Dispose();
+    }
+}

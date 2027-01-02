@@ -18,7 +18,7 @@
     .studio-select-trigger, .studio-select-content, .studio-select-content * { font-size: 15px; }
     /* Codex check F2: TrBlazeUI's list stops at 15rem (about seven names), and in the installed Mac app the last ones, SD-Turbo among
        them, could not be scrolled to. The list grows to most of the window, so every model shows and can be clicked; past that it scrolls. */
-    .studio-select-scroll { max-height: min(70vh, 640px) !important; overflow-y: auto !important; overscroll-behavior: contain; }
+    .studio-select-scroll { max-height: min(calc(70vh / var(--tr-zoom, 1)), 640px) !important; overflow-y: auto !important; overscroll-behavior: contain; }
 </style>
 
 @code {

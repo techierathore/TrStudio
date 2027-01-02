@@ -41,6 +41,9 @@ public static class BlazorZoom
     /// <summary>The level used until one is saved; 1.0 unless the app sets it before the page is built.</summary>
     public static double FirstLevel { get; set; } = 1.0;
 
+    /// <summary>False in a test workspace: the level is neither read from nor saved to the app's own preferences.</summary>
+    public static bool KeepsLevel { get; set; } = true;
+
     /// <summary>The zoom level now in use, 1.0 being actual size.</summary>
     public static double Level { get; private set; } = 1.0;
 
@@ -62,13 +65,13 @@ public static class BlazorZoom
         {
             // A page load (a reload, a sign-out) starts from a fresh document: this script, run at its
             // start, gives it the level kept in localStorage before anything is drawn.
-            var strSaved = Clamp(Preferences.Default.Get(PreferenceKey, FirstLevel)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var strSaved = Clamp(Saved()).ToString(System.Globalization.CultureInfo.InvariantCulture);
             objWebView.Configuration.UserContentController.AddUserScript(new WKUserScript(
                 new NSString("(function(){var z=parseFloat(localStorage.getItem('" + PreferenceKey + "'))||" + strSaved + ";" + ApplyScript("z") + "})();"),
                 WKUserScriptInjectionTime.AtDocumentStart, true));
         }
 
-        Apply(Preferences.Default.Get(PreferenceKey, FirstLevel));
+        Apply(Saved());
         if (!blnMenuSet && OperatingSystem.IsMacCatalystVersionAtLeast(26))
         {
             // From macOS 26 the main menu is built here: what an app delegate's BuildMenu changes is ignored.
@@ -121,13 +124,19 @@ public static class BlazorZoom
         aBuilder.ReplaceMenu(UIMenuIdentifier.View.GetConstant()!, objView.GetMenuByReplacingChildren(new UIMenuElement[] { objZoom }.Concat(objView.Children).ToArray()));
     }
 
+    private static double Saved() => KeepsLevel ? Preferences.Default.Get(PreferenceKey, FirstLevel) : FirstLevel;
+
     private static void Apply(double aLevel)
     {
         Level = Clamp(aLevel);
         // A level equal to the one this screen opens at is not a choice: nothing is kept, so a later
         // screen (a laptop's own, a 4K monitor) still opens at its own level (owner run, 21 Nov 2026).
         var blnOwnLevel = Level == Clamp(FirstLevel);
-        if (blnOwnLevel)
+        if (!KeepsLevel)
+        {
+            // Nothing is kept.
+        }
+        else if (blnOwnLevel)
         {
             Preferences.Default.Remove(PreferenceKey);
         }

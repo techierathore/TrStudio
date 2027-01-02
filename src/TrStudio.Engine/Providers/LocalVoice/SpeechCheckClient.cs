@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using TrStudio.Engine.Domain.Cartoons;
 using TrStudio.Engine.Domain.Comfy;
 using TrStudio.Engine.Infrastructure.ComfyServers;
@@ -10,6 +11,9 @@ namespace TrStudio.Engine.Providers.LocalVoice;
 /// <summary>Answer of the speech check's health check.</summary>
 public class SpeechCheckHealth
 {
+    /// <summary>True when TrStudio's own speech check was asked, not one at an address.</summary>
+    public bool IsOwn { get; init; }
+
     /// <summary>True when the service answered.</summary>
     public bool Reachable { get; init; }
 
@@ -52,10 +56,10 @@ public class SpeechCheckException : Exception
 }
 
 /// <summary>
-/// Client of the speech check (<c>tools/local-voice/asr_server.py</c>, faster-whisper large-v3 on this Mac, BRD-297): a health check and
-/// <c>POST /check</c>, which says what was heard in a sound and how much of the line's words it matches. The address is kept with the
-/// Local voice's settings (key <see cref="SettingKey"/>); there is no default, no address is written in the code (BRD-320). With a server
-/// that has a TrStudio helper chosen, the check is reached through that helper (<c>/speech/check</c>) instead (BRD-315, BRD-318).
+/// The speech check (BRD-297): it says what was heard in a sound and how much of the line's words it matches. The app's own voice does it
+/// (BRD-380) and starts by itself. A server is used only when one was chosen: the TrStudio helper of the chosen server (<c>/speech/check</c>,
+/// BRD-315, BRD-318), or the address kept with the Local voice's settings (key <see cref="SettingKey"/>), by the same rule as
+/// <see cref="LocalVoiceClient"/>.
 /// </summary>
 public class SpeechCheckClient
 {
@@ -74,13 +78,16 @@ public class SpeechCheckClient
     private readonly IHttpClientFactory objHttpClientFactory;
     private readonly LocalVoiceOptions objOptions;
     private readonly IAppSettingStore? objSettings;
+    private readonly LocalVoiceEngine? objOwn;
 
     /// <summary>Creates the client.</summary>
     /// <param name="aHttpClientFactory">Factory of HTTP clients.</param>
     /// <param name="aOptions">The Local voice's options (they carry the address).</param>
     /// <param name="aSettings">The app's key/value settings (null: no kept address is read).</param>
-    public SpeechCheckClient(IHttpClientFactory aHttpClientFactory, LocalVoiceOptions aOptions, IAppSettingStore? aSettings = null)
+    /// <param name="aOwn">The app's own voice (null: a build without it).</param>
+    public SpeechCheckClient(IHttpClientFactory aHttpClientFactory, LocalVoiceOptions aOptions, IAppSettingStore? aSettings = null, LocalVoiceEngine? aOwn = null)
     {
+        objOwn = aOwn;
         objHttpClientFactory = aHttpClientFactory;
         objOptions = aOptions;
         objSettings = aSettings;
@@ -93,6 +100,11 @@ public class SpeechCheckClient
     public string BaseUrl => ComfyServerScope.Current is { HasHelper: true } vServer ? vServer.HelperAddress : objOptions.SpeechCheckUrl;
 
     private static ComfyServerContext? Helper => ComfyServerScope.Current is { HasHelper: true } vServer ? vServer : null;
+
+    /// <summary>Whether the app's own voice listens: the same rule as for speaking.</summary>
+    private async Task<bool> OwnAsync(CancellationToken aCancellationToken)
+        => objOwn is not null && Helper is null && (BaseUrl.Length == 0
+            || (Uri.TryCreate(BaseUrl, UriKind.Absolute, out var vAddress) && vAddress.IsLoopback && await ThereAsync(aCancellationToken).ConfigureAwait(false) is not { IsCheck: true }));
 
     private HttpRequestMessage Build(HttpMethod aMethod, string aPath, HttpContent? aContent = null)
     {
@@ -142,16 +154,23 @@ public class SpeechCheckClient
         }
     }
 
-    /// <summary>Asks the service whether it is up and ready (<c>GET /health</c>). Never throws for a service that is down.</summary>
+    /// <summary>Says whether a sound can be checked. It starts nothing and never throws for a service that is down.</summary>
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>The health answer.</returns>
     public virtual async Task<SpeechCheckHealth> CheckAsync(CancellationToken aCancellationToken = default)
     {
-        if (BaseUrl.Length == 0)
+        if (await OwnAsync(aCancellationToken).ConfigureAwait(false))
         {
-            return new SpeechCheckHealth { Message = NoAddressMessage };
+            var vMissing = await objOwn!.MissingAsync(VoiceRoles.Listen, aCancellationToken).ConfigureAwait(false);
+            return new SpeechCheckHealth { IsOwn = true, Reachable = vMissing is null, Ready = vMissing is null, Message = vMissing?.Message ?? "TrStudio's speech check is ready. It starts by itself." };
         }
 
+        return BaseUrl.Length == 0 ? new SpeechCheckHealth { Message = NoAddressMessage } : (await ThereAsync(aCancellationToken).ConfigureAwait(false)).Health;
+    }
+
+    /// <summary>What answers at the address (<c>GET /health</c>), and whether it is a speech check at all.</summary>
+    private async Task<(SpeechCheckHealth Health, bool IsCheck)> ThereAsync(CancellationToken aCancellationToken)
+    {
         try
         {
             var vHttp = objHttpClientFactory.CreateClient(HttpClientName);
@@ -161,12 +180,15 @@ public class SpeechCheckClient
             using var vResponse = await vHttp.SendAsync(vProbe, vTimeout.Token).ConfigureAwait(false);
             if (!vResponse.IsSuccessStatusCode)
             {
-                return new SpeechCheckHealth { Reachable = true, Message = $"The speech check answered {(int)vResponse.StatusCode}." };
+                return (new SpeechCheckHealth { Reachable = true, Message = $"The speech check answered {(int)vResponse.StatusCode}." }, false);
             }
 
             using var vDoc = JsonDocument.Parse(await vResponse.Content.ReadAsStringAsync(vTimeout.Token).ConfigureAwait(false));
-            var vReady = vDoc.RootElement.TryGetProperty("ready", out var vR) && vR.ValueKind == JsonValueKind.True;
-            return new SpeechCheckHealth { Reachable = true, Ready = vReady, Message = vReady ? "The speech check is ready." : "The speech check is up and still loading its model." };
+            var vIsCheck = vDoc.RootElement.TryGetProperty("ready", out var vR) && vR.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            var vReady = vR.ValueKind == JsonValueKind.True;
+            // The voice that speaks answers at /health too; it names another model.
+            vIsCheck &= !(vDoc.RootElement.TryGetProperty("model", out var vModel) && vModel.ValueKind == JsonValueKind.String && vModel.GetString()!.Contains("parler", StringComparison.OrdinalIgnoreCase));
+            return (new SpeechCheckHealth { Reachable = true, Ready = vReady, Message = vReady ? "The speech check is ready." : "The speech check is up and still loading its model." }, vIsCheck);
         }
         catch (Exception vException) when (vException is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
@@ -175,7 +197,33 @@ public class SpeechCheckClient
                 throw;
             }
 
-            return new SpeechCheckHealth { Message = $"No speech check answers at {BaseUrl}. It starts with the Local voice (bash tools/local-voice/start.sh on that machine); check the address." };
+            return (new SpeechCheckHealth { Message = $"No speech check answers at {BaseUrl}. Start it on that machine, or check the address." }, false);
+        }
+    }
+
+    /// <summary>Lets the app's own voice listen to a sound, and reads its answer as a server's.</summary>
+    private async Task<T> HearOwnAsync<T>(byte[] aAudio, string aText, string aLanguage, bool aByPiece, Func<JsonElement, T> aRead, CancellationToken aCancellationToken)
+    {
+        using var vTimeout = CancellationTokenSource.CreateLinkedTokenSource(aCancellationToken);
+        vTimeout.CancelAfter(objOptions.TurnWait + SoundTimeout);
+        try
+        {
+            JsonElement? vAnswer = null;
+            var vJob = new VoiceJob(VoiceRoles.Listen, null, string.Empty, "Checking a line", () => new JsonObject { ["op"] = "check", ["text"] = aText, ["language"] = aLanguage, ["pieces"] = aByPiece }) { Data = aAudio };
+            await foreach (var vReply in objOwn!.RunAsync(vJob, vTimeout.Token).ConfigureAwait(false))
+            {
+                vAnswer = vReply.Kind == "checked" ? vReply.Head : vAnswer;
+            }
+
+            return vAnswer is { } vHeard ? aRead(vHeard) : throw new SpeechCheckException("The Local voice could not check the sound.");
+        }
+        catch (LocalVoiceException vException)
+        {
+            throw new SpeechCheckException(vException.Message, vException);
+        }
+        catch (OperationCanceledException vException) when (!aCancellationToken.IsCancellationRequested)
+        {
+            throw new SpeechCheckException(vTimeout.IsCancellationRequested ? "The speech check took too long for this sound." : "The Local voice was stopped.", vException);
         }
     }
 
@@ -186,8 +234,10 @@ public class SpeechCheckClient
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>What was heard and how well it matches.</returns>
     /// <exception cref="SpeechCheckException">The service is down or refused the sound.</exception>
-    public virtual Task<SpeechCheckResult> CheckSoundAsync(byte[] aAudio, string aText, string aLanguage, CancellationToken aCancellationToken = default)
-        => PostAsync(new { audioBase64 = Convert.ToBase64String(aAudio), text = aText, language = aLanguage }, aRoot => ReadResult(aRoot, aText), aCancellationToken);
+    public virtual async Task<SpeechCheckResult> CheckSoundAsync(byte[] aAudio, string aText, string aLanguage, CancellationToken aCancellationToken = default)
+        => await OwnAsync(aCancellationToken).ConfigureAwait(false)
+            ? await HearOwnAsync(aAudio, aText, aLanguage, false, aRoot => ReadResult(aRoot, aText), aCancellationToken).ConfigureAwait(false)
+            : await PostAsync(new { audioBase64 = Convert.ToBase64String(aAudio), text = aText, language = aLanguage }, aRoot => ReadResult(aRoot, aText), aCancellationToken).ConfigureAwait(false);
 
     /// <summary>Checks a sound kept in a file (a finished clip) against the words it should say.</summary>
     /// <param name="aPath">The file; the service runs on the same Mac and reads it.</param>
@@ -198,9 +248,9 @@ public class SpeechCheckClient
     /// <exception cref="SpeechCheckException">The service is down or refused the sound.</exception>
     public virtual async Task<SpeechCheckResult> CheckFileAsync(string aPath, string aText, string aLanguage, CancellationToken aCancellationToken = default)
     {
-        if (Helper is not null)
+        if (Helper is not null || await OwnAsync(aCancellationToken).ConfigureAwait(false))
         {
-            // The helper's machine cannot read a path on this Mac: the sound goes up as bytes (the helper refuses a path).
+            // The helper's machine cannot read a path on this Mac: the sound goes up as bytes (the helper refuses a path). The app's own voice gets bytes too.
             return await CheckSoundAsync(await File.ReadAllBytesAsync(aPath, aCancellationToken).ConfigureAwait(false), aText, aLanguage, aCancellationToken).ConfigureAwait(false);
         }
 
@@ -214,14 +264,16 @@ public class SpeechCheckClient
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>The words heard with their times.</returns>
     /// <exception cref="SpeechCheckException">The service is down, refused the sound, or is an older one that does not give word times.</exception>
-    public virtual Task<CartoonHeard> HearAsync(byte[] aAudio, string aText, string aLanguage, CancellationToken aCancellationToken = default)
-        => PostAsync(new { audioBase64 = Convert.ToBase64String(aAudio), text = aText, language = aLanguage, pieces = true }, ReadHeard, aCancellationToken);
+    public virtual async Task<CartoonHeard> HearAsync(byte[] aAudio, string aText, string aLanguage, CancellationToken aCancellationToken = default)
+        => await OwnAsync(aCancellationToken).ConfigureAwait(false)
+            ? await HearOwnAsync(aAudio, aText, aLanguage, true, ReadHeard, aCancellationToken).ConfigureAwait(false)
+            : await PostAsync(new { audioBase64 = Convert.ToBase64String(aAudio), text = aText, language = aLanguage, pieces = true }, ReadHeard, aCancellationToken).ConfigureAwait(false);
 
     private static CartoonHeard ReadHeard(JsonElement aRoot)
     {
         if (!aRoot.TryGetProperty("times", out var vWhole) || !aRoot.TryGetProperty("timesPieces", out var vPieces))
         {
-            throw new SpeechCheckException("The speech check that answers is an older one that cannot hear a line said twice. Start the Local voice again (bash tools/local-voice/start.sh on that machine).");
+            throw new SpeechCheckException("The speech check that answers is an older one that cannot hear a line said twice. Update the Local voice on that machine.");
         }
 
         return new CartoonHeard(Words(vWhole), Words(vPieces));

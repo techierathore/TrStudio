@@ -21,6 +21,9 @@ public static class CartoonStates
     /// </summary>
     public const string PicturesReady = "pictures-ready";
 
+    /// <summary>The sheets are drawn and wait for the person's look. No voice, first picture or clip is made before they are approved.</summary>
+    public const string SheetsReady = "sheets-ready";
+
     /// <summary>A scene that waits its turn.</summary>
     public const string Waiting = "waiting";
 
@@ -71,7 +74,11 @@ public sealed record CartoonSceneView(int Number, string Text, string State, str
 
 /// <summary>One cartoon as the screen shows it.</summary>
 public sealed record CartoonReelView(Guid Id, string Title, string State, string Message, string SourceText, string FileName, IReadOnlyList<CartoonSceneView> Scenes,
-    Guid? VideoAssetId, string? OutputPath, double? DurationSeconds, bool Cartoon = true);
+    Guid? VideoAssetId, string? OutputPath, double? DurationSeconds, bool Cartoon = true)
+{
+    /// <summary>The chat its story came from, or null.</summary>
+    public FilmFromChat? FromChat { get; init; }
+}
 
 /// <summary>The answer to Make cartoon and to Make this scene again: the cartoon, or one plain line.</summary>
 /// <param name="Reel">The cartoon, or null.</param>

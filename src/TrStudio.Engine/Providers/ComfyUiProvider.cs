@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using TrStudio.Engine.Domain.Chat;
 using TrStudio.Engine.Domain.Comfy;
 using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Domain.RunPod.Pods;
 using TrStudio.Engine.Infrastructure.Jobs;
+using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Providers;
@@ -23,7 +25,7 @@ namespace TrStudio.Engine.Providers;
 /// keeps the peak RAM and torch graphics memory for the call record. With no <c>ComfyUI:BaseUrl</c> a submitted job resolves
 /// to a Failed status with an actionable "not configured" message instead of crashing.
 /// </summary>
-public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
+public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider, IResultKeeper
 {
     /// <summary>The note shown while another job uses ComfyUI.</summary>
     public const string BusyNote = "Waiting: ComfyUI is busy with another job";
@@ -44,6 +46,7 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
     private readonly ILogger<ComfyUiProvider> objLogger;
     private readonly IComfyServerResolver? objServers;
     private readonly RunPodComputerService? objRunPod;
+    private readonly IChatReachRule? objChatReach;
     private readonly ConcurrentDictionary<Guid, ComfyExecution> objExecutions = new();
 
     /// <summary>The name in a job's params that carries the ComfyUI server it goes to (REQ-FN-165); none means the default.</summary>
@@ -94,6 +97,7 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
     /// <param name="aGate">The one-at-a-time gate; the process-wide one when null.</param>
     /// <param name="aServers">Finds the ComfyUI server a job names (REQ-FN-165); without it every job goes to the one address in the options.</param>
     /// <param name="aRunPod">Renews the rented computer's idle time while it still has this prompt.</param>
+    /// <param name="aChatReach">Keeps what was brought from a chat where that chat allows it (REQ-UI-221).</param>
     public ComfyUiProvider(
         IRegistryRepository aRegistryRepository,
         IComfyWorkflowRepository aWorkflowRepository,
@@ -107,8 +111,10 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
         ProviderCallMetricsStore? aMetricsStore = null,
         ComfyRunGate? aGate = null,
         IComfyServerResolver? aServers = null,
-        RunPodComputerService? aRunPod = null)
+        RunPodComputerService? aRunPod = null,
+        IChatReachRule? aChatReach = null)
     {
+        objChatReach = aChatReach;
         objRunPod = aRunPod;
         objServers = aServers;
         objRegistryRepository = aRegistryRepository;
@@ -158,15 +164,32 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
             vExecution.Status = new JobStatus(
                 JobState.Failed, 0, null,
                 $"ComfyUI model '{aJob.ModelId}' has no pinned workflow version to run.",
-                "Pin a known-good workflow version to the model under Admin > ComfyUI before running it.");
+                "Pin a known-good workflow version to the model under Admin > ComfyUI before running it.") { NothingOrdered = true };
             return aJob.JobId;
         }
 
         vExecution.Server = await ResolveServerAsync(aJob.ParamsJson, aCancellationToken).ConfigureAwait(false);
+        if (vExecution.Server is null && objOptions.IsConfigured && ChatMaterial.Read(aJob.ParamsJson) is not null)
+        {
+            // Without a list there is the one address of the settings. What comes from a chat keeps the one it was asked about, also when that changes while it waits.
+            vExecution.Server = new ComfyServerContext(Guid.Empty, "ComfyUI", objOptions.BaseUrl, string.Empty, string.Empty);
+        }
+
         bool vConfigured;
+        string? vNotThere;
         using (vExecution.Server is null ? null : ComfyServerScope.Enter(vExecution.Server))
         {
             vConfigured = objOptions.IsConfigured;
+
+            // REQ-UI-221: inside the scope the rule is asked for the very server that was read here. The whole job goes to that one and to no other.
+            vNotThere = !vConfigured || objChatReach is null ? null
+                : await objChatReach.RefusalAsync(new RegistryModel { Id = aJob.ModelId, ProviderKind = ProviderKind.ComfyUi }, aJob.ParamsJson, aJob.UserId, aCancellationToken).ConfigureAwait(false);
+        }
+
+        if (vNotThere is not null)
+        {
+            vExecution.Status = new JobStatus(JobState.Failed, 0, null, vNotThere, null) { NothingOrdered = true };
+            return aJob.JobId;
         }
 
         if (!vConfigured)
@@ -177,7 +200,7 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
             vExecution.Status = new JobStatus(
                 JobState.Failed, 0, null,
                 ComfyUiOptions.NotConfiguredMessage,
-                "Add a ComfyUI server on Hardware & Setup, or route this model to the RunPod (High) tier.");
+                "Add a ComfyUI server on Hardware & Setup, or route this model to the RunPod (High) tier.") { NothingOrdered = true };
             objLogger.LogWarning(
                 "ComfyUI job {JobId} degraded (not configured). Missing custom nodes: {CustomNodes}; missing model files: {ModelFiles}",
                 aJob.JobId,
@@ -226,6 +249,18 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
     /// <inheritdoc />
     public string? GetProviderRef(Guid aJobId)
         => objExecutions.TryGetValue(aJobId, out var vExecution) ? vExecution.PromptId : null;
+
+    /// <inheritdoc />
+    public bool HasUnsaved(Guid aJobId) => false; // ComfyUI keeps its files, so what is missing is fetched from it again.
+
+    /// <inheritdoc />
+    public bool HasArrived(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) && vExecution.IsMade;
+
+    /// <inheritdoc />
+    public void LetGo(Guid aJobId)
+    {
+        // Nothing is held in memory.
+    }
 
     /// <summary>
     /// Re-attaches to a job ComfyUI already has (the app was closed while it ran): true when ComfyUI still lists it in its
@@ -388,9 +423,10 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
             aExecution.RequestSentUtc = DateTime.UtcNow;
             aExecution.BytesSent += System.Text.Encoding.UTF8.GetByteCount(aExecution.SubmittedJson);
             aExecution.Note = "ComfyUI is working";
+            aExecution.IsSent = true;
             aExecution.PromptId = await objClient.PostPromptAsync(vGraph.ToJsonString(), "trstudio-" + vJob.JobId.ToString("N"), CancellationToken.None).ConfigureAwait(false);
             aExecution.Status = new JobStatus(JobState.Running, 10, null, null, null);
-            await RememberPromptIdAsync(vJob.JobId, aExecution.PromptId).ConfigureAwait(false);
+            await RememberPromptIdAsync(vJob, aExecution.PromptId).ConfigureAwait(false);
 
             await FinishAsync(aExecution, vDeadline).ConfigureAwait(false);
         }
@@ -497,7 +533,7 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
         return ComfyParamApplier.BuildGraph(objGraphBuilder, aGraphJson, aExecution.Specs, aExecution.Job.ParamsJson, aPictureNames, vSeed);
     }
 
-    private async Task RememberPromptIdAsync(Guid aJobId, string aPromptId)
+    private async Task RememberPromptIdAsync(GenerationJob aJob, string aPromptId)
     {
         if (objQueueStore is null)
         {
@@ -506,12 +542,12 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
 
         try
         {
-            await objQueueStore.SetProviderRefAsync(aJobId, aPromptId, CancellationToken.None).ConfigureAwait(false);
+            await objQueueStore.KeepProviderRefAsync(aJob, aPromptId).ConfigureAwait(false);
         }
         catch (Exception vException)
         {
             // Not being able to remember the id only costs the re-attach after a restart.
-            objLogger.LogWarning("The ComfyUI job id for job {JobId} could not be kept: {Message}", aJobId, vException.Message);
+            objLogger.LogWarning("The ComfyUI job id for job {JobId} could not be kept: {Message}", aJob.JobId, vException.Message);
         }
     }
 
@@ -623,21 +659,26 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
             throw new InvalidOperationException("The result cannot be stored: asset storage is not available.");
         }
 
+        // From here on the work is done: when a file cannot be fetched or stored, the same run is asked for it again and nothing is made anew.
+        aExecution.IsMade = true;
         aExecution.Note = "Saving the result";
-        var vSaved = new List<AssetReference>();
-        foreach (var vFile in vEnd.Files.Where(aFile => aFile.Type != "temp").ToList())
+        var vOutputs = vEnd.Files.Where(aFile => aFile.Type != "temp").ToList();
+        var vStored = new List<GeneratedAsset>();
+        foreach (var vFile in vOutputs)
         {
-            var vBytes = await objClient.DownloadAsync(vFile, CancellationToken.None).ConfigureAwait(false);
-            aExecution.BytesReceived += vBytes.Length;
-            vSaved.Add(await objAssetIo.SaveAsync(aExecution.Job, vBytes, vFile, CancellationToken.None).ConfigureAwait(false));
+            // A file of this run that is stored already stays as it is; only a missing one is fetched.
+            vStored.Add(await objAssetIo.StoreAsync(aExecution.Job, () => FetchAsync(aExecution, vFile), vFile, vStored.Count + 1, vOutputs.Count, CancellationToken.None).ConfigureAwait(false));
+        }
+
+        // Every file is there before the first one is listed: when the library cannot be written now, all of them are found again.
+        var vSaved = new List<AssetReference>();
+        foreach (var vOne in vStored)
+        {
+            vSaved.Add(await objAssetIo.AddAsync(vOne, CancellationToken.None).ConfigureAwait(false));
         }
 
         // The result is the clip for a video job, else the first picture; every other output stays stored with the job.
-        var vWantsVideo = aExecution.Job.Task is GenerationTaskType.ImageToVideo or GenerationTaskType.TextToVideo;
-        var vPrimary = (vWantsVideo ? vSaved.FirstOrDefault(aAsset => aAsset.Kind == "video") : null)
-            ?? vSaved.FirstOrDefault(aAsset => aAsset.Kind == "image")
-            ?? vSaved.FirstOrDefault(aAsset => aAsset.Kind == "video")
-            ?? vSaved.FirstOrDefault();
+        var vPrimary = JobOutput.MainOf(aExecution.Job.Task, vSaved, aAsset => aAsset.Kind);
         if (vPrimary is null)
         {
             throw new ComfyApiException("ComfyUI finished but left only temporary previews, no saved result. Check that the workflow ends in a save step.");
@@ -649,6 +690,13 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
         Publish(aExecution);
         aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
         aExecution.Note = null;
+    }
+
+    private async Task<byte[]> FetchAsync(ComfyExecution aExecution, ComfyOutputFile aFile)
+    {
+        var vBytes = await objClient.DownloadAsync(aFile, CancellationToken.None).ConfigureAwait(false);
+        aExecution.BytesReceived += vBytes.Length;
+        return vBytes;
     }
 
     private async Task SampleMemoryAsync(ComfyExecution aExecution, CancellationToken aStop)
@@ -693,7 +741,11 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
         aExecution.Status = new JobStatus(
             JobState.Failed, aExecution.Status.Progress, null,
             aMessage,
-            "Check that ComfyUI is running, that every model file the workflow names is installed (Admin > ComfyUI shows what is missing), and try again.");
+            "Check that ComfyUI is running, that every model file the workflow names is installed (Admin > ComfyUI shows what is missing), and try again.")
+        {
+            NothingOrdered = aExecution is { PromptId: null, IsSent: false },
+            IsMade = aExecution.IsMade
+        };
     }
 
     private void Publish(ComfyExecution aExecution)
@@ -719,6 +771,8 @@ public class ComfyUiProvider : IGenerationProvider, IResumableGenerationProvider
         public string SubmittedJson { get; set; } = "{}";
         public IReadOnlyList<ModelParamSpec> Specs { get; set; } = Array.Empty<ModelParamSpec>();
         public string? PromptId { get; set; }
+        public bool IsSent { get; set; }
+        public bool IsMade { get; set; }
         public string? Note { get; set; }
         public DateTime? RequestSentUtc { get; set; }
         public DateTime? AnswerReceivedUtc { get; set; }

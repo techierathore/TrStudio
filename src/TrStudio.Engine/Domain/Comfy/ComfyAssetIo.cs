@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TrStudio.Engine.Domain.Image;
+using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Providers;
@@ -50,6 +51,12 @@ public class ComfyAssetIo
         return aFile.Animated && string.IsNullOrEmpty(vExtension) ? "video" : "image";
     }
 
+    /// <summary>The kind of a stored file, by its extension.</summary>
+    /// <param name="aPath">The file.</param>
+    /// <returns><c>video</c>, <c>audio</c> or <c>image</c>.</returns>
+    public static string KindOf(string aPath) =>
+        VideoExtensions.Contains(Path.GetExtension(aPath)) ? "video" : AudioExtensions.Contains(Path.GetExtension(aPath)) ? "audio" : "image";
+
     /// <summary>Loads one of the creator's own pictures.</summary>
     /// <param name="aAssetId">The asset id.</param>
     /// <param name="aUserId">The owner.</param>
@@ -68,13 +75,15 @@ public class ComfyAssetIo
         return (await File.ReadAllBytesAsync(vAsset.StoragePath, aCancellationToken).ConfigureAwait(false), $"trstudio-{aAssetId:N}{(string.IsNullOrEmpty(vExtension) ? ".png" : vExtension)}");
     }
 
-    /// <summary>Stores one output and inserts its asset row.</summary>
+    /// <summary>Stores one output; <see cref="AddAsync"/> lists it once every output of the call is stored.</summary>
     /// <param name="aJob">The job.</param>
-    /// <param name="aBytes">The file's bytes.</param>
+    /// <param name="aFetch">Fetches the file's bytes; not asked when this file of the run is stored already.</param>
     /// <param name="aFile">The output as ComfyUI named it.</param>
+    /// <param name="aNumber">Which output of the call it is, from 1.</param>
+    /// <param name="aOf">How many outputs the call made.</param>
     /// <param name="aCancellationToken">Cancellation token.</param>
-    /// <returns>The asset reference (kind <c>image</c>, <c>video</c> or <c>audio</c>).</returns>
-    public async Task<AssetReference> SaveAsync(GenerationJob aJob, byte[] aBytes, ComfyOutputFile aFile, CancellationToken aCancellationToken)
+    /// <returns>Its row (kind <c>image</c>, <c>video</c> or <c>audio</c>), not written yet.</returns>
+    public async Task<GeneratedAsset> StoreAsync(GenerationJob aJob, Func<Task<byte[]>> aFetch, ComfyOutputFile aFile, int aNumber, int aOf, CancellationToken aCancellationToken)
     {
         var vKind = KindOf(aFile);
         var vExtension = Path.GetExtension(aFile.FileName).ToLowerInvariant();
@@ -83,9 +92,19 @@ public class ComfyAssetIo
             vExtension = vKind == "video" ? ".mp4" : vKind == "audio" ? ".wav" : ".png";
         }
 
-        var vAssetId = Guid.NewGuid();
         var vFolder = SanitizeForPath(aJob.UserId);
-        var vPath = await objAssetStorage.SaveAsync(Path.Combine(vFolder, "comfyui", $"{aJob.JobId}-{vAssetId:N}{vExtension}"), aBytes, aCancellationToken).ConfigureAwait(false);
+        byte[]? vBytes = null;
+        if (JobOutput.IsOld(aJob))
+        {
+            // The version before may have stored this very file of the run under its own name; then it stays, with the row it has.
+            vBytes = await aFetch().ConfigureAwait(false);
+            if (JobOutput.OldFileWith(objAssetStorage, aJob, vBytes) is { } vThere)
+            {
+                return (await JobOutput.RowsAsync(objAssetRepository, aJob, [vThere], aCancellationToken).ConfigureAwait(false))[0].Row;
+            }
+        }
+
+        var vPath = await JobOutput.SaveAsync(objAssetStorage, Path.Combine(vFolder, "comfyui", JobOutput.FileName(aJob, vExtension, aNumber, aOf)), async () => vBytes ??= await aFetch().ConfigureAwait(false), aCancellationToken).ConfigureAwait(false);
 
         int? vWidth = null;
         int? vHeight = null;
@@ -93,7 +112,7 @@ public class ComfyAssetIo
         {
             try
             {
-                (vWidth, vHeight) = objImageProcessor.Probe(aBytes);
+                (vWidth, vHeight) = objImageProcessor.Probe(vBytes ?? await File.ReadAllBytesAsync(vPath, aCancellationToken).ConfigureAwait(false));
             }
             catch (Exception)
             {
@@ -101,9 +120,9 @@ public class ComfyAssetIo
             }
         }
 
-        var vAsset = new GeneratedAsset
+        return new GeneratedAsset
         {
-            AssetId = vAssetId,
+            AssetId = JobOutput.AssetId(vPath),
             JobId = aJob.JobId,
             UserId = aJob.UserId,
             ProjectId = aJob.ProjectId,
@@ -118,8 +137,20 @@ public class ComfyAssetIo
             ProvenanceJson = JsonSerializer.Serialize(new { Generator = "TrStudio ComfyUiProvider", Provider = "ComfyUI", aJob.ModelId, aJob.JobId, CreatedUtc = DateTime.UtcNow }),
             CreatedUtc = DateTime.UtcNow
         };
-        await objAssetRepository.InsertAsync(vAsset, aCancellationToken).ConfigureAwait(false);
-        return new AssetReference(vAsset.AssetId, vAsset.StoragePath, vAsset.Kind);
+    }
+
+    /// <summary>Lists a stored output with the creator's pictures and clips, unless it is listed already.</summary>
+    /// <param name="aAsset">The row.</param>
+    /// <param name="aCancellationToken">Cancellation token.</param>
+    /// <returns>The asset reference.</returns>
+    public async Task<AssetReference> AddAsync(GeneratedAsset aAsset, CancellationToken aCancellationToken)
+    {
+        if (await objAssetRepository.GetAsync(aAsset.AssetId, aAsset.UserId, aCancellationToken).ConfigureAwait(false) is null)
+        {
+            await objAssetRepository.InsertAsync(aAsset, aCancellationToken).ConfigureAwait(false);
+        }
+
+        return new AssetReference(aAsset.AssetId, aAsset.StoragePath, aAsset.Kind);
     }
 
     private static string SanitizeForPath(string aUserId)

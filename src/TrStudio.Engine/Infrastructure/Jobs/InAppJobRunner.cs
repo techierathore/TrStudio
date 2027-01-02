@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Domain.Providers;
+using TrStudio.Engine.Infrastructure.Storage;
+using TrStudio.Models.Entities;
 using TrStudio.Models.Repositories;
 
 namespace TrStudio.Engine.Infrastructure.Jobs;
@@ -15,6 +17,9 @@ public sealed class InAppJobRunnerOptions
 
     /// <summary>Retry delays after a failed attempt (two retries, as the Hangfire policy had).</summary>
     public IReadOnlyList<TimeSpan> RetryDelays { get; set; } = new[] { TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5) };
+
+    /// <summary>When a job whose result is stored, but which the library could not take, is tried once more. Its provider is not asked.</summary>
+    public TimeSpan StoredRetryDelay { get; set; } = TimeSpan.FromMinutes(1);
 }
 
 /// <summary>
@@ -30,6 +35,7 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
     private readonly JobQueueStore objStore;
     private readonly InAppJobRunnerOptions objOptions;
     private readonly ILogger<InAppJobRunner> objLogger;
+    private readonly OpenCopies? objCopies;
     private readonly Channel<Ticket> objChannel = Channel.CreateUnbounded<Ticket>(new UnboundedChannelOptions { SingleReader = false });
     private readonly CancellationTokenSource objStopping = new();
     private readonly List<Task> objWorkers = new();
@@ -43,8 +49,10 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
     /// <param name="aStore">The job queue store.</param>
     /// <param name="aOptions">Runner settings.</param>
     /// <param name="aLogger">Logger.</param>
-    public InAppJobRunner(IServiceProvider aServices, JobQueueStore aStore, InAppJobRunnerOptions aOptions, ILogger<InAppJobRunner> aLogger)
+    /// <param name="aCopies">The open copies of TrStudio on this library.</param>
+    public InAppJobRunner(IServiceProvider aServices, JobQueueStore aStore, InAppJobRunnerOptions aOptions, ILogger<InAppJobRunner> aLogger, OpenCopies? aCopies = null)
     {
+        objCopies = aCopies;
         objServices = aServices;
         objStore = aStore;
         objOptions = aOptions;
@@ -94,9 +102,9 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
     }
 
     /// <summary>
-    /// Picks up the jobs left over from the last run: Queued rows run again; a Running row whose
-    /// provider can resume (a Venice clip with its queue id) resumes polling; any other Running row
-    /// is failed with <see cref="JobQueueStore.ClosedMidJobMessage"/>.
+    /// Picks up the jobs left over from the last run: Queued rows run again; a Running row whose result is stored, or whose
+    /// provider can resume (a Venice clip with its queue id), goes on; any other Running row
+    /// is failed with <see cref="JobQueueStore.ClosedMidJobMessage"/>. A job another open copy of TrStudio works on is left alone, and looked at again later.
     /// </summary>
     /// <param name="aCancellationToken">Cancellation token.</param>
     /// <returns>How many were queued, resumed and failed.</returns>
@@ -107,6 +115,17 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
         var vFailed = 0;
         foreach (var vTicket in await objStore.ListUnfinishedAsync(aCancellationToken).ConfigureAwait(false))
         {
+            if (vTicket.State == nameof(Models.Enums.JobState.Cancelled))
+            {
+                // Closed between the cancelling and the next look at it: the worker counts what had arrived. An open copy does that itself.
+                if (objCopies?.IsOpen(vTicket.RunnerId) != true)
+                {
+                    Enqueue(vTicket.JobId, vTicket.UserId);
+                }
+
+                continue;
+            }
+
             if (vTicket.State != nameof(Models.Enums.JobState.Running))
             {
                 Enqueue(vTicket.JobId, vTicket.UserId);
@@ -114,15 +133,15 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(vTicket.ProviderRef) && await CanResumeAsync(vTicket, aCancellationToken).ConfigureAwait(false))
+            switch (await RecoverOneAsync(vTicket, aCancellationToken).ConfigureAwait(false))
             {
-                Enqueue(vTicket.JobId, vTicket.UserId, aResume: true);
-                vResumed++;
-                continue;
+                case true:
+                    vResumed++;
+                    break;
+                case false:
+                    vFailed++;
+                    break;
             }
-
-            await objStore.FailClosedMidJobAsync(vTicket.JobId, aCancellationToken).ConfigureAwait(false);
-            vFailed++;
         }
 
         objLogger.LogInformation("Recovered jobs at start: {Queued} queued, {Resumed} resumed, {Failed} failed", vQueued, vResumed, vFailed);
@@ -153,6 +172,42 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
         objStopping.Dispose();
     }
 
+    /// <summary>Goes on with a running job nobody works on, or ends it.</summary>
+    /// <returns>True when it goes on, false when it ended, null when another copy works on it or has dealt with it.</returns>
+    private async Task<bool?> RecoverOneAsync(StoredJobTicket aTicket, CancellationToken aCancellationToken)
+    {
+        if (objHeld.ContainsKey(aTicket.JobId))
+        {
+            return null;
+        }
+
+        if (objCopies?.IsOpen(aTicket.RunnerId) == true)
+        {
+            LookLater(aTicket.JobId);
+            return null;
+        }
+
+        if (await CanResumeAsync(aTicket, aCancellationToken).ConfigureAwait(false))
+        {
+            Enqueue(aTicket.JobId, aTicket.UserId, aResume: true);
+            return true;
+        }
+
+        using var vScope = objServices.CreateScope();
+        var vJob = await vScope.ServiceProvider.GetRequiredService<IJobRepository>().GetAsync(aTicket.JobId, aTicket.UserId, aCancellationToken).ConfigureAwait(false);
+        var vPayee = vJob is null ? null : await vScope.ServiceProvider.GetRequiredService<GenerationJobWorker>().PayeeAsync(vJob).ConfigureAwait(false);
+        return await objStore.FailClosedMidJobAsync(aTicket, vPayee, aCancellationToken).ConfigureAwait(false) ? false : null;
+    }
+
+    /// <summary>The other copy may be closed before the job is done; then this one goes on with it.</summary>
+    private void LookLater(Guid aJobId) => _ = LaterAsync(async () =>
+    {
+        if ((await objStore.ListUnfinishedAsync(objStopping.Token).ConfigureAwait(false)).FirstOrDefault(aTicket => aTicket.JobId == aJobId && aTicket.State == nameof(Models.Enums.JobState.Running)) is { } vStill)
+        {
+            await RecoverOneAsync(vStill, objStopping.Token).ConfigureAwait(false);
+        }
+    }, objStopping.Token);
+
     private async Task<bool> CanResumeAsync(StoredJobTicket aTicket, CancellationToken aCancellationToken)
     {
         using var vScope = objServices.CreateScope();
@@ -161,6 +216,16 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
         var vResolver = vScope.ServiceProvider.GetRequiredService<IProviderResolver>();
         var vJob = await vJobs.GetAsync(aTicket.JobId, aTicket.UserId, aCancellationToken).ConfigureAwait(false);
         if (vJob is null)
+        {
+            return false;
+        }
+
+        if (await IsStoredAsync(vScope.ServiceProvider, vJob, aCancellationToken).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(aTicket.ProviderRef))
         {
             return false;
         }
@@ -204,12 +269,23 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
             {
                 using var vScope = objServices.CreateScope();
                 var vWorker = vScope.ServiceProvider.GetRequiredService<GenerationJobWorker>();
-                await vWorker.ExecuteAsync(aTicket.JobId, aTicket.UserId, vResume, aStopping).ConfigureAwait(false);
+                var vTurn = new JobTurn { Resume = vResume, IsFirst = vAttempt == 0, IsLast = vAttempt >= objOptions.RetryDelays.Count };
+                await vWorker.ExecuteAsync(aTicket.JobId, aTicket.UserId, vTurn, aStopping).ConfigureAwait(false);
+                if (vTurn.IsElsewhere)
+                {
+                    LookLater(aTicket.JobId);
+                }
+
                 return;
             }
             catch (OperationCanceledException) when (aStopping.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (JobEndedException)
+            {
+                // Its end is written. Another order is the user's own click.
+                return;
             }
             catch (Exception vException)
             {
@@ -217,14 +293,79 @@ public sealed class InAppJobRunner : IJobQueue, IAsyncDisposable
                 {
                     objLogger.LogWarning("Job {JobId} failed after {Attempts} attempt(s): {Message}", aTicket.JobId, vAttempt + 1, vException.Message);
 
-                    // A provider that threw (rather than reporting a failure) must not leave the row Running.
-                    await objStore.FailUnfinishedAsync(aTicket.JobId, Describe(vException), CancellationToken.None).ConfigureAwait(false);
+                    await EndAsync(aTicket, Describe(vException), aStopping).ConfigureAwait(false);
                     return;
                 }
 
                 vResume = false;
                 await Task.Delay(objOptions.RetryDelays[vAttempt], aStopping).ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>After the last try. A job whose result is stored is not failed: it waits for the library and is tried again a little later, or at the next start.</summary>
+    private async Task EndAsync(Ticket aTicket, string aReason, CancellationToken aStopping)
+    {
+        try
+        {
+            using var vScope = objServices.CreateScope();
+            var vJob = await vScope.ServiceProvider.GetRequiredService<IJobRepository>().GetAsync(aTicket.JobId, aTicket.UserId, CancellationToken.None).ConfigureAwait(false);
+            if (vJob?.State == Models.Enums.JobState.Cancelled)
+            {
+                // Cancelled during the last try: what had arrived still counts.
+                await vScope.ServiceProvider.GetRequiredService<GenerationJobWorker>().ExecuteAsync(aTicket.JobId, aTicket.UserId, CancellationToken.None).ConfigureAwait(false);
+                return;
+            }
+
+            if (vJob?.State == Models.Enums.JobState.Running && vJob.RunnerId == objCopies?.Id && (await IsStoredAsync(vScope.ServiceProvider, vJob, CancellationToken.None).ConfigureAwait(false) || await HasUnsavedAsync(vScope.ServiceProvider, vJob).ConfigureAwait(false)))
+            {
+                _ = LaterAsync(() =>
+                {
+                    Enqueue(aTicket.JobId, aTicket.UserId, aResume: true);
+                    return Task.CompletedTask;
+                }, aStopping);
+                return;
+            }
+
+            // A provider that threw (rather than reporting a failure) must not leave the row Running.
+            var vReason = vJob is null ? aReason : await vScope.ServiceProvider.GetRequiredService<GenerationJobWorker>().ReasonAsync(vJob, aReason).ConfigureAwait(false);
+            await objStore.FailUnfinishedAsync(aTicket.JobId, vReason, objCopies?.Id, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception vException)
+        {
+            // The library cannot be read or written at all: the job stays as it is, and the worker lives on for the others.
+            objLogger.LogWarning("The end of job {JobId} could not be written: {Message}", aTicket.JobId, vException.Message);
+            _ = LaterAsync(() => objHeld.ContainsKey(aTicket.JobId) ? Task.CompletedTask : EndAsync(aTicket, aReason, aStopping), aStopping);
+        }
+    }
+
+    /// <summary>Whether the files of the job's call are stored, under the names of this version or of the one before.</summary>
+    private static async Task<bool> IsStoredAsync(IServiceProvider aServices, GenerationJob aJob, CancellationToken aCancellationToken)
+    {
+        var vStorage = aServices.GetService<IAssetStorage>();
+        return JobOutput.Find(vStorage, aJob).Count > 0
+            || (await JobOutput.FindOldAsync(vStorage, aServices.GetRequiredService<IAssetRepository>(), aJob, aCancellationToken).ConfigureAwait(false)).Count > 0;
+    }
+
+    /// <summary>Whether the job's result is here, held in memory, and could not be saved yet.</summary>
+    private static async Task<bool> HasUnsavedAsync(IServiceProvider aServices, Models.Entities.GenerationJob aJob) =>
+        await aServices.GetRequiredService<IRegistryRepository>().GetAsync(aJob.ModelId).ConfigureAwait(false) is { } vModel
+        && aServices.GetRequiredService<IProviderResolver>().Resolve(vModel) is IResultKeeper vKeeper && vKeeper.HasUnsaved(aJob.JobId);
+
+    private async Task LaterAsync(Func<Task> aStep, CancellationToken aStopping)
+    {
+        try
+        {
+            await Task.Delay(objOptions.StoredRetryDelay, aStopping).ConfigureAwait(false);
+            await aStep().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The app is closing: the next start finds the job.
+        }
+        catch (Exception vException)
+        {
+            objLogger.LogWarning("A later look at a job did not work: {Message}", vException.Message);
         }
     }
 

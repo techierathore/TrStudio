@@ -32,6 +32,8 @@
 
     @* ---- LEFT: mode + conditioning + controls + tier ---- *@
     <div class="studio-col">
+        @* REQ-UI-218: one exact version on this Mac, chosen here or by Try it in the Model Library. *@
+        <TrStudioUI.Pages.Image.LocalVersionCard Kind="StudioModelKind.Video" Sources="@LocalSources" OnMade="AddLocal" />
         <Card Class="vid-card" data-testid="card-mode">
             <h3 class="card-h3">Mode</h3>
             <div class="avatar-seg avatar-seg-full" role="radiogroup" aria-label="Mode" data-testid="mode-tabs">
@@ -204,8 +206,22 @@
             {
                 <div data-testid="t2v-prompt">
                     <h3 class="card-h3">Prompt</h3>
-                    <Textarea @bind-Value="objPrompt" Placeholder="Describe the motion and scene to generate…" MaxLength="600" />
+                    <Textarea @bind-Value="PromptText" Placeholder="Describe the motion and scene to generate…" MaxLength="600" />
                     <StyleChip Name="@objStyleName" Text="@objStyleText" OnRemove="RemoveStyle" />
+                    @if (ChatNow is { } vChat)
+                    {
+                        @* REQ-UI-221: words from a chat go only to this Mac or to the provider chosen in that chat. *@
+                        <p class="muted-sm" style="margin:8px 0 0;overflow-wrap:anywhere" data-testid="studio-from-chat">@vChat.Line <a href="@vChat.Address" style="text-decoration:underline">Open the chat</a></p>
+                        <div style="margin-top:6px"><Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => PromptText = string.Empty)" data-testid="studio-own-words">Write my own description</Button></div>
+                        @if (SelectedModel is null && !IsRentedVideo)
+                        {
+                            <p class="muted-sm" style="margin:4px 0 0" data-testid="studio-choose-model">Choose a model on the left first.</p>
+                        }
+                        else if (!vChat.May(Place))
+                        {
+                            <p class="muted-sm" role="alert" style="margin:4px 0 0;color:var(--alert-warning)" data-testid="studio-may-not-go">@Place.Name is not chosen in that chat, so nothing is sent there. Choose another computer, or choose @Place.Name in the chat first.</p>
+                        }
+                    }
                 </div>
             }
             else if (IsTechieRagShot)
@@ -275,7 +291,7 @@
                 }
                 else
                 {
-                    <span>@(IsRentedVideo ? "Generate" : IsTechieRagShot ? "Make" : IsImageToVideo ? "Generate from frame" : "Generate from prompt")</span>
+                    <span>@(IsRentedVideo ? "Generate" : IsTechieRagShot ? "Make" : IsImageToVideo ? "Generate from frame" : "Generate from prompt")@(Place.With)</span>
                 }
             </Button>
             @if (IsTechieRagShot && objRagLine is not null)
@@ -306,6 +322,10 @@
                         <span class="muted-sm">@objProgress% · eta @RenderEta</span>
                     </div>
                     <Progress Value="@objProgress" Class="mt-2 vid-prog" data-testid="progress" />
+                    @if (objWaitLine is not null)
+                    {
+                        <p class="muted-sm" role="status" style="margin:6px 0 0;overflow-wrap:anywhere" data-testid="job-wait-line">@objWaitLine</p>
+                    }
                     @if (objVeniceRun)
                     {
                         <div class="muted-sm" style="margin-top:6px" data-testid="venice-progress">
@@ -327,6 +347,7 @@
                     <AlertDescription>@objVeniceFailure</AlertDescription>
                 </Alert>
             }
+            <PaidOrders @ref="objOrders" Tasks="OrderTasks" Busy="objRendering" OnGoingOn="FollowOrderAsync" />
         </Card>
 
         <Card Class="vid-card" data-testid="card-timeline-editor">
@@ -393,7 +414,7 @@
                 }
                 @if (!IsRentedVideo)
                 {
-                    <div class="vid-clip vid-clip-add" style="flex:1" @onclick="GenerateAsync">@(objClips.Count == 0 ? "+ add clip" : "+ add")</div>
+                    <div class="vid-clip vid-clip-add" style="flex:1" @onclick="GenerateAsync" data-testid="add-clip">@(objClips.Count == 0 ? "+ add clip" : "+ add")@(Place.With)</div>
                 }
             </div>
 
@@ -484,6 +505,11 @@
 
 <PresetSaveSheet @bind-Open="objSaveStyleOpen" PresetType="style-preset" InitialContent="@(objStyleText ?? string.Empty)" InitialName="@(objStyleName ?? string.Empty)" />
 
+<style>
+    /* The app has no style of its own for a plain input: name, seconds, width and height of a TechieRag shot are drawn like the other boxes. */
+    [data-testid="techierag-shot"] .input { width: 100%; min-width: 0; height: 40px; padding: 0 12px; font-size: 15px; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: 10px; }
+</style>
+
 @code {
     private string objMode = "i2v";
 
@@ -517,7 +543,7 @@
     private string? objRentedPrompt;
     private string? objSpokenLine;
     private string? objRentedStatus;
-    private bool CanGenerate => !objRendering && (IsTechieRagShot ? !string.IsNullOrWhiteSpace(objRagPrompt) : !IsRentedVideo ||
+    private bool CanGenerate => !objRendering && (ChatNow is null || ((IsRentedVideo || SelectedModel is not null) && ChatNow.May(Place))) && (IsTechieRagShot ? !string.IsNullOrWhiteSpace(objRagPrompt) : !IsRentedVideo ||
         (objRentedModels.Any(aModel => aModel.Value == objRentedModel) && !string.IsNullOrWhiteSpace(objRentedPrompt) &&
          (objRentedModel != "h3" || !string.IsNullOrWhiteSpace(objSpokenLine))));
 
@@ -542,6 +568,31 @@
 
     /// <summary>REQ-FN-128: opens the Save style sheet, starting from the style that is on.</summary>
     private void OpenSaveStyle() => objSaveStyleOpen = true;
+
+    /// <summary>The chat the description came from (REQ-UI-221), or null when it was written here. Only the description of a text to video clip is from there.</summary>
+    private StudioChat? objChat;
+    private StudioChat? ChatNow => IsImageToVideo ? null : objChat;
+
+    /// <summary>Where the clip is made; the buttons name it when that is not this Mac.</summary>
+    private StudioPlace Place => IsRentedVideo ? StudioPlace.Of(objComfyServer) : StudioPlace.Of(SelectedModel, objComfyServer);
+
+    private PaidOrders? objOrders;
+    private string? objWaitLine;
+    private static readonly GenerationTaskType[] OrderTasks = [GenerationTaskType.TextToVideo, GenerationTaskType.ImageToVideo];
+
+    private string PromptText
+    {
+        get => objPrompt;
+        set
+        {
+            objPrompt = value ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                // Nothing of the chat is left; what is written now is written here.
+                objChat = null;
+            }
+        }
+    }
 
     private string objPrompt = "A slow cinematic push-in on a neon-lit city street at dusk, gentle rain, reflective pavement.";
     private string? objFirstFrame;
@@ -586,7 +637,7 @@
 
     /// <summary>The rows the picker lists for the current mode and character (REQ-UI-089/091/092).</summary>
     private IReadOnlyList<CatalogModelResponse> ModeModels =>
-        VideoModelFilter.ForStudio(objCatalog.Where(aModel => aModel.ServerIds.Count == 0 || objComfyServerId is null || aModel.ServerIds.Contains(objComfyServerId.Value)).ToList(), IsImageToVideo, objCharacterId != NoCharacter);
+        VideoModelFilter.ForStudio(objCatalog.Where(aModel => aModel.ServerIds.Count == 0 || objComfyServerId is null || aModel.ServerIds.Contains(objComfyServerId.Value)).ToList(), IsImageToVideo, objCharacterId != NoCharacter).Where(aModel => ChatNow is null || ChatNow.May(StudioPlace.Of(aModel))).ToList();
 
     /// <summary>Another ComfyUI server holds other models, so the model list is read again (REQ-UI-193).</summary>
     private async Task OnServerPickedAsync(ComfyServerPick? aPick)
@@ -693,6 +744,21 @@
         }
     }
 
+    /// <summary>The clips on the timeline that a version on this Mac can work on further (REQ-UI-218).</summary>
+    private List<TrStudioUI.Pages.Image.LocalVersionCard.LocalSource> LocalSources =>
+        [.. objClips.Where(aClip => aClip.AssetId is not null).Select(aClip => new TrStudioUI.Pages.Image.LocalVersionCard.LocalSource(aClip.AssetId!.Value, "clip", aClip.Label))];
+
+    /// <summary>Puts a clip made on this Mac on the timeline, with its measured length and shape; music stays in its card and the Gallery.</summary>
+    private void AddLocal(StudioGenerationJob aJob)
+    {
+        foreach (var vMade in aJob.Results.Where(aResult => aResult.Kind == "video"))
+        {
+            var vClip = new ClipSegment($"clip{objClips.Count + 1:00}", vMade.Seconds ?? 0, "This Mac", vMade is { Width: { } vWidth, Height: { } vHeight } ? $"{vWidth}×{vHeight}" : string.Empty, vMade.AssetId);
+            objClips.Add(vClip);
+            SelectClip(vClip);
+        }
+    }
+
     /// <summary>The clip the creator picked on the video track, or null when none is picked.</summary>
     private ClipSegment? SelectedClip => objClips.FirstOrDefault(aClip => aClip.Label == objSelectedClip);
     private ClipSegment? PreviewClip => SelectedClip ?? objClips.FirstOrDefault();
@@ -742,6 +808,7 @@
 
         if (vHasSession)
         {
+            objChat = await ReadChatAsync(Navigation.Uri);
             await LoadPickerAsync();
 
             // REQ-UI-141: arriving from Prompt Studio with a new prompt shows no earlier clip.
@@ -768,6 +835,7 @@
             }
         }
 
+        StartFresh();
         SyncPicker();
         StateHasChanged();
     }
@@ -784,10 +852,13 @@
         {
             objClips.Clear();
             SelectClip(null);
+            objChat = await ReadChatAsync(aArgs.Location);
             if (PromptStudioQuery.ReadPrompt(aArgs.Location) is { } vPrompt)
             {
                 objPrompt = vPrompt;
                 objMode = "t2v";
+                StartFresh();
+                SyncPicker();
             }
             else if (await PresetLoader.LoadAsync(HttpClientFactory.CreateClient("TrStudioApi"), aArgs.Location) is { } vPreset)
             {
@@ -806,6 +877,17 @@
 
             StateHasChanged();
         });
+    }
+
+    private Task<StudioChat?> ReadChatAsync(string aAddress) => StudioChat.ReadAsync(HttpClientFactory.CreateClient("TrStudioApi"), StudioChat.InAddress(aAddress), objCts.Token);
+
+    /// <summary>With words from a chat the page starts on a model of this Mac. When there is none, nothing is chosen and the user chooses.</summary>
+    private void StartFresh()
+    {
+        if (ChatNow is not null)
+        {
+            (objTier, objModelId) = (TierModels.Local, null);
+        }
     }
 
     /// <summary>
@@ -912,7 +994,10 @@
             objTier = TierModels.DefaultChoice(objTier, ModeModels.ToList());
         }
 
-        objModelId = VideoModelFilter.PickModel(objModelId, ListedModels);
+        // Words from a chat go to a provider on the internet only when the user picks its model.
+        objModelId = ChatNow is not null && SelectedModel is null
+            ? ListedModels.FirstOrDefault(aModel => StudioPlace.Of(aModel, objComfyServer) is { Name: null })?.Id
+            : VideoModelFilter.PickModel(objModelId, ListedModels);
         var vAllowed = AllowedValues;
         objDurationValue = VideoModelFilter.KeepOrFirst(objDurationValue ?? $"{(int)objDuration}s", vAllowed.Durations);
         objResolution = VideoModelFilter.KeepOrFirst(objResolution, vAllowed.Resolutions);
@@ -1010,21 +1095,28 @@
         var vClient = HttpClientFactory.CreateClient("TrStudioApi");
         try
         {
-            var vPictures = new List<Guid>();
-            if (objFirstFrameFile is not null) vPictures.Add(await UploadFrameAsync(vClient, objFirstFrameFile));
-            if (objLastFrameFile is not null) vPictures.Add(await UploadFrameAsync(vClient, objLastFrameFile));
-            vPictures.AddRange(objRagPictures.Select(aId => objCharacters.First(aChar => aChar.CharacterId == aId))
-                .Select(aChar => Guid.TryParse(aChar.ReferenceAssets[0], out var vAsset) ? vAsset : Guid.Empty).Where(aId => aId != Guid.Empty));
+            // Everything is taken here, at the click. What is changed while the files go up is for the next shot.
+            var (vPrompt, vVoiceOf, vFaceOf, vLength, vWidth, vHeight) = (objRagPrompt!.Trim(), objRagVoiceOf, objRagFaceOf, objRagSeconds, objRagWidth, objRagHeight);
+            var (vFrames, vVoiceFile) = (new[] { objFirstFrameFile, objLastFrameFile }.OfType<FileUploadItem>().ToList(), objRagVoiceFile);
+            var vPeople = objRagPictures.Select(aId => objCharacters.First(aChar => aChar.CharacterId == aId))
+                .Select(aChar => Guid.TryParse(aChar.ReferenceAssets[0], out var vAsset) ? vAsset : Guid.Empty).Where(aId => aId != Guid.Empty).ToList();
             var vVoices = objRagVoices.Select(aId => objCharacters.First(aChar => aChar.CharacterId == aId).VoiceSampleAssetId!.Value).ToList();
-            if (objRagVoiceFile is not null)
+            var vPictures = new List<Guid>();
+            foreach (var vFrame in vFrames)
             {
-                await using var vStream = objRagVoiceFile.File.OpenReadStream(60L * 1024 * 1024, objCts.Token);
+                vPictures.Add(await UploadFrameAsync(vClient, vFrame));
+            }
+
+            vPictures.AddRange(vPeople);
+            if (vVoiceFile is not null)
+            {
+                await using var vStream = vVoiceFile.File.OpenReadStream(60L * 1024 * 1024, objCts.Token);
                 using var vMemory = new MemoryStream();
                 await vStream.CopyToAsync(vMemory, objCts.Token);
-                var vUpload = await vClient.PostAsJsonAsync("/api/v1/avatar/twin-uploads", new DigitalTwinUploadRequest { Kind = "voice", FileName = objRagVoiceFile.Name, Base64Content = Convert.ToBase64String(vMemory.ToArray()) }, objCts.Token);
+                var vUpload = await vClient.PostAsJsonAsync("/api/v1/avatar/twin-uploads", new DigitalTwinUploadRequest { Kind = "voice", FileName = vVoiceFile.Name, Base64Content = Convert.ToBase64String(vMemory.ToArray()) }, objCts.Token);
                 if (!vUpload.IsSuccessStatusCode)
                 {
-                    objRagLine = $"The voice sample {objRagVoiceFile.Name} could not be read: use a .wav or .mp3 file.";
+                    objRagLine = $"The voice sample {vVoiceFile.Name} could not be read: use a .wav or .mp3 file.";
                     return;
                 }
 
@@ -1033,14 +1125,14 @@
 
             var vStarted = await TrStudioUI.Services.TechieRagClient.ShotAsync(vClient, new TechieRagShotRequest
             {
-                Prompt = objRagPrompt!.Trim(),
+                Prompt = vPrompt,
                 PictureAssetIds = vPictures,
                 VoiceAssetIds = vVoices,
-                VoiceOf = objRagVoiceOf,
-                FaceOf = objRagFaceOf,
-                Seconds = objRagSeconds,
-                Width = objRagWidth,
-                Height = objRagHeight,
+                VoiceOf = vVoiceOf,
+                FaceOf = vFaceOf,
+                Seconds = vLength,
+                Width = vWidth,
+                Height = vHeight,
                 Label = vVoices.Count > 0 ? "a talking shot on Video studio" : "a shot on Video studio",
             }, objCts.Token);
             objRagJob = vStarted.JobId;
@@ -1053,7 +1145,7 @@
             if (vEnd.State == "done" && vEnd.AssetId is { } vAsset)
             {
                 var vKept = await TrStudioUI.Services.TechieRagClient.AssetAsync(vClient, vAsset, objCts.Token);
-                var (vSeconds, vAspect) = vKept is null ? (objRagSeconds, TrStudioUI.Services.ClipFacts.Aspect(objRagWidth, objRagHeight)) : TrStudioUI.Services.ClipFacts.Read(vKept);
+                var (vSeconds, vAspect) = vKept is null ? (vLength, TrStudioUI.Services.ClipFacts.Aspect(vWidth, vHeight)) : TrStudioUI.Services.ClipFacts.Read(vKept);
                 var vClip = new ClipSegment($"clip{objClips.Count + 1:00}", vSeconds, TechieRagModels.ShotName, vAspect, vAsset);
                 objClips.Add(vClip);
                 SelectClip(vClip);
@@ -1159,6 +1251,10 @@
         objRendering = true;
         objProgress = 0;
         objEta = null;
+
+        // Everything is taken here, at the click, and the pinned pictures go up at once. What is changed meanwhile is for the next clip.
+        var vClip = (DurationSeconds, ModelLabel, objAspect);
+        var vSent = TakeAsync(vModel);
         StateHasChanged();
 
         if (!objVeniceRun)
@@ -1171,7 +1267,7 @@
             }
         }
 
-        var vOutcome = await TrySubmitJobAsync(vModel);
+        var vOutcome = await TrySubmitJobAsync(vModel, vSent);
 
         objRendering = false;
         objProgress = 100;
@@ -1182,28 +1278,71 @@
             return;
         }
 
-        if (vOutcome.CapExceeded)
+        if (vOutcome.Money is { } vMoney)
         {
-            ToastService.Error("This month's spending cap is reached; nothing was sent.", "Over the cap");
+            ToastService.Error(vMoney.Text, vMoney.Title);
             return;
         }
 
-        if (objVeniceRun && vOutcome.Failure is not null)
+        if (vOutcome.Failure is not null)
         {
-            objVeniceFailure = VideoModelFilter.FailureLine(vOutcome.Failure);
-            ToastService.Error(objVeniceFailure, "Venice");
+            objVeniceFailure = objVeniceRun ? VideoModelFilter.FailureLine(vOutcome.Failure) : vOutcome.Failure.Length > 0 ? vOutcome.Failure : "The clip was not made.";
+            ToastService.Error(objVeniceFailure, Place.Name ?? "Not made");
+            await (objOrders?.LookAsync() ?? Task.CompletedTask);
             return;
         }
 
+        await ShowNewClipAsync(vClip);
+    }
+
+    /// <summary>The user's click on a paid order that had ended without a result: the page waits for it as for any other.</summary>
+    private async Task FollowOrderAsync(PaidOrderView aOrder)
+    {
+        objVeniceRun = aOrder.PaidTo == TierModels.ServiceName(ProviderKind.Venice);
+        (objVeniceFailure, objRendering, objProgress, objEta) = (null, true, 0, null);
+        SubmitOutcome vOutcome;
+        try
+        {
+            vOutcome = await FollowAsync(HttpClientFactory.CreateClient("TrStudioApi"), aOrder.JobId, objVeniceRun);
+        }
+        catch (OperationCanceledException)
+        {
+            // Page closed meanwhile.
+            return;
+        }
+        catch (HttpRequestException)
+        {
+            vOutcome = new SubmitOutcome(false, null, "TrStudio did not answer. The order goes on; look in the Gallery in a moment.");
+        }
+
+        objRendering = false;
+        objProgress = 100;
+        if (vOutcome.Blocked)
+        {
+            ToastService.Error("Generation blocked by a safety floor (SAFE-01..06).", "Blocked");
+        }
+        else if (vOutcome.Failure is not null)
+        {
+            objVeniceFailure = objVeniceRun ? VideoModelFilter.FailureLine(vOutcome.Failure) : vOutcome.Failure;
+            await (objOrders?.LookAsync() ?? Task.CompletedTask);
+        }
+        else
+        {
+            await ShowNewClipAsync((DurationSeconds, ModelLabel, objAspect));
+        }
+    }
+
+    private async Task ShowNewClipAsync((double Seconds, string Model, string Aspect) aClip)
+    {
         var vIndex = objClips.Count + 1;
         // Re-read the track so the new clip carries its saved file and the preview can play it (REQ-UI-122).
         await LoadTimelineAsync();
         if (objClips.Count < vIndex)
         {
-            objClips.Add(new ClipSegment($"clip{vIndex:00}", DurationSeconds, ModelLabel, objAspect));
+            objClips.Add(new ClipSegment($"clip{vIndex:00}", aClip.Seconds, aClip.Model, aClip.Aspect));
         }
 
-        ToastService.Success($"clip{vIndex:00} generated with {ModelLabel}.", "Rendered");
+        ToastService.Success($"clip{vIndex:00} generated with {aClip.Model}.", "Rendered");
     }
 
     /// <summary>REQ-UI-193: the rented computer creates the first frame and returns the finished MP4.</summary>
@@ -1289,84 +1428,33 @@
     /// ends (REQ-UI-119, owner run 21 Nov 2026); a Venice job also feeds progress, eta and price into the page.
     /// </summary>
     /// <param name="aModel">The picked row, or null to route by tier.</param>
-    private async Task<SubmitOutcome> TrySubmitJobAsync(CatalogModelResponse? aModel)
+    /// <param name="aSent">What was on the page at the click, with its pinned pictures on their way.</param>
+    private async Task<SubmitOutcome> TrySubmitJobAsync(CatalogModelResponse? aModel, Task<JobSubmitRequest> aSent)
     {
         var vVenice = VideoModelFilter.IsVenice(aModel);
         try
         {
             var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            Guid? vStartId = IsImageToVideo && objFirstFrameFile is not null ? await UploadFrameAsync(vClient, objFirstFrameFile) : null;
-            Guid? vEndId = IsImageToVideo && objLastFrameFile is not null ? await UploadFrameAsync(vClient, objLastFrameFile) : null;
-            var vRequest = new JobSubmitRequest
-            {
-                ModelId = aModel?.Id ?? (objTier == TierModels.Local ? "svd-local" : "wan-video"),
-                Task = IsImageToVideo ? GenerationTaskType.ImageToVideo : GenerationTaskType.TextToVideo,
-                Tier = aModel?.Tier ?? (objTier == TierModels.Local ? GenerationTier.Fast : GenerationTier.High),
-                ParamsJson = ComfyServerPicker.WithServer(JsonSerializer.Serialize(new
-                {
-                    mode = objMode,
-                    prompt = IsImageToVideo ? null : StudioPresets.ApplyStyle(objPrompt, objStyleText),
-                    firstFrame = objFirstFrame,
-                    lastFrame = objLastFrame,
-                    sourceAssetId = vStartId,
-                    endImageAssetId = vEndId,
-                    durationSeconds = DurationSeconds,
-                    duration = ModelStatesDurations ? objDurationValue : null,
-                    resolution = AllowedValues.Resolutions.Count > 0 ? objResolution : null,
-                    aspectRatio = objAspect,
-                    characterId = objCharacterId != NoCharacter ? objCharacterId : null,
-                    motionStrength = objMotion,
-                    aspect = objAspect,
-                    interpolate = objInterpolate,
-                    smoothMotion = objSmooth,
-                    styleName = IsImageToVideo || string.IsNullOrWhiteSpace(objStyleText) ? null : objStyleName
-                }), vVenice ? null : objComfyServer)
-            };
-
-            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, vRequest, objCts.Token);
+            var vResponse = await vClient.PostAsJsonAsync(ApiRoutes.Jobs, await aSent, objCts.Token);
             if (vResponse.StatusCode == System.Net.HttpStatusCode.PaymentRequired)
             {
-                return new SubmitOutcome(false, true, null);
+                return new SubmitOutcome(false, VideoModelFilter.MoneyRefusal(await vResponse.Content.ReadAsStringAsync(objCts.Token)), null);
             }
 
             if (!vResponse.IsSuccessStatusCode)
             {
                 // 502 PROVIDER_FAILED carries Venice's own text in the problem detail.
-                return new SubmitOutcome(false, false, vVenice ? await ReadProblemDetailAsync(vResponse) : null);
+                // A refusal says why, whoever would have made the clip.
+                return new SubmitOutcome(false, null, vVenice || vResponse.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Conflict ? await ReadProblemDetailAsync(vResponse) : null);
             }
 
             var vSubmit = await vResponse.Content.ReadFromJsonAsync<JobSubmitResponse>(objCts.Token);
             if (vSubmit is null)
             {
-                return new SubmitOutcome(false, false, null);
+                return new SubmitOutcome(false, null, null);
             }
 
-            // REQ-UI-086: every provider is followed until the job reaches a final state (up to 20 minutes).
-            var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(
-                vClient,
-                vSubmit.JobId,
-                async aStatus =>
-                {
-                    if (vVenice)
-                    {
-                        objProgress = Math.Clamp(aStatus.Progress, 0, 100);
-                        objEta = aStatus.Eta;
-                        objVenicePrice = aStatus.ActualCost ?? aStatus.CostEstimate ?? objVenicePrice;
-                        await InvokeAsync(StateHasChanged);
-                    }
-                },
-                objCts.Token);
-            if (vWait.TimedOut)
-            {
-                return new SubmitOutcome(false, false, vVenice ? "Venice did not finish this clip in time." : "The clip did not finish in time.");
-            }
-
-            var vFinal = vWait.Status!;
-            return new SubmitOutcome(
-                vFinal.State == JobState.Blocked,
-                false,
-                vFinal.State == JobState.Failed ? vFinal.FailureMessage ?? string.Empty
-                    : vFinal.State == JobState.Cancelled ? "The run was cancelled." : null);
+            return await FollowAsync(vClient, vSubmit.JobId, vVenice);
         }
         catch (OperationCanceledException)
         {
@@ -1377,11 +1465,80 @@
             // API down — for a Venice row say so; the tier path keeps the representative clip.
             if (vVenice)
             {
-                return new SubmitOutcome(false, false, "the studio could not reach the server.");
+                return new SubmitOutcome(false, null, "the studio could not reach the server.");
             }
         }
 
-        return new SubmitOutcome(false, false, null);
+        return new SubmitOutcome(false, null, null);
+    }
+
+    /// <summary>Takes the model, where it runs, the words, the chat they came from, the pictures and the settings as they stand on the page now; then sends the pinned pictures up.</summary>
+    /// <param name="aModel">The picked row, or null to route by tier.</param>
+    private async Task<JobSubmitRequest> TakeAsync(CatalogModelResponse? aModel)
+    {
+        // Up to the first picture nothing is waited for, so all of this is of one moment.
+        var (vFirst, vLast) = IsImageToVideo ? (objFirstFrameFile, objLastFrameFile) : (null, null);
+        var (vServer, vChat) = (VideoModelFilter.IsVenice(aModel) ? null : objComfyServer, ChatNow?.Id);
+        var vRequest = new JobSubmitRequest
+        {
+            ModelId = aModel?.Id ?? (objTier == TierModels.Local ? "svd-local" : "wan-video"),
+            Task = IsImageToVideo ? GenerationTaskType.ImageToVideo : GenerationTaskType.TextToVideo,
+            Tier = aModel?.Tier ?? (objTier == TierModels.Local ? GenerationTier.Fast : GenerationTier.High),
+        };
+        var vParams = JsonSerializer.SerializeToNode(new
+        {
+            mode = objMode,
+            prompt = IsImageToVideo ? null : StudioPresets.ApplyStyle(objPrompt, objStyleText),
+            firstFrame = objFirstFrame,
+            lastFrame = objLastFrame,
+            durationSeconds = DurationSeconds,
+            duration = ModelStatesDurations ? objDurationValue : null,
+            resolution = AllowedValues.Resolutions.Count > 0 ? objResolution : null,
+            aspectRatio = objAspect,
+            characterId = objCharacterId != NoCharacter ? objCharacterId : null,
+            motionStrength = objMotion,
+            aspect = objAspect,
+            interpolate = objInterpolate,
+            smoothMotion = objSmooth,
+            styleName = IsImageToVideo || string.IsNullOrWhiteSpace(objStyleText) ? null : objStyleName
+        })!.AsObject();
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        vParams["sourceAssetId"] = vFirst is null ? null : await UploadFrameAsync(vClient, vFirst);
+        vParams["endImageAssetId"] = vLast is null ? null : await UploadFrameAsync(vClient, vLast);
+        vRequest.ParamsJson = ChatMaterial.With(ComfyServerPicker.WithServer(vParams.ToJsonString(), vServer), vChat);
+        return vRequest;
+    }
+
+    /// <summary>REQ-UI-086: every provider is followed until the job reaches a final state (up to 20 minutes).</summary>
+    private async Task<SubmitOutcome> FollowAsync(HttpClient vClient, Guid aJobId, bool vVenice)
+    {
+        var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(
+            vClient,
+            aJobId,
+            async aStatus =>
+            {
+                // A job that goes on with a note waits for the same order or for room on the disk.
+                objWaitLine = TrStudioUI.Services.JobWaiter.IsFinal(aStatus.State) ? null : aStatus.FailureMessage;
+                if (vVenice)
+                {
+                    objProgress = Math.Clamp(aStatus.Progress, 0, 100);
+                    objEta = aStatus.Eta;
+                    objVenicePrice = aStatus.ActualCost ?? aStatus.CostEstimate ?? objVenicePrice;
+                    await InvokeAsync(StateHasChanged);
+                }
+            },
+            objCts.Token);
+        if (vWait.TimedOut)
+        {
+            return new SubmitOutcome(false, null, vVenice ? "Venice did not finish this clip in time." : "The clip did not finish in time.");
+        }
+
+        var vFinal = vWait.Status!;
+        return new SubmitOutcome(
+            vFinal.State == JobState.Blocked,
+            null,
+            vFinal.State == JobState.Failed ? vFinal.FailureMessage ?? string.Empty
+                : vFinal.State == JobState.Cancelled ? "The run was cancelled." : null);
     }
 
     /// <summary>Reads <c>detail</c> from a problem response, falling back to the status code.</summary>
@@ -1424,9 +1581,9 @@
 
     /// <summary>How a submit ended.</summary>
     /// <param name="Blocked">The safety floor blocked it.</param>
-    /// <param name="CapExceeded">The monthly cap refused it (402); nothing was sent.</param>
+    /// <param name="Money">The monthly cap or the provider's balance refused it (402): the title and the words to show. Nothing was sent.</param>
     /// <param name="Failure">The failure text (Venice's own words), or null.</param>
-    private sealed record SubmitOutcome(bool Blocked, bool CapExceeded, string? Failure);
+    private sealed record SubmitOutcome(bool Blocked, (string Title, string Text)? Money, string? Failure);
 
     /// <summary>Runs a best-effort timeline edit (trim/join/reframe/add-audio/split) over the spine.</summary>
     /// <param name="aTool">The edit tool the creator pressed.</param>

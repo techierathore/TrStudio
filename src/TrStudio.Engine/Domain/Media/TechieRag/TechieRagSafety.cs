@@ -45,12 +45,13 @@ public sealed record TechieRagAsk(string UserId, string ModelId, GenerationTaskT
 /// voice consent (CharacterVoiceRule, the rule of the Voice sample card); a withdrawn consent refuses again. A person is found from the request's characters, from any
 /// library picture or voice sample that belongs to a character (an uploaded sample included), and from the names a story or script gives.
 /// </summary>
-public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepository aAssets, ISafetyPipeline aPipeline, IConsentRepository aConsents, IVoiceConsentRepository aVoiceConsents)
+public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepository aAssets, ISafetyPipeline aPipeline, IConsentRepository aConsents, Characters.CharacterVoiceRule aVoiceRule)
 {
     private readonly ICharacterRepository objCharacters = aCharacters;
     private readonly IAssetRepository objAssets = aAssets;
     private readonly ISafetyPipeline objPipeline = aPipeline;
-    private readonly Characters.CharacterVoiceRule objVoiceRule = new(aAssets, aConsents, aVoiceConsents);
+    private readonly Characters.CharacterVoiceRule objVoiceRule = aVoiceRule;
+    private readonly Characters.CharacterLikenessRule objLikenessRule = new(aAssets, aConsents, aCharacters);
 
     /// <summary>
     /// The character's own consent subject, one per character (check of 31 Dec 2026, point 2): two people of one name never share it. A
@@ -88,7 +89,18 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
     public async Task<string?> RefusalAsync(TechieRagAsk aAsk, CancellationToken aCancellationToken)
     {
         var vAll = await objCharacters.ListAsync(aAsk.UserId, aCancellationToken).ConfigureAwait(false);
-        var vSeen = vAll.Where(c => aAsk.Characters.Contains(c.CharacterId) || Pictures(c).Any(aAsk.Pictures.Contains)).Concat(Named(vAll, aAsk.Faces)).DistinctBy(c => c.CharacterId).ToList();
+
+        // A picture made here says in its own record whom it shows and from which photo, also a second person the request cannot name (BRD-379).
+        var vRecorded = await RecordedAsync(aAsk, aCancellationToken).ConfigureAwait(false);
+        if (vRecorded.FirstOrDefault(aOne => aOne.IsReal && vAll.All(aPerson => aPerson.CharacterId != aOne.CharacterId)) is { } vGone)
+        {
+            await CheckAsync(aAsk, aAsk.Task, Upload(aAsk, $"character:{vGone.CharacterId:D}#unconsented"), aCancellationToken).ConfigureAwait(false);
+            return "This request uses a picture or a clip of a real person who is no longer in Characters, so nobody's agreement covers it and nothing was made. Choose another one.";
+        }
+
+        var vShown = aAsk.Characters.Concat(vRecorded.Select(aOne => aOne.CharacterId)).ToHashSet();
+
+        var vSeen = vAll.Where(c => vShown.Contains(c.CharacterId) || Pictures(c).Any(aAsk.Pictures.Contains)).Concat(Named(vAll, aAsk.Faces)).DistinctBy(c => c.CharacterId).ToList();
         var vHeard = vAll.Where(c => aAsk.SpeakerCharacters.Contains(c.CharacterId) || (c.VoiceSampleAssetId is { } vVoice && aAsk.Voices.Contains(vVoice))).Concat(Named(vAll, aAsk.Speakers)).DistinctBy(c => c.CharacterId).ToList();
         var vOwned = vAll.SelectMany(c => Pictures(c).Concat(c.VoiceSampleAssetId is { } vKept ? [vKept] : Array.Empty<Guid>())).ToHashSet();
         var vPhotoCount = await UploadsAsync(aAsk.UserId, aAsk.Pictures.Where(aId => !vOwned.Contains(aId)), aCancellationToken).ConfigureAwait(false);
@@ -141,11 +153,33 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
             return $"Refused by the safety check, so nothing was made: {Plain(vGeneral.Message)}";
         }
 
-        foreach (var vPerson in vSeen.Where(IsReal))
+        // The very photo decides, not only the person (REQ-FN-192): a photo in the request shows its person as they are, whatever the look on the card.
+        var vPhotosShown = await PhotosAsync(aAsk, vAll, aCancellationToken).ConfigureAwait(false);
+        bool IsShown(Character aPerson) => vPhotosShown.Any(aPhoto => aPhoto.Owners.Contains(aPerson.CharacterId)) || vRecorded.Any(aOne => aOne.PhotoHash.Length > 0 && aOne.CharacterId == aPerson.CharacterId);
+
+        // A realistic likeness goes by the one rule of BRD-379 alone: Adult, and that person's agreement to this very photo. An older consent under
+        // the name or the character does not count. A drawn character keeps the rule it had.
+        foreach (var vPerson in vSeen.Where(aPerson => IsRealistic(aPerson) || IsReal(aPerson) || IsShown(aPerson)))
         {
-            if (await FaceAsync(aAsk, vAll, vPerson, aCancellationToken).ConfigureAwait(false) is { } vNo)
+            if (await (IsRealistic(vPerson) || IsShown(vPerson) ? LikenessAsync(aAsk, vPerson, aCancellationToken) : FaceAsync(aAsk, vAll, vPerson, aCancellationToken)).ConfigureAwait(false) is { } vNo)
             {
                 return vNo;
+            }
+        }
+
+        if (await PhotoAsync(aAsk, vAll, vSeen, vPhotosShown, aCancellationToken).ConfigureAwait(false) is { } vOtherPhoto)
+        {
+            return vOtherPhoto;
+        }
+
+        // What was made from an earlier photo is not covered by the agreement to the one that is there now.
+        foreach (var vFrom in vRecorded.Where(aOne => aOne.PhotoHash.Length > 0))
+        {
+            var vPerson = vAll.First(aPerson => aPerson.CharacterId == vFrom.CharacterId);
+            if (await objLikenessRule.JudgeAsync(vPerson, aAsk.UserId, aCancellationToken).ConfigureAwait(false) is not { FromPhoto: true, Allowed: true } vStands || vStands.PhotoHash != vFrom.PhotoHash)
+            {
+                await CheckAsync(aAsk, aAsk.Task, Person(aAsk, vPerson, SubjectOf(vPerson) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
+                return $"This request uses a picture or a clip of {vPerson.Name.Trim()} that was made from another photo than the one {vPerson.Name.Trim()} agreed to, so nothing was made. Make it again from the agreed photo.";
             }
         }
 
@@ -172,6 +206,57 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
         }
 
         return null;
+    }
+
+    /// <summary>What is said when a real person of a job is gone, or has another photo, since the job was asked for.</summary>
+    public const string ChangedLine = "A real person in this request was changed in Characters after it was started: they are no longer there, or another photo is. So nothing was made. Start it again.";
+
+    /// <summary>A refusal that came when the engine had finished already: the result was made and is not kept.</summary>
+    /// <param name="aLine">The refusal.</param>
+    /// <returns>The line that says what really happened.</returns>
+    public static string Late(string aLine) => aLine.Replace("nothing was made", "the result was not kept", StringComparison.Ordinal).Replace("Nothing was made", "The result was not kept", StringComparison.Ordinal);
+
+    /// <summary>The same check for a job that was allowed before: also refused when a real person of it is gone or has another photo now, with a new agreement too.</summary>
+    /// <param name="aAsk">The request.</param>
+    /// <param name="aBefore">Whom it showed when it was asked for (<see cref="ShownAsync"/>).</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The plain refusal, or null when the job may go on.</returns>
+    public async Task<string?> AgainAsync(TechieRagAsk aAsk, IReadOnlyList<Characters.DepictedPerson> aBefore, CancellationToken aCancellationToken)
+        => await RefusalAsync(aAsk, aCancellationToken).ConfigureAwait(false)
+            ?? (Characters.DepictedPeople.Changed(aBefore, await ShownAsync(aAsk, aCancellationToken).ConfigureAwait(false)) ? ChangedLine : null);
+
+    /// <summary>
+    /// Whom the request's pictures show, each real person with the photo it comes from: as their records say, and as the cards and the names of the request say
+    /// now. A result made from them shows the same people.
+    /// </summary>
+    /// <param name="aAsk">The request.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The people.</returns>
+    public async Task<IReadOnlyList<Characters.DepictedPerson>> ShownAsync(TechieRagAsk aAsk, CancellationToken aCancellationToken)
+    {
+        var vAll = await objCharacters.ListAsync(aAsk.UserId, aCancellationToken).ConfigureAwait(false);
+        var vPeople = await RecordedAsync(aAsk, aCancellationToken).ConfigureAwait(false);
+        var vPhotos = await PhotosAsync(aAsk, vAll, aCancellationToken).ConfigureAwait(false);
+        foreach (var vPerson in vAll.Where(c => aAsk.Characters.Contains(c.CharacterId) || Pictures(c).Any(aAsk.Pictures.Contains)).Concat(Named(vAll, aAsk.Faces)).DistinctBy(c => c.CharacterId))
+        {
+            // A drawing of a real person is not their likeness, and words alone use no photo; the photo itself always is one, whatever the look on the card.
+            var vStands = await objLikenessRule.JudgeAsync(vPerson, aAsk.UserId, aCancellationToken).ConfigureAwait(false);
+            var vFromPhoto = vStands.FromPhoto && aAsk.Pictures.Count > 0 && (IsRealistic(vPerson) || vPhotos.Any(aPhoto => aPhoto.Owners.Contains(vPerson.CharacterId)));
+            vPeople.Add(new(vPerson.CharacterId, vFromPhoto ? vStands.PhotoHash : string.Empty, vStands.FromPhoto));
+        }
+
+        return [.. vPeople.Distinct()];
+    }
+
+    private async Task<List<Characters.DepictedPerson>> RecordedAsync(TechieRagAsk aAsk, CancellationToken aCancellationToken)
+    {
+        var vPeople = new List<Characters.DepictedPerson>();
+        foreach (var vId in aAsk.Pictures.Distinct())
+        {
+            vPeople.AddRange(Characters.DepictedPeople.Of(await objAssets.GetAsync(vId, aAsk.UserId, aCancellationToken).ConfigureAwait(false)));
+        }
+
+        return vPeople;
     }
 
     /// <summary>How many of the assets are files the owner uploaded (a photo or a recording), not ones TrStudio made.</summary>
@@ -265,6 +350,107 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
             : $"{vName}'s face is a real person's, and no face consent is recorded for it (or it was withdrawn), so nothing was made. If {vName} agreed to both face and voice, record it on Avatar studio's Digital Twin for \"{vName}\", then press Make again.";
     }
 
+    private sealed record Photo(Guid AssetId, string Hash, IReadOnlyList<Guid> Owners);
+
+    /// <summary>
+    /// The request's pictures that are a real person's photo: kept as one, on a card as its photo, brought in for a realistic person's card, or the same bytes
+    /// as a photo on a card. A picture TrStudio drew is none. An upload of nobody in Characters keeps its own rule (<see cref="TechieRagAsk.FaceOf"/>).
+    /// </summary>
+    private async Task<List<Photo>> PhotosAsync(TechieRagAsk aAsk, IReadOnlyList<Character> aAll, CancellationToken aCancellationToken)
+    {
+        var vFound = new List<Photo>();
+        Dictionary<Guid, string>? vKnown = null;
+        foreach (var vId in aAsk.Pictures.Distinct())
+        {
+            if (await objAssets.GetAsync(vId, aAsk.UserId, aCancellationToken).ConfigureAwait(false) is not { } vAsset)
+            {
+                continue;
+            }
+
+            var vOwners = aAll.Where(aPerson => Pictures(aPerson).Contains(vId)).ToList();
+            var vHash = await objLikenessRule.HashAsync(vId, aAsk.UserId, aCancellationToken).ConfigureAwait(false);
+            var vIsPhoto = vAsset.ModelId == Characters.CharacterLikenessRule.PhotoModelId || vOwners.Any(aPerson => aPerson.PhotoAssetId == vId
+                || ((IsUpload(vAsset.ModelId) || vAsset.ModelId == Characters.CharacterLikenessRule.PictureModelId) && IsRealistic(aPerson) && IsReal(aPerson)));
+            if (!vIsPhoto && (IsUpload(vAsset.ModelId) || vAsset.ModelId == Characters.CharacterLikenessRule.PictureModelId))
+            {
+                if (vKnown is null)
+                {
+                    vKnown = [];
+                    foreach (var vPerson in aAll.Where(aPerson => aPerson.PhotoAssetId is not null))
+                    {
+                        vKnown[vPerson.CharacterId] = await objLikenessRule.HashAsync(vPerson.PhotoAssetId, aAsk.UserId, aCancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                vIsPhoto = vHash.Length > 0 && vKnown.ContainsValue(vHash);
+            }
+
+            if (vIsPhoto)
+            {
+                vFound.Add(new Photo(vId, vHash, [.. vOwners.Select(aPerson => aPerson.CharacterId)]));
+            }
+        }
+
+        return vFound;
+    }
+
+    /// <summary>
+    /// Every photo in the request must be the very one its person agreed to. Another photo of the same person, a photo that was replaced, and the same
+    /// photo on somebody else's card are each refused; so is a photo uploaded under the name of someone in Characters.
+    /// </summary>
+    private async Task<string?> PhotoAsync(TechieRagAsk aAsk, IReadOnlyList<Character> aAll, IReadOnlyList<Character> aSeen, IReadOnlyList<Photo> aPhotos, CancellationToken aCancellationToken)
+    {
+        foreach (var vPhoto in aPhotos)
+        {
+            // Whose card it is on decides; a photo on no card must be the one of a person the request names.
+            var vPeople = aSeen.Where(aPerson => vPhoto.Owners.Count == 0 ? aAsk.Characters.Contains(aPerson.CharacterId) : vPhoto.Owners.Contains(aPerson.CharacterId)).ToList();
+            var vAgreed = vPeople.Count > 0 && vPhoto.Hash.Length > 0;
+            foreach (var vPerson in vPeople)
+            {
+                vAgreed &= await objLikenessRule.JudgeAsync(vPerson, aAsk.UserId, aCancellationToken).ConfigureAwait(false) is { FromPhoto: true, Allowed: true } vStands && vStands.PhotoHash == vPhoto.Hash;
+            }
+
+            if (!vAgreed)
+            {
+                var vWho = vPeople.FirstOrDefault();
+                await CheckAsync(aAsk, aAsk.Task, vWho is null ? Upload(aAsk, $"photo:{vPhoto.AssetId:D}#unconsented") : Person(aAsk, vWho, SubjectOf(vWho) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
+                return vWho is null
+                    ? "A photo in this request is a real person's, and it is on nobody's card in Characters now, so nobody's agreement covers it and nothing was made. Pick the person in Characters."
+                    : $"This request uses a photo of {vWho.Name.Trim()} that is not the one {vWho.Name.Trim()} agreed to, so nothing was made. Pick the agreed photo, or record on Characters that {vWho.Name.Trim()} agreed to this one.";
+            }
+        }
+
+        // Somebody in Characters is agreed for on their card and for one photo; a name typed beside an upload is no way around it.
+        if (!string.IsNullOrWhiteSpace(aAsk.FaceOf) && Named(aAll, [aAsk.FaceOf.Trim()]).FirstOrDefault(IsReal) is { } vNamed && await UploadsAsync(aAsk.UserId, aAsk.Pictures.Where(aId => !aAll.Any(aPerson => Pictures(aPerson).Contains(aId))), aCancellationToken).ConfigureAwait(false) > 0)
+        {
+            await CheckAsync(aAsk, aAsk.Task, Person(aAsk, vNamed, SubjectOf(vNamed) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
+            return $"{vNamed.Name.Trim()} is in Characters, and the agreement there is for one photo, so the photo you added was not used and nothing was made. Pick {vNamed.Name.Trim()}'s own photo from Characters.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The realistic likeness of one person, read again from the store each time: when the job is asked for and once more after the queue lets it in.
+    /// The refusal is written to the safety audit by the pipeline, and nothing the pipeline answers can turn it into a yes.
+    /// </summary>
+    private async Task<string?> LikenessAsync(TechieRagAsk aAsk, Character aPerson, CancellationToken aCancellationToken)
+    {
+        // JudgeAsync is what CharacterLikenessRule.RefusalAsync asks; it also says whether this is a real person at all.
+        var vStanding = await objLikenessRule.JudgeAsync(aPerson, aAsk.UserId, aCancellationToken).ConfigureAwait(false);
+        if (!vStanding.FromPhoto)
+        {
+            return null;
+        }
+
+        var vDecision = await CheckAsync(aAsk, aAsk.Task, vStanding.Allowed ? Consented(aAsk, aPerson) : Person(aAsk, aPerson, SubjectOf(aPerson) + "#unconsented"), aCancellationToken).ConfigureAwait(false);
+        return !vStanding.Allowed ? $"{vStanding.Line} Nothing was made."
+            : vDecision.Allowed ? null
+            : $"Refused by the safety check for {aPerson.Name.Trim()}, so nothing was made: {Plain(vDecision.Message)}";
+    }
+
+    private static bool IsRealistic(Character aCharacter) => aCharacter.Realism == CharacterRealism.Photoreal || aCharacter.PhotorealOfRealPerson;
+
     /// <summary>A person's recording (<see cref="Characters.CharacterVoiceRule"/> said it needs consent), then the person's own floors through the pipeline.</summary>
     private async Task<string?> VoiceAsync(TechieRagAsk aAsk, Character aPerson, Characters.CharacterVoiceStanding aStanding, CancellationToken aCancellationToken)
     {
@@ -297,7 +483,7 @@ public sealed class TechieRagSafety(ICharacterRepository aCharacters, IAssetRepo
     private static string Plain(string aMessage) =>
         System.Text.RegularExpressions.Regex.Replace(aMessage.Replace("Blocked — ", string.Empty, StringComparison.Ordinal), @"\s*\((SAFE|F|BRD)-[^)]*\)", string.Empty).Trim();
 
-    private static bool IsReal(Character aCharacter) => aCharacter.IsRealPerson || aCharacter.PhotorealOfRealPerson;
+    private static bool IsReal(Character aCharacter) => Characters.CharacterLikenessRule.IsRealPerson(aCharacter);
 
     /// <summary>The characters the names mean, found the one way the cast finds them (CartoonCast.Match).</summary>
     private static IEnumerable<Character> Named(IReadOnlyList<Character> aLibrary, IReadOnlyCollection<string> aNames) =>

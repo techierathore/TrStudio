@@ -6,7 +6,7 @@ import { execFileSync } from 'child_process';
 import { guardScreenshots } from '../../.tfcore/utils/tf-secret-mask.mjs';
 import { address, filmComfy, listen, of, pointAt, read, tone, wav, words } from './film-comfy';
 
-// Phase 5, Cartoon reels (BRD-334 to BRD-346): the new screen, black box against the test host, at desktop and phone width.
+// Phase 5, Films, called Cartoon reels before (BRD-334 to BRD-346, BRD-376), made through ComfyUI: the screen, black box against the test host, at desktop and phone width.
 // Stand-ins outside the app, small HTTP servers on free ports: the Local voice, the speech check and ComfyUI, which records every
 // workflow and answers with a made-up picture, clip or tune. It has no tune model until `film.music` is set, and the screen says so. The
 // writer is the test host's own stand-in: it gives each scene's staging and action back as the shot's first picture. The characters
@@ -53,6 +53,18 @@ const kept = (name: string) => fs.readFileSync(path.join(ROOT, `${name}.png`));
 
 function file(name: string, content: string) { const f = path.join(ROOT, name); fs.writeFileSync(f, content); return f; }
 
+/** Episodes: the talking shots go through ComfyUI. Nobody is asked about it before Look for ComfyUI is pressed. */
+async function throughComfy(p: Page) {
+  const look = p.getByTestId('btn-other-ways');
+  if (await look.isVisible()) {
+    await look.click();
+    await expect(look).toBeHidden({ timeout: 20000 });
+  }
+  await p.getByTestId('select-episode-talking').locator('button').or(p.locator('button[data-testid="select-episode-talking"]')).first().click();
+  await p.getByRole('option', { name: /its own lip movement/ }).click();
+  await p.waitForLoadState('networkidle');
+}
+
 async function noSidewaysScroll(p: Page) {
   expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
@@ -62,9 +74,10 @@ async function open(p: Page) {
   await expect(p.getByTestId('cartoon-make')).toBeVisible({ timeout: 30000 });
   await p.waitForLoadState('networkidle');
   await p.getByTestId('film-look').selectOption('cartoon');
+  await p.getByTestId('cartoon-shots-on').selectOption('mac');
 }
 
-test.describe.serial('Cartoon reels', () => {
+test.describe.serial('Films through ComfyUI', () => {
   test.beforeAll(async ({ browser }) => {
     fs.mkdirSync(ROOT, { recursive: true });
     fs.mkdirSync(SHOTS, { recursive: true });
@@ -73,7 +86,7 @@ test.describe.serial('Cartoon reels', () => {
     for (const [name, color] of [['Gopi', 'blue'], ['Tara', 'yellow']]) execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=${color}:s=256x256`, '-frames:v', '1', path.join(ROOT, `${name}.png`)]);
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f=440:d=20', path.join(ROOT, 'tune.mp3')]);
     voice = http.createServer(async (req, res) => {
-      if (req.url === '/health') return res.end(JSON.stringify({ ready: true, model: 'stand-in', copiesSamples: true }));
+      if (req.url === '/health') return res.end(JSON.stringify({ ready: true, model: 'parler (stand-in)', copiesSamples: true }));
       const body = await read(req);
       if (body.free) return res.end('{}');
       if (!body.voice) expect(body.sampleBase64?.length).toBeGreaterThan(1000);
@@ -120,16 +133,16 @@ test.describe.serial('Cartoon reels', () => {
     return made.characterId as string;
   }
 
-  test('REQ-UI-200 the menu opens the screen: a story box, a file button and one Make cartoon button', async () => {
+  test('REQ-UI-200 the menu opens the screen: a story box, a file button, Make film and Make the sheets first', async () => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Cartoon reels' }).first().click();
-    await expect(page.getByRole('heading', { name: 'Cartoon reels' })).toBeVisible();
+    await page.getByRole('link', { name: 'Films', exact: true }).first().click();
+    await expect(page.getByRole('heading', { name: 'Films', exact: true })).toBeVisible();
     await expect(page.getByTestId('cartoon-story')).toBeVisible();
     await expect(page.getByTestId('cartoon-file')).toBeVisible();
-    await expect(page.getByTestId('cartoon-list')).toContainText('No cartoons yet.');
+    await expect(page.getByTestId('cartoon-list')).toContainText('No films yet.');
     await expect(page.getByTestId('film-look')).toHaveValue('live');
     await expect(page.getByRole('link', {name: 'Film plan'})).toHaveCount(0);
-    await expect(page.getByTestId('page-cartoon-reels').locator('button')).toHaveText(['Make cartoon']);
+    await expect(page.getByTestId('page-cartoon-reels').locator('button')).toHaveText(['Make film', 'Make the sheets first']);
   });
 
   test('REQ-UI-200 REQ-FN-173 an empty box and plain text without a text model each say one line', async () => {
@@ -162,7 +175,13 @@ test.describe.serial('Cartoon reels', () => {
       await expect(page.getByTestId('text-no-voice-sample')).toBeVisible();
       await page.getByTestId('btn-pick-voice-sample').locator('input').setInputFiles(path.join(ROOT, 'voice.wav'));
       await expect(page.getByTestId('btn-play-voice-sample')).toBeVisible({ timeout: 30000 });
-      await page.keyboard.press('Escape');
+      // REQ-UI-212: a recording speaks only with the agreement for exactly these bytes, given on the card.
+      await page.getByTestId('age-adult').click();
+      await expect(page.getByTestId('age-adult')).toBeChecked();
+      await page.getByTestId('check-voice-consent').check();
+      await page.getByTestId('btn-save-voice-consent').click();
+      await expect(page.getByTestId('text-voice-consent-given')).toBeVisible();
+      await page.getByTestId('btn-action-2').click();
       await expect(page.getByTestId('card-voice-sample')).toBeHidden();
     }
   });
@@ -174,10 +193,12 @@ test.describe.serial('Cartoon reels', () => {
     ['TalkingheadSpeak', /talking node.*https:\/\/github\.com\/voidash\/ComfyUI-talkinghead/],
   ];
 
-  test('REQ-FN-185 Cartoon reels names each missing file or the talking node in one line and makes nothing', async () => {
+  test('REQ-FN-185 Films names each missing file or the talking node in one line and makes nothing', async () => {
     await open(page);
-    await page.getByTestId('cartoon-file').locator('input').setInputFiles(path.join(ROOT, 'kite.json'));
-    await expect(page.getByTestId('cartoon-file-name')).toHaveText('kite.json');
+    // Only a story with a silent scene needs the model that moves a picture, so this one has one.
+    const silent = { ...SCENES, scenes: [...SCENES.scenes, { people: ['Gopi'], place: 'A sunny rooftop.', staging: 'Both hands are empty.', action: 'Gopi waves at the sky.', lines: [] }] };
+    await page.getByTestId('cartoon-file').locator('input').setInputFiles(file('kite-silent.json', JSON.stringify(silent)));
+    await expect(page.getByTestId('cartoon-file-name')).toHaveText('kite-silent.json');
     const jobs = film.jobs;
     try {
       for (const [name, line] of MISSING) {
@@ -191,10 +212,10 @@ test.describe.serial('Cartoon reels', () => {
     } finally { film.lacks = []; }
   });
 
-  test('REQ-UI-206 REQ-FN-186 Shots made on: This Mac first; Rented computer with none running draws every first picture here, then says press Start', async () => {
+  test('REQ-UI-206 REQ-FN-186 Made on: This Mac first, then ComfyUI; Rented computer with none running draws every first picture here, then says press Start', async () => {
     await open(page);
     const shotsOn = page.getByTestId('cartoon-shots-on');
-    await expect(shotsOn.locator('option')).toHaveText(['This Mac', 'Rented computer · MiniMax H3 with voice']);
+    await expect(shotsOn.locator('option')).toHaveText(['This Mac', 'This Mac (ComfyUI)', 'This Mac (ComfyUI, with TechieRag for talking scenes)', 'Rented computer · MiniMax H3 with voice']);
     await expect(shotsOn).toHaveValue('mac');
     await expect(page.getByTestId('cartoon-rented-note')).toHaveCount(0);
     await shotsOn.selectOption('rented');
@@ -204,7 +225,7 @@ test.describe.serial('Cartoon reels', () => {
     const jobs = film.jobs;
     await page.getByTestId('cartoon-make').click();
     // Jarvis, 23 Dec 2026: the first pictures are drawn on this Mac before Start, so the paid time holds only the install and the shots.
-    await expect(page.getByTestId('cartoon-pictures-ready')).toHaveText('Every first picture is ready (2 of 2), drawn on this Mac. Now open RunPod & Ops and press Start (then Install video models if the files are not there), and press Make cartoon again: the rented computer makes only the shots.', { timeout: 120000 });
+    await expect(page.getByTestId('cartoon-pictures-ready')).toHaveText('Every first picture is ready (2 of 2), drawn on this Mac. Now open RunPod & Ops and press Start (then Install video models if the files are not there), and press Make film again: the rented computer makes only the shots.', { timeout: 45000 });
     await expect(page.getByTestId('card-cartoon-making')).toContainText('Pictures ready');
     await expect(page.getByTestId('cartoon-scene-1')).toContainText('Waiting');
     expect(film.jobs, 'the first pictures were drawn on this Mac').toBeGreaterThan(jobs);
@@ -340,7 +361,12 @@ test.describe.serial('Cartoon reels', () => {
     expect(box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBeTruthy();
     await page.screenshot({ path: path.join(SHOTS, 'character-as-is-390.png') });
     await page.getByTestId('btn-cancel').scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('btn-cancel')).toBeInViewport({ ratio: 1 });
+    // A scroll stops on a whole pixel, so an edge may stay outside by half a pixel, and by no more.
+    const cancel = (await page.getByTestId('btn-cancel').boundingBox())!, edge = 0.5;
+    expect(cancel.x).toBeGreaterThanOrEqual(-edge);
+    expect(cancel.y).toBeGreaterThanOrEqual(-edge);
+    expect(cancel.x + cancel.width).toBeLessThanOrEqual(390 + edge);
+    expect(cancel.y + cancel.height).toBeLessThanOrEqual(844 + edge);
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.getByTestId('btn-add-as-is').click();
     await expect(page.getByText('Meenu is added, with the picture as it is and the voice clip.').first()).toBeVisible({ timeout: 15000 });
@@ -364,6 +390,21 @@ test.describe.serial('Cartoon reels', () => {
       scenes: [{ people: ['Meenu'], place: 'A garden.', staging: 'Meenu holds a mango.', action: 'Meenu looks up.', lines: [['Meenu', 'This mango is sweet.']] }],
     })));
     await expect(page.getByTestId('cartoon-file-name')).toHaveText('mango.json');
+    // A recording without its agreement never speaks; the parent's agreement on the card opens it, for these bytes only.
+    await page.getByTestId('cartoon-make').click();
+    await expect(page.getByTestId('cartoon-message')).toContainText('There is no consent in force for the voice of Meenu', { timeout: 20000 });
+    expect(shots).toHaveLength(before);
+    await page.goto('/avatar/characters');
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId('btn-bible-character-1').click();
+    await page.getByTestId('age-under-18').click();
+    await expect(page.getByTestId('age-under-18')).toBeChecked();
+    await page.getByTestId('check-voice-consent').check();
+    await page.getByTestId('btn-save-voice-consent').click();
+    await expect(page.getByTestId('text-voice-consent-given')).toBeVisible();
+    await open(page);
+    await page.getByTestId('cartoon-file').locator('input').setInputFiles(path.join(ROOT, 'mango.json'));
+    await expect(page.getByTestId('cartoon-file-name')).toHaveText('mango.json');
     await page.getByTestId('cartoon-make').click();
     await expect(page.getByTestId('card-cartoon-ready').getByText('Ready', { exact: true })).toBeVisible({ timeout: 60000 });
     const sent = shots.slice(before);
@@ -371,7 +412,7 @@ test.describe.serial('Cartoon reels', () => {
     expect(pictures(sent[0])[0].equals(fs.readFileSync(picture))).toBeTruthy();
     expect(words(sent[0]).join('\n')).toContain('Draw exactly the same face, hair and clothes as in the pictures.');
     // The look written on the card goes to the writer, who keeps it on the film's own sheet of her.
-    await expect(page.getByTestId('film-subject').filter({ hasText: 'character_meenu' })).toContainText('a made-up girl of eight, two plaits, an orange kurta');
+    await expect(page.getByTestId('film-subject').filter({ hasText: 'Meenu' })).toContainText('a made-up girl of eight, two plaits, an orange kurta');
     expect(tunes).toHaveLength(1);
     await expect(page.getByTestId('cartoon-note')).toHaveCount(0);
   });
@@ -478,7 +519,7 @@ test.describe.serial('Cartoon reels', () => {
     // The same title again changes nothing and says so; a file that is no video is refused; without a title the file's name is used.
     await page.getByTestId('cartoon-add-title').fill('our picnic');
     await pick(film);
-    await expect(page.getByTestId('cartoon-add-message')).toContainText('A cartoon called our picnic is already in Your cartoons. Nothing was changed.');
+    await expect(page.getByTestId('cartoon-add-message')).toContainText('A film called our picnic is already in Your films. Nothing was changed.');
     await page.getByTestId('cartoon-add-title').fill('Broken');
     await pick(file('broken.mp4', 'not a film'));
     await expect(page.getByTestId('cartoon-add-message')).toContainText('broken.mp4 cannot be opened as a video');
@@ -520,11 +561,14 @@ test.describe.serial('Cartoon reels', () => {
       await page.goto(episode ? '/episodes' : '/cartoon-reels');
       await page.waitForLoadState('networkidle');
       await page.getByTestId('film-look').selectOption('live');
+      if (!episode) await page.getByTestId('cartoon-shots-on').selectOption('mac');
       await page.getByTestId(episode ? 'btn-pick-file' : 'cartoon-file').locator('input')
         .setInputFiles(file('clock.json', JSON.stringify(story)));
       await expect(page.getByTestId(episode ? 'episode-read' : 'cartoon-file-name')).toBeVisible();
+      // This Mac is what Episodes takes at first; this check is about ComfyUI, so that is chosen.
+      if (episode) await throughComfy(page);
       await page.getByTestId(episode ? 'btn-make-episode' : 'cartoon-make').click();
-      await expect(page.getByTestId('film-steps')).toContainText('character_ami', {timeout: 45000});
+      await expect(page.getByTestId('film-steps')).toContainText('Ami', {timeout: 45000});
       await expect(page.getByTestId('film-sheet')).toHaveCount(3, {timeout: 45000});
       await expect(page.getByTestId('film-shot')).toContainText('ARRI Alexa · 24 mm');
       await expect(page.getByTestId(episode ? 'episode-player' : 'cartoon-player')).toBeVisible({timeout: 60000});
@@ -547,6 +591,10 @@ test.describe.serial('Cartoon reels', () => {
 
   test('REQ-UI-204 in Episodes Film look shows for film shots on Local only, not for a ComfyUI video model', async () => {
     const choose = async (id: string, name: RegExp) => {
+      if (id === 'select-episode-talking' && await page.getByTestId('btn-other-ways').isVisible()) {
+        await page.getByTestId('btn-other-ways').click();
+        await expect(page.getByTestId('btn-other-ways')).toBeHidden({ timeout: 20000 });
+      }
       await page.locator(`button[data-testid="${id}"], [data-testid="${id}"] button`).first().click();
       await page.getByRole('option', { name }).first().click();
       await page.waitForLoadState('networkidle');
@@ -554,7 +602,7 @@ test.describe.serial('Cartoon reels', () => {
     await elsewhereIsDefault();
     await page.goto('/episodes');
     await page.waitForLoadState('networkidle');
-    await choose('select-episode-model', /^Local \(ComfyUI/);
+    await choose('select-episode-model', /^Local/);
     await choose('select-episode-talking', /its own lip movement/);
     await expect(page.getByTestId('film-look')).toBeVisible();
     await choose('select-episode-talking', /Wan 2\.2/);
@@ -573,10 +621,22 @@ test.describe.serial('Cartoon reels', () => {
         await page.getByTestId('btn-pick-file').locator('input').setInputFiles(path.join('docs', 'reference', 'The-Tea-Stall-Part-1-3shots.json'));
         await expect(page.getByTestId('episode-read')).toBeVisible({ timeout: 20000 });
         await page.getByTestId('select-episode-model').locator('button').or(page.locator('button[data-testid="select-episode-model"]')).first().click();
-        await page.getByRole('option', { name: /^Local \(ComfyUI/ }).click();
+        await page.getByRole('option', { name: /^Local/ }).click();
         await page.waitForLoadState('networkidle');
-        const make = page.getByTestId('btn-make-episode');
-        if (await make.isEnabled()) await make.click();
+        // The page names the file once the user looked for ComfyUI. When only the silent shots miss theirs, ComfyUI is still a choice and Make episode says it.
+        await page.getByTestId('btn-other-ways').click();
+        await expect(page.getByTestId('btn-other-ways')).toBeHidden({ timeout: 20000 });
+        await page.getByTestId('select-episode-talking').locator('button').or(page.locator('button[data-testid="select-episode-talking"]')).first().click();
+        const offered = page.getByRole('option', { name: /its own lip movement/ });
+        await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
+        if (await offered.isVisible()) {
+          await offered.click();
+          await page.waitForLoadState('networkidle');
+          const make = page.getByTestId('btn-make-episode');
+          if (await make.isEnabled()) await make.click();
+        } else {
+          await page.keyboard.press('Escape');
+        }
         await expect.soft(page.getByTestId('page-episodes'), name).toContainText(line, { timeout: 8000 });
       }
       expect(film.jobs, 'nothing is started').toBe(jobs);

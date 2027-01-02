@@ -20,6 +20,9 @@ public sealed class VoiceConsentState
     /// <summary>When the consent for this recording was given, if it is in force.</summary>
     public DateTime? GivenUtc { get; set; }
 
+    /// <summary>When an earlier consent was given of which nothing says that it was for this recording. It has no effect; the card asks once more, beside the recording.</summary>
+    public DateTime? GivenBeforeUtc { get; set; }
+
     /// <summary>The owner's choice for the character. Not chosen yet: no consent is taken. Under 18: the parent or guardian agrees. Adult: the person does.</summary>
     public CharacterAge Age { get; set; }
 

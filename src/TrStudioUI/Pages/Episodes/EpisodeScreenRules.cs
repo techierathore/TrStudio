@@ -19,7 +19,7 @@ public static class EpisodeScreenRules
     public static string ShotName(int aShot, int aCount, string aSize, string? aTalking, string? aNote)
     {
         var vOnRag = string.Equals(aTalking, "techierag", StringComparison.OrdinalIgnoreCase);
-        var vMaker = !vOnRag ? $"ComfyUI, {aSize}"
+        var vMaker = string.Equals(aTalking, "local", StringComparison.OrdinalIgnoreCase) ? $"This Mac, {aSize}" : !vOnRag ? $"ComfyUI, {aSize}"
             : aNote?.Contains("(TechieRag)", StringComparison.Ordinal) == true ? "This Mac, TechieRag"
             : aNote?.Contains("· ComfyUI", StringComparison.Ordinal) == true ? $"ComfyUI, {aSize}"
             : "TechieRag when it speaks, else ComfyUI";

@@ -4,13 +4,13 @@
 |---|---|
 | App | TrStudio |
 | Upstream | TechieRag |
-| Updated | 2026-12-30 |
+| Updated | 2027-01-01 |
 
 ## Summary
 
-13 entries: 0 blocking now, 7 open and not blocking (TR-RAG-007 to TR-RAG-013), 5 fixed upstream and not yet checked again here (TR-RAG-002 to TR-RAG-006, answered on 19 Nov 2026), 1 closed (TR-RAG-001).
+14 entries: 0 blocking now, 8 open and not blocking (TR-RAG-007 to TR-RAG-014), 5 fixed upstream and not yet checked again here (TR-RAG-002 to TR-RAG-006, answered on 19 Nov 2026), 1 closed (TR-RAG-001).
 
-Nothing is blocked. Since 29 Dec 2026 TrStudio uses the published TechieRag and TechieRag.Media 1.2.3, which make pictures and talking shots on the Mac itself. TR-RAG-008 to TR-RAG-011 (25 Dec 2026) are what the published `TechieRag.Media` does not yet give for TrStudio's picture and shot screens; each one is written into the requirement that needs it. TR-RAG-007 (provider balance) is still open. TR-RAG-012 (29 Dec 2026): the talking shot refuses to run inside a Mac Catalyst app; TrStudio works around it and nothing is blocked. TR-RAG-013 (30 Dec 2026): every picture and shot first asks huggingface.co for the model's file list, so nothing can be made with no network; nothing is blocked.
+Nothing is blocked. Since 29 Dec 2026 TrStudio uses the published TechieRag and TechieRag.Media 1.2.3, which make pictures and talking shots on the Mac itself. TR-RAG-008 to TR-RAG-011 (25 Dec 2026) are what the published `TechieRag.Media` does not yet give for TrStudio's picture and shot screens; each one is written into the requirement that needs it. TR-RAG-007 (provider balance) is still open. TR-RAG-012 (29 Dec 2026): the talking shot refuses to run inside a Mac Catalyst app; TrStudio works around it and nothing is blocked. TR-RAG-013 (30 Dec 2026): every picture and shot first asks huggingface.co for the model's file list, so nothing can be made with no network; nothing is blocked. TR-RAG-014 (1 Jan 2027): a failed text call is sent again by itself, also to a provider that charges; TrStudio switches it off.
 
 ## Entries
 
@@ -178,3 +178,14 @@ Rewritten 2026-11-15 against 1.1.5: unchanged.
 - **Encountered in:** REQ-NFR-037 (BRD-372) and REQ-RAG-010 to REQ-RAG-014, owner-findings of 30 Dec 2026 (Codex review, finding 9)
 - **Workaround:** none needed while the network is on; TrStudio's test records that this one ask, on huggingface.co, is all that goes out, and nothing of the picture
 - **Suggested fix:** in `DownloadAsync`, check the files already on disk against a kept file list (or the sizes TR-RAG-011 asks for) and return without asking the hub when all are complete; ask only on a fetch or a missing file
+
+### TR-RAG-014 — A failed text call is sent again by itself, also to a provider that charges
+
+- **Severity:** major
+- **Blocks:** no — TrStudio sets `WithResilience(c => c.MaxRetries = 0)` for every address outside the user's own machines, and the work carried on
+- **Repro:** build a text client for an online address without naming a resilience setting, let the address answer with an error, and count the requests for one `ChatAsync`
+- **Expected:** one request for one call, or a repeat only when the request surely did not arrive
+- **Actual:** `RetryHandler` repeats after every `HttpRequestException`, three times by default (`ResilienceConfig.MaxRetries = 3`), also when the connection broke after the request had arrived. The provider may charge each time. The caller is not told how many were sent
+- **Encountered in:** REQ-FN-203 (BRD-398), the check of 1 January 2027
+- **Workaround:** the setting above, in `TextCalls.AskOnceOnline`
+- **Suggested fix:** no repeat by default, or only for answers that say the request was not taken (429 and 503 with `Retry-After`); a setting for one single call; the number of requests sent in the answer

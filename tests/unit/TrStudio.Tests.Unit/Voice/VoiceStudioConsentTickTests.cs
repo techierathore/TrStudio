@@ -146,7 +146,7 @@ public sealed class VoiceStudioConsentTickTests
         vPage.WaitForAssertion(() => Assert.NotNull(vHeld.Clone), TimeSpan.FromSeconds(10));
 
         Assert.Equal("tara", vHeld.Clone!.VoiceName);
-        Assert.Equal("tara.wav", vHeld.Clone.SampleReference);
+        Assert.Equal("sample:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("one"u8)), vHeld.Clone.SampleReference);
         Assert.True(vHeld.Clone.IsRealPerson, "the clone keeps the real person it was pressed for");
         Assert.Equal(Guid.Parse(vTara), vHeld.Clone.CharacterId);
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("one"u8)), vHeld.Clone.RecordingHash);

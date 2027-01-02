@@ -8,11 +8,12 @@ namespace TrStudio.Engine.Infrastructure.Data;
 /// SQLite-backed <see cref="IDbConnectionFactory"/> (phase 3, ADR-016): one local database file per
 /// user, in the app's own data folder. The path is set by the hosting app at start-up
 /// (<see cref="LocalStoreOptions.DatabasePathKey"/>, an in-memory value computed from the data
-/// folder, never a file a user edits). Dapper stays the data access (ADR-010).
+/// folder, never a file a user edits). Dapper stays the data access (ADR-010). When the engine closes,
+/// it closes with it: nobody opens the library through it afterwards (REQ-NFR-026).
 /// </summary>
-public class DbConnectionFactory : IDbConnectionFactory
+public sealed class DbConnectionFactory : IDbConnectionFactory, IDisposable
 {
-    private readonly string objConnectionString;
+    private readonly LibraryDoor objDoor;
 
     /// <summary>
     /// Creates the factory from the hosting app's configuration.
@@ -29,21 +30,22 @@ public class DbConnectionFactory : IDbConnectionFactory
         }
 
         SqliteDapperSetup.EnsureRegistered();
-        objConnectionString = new SqliteConnectionStringBuilder
+        objDoor = new LibraryDoor(new SqliteConnectionStringBuilder
         {
             DataSource = vDatabasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             ForeignKeys = true,
             DefaultTimeout = 30
-        }.ToString();
+        }.ToString());
     }
 
     /// <inheritdoc />
     public async Task<IDbConnection> CreateOpenConnectionAsync(CancellationToken aCancellationToken = default)
     {
-        var vConnection = new SqliteConnection(objConnectionString);
-        await vConnection.OpenAsync(aCancellationToken).ConfigureAwait(false);
-        SqliteDapperSetup.PrepareConnection(vConnection);
-        return vConnection;
+        aCancellationToken.ThrowIfCancellationRequested();
+        return await Task.FromResult(objDoor.Open()).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public void Dispose() => objDoor.Dispose();
 }

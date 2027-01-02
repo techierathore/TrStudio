@@ -38,8 +38,11 @@ public static class SpineEndpoints
         vJobs.MapPost("", SubmitJobAsync).WithName("SubmitJob");
         vJobs.MapGet("", ListJobsAsync).WithName("ListJobs");
         vJobs.MapGet("{aJobId:guid}", GetJobStatusAsync).WithName("GetJobStatus");
+        vJobs.MapGet(ApiRoutes.PaidOrders, ListPaidOrdersAsync).WithName("ListPaidOrders");
         vJobs.MapGet("{aJobId:guid}/result", GetJobResultAsync).WithName("GetJobResult");
         vJobs.MapPost("{aJobId:guid}/cancel", CancelJobAsync).WithName("CancelJob");
+        vJobs.MapPost("{aJobId:guid}" + ApiRoutes.FetchOrder, FetchOrderAsync).WithName("FetchOrder");
+        vJobs.MapPost("{aJobId:guid}" + ApiRoutes.NewOrder, NewOrderAsync).WithName("NewOrder");
 
         var vLog = aApp.MapGroup(ApiRoutes.GenerationLog).WithTags("GenerationLog");
         vLog.MapGet("", ListGenerationLogAsync).WithName("ListGenerationLog");
@@ -62,10 +65,15 @@ public static class SpineEndpoints
             return Results.Unauthorized();
         }
 
+        return await AnswerAsync(async () => await aOrchestrator.SubmitAsync(aRequest, vUserId, aCancellationToken));
+    }
+
+    /// <summary>Sends a job and says plainly why one is not sent.</summary>
+    private static async Task<IResult> AnswerAsync(Func<Task<JobSubmitResponse?>> aSend, bool aGoneIsConflict = false)
+    {
         try
         {
-            var vResponse = await aOrchestrator.SubmitAsync(aRequest, vUserId, aCancellationToken);
-            return Results.Ok(vResponse);
+            return await aSend() is { } vResponse ? Results.Ok(vResponse) : Results.NotFound();
         }
         catch (TrStudio.Engine.Domain.Safety.SafetyBlockedException vException)
         {
@@ -79,13 +87,13 @@ public static class SpineEndpoints
         }
         catch (KeyNotFoundException vException)
         {
-            return Results.NotFound(new { error = vException.Message });
+            return aGoneIsConflict ? Results.Conflict(new { error = vException.Message }) : Results.NotFound(new { error = vException.Message });
         }
         catch (TrStudio.Engine.Domain.Cost.SpendCapExceededException vException)
         {
             // REQ-FN-029/NFR-007: an over-cap submit is blocked with an actionable payment-required
             // problem rather than being silently enqueued.
-            return Results.Problem(statusCode: StatusCodes.Status402PaymentRequired, title: "SPEND_CAP_EXCEEDED", detail: vException.Message);
+            return Results.Problem(statusCode: StatusCodes.Status402PaymentRequired, title: vException is TrStudio.Engine.Domain.Cost.BalanceShortException ? "BALANCE_SHORT" : "SPEND_CAP_EXCEEDED", detail: vException.Message);
         }
         catch (TrStudio.Engine.Domain.Venice.VeniceApiException vException)
         {
@@ -198,6 +206,30 @@ public static class SpineEndpoints
         };
     }
 
+    /// <summary>The user's click on 'Fetch the same order': it costs nothing.</summary>
+    private static async Task<IResult> FetchOrderAsync(Guid aJobId, ClaimsPrincipal aUser, IJobOrchestrator aOrchestrator, CancellationToken aCancellationToken)
+    {
+        if (ResolveUserId(aUser) is not { } vUserId)
+        {
+            return Results.Unauthorized();
+        }
+
+        return await aOrchestrator.FetchAgainAsync(aJobId, vUserId, aCancellationToken) switch
+        {
+            null => Results.NotFound(),
+            false => Results.Conflict(new { error = "There is no order to fetch for this job." }),
+            true => Results.Ok(new { fetching = true })
+        };
+    }
+
+    /// <summary>The paid orders that ended without a result here, for the notice in the studios.</summary>
+    private static async Task<IResult> ListPaidOrdersAsync(ClaimsPrincipal aUser, IJobOrchestrator aOrchestrator, CancellationToken aCancellationToken) =>
+        ResolveUserId(aUser) is { } vUserId ? Results.Ok(await aOrchestrator.ListPaidOrdersAsync(vUserId, aCancellationToken)) : Results.Unauthorized();
+
+    /// <summary>The user's click on 'Place a new paid order'.</summary>
+    private static async Task<IResult> NewOrderAsync(Guid aJobId, ClaimsPrincipal aUser, IJobOrchestrator aOrchestrator, CancellationToken aCancellationToken) =>
+        ResolveUserId(aUser) is { } vUserId ? await AnswerAsync(() => aOrchestrator.OrderAgainAsync(aJobId, vUserId, aCancellationToken)) : Results.Unauthorized();
+
     private static async Task<IResult> ListGenerationLogAsync(
         ClaimsPrincipal aUser,
         TrStudio.Models.Repositories.IGenerationLogRepository aLogRepository,
@@ -237,15 +269,7 @@ public static class SpineEndpoints
             return Results.Unauthorized();
         }
 
-        try
-        {
-            var vResponse = await aOrchestrator.ReproduceAsync(aLogId, vUserId, aCancellationToken);
-            return vResponse is null ? Results.NotFound() : Results.Ok(vResponse);
-        }
-        catch (KeyNotFoundException vException)
-        {
-            return Results.Conflict(new { error = vException.Message });
-        }
+        return await AnswerAsync(() => aOrchestrator.ReproduceAsync(aLogId, vUserId, aCancellationToken), aGoneIsConflict: true);
     }
 
     private static string? ResolveUserId(ClaimsPrincipal aUser)

@@ -1,0 +1,127 @@
+@* The messages, the answer that is being written, and a tool that waits for a yes or no. Everything is shown as plain text. *@
+@foreach (var vMessage in Messages)
+{
+    <div class="chat-msg @vMessage.Role" @key="vMessage.MessageId" data-testid="@($"chat-{vMessage.Role}")">
+        <div class="chat-who">@Who(vMessage)@(vMessage.IsWhole ? string.Empty : " · not whole")</div>
+        @foreach (var vPicture in vMessage.PictureAssetIds)
+        {
+            <AssetMedia AssetId="vPicture" Alt="The picture you sent" Class="chat-picture" />
+        }
+        <div class="chat-text">@vMessage.Text</div>
+        @if (Marked is { } vMarked && IsStory(vMessage))
+        {
+            <label class="chat-mark"><input type="checkbox" checked="@vMarked.Contains(vMessage.MessageId)" @onchange="@(() => OnMark.InvokeAsync(vMessage.MessageId))" data-testid="chat-mark" /> In the film</label>
+        }
+        else if (Marked is null && Writing is null && vMessage.Role == "assistant" && IsStory(vMessage))
+        {
+            <div class="chat-row chat-make" data-testid="chat-make">
+                @if (objLookFor == vMessage.MessageId)
+                {
+                    <span>Which look?</span>
+                    <Button Size="ButtonSize.Small" OnClick="@(() => MakeAsync(vMessage, ChatMake.LiveFilm))" data-testid="chat-make-live">Realistic people</Button>
+                    <Button Size="ButtonSize.Small" OnClick="@(() => MakeAsync(vMessage, ChatMake.CartoonFilm))" data-testid="chat-make-cartoon">Cartoon</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => objLookFor = null)" data-testid="chat-make-cancel">Cancel</Button>
+                }
+                else
+                {
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => objLookFor = vMessage.MessageId)" data-testid="chat-make-film">Make a film</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => MakeAsync(vMessage, ChatMake.Video))" data-testid="chat-make-video">Make a video</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => MakeAsync(vMessage, ChatMake.Picture))" data-testid="chat-make-picture">Make a picture</Button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@if (Writing is { } vWriting)
+{
+    <div class="chat-msg assistant" data-testid="chat-writing" aria-live="polite">
+        <div class="chat-who">@WritingName</div>
+        @if (vWriting.Length == 0)
+        {
+            <span class="muted-sm" data-testid="chat-waiting">Waiting for the first words…@(IsInThisApp ? " The first time, a big model is checked and loaded; that can take minutes." : string.Empty)</span>
+        }
+        else
+        {
+            <div class="chat-text" data-testid="chat-writing-text">@vWriting</div>
+        }
+    </div>
+}
+
+@foreach (var vSummary in Summaries)
+{
+    <details class="chat-summary" data-testid="chat-summary">
+        <summary>A summary the provider gives</summary>
+        <div class="chat-text">@vSummary</div>
+    </details>
+}
+
+@if (Question is { } vQuestion)
+{
+    <div class="chat-question" role="alertdialog" aria-label="A tool asks for permission" data-testid="chat-tool-question">
+        <strong>The model asks to use: @ChatLabels.Tool(vQuestion.Tool)</strong>
+        <p data-testid="chat-tool-scope">@vQuestion.Scope</p>
+        <p class="muted-sm">@(vQuestion.IsReadOnly ? "It changes nothing." : "It changes something.") Your answer counts for this one time.</p>
+        <div class="chat-row">
+            <Button Size="ButtonSize.Small" OnClick="@(() => OnAnswer.InvokeAsync((Question.CallId, true)))" data-testid="chat-tool-yes">Allow once</Button>
+            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => OnAnswer.InvokeAsync((Question.CallId, false)))" data-testid="chat-tool-no">Do not allow</Button>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The saved messages.</summary>
+    [Parameter] public IReadOnlyList<StudioChatMessage> Messages { get; set; } = [];
+
+    /// <summary>The models, for their names.</summary>
+    [Parameter] public IReadOnlyList<StudioChatModel> Models { get; set; } = [];
+
+    /// <summary>Who speaks, by message.</summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> Names { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>The answer so far; null when none is being written.</summary>
+    [Parameter] public string? Writing { get; set; }
+
+    /// <summary>Who writes it.</summary>
+    [Parameter] public string WritingName { get; set; } = string.Empty;
+
+    /// <summary>Whether a model inside this app answers: it has to be loaded first.</summary>
+    [Parameter] public bool IsInThisApp { get; set; }
+
+    /// <summary>The summaries the provider gave out for this answer.</summary>
+    [Parameter] public IReadOnlyList<string> Summaries { get; set; } = [];
+
+    /// <summary>The tool that waits.</summary>
+    [Parameter] public StudioToolCall? Question { get; set; }
+
+    /// <summary>The user's yes or no to the very question that is shown.</summary>
+    [Parameter] public EventCallback<(Guid CallId, bool Allow)> OnAnswer { get; set; }
+
+    /// <summary>The messages marked for a film; null while none are being marked.</summary>
+    [Parameter] public IReadOnlySet<Guid>? Marked { get; set; }
+
+    /// <summary>A mark was set or taken away.</summary>
+    [Parameter] public EventCallback<Guid> OnMark { get; set; }
+
+    /// <summary>What to make out of one answer. It opens a page and starts nothing.</summary>
+    [Parameter] public EventCallback<(Guid MessageId, ChatMake What)> OnMake { get; set; }
+
+    // The answer whose film waits for its look.
+    private Guid? objLookFor;
+
+    /// <summary>Whether a message has words a film can be made from. What a tool gave back is not one.</summary>
+    internal static bool IsStory(StudioChatMessage aMessage) => aMessage.Role is "user" or "assistant" && !string.IsNullOrWhiteSpace(aMessage.Text);
+
+    private Task MakeAsync(StudioChatMessage aMessage, ChatMake aWhat)
+    {
+        objLookFor = null;
+        return OnMake.InvokeAsync((aMessage.MessageId, aWhat));
+    }
+
+    private string Who(StudioChatMessage aMessage) => aMessage.Role switch
+    {
+        "user" => "You",
+        "tool" => "Tool",
+        _ => string.Join(" · ", new[] { Names.GetValueOrDefault(aMessage.MessageId), ChatLabels.Short(aMessage.Model, Models) }.Where(aWord => !string.IsNullOrEmpty(aWord))) is { Length: > 0 } vWho ? vWho : "Answer",
+    };
+}

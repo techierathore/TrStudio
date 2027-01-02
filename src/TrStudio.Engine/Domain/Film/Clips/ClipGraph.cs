@@ -9,7 +9,7 @@ namespace TrStudio.Engine.Domain.Film.Clips;
 internal sealed record ClipInputs(IReadOnlyList<string> Pictures, string? Place, IReadOnlyList<(string? Picture, string Sound, double Seconds)> Turns);
 
 /// <summary>
-/// The one ComfyUI workflow behind every shot of Cartoon reels and Episodes. FLUX.2 klein draws the first picture of the shot from the
+/// The one ComfyUI workflow behind every shot of Films and Episodes. FLUX.2 klein draws the first picture of the shot from the
 /// sheets, so each shot starts with the same people in the same place. A silent shot also gets the picture its action ends with and a small last
 /// reaction, each an edit of the one before, and LTXV moves from one to the next: the action is the asked one and the camera cannot wander off. A talking shot gives the first
 /// picture and the recorded line to the talkinghead node, which moves the head and the lips with the words. The sound is the line itself.

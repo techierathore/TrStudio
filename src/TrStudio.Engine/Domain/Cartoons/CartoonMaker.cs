@@ -6,12 +6,16 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using TrStudio.Engine.Domain.Characters;
+using TrStudio.Engine.Domain.Chat;
 using TrStudio.Engine.Domain.Comfy;
 using TrStudio.Engine.Domain.Episodes;
 using TrStudio.Engine.Domain.Film;
 using TrStudio.Engine.Domain.Rag;
+using TrStudio.Engine.Infrastructure.ComfyServers;
 using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Engine.Domain.Film.Clips;
+using TrStudio.Engine.Domain.Film.Local;
 using TrStudio.Engine.Domain.Media.TechieRag;
 using TrStudio.Engine.Providers.LocalVoice;
 using TrStudio.Models.Contracts;
@@ -21,13 +25,14 @@ using TrStudio.Models.Repositories;
 namespace TrStudio.Engine.Domain.Cartoons;
 
 /// <summary>
-/// Cartoon reels (phase 5, BRD-334 to BRD-346): a story goes in and the finished cartoon comes out, with nothing to approve on the way.
+/// Films (phase 5, BRD-334 to BRD-346, BRD-376): a story goes in and the finished film comes out, with nothing to approve on the way.
 /// The story's scenes are made exactly as written, one clip for each; every line is spoken and checked before the first scene; each clip is
 /// heard and checked; the film is joined, opened and measured. Progress is saved after every line and scene, so a closed app goes on.
 /// Everything runs on the default local computer of Hardware and Setup and nothing goes to a paid service, unless the creator picks the
 /// rented computer: then each shot's clip is made there by MiniMax H3 from a first picture drawn here (BRD-356).
+/// With This Mac chosen (BRD-384) TrStudio's own engines make every part and no other program is asked: <see cref="LocalFilmStudio"/>.
 /// </summary>
-public sealed class CartoonMaker : IHostedService, IAsyncDisposable
+public sealed partial class CartoonMaker : IHostedService, IAsyncDisposable
 {
     /// <summary>How many times a line is spoken, and a clip is made, before it counts as failed.</summary>
     public const int Tries = 4;
@@ -36,7 +41,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
     public const int RentedTries = 2;
 
     /// <summary>The one line shown when every first picture is drawn and kept before the rented computer is started (Jarvis, 23 Dec 2026).</summary>
-    public const string PicturesReadyLine = "Every first picture is ready ({0} of {0}), drawn on this Mac. Now open RunPod & Ops and press Start (then Install video models if the files are not there), and press Make cartoon again: the rented computer makes only the shots.";
+    public const string PicturesReadyLine = "Every first picture is ready ({0} of {0}), drawn on this Mac. Now open RunPod & Ops and press Start (then Install video models if the files are not there), and press Make film again: the rented computer makes only the shots.";
 
     // Shots on the rented computer, and none with MiniMax H3 runs yet: only the first pictures are drawn, before any money is spent.
     private static readonly Guid PicturesOnly = Guid.Empty;
@@ -63,13 +68,21 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
     private readonly ConcurrentDictionary<Guid, Task> objRunning = new();
     private readonly SemaphoreSlim objOneAtATime = new(1, 1);
     private readonly TechieRagSafety? objSafety;
+    private readonly LocalFilmStudio? objLocal;
+    // Only the button Write scenes asks it (REQ-FN-203); making a film never does.
+    private readonly IChatStudio? objChat;
+    // The versions picked by the check of a film on this Mac's own engines, by reel; a film without an entry is made the ways from before.
+    private readonly ConcurrentDictionary<Guid, LocalFilmModels> objLocalModels = new();
     private readonly CancellationTokenSource objStopping = new();
 
     /// <summary>Initialises the maker.</summary>
     public CartoonMaker(ICartoonRepository aRepository, CartoonCast aCast, ICartoonStudio aStudio, ICartoonMedia aMedia, IEpisodeComposer aComposer, ITextModelSource aTextModel,
         IComfyServerResolver aServers, IAssetRepository aAssets, IAssetStorage aStorage, IConfiguration aConfiguration, ILogger<CartoonMaker> aLogger,
-        FilmPlanner? aFilm = null, RentedClips? aRented = null, ITechieRagMedia? aTechieRag = null, TechieRagSafety? aSafety = null)
+        FilmPlanner? aFilm = null, RentedClips? aRented = null, ITechieRagMedia? aTechieRag = null, TechieRagSafety? aSafety = null,
+        LocalFilmStudio? aLocal = null, IChatStudio? aChat = null)
     {
+        objChat = aChat;
+        objLocal = aLocal;
         objTechieRag = aTechieRag;
         objSafety = aSafety;
         objFilm = aFilm;
@@ -89,7 +102,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
 
     /// <inheritdoc />
     public Task StartAsync(CancellationToken aCancellationToken)
-        => objRepository.StopUnfinishedAsync("Stopped when TrStudio was closed. Press Make cartoon to go on from the last finished scene.", aCancellationToken);
+        => objRepository.StopUnfinishedAsync("Stopped when TrStudio was closed. Press Make film to go on from the last finished scene.", aCancellationToken);
 
     /// <inheritdoc />
     public async Task StopAsync(CancellationToken aCancellationToken)
@@ -119,17 +132,26 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
     public async Task<IReadOnlyList<CartoonReelView>> ListAsync(string aUserId, CancellationToken aCancellationToken = default)
         => (await objRepository.ListAsync(aUserId, aCancellationToken).ConfigureAwait(false)).Select(View).ToList();
 
-    /// <summary>Make cartoon: starts the story, or goes on with it when the same story is not finished yet.</summary>
+    /// <summary>Make film: starts the story, or goes on with it when the same story is not finished yet.</summary>
     /// <param name="aRequest">The story.</param>
     /// <param name="aUserId">The user.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <returns>The cartoon being made, or one plain line when nothing was started.</returns>
-    public async Task<CartoonAnswer> MakeAsync(CartoonMakeRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+    public Task<CartoonAnswer> MakeAsync(CartoonMakeRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+        => MakeAsync(new FilmMakeRequest { Title = aRequest.Title, Text = aRequest.Text, FileName = aRequest.FileName, Cartoon = aRequest.Cartoon, Rented = aRequest.Rented, TechieRag = aRequest.TechieRag }, aUserId, aCancellationToken);
+
+    /// <summary>Make film: starts the story on the chosen computer, or goes on with it when the same story is not finished yet.</summary>
+    /// <param name="aRequest">The story, the look, what it is made on and the picked cast.</param>
+    /// <param name="aUserId">The user.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The film being made, or one plain line when nothing was started.</returns>
+    public async Task<CartoonAnswer> MakeAsync(FilmMakeRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
     {
+        aRequest = aRequest.Settled();
         var vText = (aRequest.Text ?? string.Empty).Trim();
         var vCartoon = aRequest.Cartoon ?? (objFilm is null || (await objFilm.SettingsAsync(aCancellationToken)).Cartoon);
         var vKey = (vCartoon ? "" : "live:") + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(vText)));
-        var vReel = (await objRepository.ListAsync(aUserId, aCancellationToken).ConfigureAwait(false)).FirstOrDefault(aItem => aItem.StoryKey == vKey && aItem.State != CartoonStates.Ready);
+        var vReel = (await objRepository.ListAsync(aUserId, aCancellationToken).ConfigureAwait(false)).FirstOrDefault(aItem => aItem.StoryKey == vKey && aItem.State != CartoonStates.Ready && (aRequest.Film is null || aItem.CartoonReelId == aRequest.Film));
         if (vReel is not null && IsBusy(vReel.CartoonReelId))
         {
             return new CartoonAnswer(View(vReel), string.Empty);
@@ -148,44 +170,63 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 return new CartoonAnswer(null, vProblem);
             }
 
-            vStory = vRead.Story;
+            vStory = vRead.Story?.Named(vCartoon);
+            if (vStory is null && (aRequest.OnThisMac || aRequest.FromChat is not null || aRequest.ReviewSheets))
+            {
+                // Words out of a chat go to the model the user picks for them, never on their own to the one in the settings.
+                return new CartoonAnswer(null, FilmMakeRequest.NeedsScenes);
+            }
+
             if (vStory is null && (await objTextModel.GetChosenLocalAsync(aCancellationToken).ConfigureAwait(false)).Problem is { Length: > 0 } vNoModel)
             {
                 return new CartoonAnswer(null, vNoModel);
             }
         }
 
-        if (vCartoon && vStory is not null && (await objCast.FindAsync(vStory, aUserId, aCancellationToken).ConfigureAwait(false)).Problem is { Length: > 0 } vMissing)
+        if (vStory is not null && aRequest.MadeOn is not null)
+        {
+            vStory.MadeOn = aRequest.MadeOn;
+            vStory.Cast = aRequest.Cast is null ? vStory.Cast : new Dictionary<string, Guid>(aRequest.Cast, StringComparer.OrdinalIgnoreCase);
+        }
+
+        if (vStory is not null && aRequest.FromChat is not null)
+        {
+            vStory.FromChat = aRequest.FromChat;
+        }
+
+        if (vStory is not null && aRequest.ReviewSheets)
+        {
+            vStory.ReviewSheets = true;
+        }
+
+        if (aRequest.Rented == true && (aRequest.FromChat ?? vStory?.FromChat) is not null)
+        {
+            return new CartoonAnswer(null, FilmFromChat.OnlyHere);
+        }
+
+        LocalFilmModels? vLocalModels = null;
+        if (aRequest.OnThisMac)
+        {
+            // BRD-384: nothing of ComfyUI, LM Studio or a rented computer is asked below for this way.
+            var (vModels, vNotNow) = await LocalReadyAsync(vStory!, vCartoon, aUserId, aCancellationToken, aReelId: vReel?.CartoonReelId).ConfigureAwait(false);
+            if (vNotNow is not null)
+            {
+                return new CartoonAnswer(null, vNotNow);
+            }
+
+            vLocalModels = vModels;
+        }
+
+        if (vCartoon && !aRequest.OnThisMac && vStory is not null && (await objCast.FindAsync(vStory, aUserId, aCancellationToken).ConfigureAwait(false)).Problem is { Length: > 0 } vMissing)
         {
             return new CartoonAnswer(null, vMissing);
         }
 
-        if (aRequest.TechieRag == true && aRequest.Rented != true && TechieRagProblem() is { } vNoTechieRag)
+        Guid? vRented = null;
+        if (vLocalModels is null)
         {
-            return new CartoonAnswer(null, vNoTechieRag);
-        }
-
-        var (vRented, vNoRented) = await RentedServerAsync(aRequest.Rented == true, aCancellationToken).ConfigureAwait(false);
-        if (vNoRented is RentedClips.NoComputer or RentedClips.NoModels)
-        {
-            vRented = PicturesOnly;
-        }
-        else if (vNoRented is not null)
-        {
-            return new CartoonAnswer(null, vNoRented);
-        }
-
-        var (vServer, vServerProblem) = await ServerAsync(aCancellationToken).ConfigureAwait(false);
-        if (vServerProblem is not null)
-        {
-            return new CartoonAnswer(null, vServerProblem);
-        }
-
-        using (ComfyServerScope.Enter(vServer))
-        {
-            // BRD-369: with TechieRag the talking scenes are not made on ComfyUI, so its moving-shot files are asked for only when a silent scene is made there.
-            var vComfyMoves = vRented is null && !(aRequest.TechieRag == true && vStory is not null && vStory.Scenes.All(aScene => aScene.Lines.Count > 0));
-            if (await objStudio.CheckAsync(vStory is null || vStory.Scenes.Any(aScene => aScene.Lines.Count > 0), vCartoon, vComfyMoves, aCancellationToken).ConfigureAwait(false) is { } vNotReady)
+            (vRented, var vNotReady) = await OtherWayReadyAsync(aRequest, vStory, vCartoon, aCancellationToken).ConfigureAwait(false);
+            if (vNotReady is not null)
             {
                 return new CartoonAnswer(null, vNotReady);
             }
@@ -204,7 +245,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 CartoonReelId = Guid.NewGuid(),
                 UserId = aUserId,
                 StoryKey = vKey,
-                Title = vTitle.Length > 0 ? vTitle : vStory?.Title ?? "Cartoon",
+                Title = vTitle.Length > 0 ? vTitle : vStory?.Title ?? CartoonStory.NoTitle(vCartoon),
                 SourceText = vText,
                 FileName = (aRequest.FileName ?? string.Empty).Trim(),
                 CreatedUtc = DateTime.UtcNow,
@@ -217,9 +258,10 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
 
             await objRepository.InsertAsync(vReel, aCancellationToken).ConfigureAwait(false);
         }
-        else if (vTitle.Length > 0)
+        else
         {
-            vReel.Title = vTitle;
+            vReel.Title = vTitle.Length > 0 ? vTitle : vReel.Title;
+            vReel.StoryJson = vStory is null ? vReel.StoryJson : JsonSerializer.Serialize(vStory, cJson);
         }
 
         // What failed is tried again with new seeds; what is done stays.
@@ -231,7 +273,9 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             vScene.Note = string.Empty;
         }
 
+        objLook[vReel.CartoonReelId] = aRequest.ReviewSheets;
         objOnTechieRag[vReel.CartoonReelId] = aRequest.TechieRag == true && aRequest.Rented != true;
+        Remember(vReel.CartoonReelId, vLocalModels);
         await BeginAsync(vReel, vScenes, "Starting", vRented).ConfigureAwait(false);
         return new CartoonAnswer(View(vReel), string.Empty);
     }
@@ -244,8 +288,11 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
     /// <param name="aCancellationToken">Token to cancel.</param>
     /// <param name="aRented">Whether the scene's shot is made on the rented computer.</param>
     /// <returns>The cartoon, or one plain line.</returns>
-    public async Task<CartoonAnswer> AgainAsync(Guid aReelId, int aNumber, string? aWrong, string aUserId, CancellationToken aCancellationToken = default, bool aRented = false, bool aTechieRag = false)
+    /// <param name="aTechieRag">Whether a talking scene's shot is made by TechieRag.</param>
+    /// <param name="aMadeOn">What makes the scene, one of <see cref="FilmMadeOn"/>; null keeps to the two flags.</param>
+    public async Task<CartoonAnswer> AgainAsync(Guid aReelId, int aNumber, string? aWrong, string aUserId, CancellationToken aCancellationToken = default, bool aRented = false, bool aTechieRag = false, string? aMadeOn = null)
     {
+        var vAsked = new FilmMakeRequest { Rented = aRented, TechieRag = aTechieRag, MadeOn = aMadeOn }.Settled();
         var vReel = await objRepository.GetAsync(aReelId, aUserId, aCancellationToken).ConfigureAwait(false);
         var vScenes = vReel is null ? new List<CartoonSceneState>() : Scenes(vReel);
         var vScene = vScenes.FirstOrDefault(aScene => aScene.Number == aNumber);
@@ -261,37 +308,38 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
 
         if (IsBusy(aReelId))
         {
-            return new CartoonAnswer(null, "This cartoon is being made now. Wait until it is finished.");
+            return new CartoonAnswer(null, "This film is being made now. Wait until it is finished.");
         }
 
-        if (aTechieRag && !aRented && TechieRagProblem() is { } vNoTechieRag)
+        var vStory = Story(vReel);
+        if (vAsked.Rented == true && vStory.FromChat is not null)
         {
-            return new CartoonAnswer(null, vNoTechieRag);
+            return new CartoonAnswer(null, FilmFromChat.OnlyHere);
         }
 
-        var (vRented, vNoRented) = await RentedServerAsync(aRented, aCancellationToken).ConfigureAwait(false);
-        if (vNoRented is RentedClips.NoComputer or RentedClips.NoModels)
+        LocalFilmModels? vLocalModels = null;
+        Guid? vRented = null;
+        if (vAsked.OnThisMac)
         {
-            vRented = PicturesOnly;
+            (vLocalModels, var vNotNow) = await LocalReadyAsync(vStory, IsCartoon(vReel), aUserId, aCancellationToken, aReelId: aReelId).ConfigureAwait(false);
+            if (vNotNow is not null)
+            {
+                return new CartoonAnswer(null, vNotNow);
+            }
         }
-        else if (vNoRented is not null)
+        else
         {
-            return new CartoonAnswer(null, vNoRented);
-        }
-
-        var (vServer, vServerProblem) = await ServerAsync(aCancellationToken).ConfigureAwait(false);
-        if (vServerProblem is not null)
-        {
-            return new CartoonAnswer(null, vServerProblem);
-        }
-
-        using (ComfyServerScope.Enter(vServer))
-        {
-            var vComfyMoves = vRented is null && !(aTechieRag && Story(vReel).Scenes.Any(aItem => aItem.Number == aNumber && aItem.Lines.Count > 0));
-            if (await objStudio.CheckAsync(Story(vReel).Scenes.Any(aItem => aItem.Lines.Count > 0), IsCartoon(vReel), vComfyMoves, aCancellationToken).ConfigureAwait(false) is { } vNotReady)
+            (vRented, var vNotReady) = await OtherWayReadyAsync(vAsked, vStory, IsCartoon(vReel), aCancellationToken, aNumber).ConfigureAwait(false);
+            if (vNotReady is not null)
             {
                 return new CartoonAnswer(null, vNotReady);
             }
+        }
+
+        if (vAsked.MadeOn is not null)
+        {
+            vStory.MadeOn = vAsked.MadeOn;
+            vReel.StoryJson = JsonSerializer.Serialize(vStory, cJson);
         }
 
         vScene.Wrong.Add(aWrong.Trim());
@@ -301,15 +349,138 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         vScene.Again = true;
         vScene.State = CartoonStates.Waiting;
         vScene.Note = string.Empty;
-        objOnTechieRag[vReel.CartoonReelId] = aTechieRag && !aRented;
+        objOnTechieRag[vReel.CartoonReelId] = vAsked.TechieRag == true && vAsked.Rented != true;
+        Remember(vReel.CartoonReelId, vLocalModels);
         await BeginAsync(vReel, vScenes, $"Making scene {aNumber} again", vRented).ConfigureAwait(false);
         return new CartoonAnswer(View(vReel), string.Empty);
+    }
+
+    /// <summary>What the film's look, cast and engines would give before it starts: the four steps and what is missing. It starts nothing.</summary>
+    /// <param name="aRequest">The story, the look, what it is made on and the picked cast.</param>
+    /// <param name="aUserId">The user.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The plan.</returns>
+    public async Task<FilmPlanView> PlanAsync(FilmMakeRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        aRequest = aRequest.Settled();
+        var vCartoon = aRequest.Cartoon ?? (objFilm is null || (await objFilm.SettingsAsync(aCancellationToken).ConfigureAwait(false)).Cartoon);
+        var vText = (aRequest.Text ?? string.Empty).Trim();
+        if (vText.Length == 0)
+        {
+            return FilmSteps.Empty(vCartoon);
+        }
+
+        var vRead = CartoonStoryReader.Read(vText, aRequest.FileName);
+        if (vRead.Story is not { } vStory)
+        {
+            return FilmSteps.Unread(vCartoon, vRead.Problem ?? string.Empty) with { Plain = vRead.IsPlainText };
+        }
+
+        vStory.Cast = new Dictionary<string, Guid>(aRequest.Cast ?? [], StringComparer.OrdinalIgnoreCase);
+        var (vModels, vMissing) = aRequest.OnThisMac ? await LocalReadyAsync(vStory, vCartoon, aUserId, aCancellationToken, false).ConfigureAwait(false) : (null, null);
+        return FilmSteps.Planned(vStory, vCartoon, vMissing ?? string.Empty) with { Parts = FilmSteps.Parts(vStory, vModels) };
+    }
+
+    /// <summary>The four steps of a film as they are now, planned and done.</summary>
+    /// <param name="aReelId">The film.</param>
+    /// <param name="aUserId">The user.</param>
+    /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <returns>The steps; null when the film is not this user's.</returns>
+    public async Task<FilmPlanView?> StepsAsync(Guid aReelId, string aUserId, CancellationToken aCancellationToken = default)
+    {
+        if (await objRepository.GetAsync(aReelId, aUserId, aCancellationToken).ConfigureAwait(false) is not { } vReel)
+        {
+            return null;
+        }
+
+        if (vReel.StoryJson.Length == 0)
+        {
+            return FilmSteps.Unread(IsCartoon(vReel), string.Empty);
+        }
+
+        var vPlan = objFilm is null ? null : await objFilm.OpenAsync(FilmPlanner.Key(aUserId, aReelId), aCancellationToken).ConfigureAwait(false);
+        return FilmSteps.Of(Story(vReel), IsCartoon(vReel), vPlan, Scenes(vReel), vReel.State == CartoonStates.Ready, vReel.DurationSeconds);
+    }
+
+    private void Remember(Guid aReelId, LocalFilmModels? aModels)
+    {
+        if (aModels is null)
+        {
+            objLocalModels.TryRemove(aReelId, out _);
+        }
+        else
+        {
+            objLocalModels[aReelId] = aModels;
+        }
+    }
+
+    /// <summary>Whether this Mac's own engines can make the film with this cast: the versions, or everything that is missing.</summary>
+    private async Task<(LocalFilmModels? Models, string? Problem)> LocalReadyAsync(CartoonStory aStory, bool aCartoon, string aUserId, CancellationToken aStop, bool aStart = true, Guid? aReelId = null)
+    {
+        if (objLocal is null || objFilm is null)
+        {
+            return (null, "TrStudio's own film engines are not in this build. Choose another computer under Made on; nothing was started.");
+        }
+
+        var (vCast, vNoCast) = aCartoon
+            ? await objCast.FindAsync(aStory, aUserId, aStop, false).ConfigureAwait(false)
+            : await objCast.FindRealisticAsync(aStory, aUserId, aStop).ConfigureAwait(false);
+        if (vNoCast.Length > 0)
+        {
+            return (null, vNoCast);
+        }
+
+        if (!aCartoon && aReelId is { } vReelId && await objFilm.BegunWithOthersAsync(aUserId, vReelId, vCast, aStop).ConfigureAwait(false) is { } vOthers)
+        {
+            return (null, $"{vOthers} To do that, change a word in the story.");
+        }
+
+        var vCheck = await objLocal.CheckAsync(FilmSteps.Needs(aStory), aUserId, aStart, aStop).ConfigureAwait(false);
+        return vCheck.Ready ? (vCheck.Models, null) : (null, vCheck.Missing);
+    }
+
+    /// <summary>The checks of the ways from before: TechieRag, ComfyUI and the rented computer. Gives back the rented computer, or one plain line.</summary>
+    private async Task<(Guid? Rented, string? Problem)> OtherWayReadyAsync(FilmMakeRequest aRequest, CartoonStory? aStory, bool aCartoon, CancellationToken aStop, int? aOnlyScene = null)
+    {
+        if (aRequest.TechieRag == true && aRequest.Rented != true && TechieRagProblem() is { } vNoTechieRag)
+        {
+            return (null, vNoTechieRag);
+        }
+
+        var (vRented, vNoRented) = await RentedServerAsync(aRequest.Rented == true, aStop).ConfigureAwait(false);
+        if (vNoRented is RentedClips.NoComputer or RentedClips.NoModels)
+        {
+            vRented = PicturesOnly;
+        }
+        else if (vNoRented is not null)
+        {
+            return (null, vNoRented);
+        }
+
+        var (vServer, vServerProblem) = await ServerAsync(aStory?.FromChat is not null, aStop).ConfigureAwait(false);
+        if (vServerProblem is not null)
+        {
+            return (null, vServerProblem);
+        }
+
+        using (ComfyServerScope.Enter(vServer))
+        {
+            if (aStory?.FromChat is not null && NotHere() is { } vNotHere)
+            {
+                return (null, vNotHere);
+            }
+
+            // BRD-369: with TechieRag the talking scenes are not made on ComfyUI, so its moving-shot files are asked for only when a silent scene is made there.
+            var vMade = aStory?.Scenes.Where(aScene => aOnlyScene is null || aScene.Number == aOnlyScene).ToList();
+            var vComfyMoves = vRented is null && !(aRequest.TechieRag == true && vMade is not null && vMade.All(aScene => aScene.Lines.Count > 0));
+            return (vRented, await objStudio.CheckAsync(aStory is null || aStory.Scenes.Any(aScene => aScene.Lines.Count > 0), aCartoon, vComfyMoves, aStop).ConfigureAwait(false));
+        }
     }
 
     /// <summary>Why TechieRag cannot make the talking scenes on this Mac, in one plain line; null when it can (BRD-370).</summary>
     private string? TechieRagProblem() =>
         objTechieRag is null ? "TechieRag cannot be used in this build."
-        : objTechieRag.CheckOnDisk(TechieRagModel.TalkingShot) is { } vMissing ? $"TechieRag's talking-shot model is not ready: {vMissing} Press Get on it in Model Library first."
+        : objTechieRag.CheckOnDisk(TechieRagModel.TalkingShot) is { } vMissing ? $"TechieRag's talking-shot model is not ready: {vMissing} Press Download on it in Model Library first."
         : null;
 
     private bool IsBusy(Guid aReelId) => objRunning.TryGetValue(aReelId, out var vTask) && !vTask.IsCompleted;
@@ -340,12 +511,17 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         objRunning[aReel.CartoonReelId] = Task.Run(() => RunAsync(vWork, aRented, objStopping.Token));
     }
 
-    private async Task<(ComfyServerContext? Server, string? Problem)> ServerAsync(CancellationToken aCancellationToken)
+    private async Task<(ComfyServerContext? Server, string? Problem)> ServerAsync(bool aFromChat, CancellationToken aCancellationToken)
     {
         var vServer = await objServers.ResolveAsync(null, aCancellationToken).ConfigureAwait(false);
-        // The film is made on this Mac whatever computer is the default; a rented one costs money and is never used here.
-        return (vServer is { IsRunPod: true } ? null : vServer, null);
+        // The film is made on this Mac whatever computer is the default; a rented one costs money and is never used here. A story from a chat goes to no
+        // computer on the internet at all.
+        return (vServer is { IsRunPod: true } || (aFromChat && vServer is { IsOwn: false }) ? null : vServer, null);
     }
+
+    /// <summary>Why a story from a chat cannot be filmed just now: one of the programs it would be given to, at its address of this moment, is on the internet (REQ-UI-221).</summary>
+    private string? NotHere() => objStudio.Addresses.FirstOrDefault(aAddress => !HomeNetworkBlock.IsOwnMachine(aAddress)) is not { } vFar ? null
+        : $"This story came from a chat, and {(Uri.TryCreate(vFar, UriKind.Absolute, out var vAddress) ? vAddress.Host : vFar)}, an address on Hardware and Setup, is on the internet. Nothing was sent. Choose This Mac under Made on, or change that address.";
 
     private async Task RunAsync(CartoonReel aReel, Guid? aRented, CancellationToken aStop)
     {
@@ -355,9 +531,12 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             await objOneAtATime.WaitAsync(aStop).ConfigureAwait(false);
             try
             {
-                var (vServer, vServerProblem) = await ServerAsync(aStop).ConfigureAwait(false);
-                using var vScope = ComfyServerScope.Enter(vServer);
-                var vProblem = vServerProblem ?? await WorkAsync(aReel, aRented, aStop).ConfigureAwait(false);
+                var vModels = objLocalModels.GetValueOrDefault(aReel.CartoonReelId);
+                var vFromChat = vModels is null && aReel.StoryJson.Length > 0 && Story(aReel).FromChat is not null;
+                var (vServer, vServerProblem) = vModels is null ? await ServerAsync(vFromChat, aStop).ConfigureAwait(false) : (null, null);
+                using var vScope = vModels is null ? ComfyServerScope.Enter(vServer) : null;
+                // The addresses may have been changed since the click, while another film was made.
+                var vProblem = vServerProblem ?? (vFromChat ? NotHere() : null) ?? await WorkAsync(aReel, aRented, vModels, aStop).ConfigureAwait(false);
                 vScenes = Scenes(aReel);
                 if (vProblem is not null)
                 {
@@ -376,7 +555,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         }
         catch (Exception vException)
         {
-            objLogger.LogError(vException, "The cartoon {ReelId} stopped", aReel.CartoonReelId);
+            objLogger.LogError(vException, "The film {ReelId} stopped", aReel.CartoonReelId);
             vScenes = Scenes(aReel);
             foreach (var vScene in vScenes.Where(aScene => aScene.State == CartoonStates.Making))
             {
@@ -384,12 +563,12 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             }
 
             aReel.State = CartoonStates.Failed;
-            await SaveAsync(aReel, vScenes, "It stopped: " + vException.Message + " Press Make cartoon to go on.").ConfigureAwait(false);
+            await SaveAsync(aReel, vScenes, $"It stopped: {CartoonStoryReader.Sentence(vException.Message)} Press Make film to go on.").ConfigureAwait(false);
         }
     }
 
     /// <summary>The whole work; gives back the plain reason when it could not be finished.</summary>
-    private async Task<string?> WorkAsync(CartoonReel aReel, Guid? aRented, CancellationToken aStop)
+    private async Task<string?> WorkAsync(CartoonReel aReel, Guid? aRented, LocalFilmModels? aModels, CancellationToken aStop)
     {
         var vScenes = Scenes(aReel);
         var vCartoon = IsCartoon(aReel);
@@ -402,7 +581,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 return vNoModel;
             }
 
-            var (vWritten, vNotWritten) = await CartoonWriter.WriteAsync(vModel, aReel.SourceText, vCartoon ? await objCast.NamesAsync(aReel.UserId, aStop).ConfigureAwait(false) : [], aStop).ConfigureAwait(false);
+            var (vWritten, vNotWritten) = await CartoonWriter.WriteAsync(vModel, aReel.SourceText, vCartoon ? await objCast.NamesAsync(aReel.UserId, aStop).ConfigureAwait(false) : [], aStop, vCartoon).ConfigureAwait(false);
             if (vWritten is null)
             {
                 return vNotWritten;
@@ -414,17 +593,26 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 return vUnknown;
             }
 
-            aReel.Title = aReel.Title == "Cartoon" ? vWritten.Title : aReel.Title;
+            aReel.Title = aReel.Title == CartoonStory.NoTitle(vCartoon) ? vWritten.Named(vCartoon).Title : aReel.Title;
             SetStory(aReel, vWritten);
             vScenes = Scenes(aReel);
         }
 
         var vStory = Story(aReel);
-        var vCast = await objCast.ResolveAsync(vStory, aReel.UserId, vCartoon, aStop);
+        var (vCast, vNoCast) = aModels is null ? (await objCast.ResolveAsync(vStory, aReel.UserId, vCartoon, aStop).ConfigureAwait(false), string.Empty)
+            : vCartoon ? await objCast.FindAsync(vStory, aReel.UserId, aStop, false).ConfigureAwait(false)
+            : await objCast.FindRealisticAsync(vStory, aReel.UserId, aStop).ConfigureAwait(false);
+        if (vNoCast.Length > 0)
+        {
+            // BRD-379: an agreement may have been taken back between the press and this moment.
+            return vNoCast;
+        }
+
+        var vLocal = aModels is null ? null : objLocal!.Open(aReel.CartoonReelId, aReel.UserId, aReel.Title, aModels, vCast, LocalEpisodePlan.LanguageCode(vStory.Language));
 
         // Codex check of 30 Dec 2026, point A2: on TechieRag every talking scene's people pass the safety check before the first line is
         // spoken, because speaking clones the kept voices; a refusal stops the reel with its one plain line and nothing is made.
-        if (aRented is null && objTechieRag is not null && objOnTechieRag.TryGetValue(aReel.CartoonReelId, out var vOnRag) && vOnRag)
+        if (vLocal is null && aRented is null && objTechieRag is not null && objOnTechieRag.TryGetValue(aReel.CartoonReelId, out var vOnRag) && vOnRag)
         {
             foreach (var vScene in vStory.Scenes.Where(aScene => aScene.Lines.Count > 0))
             {
@@ -435,7 +623,12 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             }
         }
 
-        if (await SpeakAllAsync(aReel, vStory, vScenes, vCast, aStop).ConfigureAwait(false) is { } vNotSpoken)
+        if (await WaitsForLookAsync(aReel, vStory, vScenes, vCast, vLocal, aStop).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        if (await SpeakAllAsync(aReel, vStory, vScenes, vCast, vLocal, aStop).ConfigureAwait(false) is { } vNotSpoken)
         {
             return vNotSpoken;
         }
@@ -444,9 +637,10 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         if (objFilm is not null)
         {
             await SaveAsync(aReel, vScenes, "Preparing the cast, places, props and shots").ConfigureAwait(false);
-            vTakes = await objFilm.PrepareAsync(aReel.UserId, aReel.CartoonReelId, vStory, vCartoon, vCast, aStop);
+            vTakes = await objFilm.PrepareAsync(aReel.UserId, aReel.CartoonReelId, vStory, vCartoon, vCast, aStop, vLocal);
+            FilmPlanner.StartOver(vScenes, vTakes, vStory.ReviewSheets);
         }
-        await MakeScenesAsync(aReel, vStory, vScenes, vCast, vTakes, aRented, aStop).ConfigureAwait(false);
+        await MakeScenesAsync(aReel, vStory, vScenes, vCast, vTakes, aRented, vLocal, aStop).ConfigureAwait(false);
         if (aRented == PicturesOnly)
         {
             aReel.State = CartoonStates.PicturesReady;
@@ -459,14 +653,14 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         if (vFailed.Count > 0)
         {
             return string.Join(" ", vFailed.Select(aScene => $"Scene {aScene.Number} could not be made right: {CartoonStoryReader.Sentence(aScene.Note)}"))
-                + (aReel.ResultAssetId is not null ? " The old video is kept. Press Make cartoon to try again." : " The other scenes are kept. Press Make cartoon to try again.");
+                + (aReel.ResultAssetId is not null ? " The old video is kept. Press Make film to try again." : " The other scenes are kept. Press Make film to try again.");
         }
 
-        return await JoinAsync(aReel, vStory, vScenes, aStop).ConfigureAwait(false);
+        return await JoinAsync(aReel, vStory, vScenes, vCast, vLocal, aStop).ConfigureAwait(false);
     }
 
     /// <summary>Speaks every line that has no approved sound yet and checks its words; no scene is made before all are right (BRD-339).</summary>
-    private async Task<string?> SpeakAllAsync(CartoonReel aReel, CartoonStory aStory, List<CartoonSceneState> aScenes, IReadOnlyDictionary<string, CartoonPerson> aCast, CancellationToken aStop)
+    private async Task<string?> SpeakAllAsync(CartoonReel aReel, CartoonStory aStory, List<CartoonSceneState> aScenes, IReadOnlyDictionary<string, CartoonPerson> aCast, LocalFilmRun? aLocal, CancellationToken aStop)
     {
         var vLanguage = LocalEpisodePlan.LanguageCode(aStory.Language);
         var vTotal = aStory.Scenes.Sum(aScene => aScene.Lines.Count);
@@ -485,12 +679,12 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
 
                 await SaveAsync(aReel, aScenes, $"Speaking line {vDone} of {vTotal}").ConfigureAwait(false);
                 var vLine = vScene.Lines[vIndex];
-                var (vVoice, vHeard) = await SpeakAsync(vLine, vLanguage, aCast[vLine.By], aCast.Keys, vState.Round, aStop).ConfigureAwait(false);
+                var (vVoice, vHeard) = await SpeakAsync(aReel.UserId, vLine, vLanguage, aCast[vLine.By], aCast.Keys, vState.Round, aLocal, aStop).ConfigureAwait(false);
                 if (vVoice is null)
                 {
                     vState.State = CartoonStates.Failed;
                     vState.Note = $"{vLine.By}'s line \"{vLine.Words}\" was spoken wrong {Tries} times (heard: \"{vHeard}\")";
-                    return $"Scene {vScene.Number}: {vState.Note}. No scene was made. Press Make cartoon to try again, or write the line another way.";
+                    return $"Scene {vScene.Number}: {vState.Note}. No scene was made. Press Make film to try again, or write the line another way.";
                 }
 
                 var vPath = await objStorage.SaveAsync(Relative(aReel, $"scene{vScene.Number:000}-line{vIndex + 1}-{Guid.NewGuid():N}.wav"), vVoice, aStop).ConfigureAwait(false);
@@ -500,7 +694,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
 
             var vSeconds = vState.Voices.Select(aVoice => aVoice.Seconds).ToList();
             var vNeeded = CartoonPrompt.Needed(vScene, vSeconds);
-            var vLongest = Math.Min(ClipPlan.MaxShotSeconds, ClipPlan.MaxVoiceSeconds);
+            var vLongest = Math.Min(Math.Min(ClipPlan.MaxShotSeconds, ClipPlan.MaxVoiceSeconds), aLocal?.MostSeconds(FilmSteps.IsTalking(vScene)) ?? double.MaxValue);
             if (vScene.Lines.Count == 0 || vNeeded <= vLongest)
             {
                 continue;
@@ -572,16 +766,26 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         }
     }
 
-    private async Task<(byte[]? Sound, string Heard)> SpeakAsync(CartoonLine aLine, string aLanguage, CartoonPerson aPerson, IEnumerable<string> aNames, int aRound, CancellationToken aStop)
+    private Task<(byte[]? Sound, string Heard)> SpeakAsync(string aUserId, CartoonLine aLine, string aLanguage, CartoonPerson aPerson, IEnumerable<string> aNames, int aRound, LocalFilmRun? aLocal, CancellationToken aStop)
+        => SpeakRightAsync(aLine.Words, aNames,
+            aTry => aLocal is not null ? aLocal.SayAsync(aLine.Words, aLanguage, aPerson, aTry + aRound, aStop)
+                : aPerson.Voice is { } vSample ? objStudio.SpeakAsync(aLine.Words, aLanguage, vSample, cVoiceSeeds[aTry] + (aRound * 10_000), aStop, aNow => objCast.VoicesStillAllowedAsync([aPerson], aUserId, aNow))
+                : objStudio.SpeakAsAsync(aLine.Words, aLanguage, $"{aPerson.Name} {aPerson.Look}".Trim(), cVoiceSeeds[aTry] + (aRound * 10_000), aStop),
+            aSound => aLocal is not null ? aLocal.HearAsync(aSound, aLanguage, aStop) : objStudio.HearAsync(aSound, aLine.Words, aLanguage, aStop));
+
+    /// <summary>Speaks a line until the listener hears its words, a few readings at most. Films and Episodes on this Mac use the same rule.</summary>
+    /// <param name="aWords">The line.</param>
+    /// <param name="aNames">The names of the story, which a listener may spell its own way.</param>
+    /// <param name="aSay">Makes a reading, from 0.</param>
+    /// <param name="aHear">Listens to it.</param>
+    /// <returns>The right sound, or null, and what was heard.</returns>
+    internal static async Task<(byte[]? Sound, string Heard)> SpeakRightAsync(string aWords, IEnumerable<string> aNames, Func<int, Task<byte[]>> aSay, Func<byte[], Task<CartoonHeard>> aHear)
     {
         var vHeard = new List<(byte[] Sound, CartoonVerdict Verdict)>();
-        foreach (var vSeed in cVoiceSeeds)
+        for (var vTry = 0; vTry < cVoiceSeeds.Length; vTry++)
         {
-            var vSeedValue = vSeed + (aRound * 10_000);
-            var vSound = aPerson.Voice is { } vSample
-                ? await objStudio.SpeakAsync(aLine.Words, aLanguage, vSample, vSeedValue, aStop).ConfigureAwait(false)
-                : await objStudio.SpeakAsAsync(aLine.Words, aLanguage, $"{aPerson.Name} {aPerson.Look}".Trim(), vSeedValue, aStop);
-            var vVerdict = CartoonWords.Judge(aLine.Words, await objStudio.HearAsync(vSound, aLine.Words, aLanguage, aStop).ConfigureAwait(false), null, aNames);
+            var vSound = await aSay(vTry).ConfigureAwait(false);
+            var vVerdict = CartoonWords.Judge(aWords, await aHear(vSound).ConfigureAwait(false), null, aNames);
             if (vVerdict.Kind == CartoonVerdictKind.Right)
             {
                 return (vSound, vVerdict.Heard);
@@ -591,7 +795,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             // voice, only when every word that differs is a name of the story in its own place, with no word missing or added (Codex check B2).
             var vSame = vHeard.FirstOrDefault(aOther => vVerdict.Kind == CartoonVerdictKind.WrongWords && aOther.Verdict.Kind == CartoonVerdictKind.WrongWords
                 && string.Concat(CartoonWords.Split(aOther.Verdict.Heard)) == string.Concat(CartoonWords.Split(vVerdict.Heard))
-                && CartoonWords.OnlyNamesDiffer(aLine.Words, vVerdict.Heard, aNames));
+                && CartoonWords.OnlyNamesDiffer(aWords, vVerdict.Heard, aNames));
             if (vSame.Sound is not null)
             {
                 return (vSound, vVerdict.Heard);
@@ -604,11 +808,11 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
     }
 
     /// <summary>Makes the scenes that are not done, one after another in the story's order (BRD-340, BRD-341, BRD-345).</summary>
-    private async Task MakeScenesAsync(CartoonReel aReel, CartoonStory aStory, List<CartoonSceneState> aScenes, IReadOnlyDictionary<string, CartoonPerson> aCast, List<FilmTake>? aTakes, Guid? aRented, CancellationToken aStop)
+    private async Task MakeScenesAsync(CartoonReel aReel, CartoonStory aStory, List<CartoonSceneState> aScenes, IReadOnlyDictionary<string, CartoonPerson> aCast, List<FilmTake>? aTakes, Guid? aRented, LocalFilmRun? aLocal, CancellationToken aStop)
     {
         var vTries = aRented is null ? Tries
             : int.TryParse(objConfiguration["Film:RentedTries"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var vSet) && vSet > 0 ? vSet : RentedTries;
-        var vOnTechieRag = aRented is null && objTechieRag is not null && objOnTechieRag.TryGetValue(aReel.CartoonReelId, out var vRag) && vRag;
+        var vOnTechieRag = aLocal is null && aRented is null && objTechieRag is not null && objOnTechieRag.TryGetValue(aReel.CartoonReelId, out var vRag) && vRag;
         var vRagTries = int.TryParse(objConfiguration["Film:TechieRagTries"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var vRagSet) && vRagSet > 0 ? vRagSet : TechieRagCartoon.Tries;
         foreach (var vScene in aStory.Scenes)
         {
@@ -618,21 +822,30 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 continue;
             }
 
+            if (aStory.ReviewSheets)
+            {
+                await objFilm!.StillApprovedAsync(aReel.UserId, aReel.CartoonReelId, aStop).ConfigureAwait(false);
+            }
+
             // BRD-369: with This Mac (TechieRag) only the talking scenes go to TechieRag; a silent one stays on ComfyUI (TR-RAG-010).
             var vByRag = vOnTechieRag && vScene.Lines.Count > 0;
             var vSceneTries = vByRag ? vRagTries : vTries;
             vState.State = CartoonStates.Making;
             vState.Note = string.Empty;
             await SaveAsync(aReel, aScenes, aRented == PicturesOnly ? $"Drawing the first picture of scene {vScene.Number} of {aStory.Scenes.Count}" : $"Making scene {vScene.Number} of {aStory.Scenes.Count}").ConfigureAwait(false);
-            await objStudio.FreeMemoryAsync(aStop).ConfigureAwait(false);
+            if (aLocal is null)
+            {
+                await objStudio.FreeMemoryAsync(aStop).ConfigureAwait(false);
+            }
+
             var vWork = Directory.CreateTempSubdirectory("trstudio-cartoon-").FullName;
             try
             {
                 var vTake = aTakes?[vScene.Number - 1];
                 var vRequest = await RequestAsync(vScene, vState, vTake?.Cast ?? aCast, aStory.Language, vWork, aStop, vTake, IsCartoon(aReel)).ConfigureAwait(false);
                 // A paid clip is never thrown away: the best-heard one is held until a right one comes (BRD-358).
-                var vBest = aRented is null && !vByRag ? null : new BestTry();
-                Guid? vFirst = aRented is null && !vByRag ? null : await KeptPictureAsync(aReel, vState, aStop).ConfigureAwait(false);
+                var vBest = aLocal is null && aRented is null && !vByRag ? null : new BestTry();
+                Guid? vFirst = aLocal is null && aRented is null && !vByRag ? null : await KeptPictureAsync(aReel, vState, aStop).ConfigureAwait(false);
                 if (aRented == PicturesOnly)
                 {
                     vState.FirstPicture = vFirst ?? await FirstPictureAsync(aReel, vScene, vRequest with { Seed = 42 + (vState.Round * 100) }, aStop).ConfigureAwait(false);
@@ -649,6 +862,13 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                     vSceneTries = 0;
                 }
 
+                // BRD-379: asked again right before each scene, so an agreement taken back in the middle of a film stops it there.
+                if (aLocal is not null && !IsCartoon(aReel) && await objCast.StillAllowedAsync(vScene.Names.Select(aName => aCast[aName]), aReel.UserId, aStop).ConfigureAwait(false) is { } vNoLonger)
+                {
+                    vState.Note = vNoLonger;
+                    vSceneTries = 0;
+                }
+
                 for (var vTry = 0; vTry < vSceneTries && vState.State != CartoonStates.Done; vTry++)
                 {
                     if (vTry > 0)
@@ -659,6 +879,12 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                     var vShot = vRequest with { Seed = 42 + vTry + (vState.Round * 100), OutputPath = Path.Combine(vWork, $"clip{vTry + 1}.mp4") };
                     async Task MakeAsync()
                     {
+                        if (aLocal is not null)
+                        {
+                            vFirst = await MakeOnThisMacAsync(aReel, aStory, vScene, vState, vTake?.Cast ?? aCast, vTake?.Shown ?? [], vFirst, vShot, vWork, aScenes, aLocal, vTry, aStop).ConfigureAwait(false);
+                            return;
+                        }
+
                         if (vByRag)
                         {
                             // The first picture is drawn on ComfyUI as today (TR-RAG-008), once for the scene; the tries differ by seed.
@@ -680,7 +906,11 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                         await MakeRentedAsync(aReel, aStory, vScene, vState, vTake?.Cast ?? aCast, vServer, vFirst.Value, vShot.OutputPath, aStop).ConfigureAwait(false);
                     }
 
-                    await TryClipAsync(aReel, aStory, vScene, vState, vShot, MakeAsync, vBest, aStop).ConfigureAwait(false);
+                    if (await TryClipAsync(aReel, aStory, vScene, vState, vShot, MakeAsync, vBest, aLocal, aStop).ConfigureAwait(false))
+                    {
+                        // Another try cannot help: what was asked is refused, or the version cannot take it.
+                        break;
+                    }
                 }
 
                 if (vState.State != CartoonStates.Done && vBest?.Clip is { } vKept && aRented is not null)
@@ -700,7 +930,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 if (vState.State == CartoonStates.Done)
                 {
                     // Finding 6: each scene records what made it, so the finished cartoon names its true maker.
-                    vState.Maker = vByRag ? MakerTechieRag : aRented is not null ? MakerRented : MakerComfy;
+                    vState.Maker = aLocal is not null ? MakerLocal : vByRag ? MakerTechieRag : aRented is not null ? MakerRented : MakerComfy;
                     vState.BestTryPath = null;
                 }
             }
@@ -718,7 +948,8 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         }
     }
 
-    private static async Task<ClipRequest> RequestAsync(CartoonScene aScene, CartoonSceneState aState, IReadOnlyDictionary<string, CartoonPerson> aCast, string aLanguage, string aWork, CancellationToken aStop, FilmTake? aTake, bool aCartoon)
+    /// <summary>What one scene needs for its clip: a sound for each speaker, each line in its place, the pictures and the size.</summary>
+    internal static async Task<ClipRequest> RequestAsync(CartoonScene aScene, CartoonSceneState aState, IReadOnlyDictionary<string, CartoonPerson> aCast, string aLanguage, string aWork, CancellationToken aStop, FilmTake? aTake, bool aCartoon)
     {
         var vSounds = new List<string>();
         foreach (var vSpeaker in CartoonPrompt.Speakers(aScene))
@@ -804,7 +1035,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             Height = vSize.Height,
             ModelId = "flux2-klein",
             ParamsJson = JsonSerializer.Serialize(new { cartoonReelId = aReel.CartoonReelId, scene = aScene.Number }),
-            ProvenanceJson = JsonSerializer.Serialize(new { Generator = "TrStudio Cartoon reels", CreatedUtc = DateTime.UtcNow }),
+            ProvenanceJson = JsonSerializer.Serialize(new { Generator = "TrStudio Films", CreatedUtc = DateTime.UtcNow }),
             CreatedUtc = DateTime.UtcNow
         }, aStop).ConfigureAwait(false);
         return vId;
@@ -852,24 +1083,54 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         File.Copy(vAsset.StoragePath, aOutput, true);
     }
 
+    /// <summary>One try on this Mac's own engines (BRD-384): the first picture once for the scene, then the clip. Gives back the first picture.</summary>
+    private async Task<Guid?> MakeOnThisMacAsync(CartoonReel aReel, CartoonStory aStory, CartoonScene aScene, CartoonSceneState aState, IReadOnlyDictionary<string, CartoonPerson> aCast,
+        IReadOnlyList<string?> aShown, Guid? aFirst, ClipRequest aShot, string aWork, List<CartoonSceneState> aScenes, LocalFilmRun aLocal, int aTry, CancellationToken aStop)
+    {
+        // A try takes minutes, so the line says all the time why there is another one; the note still holds what the last one got wrong.
+        var vAgain = aTry == 0 ? string.Empty : $", try {aTry + 1}{(aState.Note is { Length: > 0 } vWhy ? $", because {vWhy}" : string.Empty)}";
+        aLocal.Told = aLine => SaveAsync(aReel, aScenes, $"Making scene {aScene.Number} of {aStory.Scenes.Count}{vAgain}: {aLine}");
+        aLocal.Refuses = IsCartoon(aReel) ? null : aNow => objCast.StillAllowedAsync(aScene.Names.Select(aName => aCast[aName]), aReel.UserId, aNow);
+        var vMade = await aLocal.SceneAsync(new LocalScene(aScene, aState.Wrong, aState.Voices.Select(aVoice => aVoice.Seconds).ToList(), aCast, aShown, IsCartoon(aReel), aStory.Language, aFirst, aShot, aWork,
+            $"{aReel.Title}: scene {aScene.Number}"), async aPicture =>
+            {
+                aState.FirstPicture = aPicture;
+                await SaveAsync(aReel, aScenes, aReel.Message).ConfigureAwait(false);
+            }, aStop).ConfigureAwait(false);
+        aState.Note = vMade.Note;
+        // A voice that is only heard is laid under the picture when the film is joined.
+        aState.SoundPath = vMade.Heard is null ? null
+            : await objStorage.SaveAsync(Relative(aReel, $"scene{aScene.Number:000}-heard-{Guid.NewGuid():N}.wav"), await File.ReadAllBytesAsync(vMade.Heard, aStop).ConfigureAwait(false), aStop).ConfigureAwait(false);
+        return vMade.First;
+    }
+
     /// <summary>One try through TechieRag on this Mac (BRD-369): it waits its turn behind any other TechieRag job (BRD-371).</summary>
     /// <summary>The safety check of a TechieRag scene (finding 1): null when it may be made.</summary>
-    internal async Task<string?> RagRefusalAsync(CartoonReel aReel, CartoonScene aScene, IReadOnlyDictionary<string, CartoonPerson> aCast, string aPrompt, CancellationToken aStop) =>
+    internal async Task<string?> RagRefusalAsync(CartoonReel aReel, CartoonScene aScene, IReadOnlyDictionary<string, CartoonPerson> aCast, string aPrompt, CancellationToken aStop, IReadOnlyList<DepictedPerson>? aBefore = null) =>
         objSafety is null
             ? "The safety check is not available, so nothing was made."
-            : await objSafety.RefusalAsync(new TechieRagAsk(aReel.UserId, TechieRagModels.ShotId, TrStudio.Models.Enums.GenerationTaskType.ImageToVideo,
-                string.Join(" ", new[] { aPrompt }.Concat(aScene.Lines.Select(aLine => aLine.Words))))
-            {
-                Faces = CartoonPrompt.Seen(aScene, aCast).Select(aPerson => aPerson.Name).ToList(), Speakers = CartoonPrompt.Speakers(aScene), Title = aReel.Title,
-            }, aStop).ConfigureAwait(false);
+            : await objSafety.AgainAsync(RagAsk(aReel, aScene, aCast, aPrompt), aBefore ?? [], aStop).ConfigureAwait(false);
+
+    private static TechieRagAsk RagAsk(CartoonReel aReel, CartoonScene aScene, IReadOnlyDictionary<string, CartoonPerson> aCast, string aPrompt) => new(aReel.UserId, TechieRagModels.ShotId,
+        TrStudio.Models.Enums.GenerationTaskType.ImageToVideo, string.Join(" ", new[] { aPrompt }.Concat(aScene.Lines.Select(aLine => aLine.Words))))
+    {
+        Faces = CartoonPrompt.Seen(aScene, aCast).Select(aPerson => aPerson.Name).ToList(), Speakers = CartoonPrompt.Speakers(aScene), Title = aReel.Title,
+    };
 
     private async Task MakeOnTechieRagAsync(CartoonReel aReel, CartoonStory aStory, CartoonScene aScene, CartoonSceneState aState,
         IReadOnlyDictionary<string, CartoonPerson> aCast, Guid aFirstPicture, ClipRequest aShot, string aWork, List<CartoonSceneState> aScenes, CancellationToken aStop)
     {
         var vFirst = await objAssets.GetAsync(aFirstPicture, aReel.UserId, aStop).ConfigureAwait(false)
             ?? throw new ClipException("the scene's first picture is no longer in the library");
+        var vBegan = objSafety is null ? [] : await objSafety.ShownAsync(RagAsk(aReel, aScene, aCast, aShot.Prompt), aStop).ConfigureAwait(false);
         var vShot = TechieRagCartoon.Shot(aScene, aCast, aStory.Language, aState.Wrong, IsCartoon(aReel), vFirst.StoragePath, aShot.ReferenceAudio,
-            CartoonPrompt.Needed(aScene, aState.Voices.Select(aVoice => aVoice.Seconds).ToList()), aWork, aShot.OutputPath, aShot.Seed);
+            CartoonPrompt.Needed(aScene, aState.Voices.Select(aVoice => aVoice.Seconds).ToList()), aWork, aShot.OutputPath, aShot.Seed) with
+        {
+            // Asked again when the shot has its turn: the people seen and heard, and the very recordings the shot carries.
+            Refuses = async aNow => await RagRefusalAsync(aReel, aScene, aCast, aShot.Prompt, aNow, vBegan).ConfigureAwait(false)
+                ?? (IsCartoon(aReel) ? await objCast.VoicesStillAllowedAsync(CartoonPrompt.Speakers(aScene).Where(aCast.ContainsKey).Select(aName => aCast[aName]), aReel.UserId, aNow).ConfigureAwait(false)
+                    : await objCast.StillAllowedAsync(aScene.Names.Where(aCast.ContainsKey).Select(aName => aCast[aName]), aReel.UserId, aNow).ConfigureAwait(false)),
+        };
         var vLabel = $"Cartoon \"{aReel.Title}\", scene {aScene.Number}";
         var vShown = (string?)null;
         var vShownLine = (string?)null;
@@ -913,8 +1174,9 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         }
     }
 
-    private async Task TryClipAsync(CartoonReel aReel, CartoonStory aStory, CartoonScene aScene, CartoonSceneState aState, ClipRequest aRequest,
-        Func<Task> aMake, BestTry? aBest, CancellationToken aStop)
+    /// <summary>One try: made, opened, heard and kept when it is right. Gives back true when another try cannot help.</summary>
+    private async Task<bool> TryClipAsync(CartoonReel aReel, CartoonStory aStory, CartoonScene aScene, CartoonSceneState aState, ClipRequest aRequest,
+        Func<Task> aMake, BestTry? aBest, LocalFilmRun? aLocal, CancellationToken aStop)
     {
         try
         {
@@ -923,24 +1185,27 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         catch (ClipException vException)
         {
             aState.Note = vException.Message;
-            return;
+            return vException.IsFinal;
         }
 
         var vFacts = await objMedia.MeasureAsync(aRequest.OutputPath, aStop).ConfigureAwait(false);
         if (!vFacts.Ok || vFacts.Width == 0 || vFacts.Seconds < 1)
         {
             aState.Note = "the video program gave a clip that cannot be opened";
-            return;
+            return false;
         }
 
         var vBytes = await File.ReadAllBytesAsync(aRequest.OutputPath, aStop).ConfigureAwait(false);
         double? vCut = null;
-        if (aScene.Lines.Count > 0)
+        // The words of a scene whose speakers are only heard were checked when they were spoken, and that very sound is joined.
+        if (aScene.Lines.Count > 0 && aState.SoundPath is null)
         {
-            var vHeard = await objStudio.HearAsync(vBytes, aScene.Words, LocalEpisodePlan.LanguageCode(aStory.Language), aStop).ConfigureAwait(false);
+            var vLanguage = LocalEpisodePlan.LanguageCode(aStory.Language);
+            var vHeard = aLocal is not null ? await aLocal.HearAsync(vBytes, vLanguage, aStop).ConfigureAwait(false) : await objStudio.HearAsync(vBytes, aScene.Words, vLanguage, aStop).ConfigureAwait(false);
             var vVerdict = CartoonWords.Judge(aScene.Words, vHeard, string.Join(" ", aState.Voices.Select(aVoice => aVoice.Heard)), aStory.Scenes.SelectMany(aOne => aOne.Names));
             objLogger.LogInformation("Cartoon scene {Scene}, seed {Seed}: {Kind} ({Score})", aScene.Number, aRequest.Seed, vVerdict.Kind, vVerdict.Score);
-            if (!vVerdict.Ok)
+            // This Mac's own listener gives no times, so a clip that says its words twice cannot be cut and is made again.
+            if (!vVerdict.Ok || (aLocal is not null && vVerdict.Kind != CartoonVerdictKind.Right))
             {
                 aState.Note = $"{vVerdict.Why} (heard: \"{vVerdict.Heard}\")";
                 if (aBest is not null && (aBest.Clip is null || vVerdict.Score > aBest.Score))
@@ -948,14 +1213,17 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                     (aBest.Clip, aBest.Score, aBest.CutAt, aBest.Heard) = (vBytes, vVerdict.Score, vVerdict.CutAt, vVerdict.Heard);
                 }
 
-                return;
+                return false;
             }
 
             vCut = vVerdict.CutAt;
         }
 
         // The new clip takes the old one's place only now that it is right.
+        var vNote = aLocal is null ? string.Empty : aState.Note;
         await KeepClipAsync(aReel, aScene, aState, vBytes, vCut, aStop).ConfigureAwait(false);
+        aState.Note = vNote;
+        return false;
     }
 
     private async Task KeepClipAsync(CartoonReel aReel, CartoonScene aScene, CartoonSceneState aState, byte[] aClip, double? aCutAt, CancellationToken aStop)
@@ -967,8 +1235,8 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         aState.State = CartoonStates.Done;
     }
 
-    /// <summary>Joins every scene with the tune and the closing picture, opens the file and measures it, and only then says Ready (BRD-342).</summary>
-    private async Task<string?> JoinAsync(CartoonReel aReel, CartoonStory aStory, List<CartoonSceneState> aScenes, CancellationToken aStop)
+    /// <summary>Joins every scene with the tune, and a cartoon with its closing picture (realistic people end on the last scene), opens the file and measures it, and only then says Ready (BRD-342).</summary>
+    private async Task<string?> JoinAsync(CartoonReel aReel, CartoonStory aStory, List<CartoonSceneState> aScenes, IReadOnlyDictionary<string, CartoonPerson> aCast, LocalFilmRun? aLocal, CancellationToken aStop)
     {
         await SaveAsync(aReel, aScenes, "Joining the scenes").ConfigureAwait(false);
         var vSegments = new List<EpisodeSegment>();
@@ -983,13 +1251,13 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             {
                 vState.State = CartoonStates.Failed;
                 vState.Note = "its clip can no longer be opened";
-                return $"Scene {vScene.Number}: {vState.Note}. Press Make cartoon to make it again.";
+                return $"Scene {vScene.Number}: {vState.Note}. Press Make film to make it again.";
             }
 
             // Whole thirtieths of a second, so the picture and the sound stay together over a long film.
             var vSeconds = Math.Floor(Math.Min(vState.CutAt ?? vFacts.Seconds, vFacts.Seconds) * 30) / 30;
             vSegments.Add(EpisodeSegment.Clip(vState.ClipPath!, vSeconds) with { Muted = true });
-            vPassages.Add(new CartoonPassage(vScene.Lines.Count > 0 ? await objMedia.ReadSoundAsync(vState.ClipPath!, aStop).ConfigureAwait(false) : null, vSeconds));
+            vPassages.Add(new CartoonPassage(vScene.Lines.Count > 0 ? await objMedia.ReadSoundAsync(vState.SoundPath ?? vState.ClipPath!, aStop).ConfigureAwait(false) : null, vSeconds));
             if (vScene.OnScreenText.Trim().Length > 0)
             {
                 vOverlays.Add(new EpisodeOverlay(vAt, vAt + vSeconds, vScene.OnScreenText.Trim(), "onscreen"));
@@ -998,13 +1266,25 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             vAt += vSeconds;
         }
 
-        var vTotal = vAt + CartoonClosingPicture.Seconds;
-        vPassages.Add(new CartoonPassage(null, CartoonClosingPicture.Seconds));
+        // The closing picture, its stretch of sound and its seconds come together or not at all.
+        var vClosing = CartoonClosingPicture.SecondsOf(IsCartoon(aReel));
+        var vTotal = vAt + vClosing;
+        if (vClosing > 0)
+        {
+            vPassages.Add(new CartoonPassage(null, vClosing));
+        }
+        else if (aStory.EndText.Trim() is { Length: > 0 } vEnd)
+        {
+            // The story's own closing line is not lost: it stands low over the end of the last scene, clear of the face and of the scene's own words.
+            vOverlays.Add(new EpisodeOverlay(Math.Max(vAt - vSegments[^1].Seconds, vAt - EpisodePlanner.ClosingSeconds), vAt, vEnd, "caption"));
+        }
+
         var vTuneNote = string.Empty;
         if (aReel.TunePath is null || !File.Exists(aReel.TunePath))
         {
             await SaveAsync(aReel, aScenes, "Making the tune").ConfigureAwait(false);
-            var (vTune, vNoTune) = await objStudio.MakeTuneAsync(vTotal, LocalEpisodePlan.StableSeed(aReel.CartoonReelId.ToString("D")), aStop).ConfigureAwait(false);
+            var vTuneSeed = LocalEpisodePlan.StableSeed(aReel.CartoonReelId.ToString("D"));
+            var (vTune, vNoTune) = aLocal is not null ? await aLocal.TuneAsync(vTotal, vTuneSeed, aStop).ConfigureAwait(false) : await objStudio.MakeTuneAsync(vTotal, vTuneSeed, aStop).ConfigureAwait(false);
             aReel.TunePath = vTune is null ? null : await objStorage.SaveAsync(Relative(aReel, "tune.mp3"), vTune, aStop).ConfigureAwait(false);
             vTuneNote = vTune is null ? $"There is no tune in it: {CartoonStoryReader.Sentence(vNoTune ?? "the tune program gave none")}" : string.Empty;
             await SaveAsync(aReel, aScenes, "Joining the scenes").ConfigureAwait(false);
@@ -1014,9 +1294,13 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         var vWork = Directory.CreateTempSubdirectory("trstudio-cartoon-").FullName;
         try
         {
-            var vPicture = Path.Combine(vWork, "closing.png");
-            await CartoonClosingPicture.WriteAsync(vPicture, aStory.ClosingWords, 1080, 1920).ConfigureAwait(false);
-            vSegments.Add(EpisodeSegment.Still(vPicture, CartoonClosingPicture.Seconds));
+            if (vClosing > 0)
+            {
+                var vPicture = Path.Combine(vWork, "closing.png");
+                await CartoonClosingPicture.WriteAsync(vPicture, aStory.ClosingWords, 1080, 1920).ConfigureAwait(false);
+                vSegments.Add(EpisodeSegment.Still(vPicture, vClosing));
+            }
+
             var vSound = Path.Combine(vWork, "sound.wav");
             var vTuneTrack = aReel.TunePath is null ? null : await objMedia.ReadSoundAsync(aReel.TunePath, aStop).ConfigureAwait(false);
             await File.WriteAllBytesAsync(vSound, CartoonSound.Film(vPassages, vTuneTrack), aStop).ConfigureAwait(false);
@@ -1024,17 +1308,22 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
             var vResult = await objComposer.ComposeAsync(new EpisodeComposition(vSegments, vOverlays, 1080, 1920, vFilm, new[] { new EpisodeVoice(vSound, 0) }), aStop).ConfigureAwait(false);
             if (!vResult.Ok)
             {
-                return $"{vResult.Problem ?? "The scenes could not be joined."} The scenes are kept. Press Make cartoon to join them again.";
+                return $"{vResult.Problem ?? "The scenes could not be joined."} The scenes are kept. Press Make film to join them again.";
             }
 
             var vFacts = await objMedia.MeasureAsync(vFilm, aStop).ConfigureAwait(false);
             if (!vFacts.Ok || vFacts.Width != 1080 || vFacts.Height != 1920 || !vFacts.HasSound || Math.Abs(vFacts.Seconds - vTotal) > 0.5 + (aStory.Scenes.Count * 0.02))
             {
-                return string.Create(CultureInfo.InvariantCulture, $"The joined file is not right: it should last {vTotal:0.0} seconds and it has {vFacts.Seconds:0.0}. The scenes are kept. Press Make cartoon to join them again.");
+                return string.Create(CultureInfo.InvariantCulture, $"The joined file is not right: it should last {vTotal:0.0} seconds and it has {vFacts.Seconds:0.0}. The scenes are kept. Press Make film to join them again.");
             }
 
             var vStored = await objStorage.SaveAsync(Relative(aReel, $"{vAssetId:N}.mp4"), await File.ReadAllBytesAsync(vFilm, aStop).ConfigureAwait(false), aStop).ConfigureAwait(false);
-            var vMadeBy = MadeBy(aScenes);
+            var vMadeBy = MadeBy(aScenes, aLocal?.Models);
+            var vProvenance = JsonSerializer.Serialize(new
+            {
+                Generator = "TrStudio Films", Source = vMadeBy.Source, Scenes = aScenes.OrderBy(aScene => aScene.Number).Select(aScene => new { aScene.Number, Maker = MakerOf(aScene) }),
+                Composer = objComposer.Name, DurationSeconds = vFacts.Seconds, CreatedUtc = DateTime.UtcNow,
+            });
             await objAssets.InsertAsync(new GeneratedAsset
             {
                 AssetId = vAssetId,
@@ -1046,11 +1335,8 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
                 Height = vFacts.Height,
                 ModelId = vMadeBy.ModelId,
                 ParamsJson = JsonSerializer.Serialize(new { cartoonReelId = aReel.CartoonReelId, title = aReel.Title, scenes = aStory.Scenes.Count }),
-                ProvenanceJson = JsonSerializer.Serialize(new
-                {
-                    Generator = "TrStudio Cartoon reels", Source = vMadeBy.Source, Scenes = aScenes.OrderBy(aScene => aScene.Number).Select(aScene => new { aScene.Number, Maker = MakerOf(aScene) }),
-                    Composer = objComposer.Name, DurationSeconds = vFacts.Seconds, CreatedUtc = DateTime.UtcNow,
-                }),
+                // The film shows its people too, wherever it is used next.
+                ProvenanceJson = DepictedPeople.With(vProvenance, aCast.Values.SelectMany(aPerson => aPerson.AllShown)) ?? vProvenance,
                 CreatedUtc = DateTime.UtcNow
             }, aStop).ConfigureAwait(false);
             aReel.OutputPath = Export(aReel, vStored);
@@ -1077,7 +1363,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         if (vTarget is null)
         {
             var vName = new string(aReel.Title.Select(aChar => Path.GetInvalidFileNameChars().Contains(aChar) || aChar is ':' or '/' ? '-' : aChar).ToArray()).Trim(' ', '.');
-            vName = vName.Length == 0 ? "Cartoon" : vName.Length > 80 ? vName[..80].Trim() : vName;
+            vName = vName.Length == 0 ? CartoonStory.NoTitle(IsCartoon(aReel)) : vName.Length > 80 ? vName[..80].Trim() : vName;
             vTarget = Path.Combine(vFolder, EpisodeOutput.UniqueName(vFolder, vName, aReel.CartoonReelId) + ".mp4");
         }
 
@@ -1095,6 +1381,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         await objRepository.UpdateAsync(aReel, CancellationToken.None).ConfigureAwait(false);
     }
 
+    private const string MakerLocal = FilmMadeOn.Local;
     private const string MakerTechieRag = "techierag";
     private const string MakerComfy = "comfyui";
     private const string MakerRented = "rented";
@@ -1103,9 +1390,14 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
     private static string MakerOf(CartoonSceneState aScene) => aScene.Maker.Length > 0 ? aScene.Maker : MakerComfy;
 
     /// <summary>The finished cartoon's true maker (finding 6): TechieRag when it made any talking scene, with the silent ones named too.</summary>
-    private static (string ModelId, string Source) MadeBy(IReadOnlyCollection<CartoonSceneState> aScenes)
+    private static (string ModelId, string Source) MadeBy(IReadOnlyCollection<CartoonSceneState> aScenes, LocalFilmModels? aModels)
     {
         var vMakers = aScenes.Select(MakerOf).Distinct(StringComparer.Ordinal).ToList();
+        if (vMakers.Contains(MakerLocal))
+        {
+            return (ClipPlan.ThisMacModelId, vMakers.Count == 1 ? $"TrStudio on this Mac: {aModels?.Names}" : $"TrStudio on this Mac: {aModels?.Names}; earlier scenes by {string.Join(" and ", vMakers.Where(aMaker => aMaker != MakerLocal))}");
+        }
+
         if (!vMakers.Contains(MakerTechieRag))
         {
             return (ClipPlan.ModelId, vMakers.Contains(MakerRented) ? $"{ClipPlan.ProviderName} on the rented computer" : ClipPlan.ProviderName);
@@ -1150,7 +1442,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         var vScenes = aReel.StoryJson.Length == 0 ? new List<CartoonScene>() : Story(aReel).Scenes;
         return new CartoonReelView(aReel.CartoonReelId, aReel.Title, aReel.State, aReel.Message, aReel.SourceText, aReel.FileName,
             vScenes.Select(aScene => new CartoonSceneView(aScene.Number, Short(aScene, IsCartoon(aReel)), vStates[aScene.Number].State, vStates[aScene.Number].Note)).ToList(),
-            aReel.ResultAssetId, aReel.OutputPath, aReel.DurationSeconds, IsCartoon(aReel));
+            aReel.ResultAssetId, aReel.OutputPath, aReel.DurationSeconds, IsCartoon(aReel)) { FromChat = aReel.StoryJson.Length == 0 ? null : Story(aReel).FromChat };
     }
 
     private static string Short(CartoonScene aScene, bool aCartoon)
@@ -1159,7 +1451,7 @@ public sealed class CartoonMaker : IHostedService, IAsyncDisposable
         return vText.Length <= 110 ? vText : vText[..110].TrimEnd() + "…";
     }
 
-    private static double Length(byte[] aWav)
+    internal static double Length(byte[] aWav)
     {
         var (vSamples, vRate) = CartoonSound.ReadMono(aWav);
         return vSamples.Length / (double)vRate;

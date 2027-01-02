@@ -8,7 +8,7 @@
 
 ## Summary
 
-30 entries: 8 open (TF-023 to TF-030), 18 fixed upstream or answered and not yet re-checked here (TF-001 to TF-007; TF-012 on 2026-11-29; TF-013 and TF-014 on 2026-11-30 and 2026-12-01, which need the launch settings written here; TF-015, TF-017 and TF-019 to TF-021 fixed on 2026-12-05; TF-016, TF-018 and TF-022 answered on 2026-12-05, not opened), 4 closed (TF-008 to TF-010 re-checked on 20 Nov 2026, TF-011 on 22 Nov 2026).
+31 entries: 9 open (TF-023 to TF-031), 18 fixed upstream or answered and not yet re-checked here (TF-001 to TF-007; TF-012 on 2026-11-29; TF-013 and TF-014 on 2026-11-30 and 2026-12-01, which need the launch settings written here; TF-015, TF-017 and TF-019 to TF-021 fixed on 2026-12-05; TF-016, TF-018 and TF-022 answered on 2026-12-05, not opened), 4 closed (TF-008 to TF-010 re-checked on 20 Nov 2026, TF-011 on 22 Nov 2026).
 
 Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with the fixed checker: the four signed-out screens and the seven admin screens were reached by its own clicks at 1280 and 390. Two steps are TrStudio's: the `span` around `sign-in` (TF-002), and test users whose role gives them the creator surface (TF-006). TF-015 (30 Nov 2026): a stale shared compiler server fails every Razor file and `tf-build.sh` calls the errors real. TF-016 (30 Nov 2026): the guard refuses the copy of the built Mac app to /Applications. Since 30 Nov the guards stop this project's checks until its test settings and guide change: the list is in the reply of 2026-12-01.
 
@@ -482,3 +482,14 @@ From `/mnt/c/1MyCode/TrStudio/docs/TrStudio-TechieFlow-Feedback.md`, read on 202
 - **Workaround:** none needed tonight; the file's masked keys were compared after the run
 - **Suggested fix:** hand the base URL to the tests by a run-only settings copy or a command-line value
 
+### TF-031 — The document test runner also builds and tests every copy of the project under the ignored folder out
+
+- **Status:** open
+- **Severity:** major
+- **Blocks:** no — `--target tests/unit/TrStudio.Tests.Unit/TrStudio.Tests.Unit.csproj` runs the one right project
+- **Repro:** keep built copies of the project under `out/` (git ignores it), then run `bash .tfcore/utils/tf-doc-tests.sh docs/TrStudio-BRD.md` without `--target`
+- **Expected:** only test projects of this project are run; folders that git ignores are left out
+- **Actual:** the search for tests that read a document also goes through `out/`; each copy's test projects were built and run one after the other, over 10 minutes until it was stopped, and old copies failed 3 or 4 tests against today's files
+- **Encountered in:** the owner findings of 1 Jan 2027, after the merge of the third version
+- **Workaround:** name the test project with `--target`
+- **Suggested fix:** leave out what `git check-ignore` names, as the later search for test projects already stays under `tests`

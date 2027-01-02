@@ -1,4 +1,5 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
+import { choose, optionsOf } from './steps';
 
 // Phase 3 headless checks (REQ-UI-098 to REQ-UI-104, REQ-NFR-020) against tests/TrStudio.TestHost:
 // the same TrStudioUI screens and the same in-process engine on SQLite as the desktop app, which
@@ -107,9 +108,11 @@ test('REQ-UI-104 registry key note', async ({ page, request }) => {
   await expect(page.getByTestId('key-protection-note')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('Keychain');
   await expect(page.locator('body')).not.toContainText('Keys stay on this computer');
+  // BRD-321 (10 Dec 2026): RunPod has its card on RunPod & Ops, and its old address leads there. No address is typed any more.
   await page.goto('/admin/registry/provider/runpod');
-  await expect(page.getByTestId('field-provider-address')).toBeVisible({ timeout: 30000 }); // BRD-321 (10 Dec 2026): RunPod's address is typed
-  await expect(page.getByTestId('field-provider-key')).toBeVisible();
+  await page.waitForURL(/\/admin\/ops$/, { timeout: 30000 });
+  await expect(page.getByLabel('RunPod key')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('body')).not.toContainText('Keychain');
   await page.screenshot({ path: 'tests/.artifacts/verify/p3-registry.png', fullPage: true });
 });
 
@@ -151,8 +154,22 @@ test('REQ-UI-103 ops shows queue', async ({ page, request }) => {
   await page.goto('/admin/ops');
   const health = page.getByTestId('card-worker-health');
   await expect(health).toBeVisible({ timeout: 30000 });
-  await expect(health).toContainText('Queue depth');
-  await expect(health).toContainText(/\d+ queued · \d+ running/);
+  // The owner's finding of 27 Nov 2026: with nothing connected and nothing made, no figures are shown.
+  await expect(page.getByTestId('no-jobs-yet').or(health.getByText('Queue depth'))).toBeVisible({ timeout: 30000 });
+  if (await page.getByTestId('no-jobs-yet').isVisible()) await expect(health).not.toContainText('queued');
+
+  // A picture is asked for, and the test host's stand-in takes 20 seconds for it: meanwhile the page counts it.
+  expect((await request.post('/test/seed/venice-stand-in?seconds=20')).ok()).toBeTruthy();
+  await page.goto('/image');
+  await settle(page);
+  await choose(page, 'field-1', (await optionsOf(page, 'field-1')).find((name) => name.startsWith('Stand-in picture'))!);
+  await typeInto(page, '[data-testid=field-prompt]', 'A brass diya lantern on marble');
+  await page.getByTestId('btn-generate').click();
+  await expect(page.getByText(/Making your picture — \d+%/)).toBeVisible();
+  // The page sends the picture a little after the click; who leaves before that has asked for nothing. The sign-in belongs to this tab.
+  await page.waitForTimeout(2500);
+  await page.goto('/admin/ops');
+  await expect(health).toContainText('0 queued · 1 running', { timeout: 10000 });
   await page.screenshot({ path: 'tests/.artifacts/verify/p3-ops.png', fullPage: true });
 });
 

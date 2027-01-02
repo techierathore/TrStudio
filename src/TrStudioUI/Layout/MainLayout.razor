@@ -88,6 +88,16 @@
             }
             else
             {
+                @if (objIsModels && Shell.CanSwitchSurface)
+                {
+                    @* Models stands in both menus (REQ-UI-213): from either, one click leads back to the studio page that was open. The page shows it beside its title. *@
+                    <SectionContent SectionName="models-back">
+                        <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="BackToStudio" data-testid="btn-back-to-studio">
+                            <LucideIcon Name="arrow-left" Size="16" />
+                            <span>Back to the studio</span>
+                        </Button>
+                    </SectionContent>
+                }
                 @Body
             }
         </main>
@@ -118,6 +128,7 @@
     private bool objSignedIn;
     private bool objSessionResolved;
     private bool objAccessDenied;
+    private bool objIsModels;
 
     /// <inheritdoc />
     protected override void OnInitialized()
@@ -211,6 +222,13 @@
         Navigation.NavigateTo(Shell.CurrentLandingPath);
     }
 
+    /// <summary>From Models back to the studio page that was open, with the studio's own menu.</summary>
+    private void BackToStudio()
+    {
+        Shell.ShowStudio();
+        Navigation.NavigateTo(Shell.StudioPath);
+    }
+
     /// <summary>Opens the Account page from the chip menu.</summary>
     private void GoToAccount() => Navigation.NavigateTo("/account");
 
@@ -246,6 +264,8 @@
             // A host without the route still clears its own session below.
         }
 
+        // A film somebody has begun is theirs and ends with their session.
+        TrStudioUI.Pages.Cartoons.FilmDrafts.Forget(AuthSession);
         await AuthSession.ClearAsync();
         Navigation.NavigateTo("/login", forceLoad: true);
     }
@@ -275,7 +295,10 @@
     /// <summary>Resolves the active nav item and its group for the breadcrumb from the current route.</summary>
     private void UpdateActiveItem()
     {
-        objActiveItem = NavRouteMatcher.FindActive(Shell.Current, Navigation.ToBaseRelativePath(Navigation.Uri));
+        var vPath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        Shell.Remember(vPath);
+        objActiveItem = NavRouteMatcher.FindActive(Shell.Current, vPath);
+        objIsModels = objActiveItem?.Href == TrStudioNavSets.ModelsPath;
         objActiveGroup = objActiveItem is null ? null : NavRouteMatcher.FindGroupLabel(Shell.Current, objActiveItem);
     }
 

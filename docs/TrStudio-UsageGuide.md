@@ -13,9 +13,11 @@ How to run and test TrStudio, one desktop app with the engine inside. The first 
 
 You test on the MacBook. TrStudio runs there; the mini does the heavy work. Older write-ups of this test: [TrStudio-Owner-Tests-Archive.md](TrStudio-Owner-Tests-Archive.md).
 
+**The new app of 1 January has its own steps: [start here](#new-app-of-1-january-step-1-the-first-start-on-the-mini).**
+
 ### What works and what is stuck today
 
-"Seen working" means a screenshot shows it, taken on the mini with a new, empty TrStudio. Nothing here has been tried on your MacBook yet.
+"Seen working" means a screenshot shows it, taken on the mini with a new, empty TrStudio. This table is about the version of 31 December.
 
 | Part | State |
 |---|---|
@@ -152,9 +154,110 @@ Needs a TrStudio built on 23 December 2026 or later. Steps 6b to 6d took 37 minu
 
 - Your assistant puts the new TrStudio in the MacBook's Downloads folder, and the file `Ghar-Lautal-Hindi-Bhojpuri-2shots.json` in the mini's Downloads folder.
 - ComfyUI and its helper are running on the mini.
-- The Local voice is started on the mini. If the screen says it is not running, tell me.
+- The Local voice is started on the mini. If the screen says it is not running, see the next part.
+
+### New app of 1 January, step 1: the first start (on the mini)
+
+TrStudio now makes pictures, films, voices and chat itself. No other program has to run.
+
+1. Open **TrStudio**. The first time it copies your whole library before it opens; that can take some minutes.
+2. Click **Characters** and open each character that speaks with a recorded voice.
+3. If a card asks about the voice, press play and listen. Tick **This person agreed that I use their voice** only if it is the right person.
+
+**Expected (you should see):** your library as before. Three of the five voices work without a question; two are asked about once.
+**If not:** send me a picture of the screen. The copy of your library is named under **Account**.
+
+### New app of 1 January, step 2: show TrStudio the models (once)
+
+1. Click your name › **Switch to Management** › **Model Library**.
+2. Under **Linked folders** click **Choose a folder**.
+3. In the Mac's window press **⌘ ⇧ G**, paste `~/MyCode/TrStudio/data/local-models`, press **Return**, then **Open**.
+4. Under **On this Mac** click **Check files** at **FLUX.2 klein 4B**, **LTX 2.5 Distilled**, **Indic Parler-TTS**, **Chatterbox** and **Whisper large v3**, one after the other.
+
+**Expected (you should see):** the folder under **Linked folders**, and "Verified" at all five.
+**If not:** at "the Mac does not let TrStudio read it yet" click **Allow reading**, then **Open**. Anything else, send me a picture.
+
+### New app of 1 January, step 3: hear a Hindi line
+
+Seen working in the signed app.
+
+1. Click your name › **Switch to Creator studio** › **Voice Studio**.
+2. Language: **Hindi**. Under **Selected voice** pick **Meera (Hindi, expressive)**.
+3. Paste into **Text to speak**: `नमस्ते। चाय तैयार है।`
+4. Click **Generate voice**.
+
+**Expected (you should see):** a line that the voice is starting. After about half a minute the player shows **Pause** and you hear the line.
+**If not:** "There is no model on this Mac to speak" means step 2 is still open.
+
+### New app of 1 January, step 4: make a film
+
+With real models it reached its first talking shot. No whole film or silent shot was made yet.
+
+1. Click **Realistic people** › **Make realistic film**.
+2. **Made on**: **This Mac**.
+3. Click **Choose file** and pick your story file.
+4. Read the lines under the four steps: a missing model is named there.
+5. Click **Make film** and leave TrStudio open. A talking shot takes about a quarter of an hour or more.
+
+**Expected (you should see):** **Story**, **Sheets**, **Shots** and **Film** fill in one after the other. At the end the film shows **Ready**.
+**If not:** click **Make film** again: it goes on from the last finished scene. If it stops again, send me a picture.
+
+### New app of 1 January, step 5: chat and compare
+
+Both were tried with made-up models only.
+
+1. Open **LM Studio** and switch its local server on. Or use your own: **Models** › **Use in Chat**.
+2. Click **Chat**, choose the model, type a question and send it. **Stop** ends an answer.
+3. Click **Compare versions**, pick **Version A** and **Version B**, and type the words.
+4. Click **Check both**, read what differs, then click **Make … results, one at a time**.
+
+**Expected (you should see):** in Chat the words come one after another, with the model's name. In Compare versions both results stand together.
+**If not:** one line says why; nobody else answers for the chosen model. Send me a picture of it.
+
+### New app of 1 January, step 6: a film from a chat
+
+Tried with made-up models only.
+
+1. Click **Chat** and open a chat that has an answer.
+2. Under the answer click **Make a film**, then **Realistic people**.
+3. Read the story in **Films**. Change it, or pick a model and click **Write scenes**.
+4. Click **Models** in the menu, then **Back to the studio**.
+5. Click **Make film**.
+
+**Expected (you should see):** Films names the chat. After step 4 your story is still there. Nothing is made before step 5. The film is made on this Mac only.
+**If not:** if no scenes come, click **Retry**; your story stays. If the story is gone, send me a picture.
+
+### New app of 1 January, step 7: a picture from a chat
+
+1. Under an answer in **Chat** click **Make a picture**. **Make a video** works the same way.
+2. Read the description in **Image studio** and the name on the button.
+3. Click the button.
+
+**Expected (you should see):** the chat's name under the description. A button such as **Generate with Venice** means your words go there; for words from a chat that can only be the provider chosen in that chat.
+**If not:** one line says why nothing is sent. Pick a model on this Mac, or click **Write my own description**.
+
+### When a paid order gives nothing back
+
+You see this only if Venice, HeyGen or RunPod failed after you ordered.
+
+1. Read the yellow box. It says who may already have charged.
+2. Click **Fetch the same order**. This costs nothing new.
+3. Only if that does not help, click **Place a new paid order**. This is charged again; the price stands beside it.
+
+**Expected (you should see):** the picture or clip after step 2. TrStudio never orders a second time by itself.
+**If not:** without **Fetch the same order** the provider gave no number. Look at your account there before you order again.
+
+### "No local voice server answered at http://localhost:8190"
+
+This message belongs to the version of 31 December. The version of 1 January 2027 starts the Local voice itself and closes it with the app. If you still see the message, the old version is open: quit it and open **TrStudio** from **Applications**.
+
+**Pick a clip…** beside the button takes a recording of 2 to 15 seconds and works without the Local voice.
 
 ### A one-minute film with real people (on the mini)
+
+This is the older way, through ComfyUI. Without ComfyUI, see step 4 at the top. In the version of 1 January **Cartoon reels** is called **Films**, **Live action · real people** is called **Realistic people**, and the button says **Make film**. For this way pick **Made on: This Mac (ComfyUI)**. **Episodes** has the same choice.
+
+A single realistic person: **Characters** › **New Character** › describe the person in words › **Realism: Photoreal**. The choice **A photo** makes a 3D cartoon, not a realistic person.
 
 **Once only: add the talking node to ComfyUI.**
 
@@ -401,8 +504,8 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 
 ### Episodes on Local: pictures, voice, clips (`/episodes`)
 - **Sign in as:** user 1
-- **Steps:** 1) Start ComfyUI and the local voice (`bash tools/local-voice/start.sh`) 2) open Episodes, pick `tests/verify/fixtures/the-tea-stall-part-1-hindi.json` 3) Model: Local 4) Picture model for the characters: one of the two Local picture models 5) Voice: Local voice 6) press Make episode 7) Stop it after a clip, then press Make episode again
-- **Expected:** Local costs $0.00. The screen names the keep-the-face model and the video model it will use, and says "1280 x 704, finished at 1920 x 1080" in place of the 480p/720p/1080p choice. If the local voice does not answer it says "Start the local voice: bash tools/local-voice/start.sh". Each character's picture is made once; each shot gets a picture from the speaking character's picture; each shot's clip is one call up to 5 seconds, a longer shot is several calls joined; each spoken line becomes speech, one voice per character, and the shot runs at least as long as its speech. Calls go one after another; a call that waits for ComfyUI says "Waiting for ComfyUI". The table of calls and the .csv list every call with price 0, sent, received, time taken and "Memory (worst moment)". After the Stop, Make episode makes only what is not finished; nothing is made twice
+- **Steps:** 1) Start ComfyUI 2) open Episodes, pick `tests/verify/fixtures/the-tea-stall-part-1-hindi.json` 3) Model: Local 4) Picture model for the characters: one of the two Local picture models 5) Voice: Local voice 6) press Make episode 7) Stop it after a clip, then press Make episode again
+- **Expected:** Local costs $0.00. The screen names the keep-the-face model and the video model it will use, and says "1280 x 704, finished at 1920 x 1080" in place of the 480p/720p/1080p choice. TrStudio starts its own voice by itself; when its model is missing, one line says which. Each character's picture is made once; each shot gets a picture from the speaking character's picture; each shot's clip is one call up to 5 seconds, a longer shot is several calls joined; each spoken line becomes speech, one voice per character, and the shot runs at least as long as its speech. Calls go one after another; a call that waits for ComfyUI says "Waiting for ComfyUI". The table of calls and the .csv list every call with price 0, sent, received, time taken and "Memory (worst moment)". After the Stop, Make episode makes only what is not finished; nothing is made twice
 - **Covers:** REQ-UI-174, REQ-FN-150 to REQ-FN-152, REQ-UI-175, REQ-FN-154, BRD-279 to BRD-284
 
 ### Episodes: resolution and the balance
@@ -426,9 +529,9 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Good to know:** the browser test host has no such player: a clip plays on the card, and one over 64 MB says to use Show in Finder
 - **Covers:** BRD-343
 
-### Cartoon reels: a story in, the cartoon out (`/cartoon-reels`)
-- **Sign in as:** user 1, with ComfyUI (film files and talking node), LM Studio and the Local voice running
-- **Steps:** 1) add each person in Characters 2) open Cartoon reels 3) paste a story, or Choose file 4) press Make cartoon
+### Films through ComfyUI: a story in, the cartoon out (`/cartoon-reels`)
+- **Sign in as:** user 1, with ComfyUI (film files and talking node) and LM Studio running
+- **Steps:** 1) add each person in Characters 2) open Films, Made on: This Mac (ComfyUI) 3) paste a story, or Choose file 4) press Make film
 - **Expected:** nothing more is asked. Lines are spoken and checked, then scenes are made one by one, and Ready shows when all are in. A missing person, file or node is named before anything is made
 - **Covers:** BRD-334 to BRD-342, BRD-346, BRD-349, BRD-355
 
@@ -497,6 +600,36 @@ Screens degrade cleanly where a model, key or service is missing; those steps ar
 - **Steps:** 1) open a project 2) select a run in the history 3) Reproduce with these params
 - **Expected:** run parameters show prompt, model, tier, seed and cost; the run reproduces in one click
 - **Covers:** REQ-UI-051, BRD-48
+
+### Realistic people (`/realistic-people`)
+- **Sign in as:** user 1
+- **Steps:** 1) open Realistic people 2) New character: Words, or A photo 3) tick who is in the film 4) Make realistic film
+- **Expected:** only realistic characters show; cartoon characters stay in Characters. A photo needs Adult and that person's consent for this very photo; without them only the cartoon look is offered. Films opens with Realistic people and the chosen cast
+- **Covers:** REQ-UI-213, REQ-FN-192, BRD-375, BRD-379
+
+### Films on This Mac (`/cartoon-reels`)
+- **Sign in as:** user 1, with the models verified in Model Library
+- **Steps:** 1) Film look 2) Made on: This Mac 3) paste a story with scenes, or Choose file 4) Make film 5) close TrStudio in the middle, open it, Make film again
+- **Expected:** the four steps show before and while making. Missing models are named and nothing starts. No other program is used. It goes on from the last finished scene. One scene can be made again; the old film stays until the new one is ready
+- **Covers:** REQ-UI-214, REQ-FN-195, BRD-376, BRD-384
+
+### Model Library: On this Mac and Available (`/admin/models`)
+- **Sign in as:** user 1
+- **Steps:** 1) Choose a folder and press Open 2) Check files 3) Try it 4) Get, Cancel, Get again 5) Remove, read what goes, confirm, Undo
+- **Expected:** each exact version is its own row with its state. Opening the page sends nothing out; only Look and Get do. Get goes on from the last byte. A linked folder is only read. Remove takes only files TrStudio fetched itself
+- **Covers:** REQ-UI-215, REQ-FN-196, REQ-UI-218, BRD-377, BRD-385
+
+### Chat (`/chat`)
+- **Sign in as:** user 1
+- **Steps:** 1) choose who answers 2) ask, Stop, Retry 3) change the model in the same chat 4) keep a line in the memory, then Forget 5) import a ChatGPT, Claude or Gemini file
+- **Expected:** the words come one after another and name the model. A model that cannot answer gives one line with Retry, and nobody else answers. Chats stay after a restart. A forgotten line is gone from every later answer. Orders inside an imported file are not followed
+- **Covers:** REQ-UI-216, REQ-UI-219, REQ-FN-200 to REQ-FN-202, BRD-381, BRD-390 to BRD-393
+
+### Compare versions (`/compare/versions`)
+- **Sign in as:** user 1
+- **Steps:** 1) Pictures or Video 2) Version A and Version B 3) Check both 4) start 5) make one side again 6) Use saved results
+- **Expected:** both get the same words, picture, seed, size and settings; what differs shows before the start. Pictures zoom together, clips play together with one sound. What was not measured says "Not measured", never 0
+- **Covers:** REQ-UI-217, BRD-383
 
 ### Comparison (`/compare`)
 - **Sign in as:** user 2

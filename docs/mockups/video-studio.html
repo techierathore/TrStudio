@@ -161,6 +161,14 @@ tr.sel td{background:var(--sel)}
       <div class="studio" data-testid="video-studio">
         <!-- LEFT: controls -->
         <div class="grid">
+          <div class="card" style="margin-bottom:14px" data-testid="card-local-version">
+            <h3>Version on this Mac</h3>
+            <select class="select" data-testid="local-version"><option>MiniMax H3 · talking · verified</option><option>LTX 2.5 · distilled, Q8 · unknown</option></select>
+            <p class="muted" style="font-size:13px;margin:6px 0"  data-testid="local-takes">Takes 1 to 3 pictures, words and voice samples. No exact first frame.</p>
+            <div class="row" style="flex-wrap:wrap"><button class="btn outline" type="button" data-testid="btn-local-longer" onclick="alert('Mockup: this button works in the app')">Make it longer</button><button class="btn outline" type="button" data-testid="btn-local-motion" onclick="alert('Mockup: this button works in the app')">Follow a movement</button><button class="btn outline" type="button" data-testid="btn-local-talk" onclick="alert('Mockup: this button works in the app')">Talk to a recording</button><button class="btn outline" type="button" data-testid="btn-local-enlarge" onclick="alert('Mockup: this button works in the app')">Enlarge</button></div>
+            <p class="muted" style="font-size:13px;margin:6px 0" data-tf-state="waiting" data-testid="local-queue">Waiting: 1 before you.</p>
+            <p class="muted" style="font-size:13px;margin:6px 0" data-tf-state="missing" data-testid="local-missing">Following a movement needs a version that can do it. None is on this Mac; nothing was started.</p>
+          </div>
           <div class="card" data-testid="card-mode">
             <h3>Mode</h3>
             <div class="seg" style="display:flex;width:100%" data-testid="mode-tabs">
@@ -289,10 +297,14 @@ tr.sel td{background:var(--sel)}
             <div class="badge brand" style="margin-top:8px" data-testid="style-chip">Style on: Blog hero look <button class="btn ghost" style="padding:0 4px" aria-label="Take the style off" data-testid="btn-style-off">&times;</button></div>
             </div>
             <div class="row" style="margin-top:8px"><button class="btn outline" data-testid="btn-save-style"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Save style</button><span class="spacer"></span><span class="muted" style="font-size:13px">Text to video needs no source frame.</span></div>
-            <button class="btn brand" style="margin-top:12px;width:100%;justify-content:center" data-testid="generate-btn">Generate from prompt</button>
+            <button class="btn brand" style="margin-top:12px;width:100%;justify-content:center" data-testid="generate-btn">Generate from prompt with Venice</button>
             <div class="muted" style="margin-top:8px;font-size:13px" data-tf-state="rendering">Generating clip03 · Wan 2.x · est. 1m 20s remaining</div>
             <div class="prog" data-tf-state="rendering" data-testid="progress"><i style="width:55%"></i></div>
             <div class="muted" style="margin-top:6px;font-size:13px" data-tf-phase="2" data-tf-state="rendering" data-testid="venice-progress">Venice: processing · about 1m 10s of 2m</div>
+            <!-- Added 1 Jan 2027 (BRD-397): the description came from a chat; it goes only where that chat allows -->
+            <div data-tf-state="from-chat" style="margin-top:8px"><p class="muted" style="font-size:13px;margin:0" data-testid="studio-from-chat">This description came from a chat. It may go to a model on your own computers, or to Venice, which is chosen in that chat. <a href="chat.html">Open the chat</a></p><button class="btn outline" type="button" style="margin-top:6px" data-testid="studio-own-words" onclick="alert('Mockup: this button works in the app')">Write my own description</button><p class="muted" role="alert" style="font-size:13px;margin:6px 0 0" data-testid="studio-may-not-go">RunPod is not chosen in that chat, so nothing is sent there. Choose another computer, or choose RunPod in the chat first.</p></div>
+            <!-- Added 1 Jan 2027 (BRD-75): a paid order that gave nothing back is never placed again by itself -->
+            <div class="alert" style="margin-top:8px;font-size:13px" data-tf-state="paid-order" data-testid="paid-order"><strong>Venice may already have charged for this order</strong><br>Fetch the same order asks Venice for what was ordered already. It is not a new order. Place a new paid order is a second order: Venice charges for it again, about $0.20.<div class="row" style="flex-wrap:wrap;margin-top:6px"><button class="btn brand" type="button" data-testid="btn-fetch-order" onclick="alert('Mockup: this button works in the app')">Fetch the same order</button><button class="btn outline" type="button" data-testid="btn-new-order" onclick="alert('Mockup: this button works in the app')">Place a new paid order</button><button class="btn ghost" type="button" data-testid="btn-hide-order" onclick="alert('Mockup: this button works in the app')">Hide</button></div></div>
             <div class="err" style="margin-top:6px" data-tf-phase="2" data-tf-state="error" data-testid="alert-venice-failed">Venice could not make this clip: Model at capacity (MODEL_AT_CAPACITY). Try again shortly.</div>
           </div>
 

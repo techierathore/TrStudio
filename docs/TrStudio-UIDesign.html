@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TrStudio — UI Design</h1>
-    <div class="subtitle">Rendered 2026-12-31 &middot; source <code>TrStudio-UIDesign.md</code></div>
+    <div class="subtitle">Rendered 2027-01-01 &middot; source <code>TrStudio-UIDesign.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -866,6 +866,12 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>/admin/ops</td><td>Address of a port on a RunPod computer</td><td>Settings of the RunPod computer card, filled once; the mockup draws the card running (10 Dec 2026)</td></tr>
 <tr><td>/admin/ops</td><td>Cards to try (RunPod's ids, comma between)</td><td>Shown only when the key may not read RunPod's lists; the mockup draws the list read from RunPod (10 Dec 2026)</td></tr>
 <tr><td>/admin/ops</td><td>ComfyUI image</td><td>Shown only when the key may not read RunPod's lists; the mockup draws the list read from RunPod (10 Dec 2026)</td></tr>
+<tr><td>/compare/versions</td><td>the Compare two versions page (src/TrStudioUI/Pages/Compare/CompareVersions.razor)</td><td>Built on 1 Jan 2027 without a mockup of its own (REQ-UI-217); it has the parts of the picture and video comparisons: two versions, the same words, two results side by side, what differs</td></tr>
+<tr><td>/avatar/characters</td><td>Realistic or cartoon</td><td>The label above the two choices, Realistic person and Cartoon, in the New Character form; not drawn in the mockup yet (1 Jan 2027)</td></tr>
+<tr><td>/chat</td><td>Name</td><td>The persona's name, shown only in the panel where a persona is made or changed (1 Jan 2027)</td></tr>
+<tr><td>/chat</td><td>Something to remember</td><td>Shown only in the memory panel; while a line is added (1 Jan 2027)</td></tr>
+<tr><td>/chat</td><td>The question for both</td><td>Shown only when two models are compared; the mockup draws one model answering (1 Jan 2027)</td></tr>
+<tr><td>/image</td><td>Whose face or voice is in the file you added?</td><td>Shown only after a file was added for a version on this Mac; the mockup draws the form without one (1 Jan 2027)</td></tr>
 </tbody>
 </table>
 <h2 id="click-through-flow">Click-through flow<a class="anchor-link" href="#click-through-flow">#</a></h2>
@@ -895,7 +901,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   AV --&gt; G["Gallery"]
   AV --&gt; PR["Projects"]
   AV --&gt; LB["Library"]
-  AV --&gt; CR["Cartoon reels"]
+  AV --&gt; CR["Films"]
+  RP["Realistic people"] --&gt; CR
+  AV --&gt; RP
   AV --&gt; AC["Account &amp; spend"]
   G --&gt; CMP["Comparison"]
   CMP --&gt; G

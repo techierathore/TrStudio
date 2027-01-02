@@ -53,6 +53,12 @@ public sealed class CartoonSceneState
 
     /// <summary>The best try of a scene heard wrong on every try, kept only to look at; never joined into the cartoon (finding 7).</summary>
     public string? BestTryPath { get; set; }
+
+    /// <summary>The sound joined under this scene in place of the clip's own, when its speakers are only heard and not seen; else null.</summary>
+    public string? SoundPath { get; set; }
+
+    /// <summary>The sheets this scene was made with, each by its version; empty for a scene from before this was kept.</summary>
+    public string Sheets { get; set; } = string.Empty;
 }
 
 /// <summary>One cartoon.</summary>

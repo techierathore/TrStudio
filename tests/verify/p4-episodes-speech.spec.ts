@@ -47,7 +47,8 @@ test.describe('Episodes, talking film shots: shot direction and the speech check
   let wrong = new Set<string>(); // lines that are always heard as HEARD_WRONG
 
   const voice = http.createServer(async (req, res) => {
-    if (req.url === '/health') return res.end(JSON.stringify({ ready: true, model: 'stand-in' }));
+    // Only a server that names a parler model is taken for a Local voice of the user's; anything else on this Mac leaves the line to the app's own voice.
+    if (req.url === '/health') return res.end(JSON.stringify({ ready: true, model: 'parler (stand-in)' }));
     const body = await read(req);
     if (!body.text) return res.end('{}');
     speaks.push({ text: body.text, seed: Number(body.seed) });
@@ -94,7 +95,18 @@ test.describe('Episodes, talking film shots: shot direction and the speech check
     for (const server of [voice, speech, film.server]) { server.close(); server.closeAllConnections(); }
   });
 
+  /** Another way than This Mac shows only after Look for ComfyUI is pressed. */
+  async function lookForOthers() {
+    const look = page.getByTestId('btn-other-ways');
+    if (await look.isVisible()) {
+      await look.click();
+      await expect(look).toBeHidden({ timeout: 20000 });
+      await page.waitForLoadState('networkidle');
+    }
+  }
+
   async function pickOption(testId: string, text: RegExp) {
+    if (testId === 'select-episode-talking') await lookForOthers();
     await page.locator(`[data-testid="${testId}"][role="combobox"], [data-testid="${testId}"] [role="combobox"], [data-testid="${testId}"] button`).first().click();
     await page.getByRole('option', { name: text }).first().click({ timeout: 20000 });
   }
@@ -113,7 +125,7 @@ test.describe('Episodes, talking film shots: shot direction and the speech check
     await page.waitForLoadState('networkidle');
     await page.locator('[data-testid="btn-pick-file"] input[type="file"]').setInputFiles(file);
     await expect(page.getByTestId('episode-read')).toBeVisible({ timeout: 20000 });
-    await pickOption('select-episode-model', /^Local \(ComfyUI/);
+    await pickOption('select-episode-model', /^Local/);
     await expect(page.getByTestId('block-h3')).toBeVisible({ timeout: 20000 });
     await page.waitForLoadState('networkidle');
     await pickOption('select-episode-talking', /picture \+ voice line, its own lip movement/);
@@ -177,7 +189,7 @@ test.describe('Episodes, talking film shots: shot direction and the speech check
     expect(r.facts.replace(/\s+/g, '')).toMatch(/1080[x×]1920/);
     await page.goto('/episodes');
     await page.waitForLoadState('networkidle');
-    await pickOption('select-episode-model', /^Local \(ComfyUI/);
+    await pickOption('select-episode-model', /^Local/);
     await expect(page.getByTestId('seg-h3-size').getByRole('radio')).toHaveCount(3, { timeout: 20000 });
     for (const size of ['768x1344', '480x864', '640x640']) await expect(page.getByTestId(`btn-h3-size-${size}`)).toBeVisible();
     await page.getByTestId('btn-h3-size-480x864').click();

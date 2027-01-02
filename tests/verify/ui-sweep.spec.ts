@@ -46,30 +46,17 @@ async function establishSession(context: BrowserContext, token: string) {
   const page = await context.newPage();
   await page.goto(`${BASE}/dev/session`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('[data-testid=dev-token]', { timeout: 15000 });
-  const ta = page.locator('[data-testid=dev-token]');
-  await ta.click();
-  await ta.fill(token);
-  // Trigger Blazor bind (onchange/oninput) explicitly, then blur.
-  await ta.dispatchEvent('input');
-  await ta.dispatchEvent('change');
-  await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
-  await page.waitForTimeout(600);
-  // Wait for the establish button to become enabled before clicking.
-  const btn = page.locator('[data-testid=dev-establish]');
-  await btn.waitFor({ state: 'visible', timeout: 10000 });
-  await page
-    .waitForFunction(
-      () => {
-        const b = document.querySelector('[data-testid=dev-establish]') as HTMLButtonElement | null;
-        return !!b && !b.disabled;
-      },
-      { timeout: 15000 }
-    )
-    .catch(() => {});
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {}),
-    btn.click({ force: true }),
-  ]);
+  await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+  const field = page.locator('[data-testid=dev-token]');
+  const establish = page.locator('[data-testid=dev-establish]');
+  // Filled again until the page has taken it: before its circuit is up, what is typed is lost.
+  await expect(async () => {
+    await field.fill(token);
+    await field.press('Tab');
+    await expect(establish).toBeEnabled({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+  await establish.click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/dev/session'), { timeout: 30000 });
   await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(1500);
   return page;
@@ -108,6 +95,11 @@ async function sweep(page: Page, meta: ScreenMeta): Promise<Result> {
       .catch(() => false);
     const hasUnhandled = /An unhandled error has occurred/i.test(bodyText);
     const hasNothingHere = /Sorry, there's nothing at this address/i.test(bodyText);
+
+    // A page for somebody signed in that shows the sign-in form was not seen at all.
+    if (meta.role !== 'None' && (await page.locator('.auth-brand-name').count()) > 0) {
+      throw new Error(`${meta.route} shows the sign-in form instead of the page`);
+    }
 
     const h1 = page.locator('h1').first();
     const h1Count = await page.locator('h1').count();
@@ -235,6 +227,9 @@ const CREATOR_SCREENS: ScreenMeta[] = [
   { route: '/compare', req: 'REQ-UI-052', role: 'Owner' },
   { route: '/library', req: 'REQ-UI-053', role: 'Owner' },
   { route: '/account', req: 'REQ-UI-060', role: 'Owner' },
+  { route: '/realistic-people', req: 'REQ-UI-213', role: 'Owner' },
+  { route: '/cartoon-reels', req: 'REQ-UI-214', role: 'Owner' },
+  { route: '/chat', req: 'REQ-UI-216', role: 'Owner' },
 ];
 
 const ADMIN_SCREENS: ScreenMeta[] = [
@@ -257,11 +252,12 @@ const AUTH_SCREENS: ScreenMeta[] = [
 ];
 
 test.describe.serial('UI sweep', () => {
-  test('REQ-UI-005 REQ-UI-010 REQ-UI-011 REQ-UI-020 REQ-UI-030 REQ-UI-040 REQ-UI-050 REQ-UI-051 REQ-UI-052 REQ-UI-053 REQ-UI-060 creator screens render as Owner', async ({ browser }) => {
+  test('REQ-UI-005 REQ-UI-010 REQ-UI-011 REQ-UI-020 REQ-UI-030 REQ-UI-040 REQ-UI-050 REQ-UI-051 REQ-UI-052 REQ-UI-053 REQ-UI-060 REQ-UI-213 REQ-UI-214 REQ-UI-216 creator screens render as Owner', async ({ browser }) => {
     const ctx = await browser.newContext();
     const page = await establishSession(ctx, await tokens.Owner);
     for (const s of CREATOR_SCREENS) {
-      await sweep(page, s);
+      const seen = await sweep(page, s);
+      expect.soft(seen.verdict, `${s.route}: ${seen.note}`).toBe('PASS');
     }
     await ctx.close();
   });
@@ -270,7 +266,8 @@ test.describe.serial('UI sweep', () => {
     const ctx = await browser.newContext();
     const page = await establishSession(ctx, await tokens.Operator);
     for (const s of ADMIN_SCREENS) {
-      await sweep(page, s);
+      const seen = await sweep(page, s);
+      expect.soft(seen.verdict, `${s.route}: ${seen.note}`).toBe('PASS');
     }
     await ctx.close();
   });
@@ -279,7 +276,8 @@ test.describe.serial('UI sweep', () => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     for (const s of AUTH_SCREENS) {
-      await sweep(page, s);
+      const seen = await sweep(page, s);
+      expect.soft(seen.verdict, `${s.route}: ${seen.note}`).toBe('PASS');
     }
     await ctx.close();
   });
@@ -307,6 +305,7 @@ test.describe.serial('UI sweep', () => {
     );
     await ctx.close();
     console.log('GATE_RESULT:', JSON.stringify(gate));
+    expect(gate.passed, JSON.stringify(gate)).toBe(true);
   });
 
   test.afterAll(async () => {

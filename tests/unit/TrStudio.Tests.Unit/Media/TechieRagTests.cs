@@ -20,7 +20,7 @@ public sealed class TechieRagTests : IDisposable
     public async Task ASecondJobWaitsAndStartsByItself()
     {
         var vFreer = new HoldingFreer();
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, vFreer, Path.Combine(strFolder, "models"), new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, vFreer, Path.Combine(strFolder, "models"), new ComfyRunGate());
         var vFirst = vMedia.StartShot(Shot("first.mp4"), "Cartoon \"Hide and seek\", scene 2");
         await vFreer.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -46,7 +46,7 @@ public sealed class TechieRagTests : IDisposable
         var vHeavy = new ComfyRunGate();
         await vHeavy.WaitAsync(CancellationToken.None);
         var vFreer = new HoldingFreer();
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, vFreer, Path.Combine(strFolder, "models"), vHeavy);
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, vFreer, Path.Combine(strFolder, "models"), vHeavy);
         var vJob = vMedia.StartShot(Shot("third.mp4"), "Video studio shot");
         Assert.True(await UntilAsync(() => vMedia.Get(vJob)?.Line.StartsWith("Waiting for ComfyUI", StringComparison.Ordinal) == true));
         Assert.Equal(0, vFreer.Count);
@@ -183,7 +183,7 @@ public sealed class TechieRagTests : IDisposable
     [TrStudio.Tests.Unit.Video.FfmpegFact(DisplayName = "REQ-UI-212 EveryVoiceSampleMp3IncludedIsMeasuredBeforeTheShotAndRefusedOutside2To15Seconds")]
     public void EveryMp3SampleIsMeasured()
     {
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
         TechieRagShot With(params string[] aVoices) =>
             new("Picture 1 says: \"Hello\"", [Png("p1.png")], aVoices, Path.Combine(strFolder, "out.mp4"), 5, 480, 864);
 
@@ -254,7 +254,7 @@ public sealed class TechieRagTests : IDisposable
     [Fact(DisplayName = "REQ-UI-212 a WAV cut off after a good header is measured by its real sound and refused")]
     public void ACutOffWavIsRefused()
     {
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
         var vFull = Wav("cut.wav", 5);
         var vBytes = File.ReadAllBytes(vFull);
         File.WriteAllBytes(vFull, vBytes.Take(44 + 16000 * 2).ToArray());
@@ -269,7 +269,7 @@ public sealed class TechieRagTests : IDisposable
     [Fact(DisplayName = "REQ-UI-212 a WAV whose header says more sound than the file holds is refused as cut off; streaming sizes 0 and FFFFFFFF still work")]
     public void AWavShorterThanItsHeaderIsRefused()
     {
-        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
+        var vMedia = new TechieRagMedia(NullLogger<TechieRagMedia>.Instance, null, Path.Combine(strFolder, "models"), new ComfyRunGate());
         var vCut = Wav("five-cut-to-three.wav", 5);
         File.WriteAllBytes(vCut, File.ReadAllBytes(vCut).Take(44 + (16000 * 2 * 3)).ToArray());
         var vZero = Streaming("zero.wav", 4, 0);

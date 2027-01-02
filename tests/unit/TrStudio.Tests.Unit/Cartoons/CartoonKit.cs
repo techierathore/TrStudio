@@ -42,6 +42,9 @@ internal sealed class FakeCartoonStudio : ICartoonStudio
 
     public List<(string Words, byte[] Sample, long Seed)> Spoken { get; } = new();
 
+    /// <summary>Where the pretended programs say they are.</summary>
+    public IReadOnlyList<string> Addresses { get; set; } = ["http://127.0.0.1:8188"];
+
     /// <summary>How long a spoken line lasts (2.5 seconds at first).</summary>
     public Func<string, double> SpeakSeconds { get; set; } = _ => 2.5;
 
@@ -72,11 +75,23 @@ internal sealed class FakeCartoonStudio : ICartoonStudio
 
     public Task<string?> ProblemAsync(bool aSpeaks, CancellationToken aCancellationToken) => Task.FromResult(Problem);
 
-    public Task<byte[]> SpeakAsync(string aWords, string aLanguage, byte[] aSample, long aSeed, CancellationToken aCancellationToken)
+    public Task<byte[]> SpeakAsync(string aWords, string aLanguage, byte[] aSample, long aSeed, CancellationToken aCancellationToken, Func<CancellationToken, Task<string?>>? aRefuses = null)
+        => SpeakInTurnAsync(aWords, aSample, aSeed, aRefuses, aCancellationToken);
+
+    /// <summary>Called while a line waits for its turn, before the last question about its recording; a test may change something here.</summary>
+    public Func<int, Task> BeforeSpeak { get; set; } = _ => Task.CompletedTask;
+
+    private async Task<byte[]> SpeakInTurnAsync(string aWords, byte[] aSample, long aSeed, Func<CancellationToken, Task<string?>>? aRefuses, CancellationToken aStop)
     {
+        await BeforeSpeak(Spoken.Count);
+        if (aRefuses is not null && await aRefuses(aStop) is { } vNo)
+        {
+            throw new TrStudio.Engine.Providers.LocalVoice.LocalVoiceException(vNo);
+        }
+
         Log.Add("speak " + aWords);
         Spoken.Add((aWords, aSample, aSeed));
-        return Task.FromResult(CartoonKit.Wav(SpeakSeconds(aWords), Spoken.Count));
+        return CartoonKit.Wav(SpeakSeconds(aWords), Spoken.Count);
     }
 
     public Task<CartoonHeard> HearAsync(byte[] aSound, string aWords, string aLanguage, CancellationToken aCancellationToken)
@@ -123,6 +138,8 @@ internal sealed class FakeCartoonMedia : ICartoonMedia
 
     public Task<CartoonTrack?> ReadSoundAsync(string aPath, CancellationToken aCancellationToken = default)
         => Task.FromResult<CartoonTrack?>(new CartoonTrack(new float[CartoonTrack.Rate]));
+
+    public Task<CartoonFrames?> FramesAsync(string aPath, int aWidth, int aHeight, CancellationToken aCancellationToken = default) => throw new NotSupportedException();
 }
 
 /// <summary>Joins nothing; keeps what it was asked to join.</summary>
@@ -134,9 +151,17 @@ internal sealed class FakeCartoonComposer : IEpisodeComposer
 
     public List<EpisodeComposition> Calls { get; } = new();
 
+    /// <summary>The sound each film was joined with; its file is gone afterwards.</summary>
+    public List<byte[]> Sounds { get; } = new();
+
     public async Task<EpisodeComposeResult> ComposeAsync(EpisodeComposition aComposition, CancellationToken aCancellationToken = default)
     {
         Calls.Add(aComposition);
+        if (aComposition.Voices is [{ } vSound, ..] && File.Exists(vSound.AudioPath))
+        {
+            Sounds.Add(await File.ReadAllBytesAsync(vSound.AudioPath, aCancellationToken));
+        }
+
         await File.WriteAllTextAsync(aComposition.OutputPath, $"film {Calls.Count}", aCancellationToken);
         return new EpisodeComposeResult(true, 0, 1080, 1920, null);
     }
@@ -218,6 +243,18 @@ internal sealed class CartoonKit : IAsyncDisposable
             CreatedUtc = DateTime.UtcNow,
             UpdatedUtc = DateTime.UtcNow
         });
+    }
+
+    /// <summary>What the owner does on each card: chooses Adult and gives the consent for the recording that is on it.</summary>
+    public async Task ConsentAsync()
+    {
+        var vCharacters = Engine.Host.Services.GetRequiredService<ICharacterRepository>();
+        foreach (var vPerson in (await vCharacters.ListAsync(UserId)).Where(aPerson => aPerson.VoiceSampleAssetId is not null))
+        {
+            (vPerson.AgeChoice, vPerson.AgeChosenUtc) = (CharacterAge.Adult, DateTime.UtcNow.AddMinutes(-1));
+            await vCharacters.UpdateAsync(vPerson, UserId);
+            await Engine.Host.Services.GetRequiredService<TrStudio.Engine.Domain.Characters.CharacterVoiceConsentService>().GiveAsync(vPerson.CharacterId, vPerson.VoiceSampleAssetId!.Value, UserId);
+        }
     }
 
     private async Task<Guid> KeepAsync(string aKind, string aContent, string aExtension, string? aModel = null)

@@ -51,6 +51,15 @@
     </array>
     <key>XSAppIconAssets</key>
     <string>Assets.xcassets/appicon.appiconset</string>
+    <!-- REQ-NFR-026: this app opens a test workspace, or nothing, for "library test-NAME". An app without this key would open the owner's
+         library instead, so tools/mac-install.sh and tests/verify/mac-release-start.sh do not start such an app. -->
+    <key>TrStudioLibraryCopies</key>
+    <true/>
+    <key>TrStudioTestWorkspace</key>
+    <true/>
+    <!-- BRD-380: the Voice studio's Talk button. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>TrStudio listens only while you press Talk. What you say stays on this Mac.</string>
     <!-- BRD-319 / REQ-NFR-031: TrStudio reaches ComfyUI servers and TrStudio helpers on your network. -->
     <key>NSLocalNetworkUsageDescription</key>
     <string>TrStudio connects to the ComfyUI servers and TrStudio helpers you add on Hardware &amp; Setup, on other machines in your network.</string>

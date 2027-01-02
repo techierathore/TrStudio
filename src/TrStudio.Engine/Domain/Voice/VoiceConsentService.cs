@@ -38,6 +38,7 @@ public class VoiceConsentService : IVoiceConsentService
     /// <inheritdoc />
     public async Task<VoiceConsentResponse> RecordConsentAsync(VoiceConsentRequest aRequest, string aUserId, CancellationToken aCancellationToken = default)
     {
+        using var vTurn = await VoiceConsentTurn.EnterAsync(aUserId, aCancellationToken).ConfigureAwait(false);
         var (vSubject, vEvidenceType, vRefusal) = await BindAsync(aRequest, aUserId, aCancellationToken).ConfigureAwait(false);
         if (vRefusal is not null)
         {
@@ -66,7 +67,8 @@ public class VoiceConsentService : IVoiceConsentService
             EvidenceId = vEvidence.EvidenceId,
             SubjectReference = vEvidence.SubjectReference,
             Recorded = true,
-            Message = !vEvidence.ConsentGranted ? "Refusal recorded — real-person cloning for this subject remains blocked (SAFE-03)."
+            Message = !vEvidence.ConsentGranted && Bound(aRequest) ? "Consent withdrawn. The voice no longer speaks. What was recorded before stays as history."
+                : !vEvidence.ConsentGranted ? "Refusal recorded — real-person cloning for this subject remains blocked (SAFE-03)."
                 : Bound(aRequest) ? "Consent recorded for this person and this recording."
                 : "Kept as history. It opens no clone: a name cannot say whose voice a recording is."
         };
@@ -112,7 +114,9 @@ public class VoiceConsentService : IVoiceConsentService
 
         var vPerson = aRequest.CharacterId is { } vId ? await objCharacters.GetAsync(vId, aUserId, aCancellationToken).ConfigureAwait(false) : null;
         var vChild = vPerson?.AgeChoice == CharacterAge.Under18;
-        var vRefusal = aRequest.CharacterId is not null && vPerson is null ? NotYours
+        // A consent can be taken back after its character was deleted, as long as this user gave it.
+        var vRefusal = aRequest.CharacterId is not null && vPerson is null
+                && (aRequest.ConsentGranted || await objRepository.LatestAsync(aUserId, vSubject, aCancellationToken).ConfigureAwait(false) is null) ? NotYours
             : !aRequest.ConsentGranted ? null
             : vPerson?.AgeChoice == CharacterAge.NotChosen ? CharacterVoiceRule.ChooseFirst(vPerson)
             : aRequest.ParentAgreed != vChild ? "The choice Adult or Under 18 has changed, so the words of the consent have too. Choose whose voice it is again and read them."

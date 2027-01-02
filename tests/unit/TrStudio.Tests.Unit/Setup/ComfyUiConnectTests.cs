@@ -233,7 +233,6 @@ public class LogRetentionTests
         Assert.Equal(await BaselineAssetsAsync(vFactory) + 5, await CountAsync(vFactory, "GeneratedAsset"));
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => vService.SaveAsync(-1));
-        SqliteConnection.ClearAllPools();
     }
 
     /// <summary>REQ-NFR-010: 0 days keeps every row, the default.</summary>
@@ -250,6 +249,5 @@ public class LogRetentionTests
         Assert.Equal(5, await CountAsync(vFactory, "GenerationLog"));
         Assert.Equal(5, await CountAsync(vFactory, "SafetyAuditEntry"));
         Assert.Equal(await BaselineAssetsAsync(vFactory) + 5, await CountAsync(vFactory, "GeneratedAsset"));
-        SqliteConnection.ClearAllPools();
     }
 }

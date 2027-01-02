@@ -1,24 +1,31 @@
 @page "/cartoon-reels"
 @implements IDisposable
+@inject NavigationManager Navigation
 @using TrStudio.Models.Contracts
+@using TrStudioUI.Pages.Avatar
+@using TrStudioUI.Pages.Chat
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
 @inject TrStudioUI.Services.IFileReveal FileReveal
 
-<PageTitle>TrStudio — Cartoon reels</PageTitle>
+<PageTitle>TrStudio — Films</PageTitle>
 
 @*
-    Cartoon reels (phase 5, BRD-334 to BRD-346). A story in, the finished cartoon out: typed or pasted, or a file (Lekhak's, or a story
-    file with scenes). One button, Make cartoon, and nothing to approve on the way. The finished video plays here with Show in Finder and
+    Films (BRD-334 to BRD-346, BRD-376), called Cartoon reels before; the address stays. The look comes first, then the four steps Story, Sheets,
+    Shots and Film, then one button. A story in, the finished film out: typed or pasted, or a file (Lekhak's, or a story file with scenes). One
+    button, Make film, and nothing to approve on the way; or Make the sheets first, and the film waits for the look at them (FilmSheetReview). The finished video plays here with Show in Finder and
     one box to say what is wrong in a scene, which makes only that scene again. A film edited outside TrStudio is added here with its title
     (BRD-347); it has no scenes, so that box does not show for it. Mockup: docs/mockups/cartoon-reels.html.
+    A story can come out of a chat (REQ-UI-220): the address names the chat and the messages, and the page reads their words as they are. A story
+    without scenes gets them from a text model the user chooses here, and only when Write scenes is pressed (REQ-FN-203).
+    What is in the form stays when another page is opened, until the user clears it or makes the film (FilmDrafts).
 *@
 
 <div class="stack" style="max-width:1100px" data-testid="page-cartoon-reels">
     <div>
-        <h1 class="page-title">Cartoon reels</h1>
-        <p class="page-sub" style="margin-bottom:0">From story to finished video. Choose Cartoon to use your saved Characters.</p>
+        <h1 class="page-title">Films</h1>
+        <p class="page-sub" style="margin-bottom:0">From story to finished film, on this Mac. First choose the look.</p>
     </div>
 
     @if (objLoading)
@@ -28,31 +35,74 @@
     else if (objApiDown)
     {
         <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="api-down-alert">
-            <AlertDescription>Cartoon reels could not be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
+            <AlertDescription>Films could not be loaded. Close and reopen TrStudio, then try again.</AlertDescription>
         </Alert>
     }
     else
     {
+        <Card data-testid="card-film-look">
+            <CardContent Class="pt-6 stack" style="gap:12px">
+                <FilmLookPicker Cartoon="@objCartoon" CartoonChanged="@(aValue => ChangedAsync(() => objCartoon = aValue))" />
+                <p class="muted-sm" style="margin:0" data-testid="film-look-note">Realistic people: made up from words, or from a photo of an adult who agreed.</p>
+                <FilmStepsBar Steps="@objSteps" Missing="@objMissing" Parts="@objParts" WaitsForLook="@(objOpen?.State == CartoonStates.SheetsReady)" />
+                @if (!objCartoon && objPeople.Count > 0 && (objNames.Count > 0 || objWanted.Count > 0))
+                {
+                    <div data-testid="film-cast">
+                        <strong>Who plays whom</strong>
+                        @foreach (var vName in objNames)
+                        {
+                            <label class="param-label" style="display:block;margin-top:8px" @key="vName">@vName
+                                <select class="cartoon-select" style="width:100%;margin-top:4px" value="@(objCast.GetValueOrDefault(vName, Guid.Empty))" data-testid="@($"film-cast-{vName}")"
+                                        @onchange="@(aEvent => PickAsync(vName, aEvent.Value?.ToString()))">
+                                    <option value="@Guid.Empty">Made up from the story's words</option>
+                                    @foreach (var vPerson in objPeople)
+                                    {
+                                        <option value="@vPerson.Character.CharacterId">@vPerson.Character.Name@(vPerson.Standing.Allowed ? "" : " · cartoon look only")</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        @if (objNames.Count == 0 && objWanted.Count > 0)
+                        {
+                            <p class="muted-sm" style="margin:4px 0 0" data-testid="film-cast-chosen">Chosen for this film: @string.Join(", ", objPeople.Where(aPerson => objWanted.Contains(aPerson.Character.CharacterId)).Select(aPerson => aPerson.Character.Name)). Put in the story to say who plays whom.</p>
+                        }
+                    </div>
+                }
+            </CardContent>
+        </Card>
         @if (objOpen is { Scenes.Count: > 0 } vFilm)
         {
+            @if (vFilm.State == CartoonStates.SheetsReady)
+            {
+                <FilmSheetReview @key="vFilm.Id" RunId="@vFilm.Id" Started="StartedAsync" />
+            }
             <FilmSteps RunId="@vFilm.Id" Running="@(vFilm.State == CartoonStates.Making)" />
         }
         <div class="ep-cols">
             <Card data-testid="card-cartoon-story">
                 <CardContent Class="pt-6 stack" style="gap:12px">
-                    <FilmLookPicker @bind-Cartoon="objCartoon" />
                     <div>
-                        <label class="param-label">Shots made on
-                            <select class="cartoon-select" style="width:100%;margin-top:4px;padding-left:4px;padding-right:0" @bind="objShotsOn" data-testid="cartoon-shots-on">
-                                <option value="@OnTechieRag">This Mac (TechieRag)</option>
+                        <label class="param-label">Made on
+                            <select class="cartoon-select" style="width:100%;margin-top:4px;padding-left:4px;padding-right:0" value="@objShotsOn" @onchange="@(aEvent => ChangedAsync(() => objShotsOn = aEvent.Value?.ToString() ?? OnLocal))" data-testid="cartoon-shots-on">
+                                <option value="@OnLocal">This Mac</option>
                                 <option value="@OnThisMac">This Mac (ComfyUI)</option>
-                                <option value="@OnRented">Rented computer · MiniMax H3 with voice</option>
+                                <option value="@OnTechieRag">This Mac (ComfyUI, with TechieRag for talking scenes)</option>
+                                <option value="@OnRented" disabled="@(objFromChat is not null)">Rented computer · MiniMax H3 with voice</option>
                             </select>
                         </label>
+                        @if (objFromChat is not null)
+                        {
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="cartoon-only-here">@FilmFromChat.OnlyHere</p>
+                        }
+                        @if (objShotsOn == OnLocal)
+                        {
+                            @* BRD-384: every part by TrStudio's own engines. *@
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="cartoon-techierag-note">Pictures, talking shots, silent shots and voices are all made by TrStudio itself. No other program is needed. A talking shot takes about a quarter of an hour.</p>
+                        }
                         @if (objShotsOn == OnTechieRag)
                         {
                             @* BRD-369 (owner, 29 Dec 2026): only the talking scenes go to TechieRag. *@
-                            <p class="muted-sm" style="margin:6px 0 0" data-testid="cartoon-techierag-note">The talking scenes are made by TechieRag on this Mac with each speaker's kept voice sample; the first pictures and the silent scenes are made on ComfyUI. A talking scene takes about a quarter of an hour.</p>
+                            <p class="muted-sm" style="margin:6px 0 0" data-testid="cartoon-hybrid-note">The talking scenes are made by TechieRag on this Mac with each speaker's kept voice sample; the first pictures and the silent scenes are made on ComfyUI. A talking scene takes about a quarter of an hour.</p>
                         }
                         @if (Rented)
                         {
@@ -65,12 +115,35 @@
                     </div>
                     <div>
                         <label class="param-label" for="cartoon-story">Story</label>
-                        <Textarea Id="cartoon-story" Value="@objText" ValueChanged="OnTextChanged" Rows="12" Placeholder="Type or paste the story here" data-testid="cartoon-story" />
+                        <Textarea Id="cartoon-story" Value="@objText" ValueChanged="OnTextChanged" Rows="12" Disabled="@objWriting" Placeholder="Type or paste the story here" data-testid="cartoon-story" />
+                        @if (objFromChat is { } vFromChat)
+                        {
+                            @FromChatLine(vFromChat, "film-from-chat")
+                        }
+                        @if (Now.HasStory && !objGiven.Equals(Now))
+                        {
+                            <div style="margin-top:6px"><Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ClearAsync" Disabled="@objWriting" data-testid="film-clear">Clear the story</Button></div>
+                        }
+                        @foreach (var vAside in objDrafts.Aside)
+                        {
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px" data-testid="film-aside">
+                                <span class="muted-sm" style="overflow-wrap:anywhere">Your story from before is kept: “@Called(vAside)”.</span>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => BringBackAsync(vAside))" Disabled="@objWriting" data-testid="film-bring-back">Bring it back</Button>
+                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => objDrafts.Drop(vAside))" data-testid="film-aside-remove">Throw this story away</Button>
+                            </div>
+                        }
+                        @if (objOther is { } vOther)
+                        {
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px">
+                                <span class="muted-sm">@(vOther.IsScenes ? "These are the words from before." : "A text model wrote these scenes. Change them as you like.")</span>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="SwapAsync" Disabled="@objWriting" data-testid="film-scenes-swap">@(vOther.IsScenes ? "Show the scenes" : "Show the words from before")</Button>
+                            </div>
+                        }
                     </div>
                     <div>
                         <label class="ep-pick" data-testid="cartoon-file">
                             <span>Choose file</span>
-                            <InputFile @key="objPickKey" accept=".json,.txt,.md,application/json,text/plain" class="ep-file" OnChange="OnFilePickedAsync" />
+                            <InputFile @key="objPickKey" accept=".json,.txt,.md,application/json,text/plain" class="ep-file" disabled="@objWriting" OnChange="OnFilePickedAsync" />
                         </label>
                         @if (objFileName.Length > 0)
                         {
@@ -81,11 +154,17 @@
                             <p class="muted-sm" style="margin:6px 0 0">Or pick a Lekhak file or a story file with scenes.</p>
                         }
                     </div>
+                    @if (objPlain && Story.Trim().Length > 0)
+                    {
+                        <FilmScenesWriter Story="@Story" Cartoon="@objCartoon" Model="objChatModel" ModelChanged="@(aModel => objChatModel = aModel)" FromChat="objFromChat" ChatHad="objChatHad" ChatHadChanged="@(aHad => objChatHad = aHad)" OnWriting="@((bool aOn) => objWriting = aOn)" OnWritten="TakeScenesAsync" />
+                    }
                     @if (objMessage.Length > 0)
                     {
                         <p role="alert" class="cartoon-message" data-testid="cartoon-message">@objMessage</p>
                     }
-                    <Button OnClick="MakeAsync" Disabled="@(objSending || objOpen?.State == CartoonStates.Making)" data-testid="cartoon-make">Make cartoon</Button>
+                    <Button OnClick="MakeAsync" Disabled="@(objSending || objWriting || objOpen?.State == CartoonStates.Making)" data-testid="cartoon-make">Make film</Button>
+                    <Button Variant="ButtonVariant.Outline" OnClick="MakeSheetsAsync" Disabled="@(objSending || objWriting || objOpen?.State == CartoonStates.Making)" data-testid="film-sheets-first">Make the sheets first</Button>
+                    <p class="muted-sm" style="margin:0">Make film runs to the end by itself. Make the sheets first draws the people and the places and waits until you have looked at them.</p>
                 </CardContent>
             </Card>
 
@@ -97,10 +176,14 @@
                         <Card data-testid="card-cartoon-making">
                             <CardContent Class="pt-6 stack" style="gap:10px">
                                 <div class="cartoon-head"><strong>@vReel.Title</strong><Badge Variant="@Look(vReel.State)">@Word(vReel.State)</Badge></div>
+                                @if (vReel.FromChat is { } vChat)
+                                {
+                                    @FromChatLine(vChat, "film-open-from-chat")
+                                }
                                 <div style="overflow-wrap:anywhere" role="status" data-testid="@(vReel.State == CartoonStates.PicturesReady ? "cartoon-pictures-ready" : "cartoon-progress")">@vReel.Message</div>
                                 @if (vReel.State == CartoonStates.Making)
                                 {
-                                    <p class="muted-sm" style="margin:0">Closing TrStudio stops it; Make cartoon goes on from the last finished scene.</p>
+                                    <p class="muted-sm" style="margin:0">Closing TrStudio stops it; Make film goes on from the last finished scene.</p>
                                 }
                                 @if (vReel.Scenes.Count > 0)
                                 {
@@ -135,6 +218,10 @@
                                     <strong>@vReel.Title</strong>
                                     <Badge Variant="@(vReel.State == CartoonStates.Ready ? BadgeVariant.Success : BadgeVariant.Outline)">@(vReel.State == CartoonStates.Ready ? "Ready" : "Old video")</Badge>
                                 </div>
+                                @if (vReel.State == CartoonStates.Ready && vReel.FromChat is { } vSource)
+                                {
+                                    @FromChatLine(vSource, "film-open-from-chat")
+                                }
                                 @if (vReel.State == CartoonStates.Ready && vReel.Message.Length > 0)
                                 {
                                     <p class="muted-sm" style="margin:0" data-testid="cartoon-note">@vReel.Message</p>
@@ -142,10 +229,13 @@
                                 <div class="ep-player ep-player-v" data-testid="cartoon-player">
                                     <AssetMedia @key="vAsset" AssetId="@vAsset" Kind="video" Playable="true" FullPicture="true" Alt="@vReel.Title" />
                                 </div>
-                                @if (vReel.OutputPath is { } vPath)
-                                {
-                                    <div><Button Variant="ButtonVariant.Outline" OnClick="@(() => RevealAsync(vPath))" data-testid="cartoon-finder">Show in Finder</Button></div>
-                                }
+                                <div class="flex-row" style="gap:8px;flex-wrap:wrap">
+                                    @if (vReel.OutputPath is { } vPath)
+                                    {
+                                        <Button Variant="ButtonVariant.Outline" OnClick="@(() => RevealAsync(vPath))" data-testid="cartoon-finder">Show in Finder</Button>
+                                    }
+                                    <SaveFilm @key="vAsset" AssetId="vAsset" Title="@vReel.Title" />
+                                </div>
                                 @if (vReel.State != CartoonStates.Making && vReel.Scenes.Count > 0)
                                 {
                                     @RedoForm(vReel)
@@ -161,7 +251,7 @@
 
                 <Card data-testid="cartoon-list">
                     <CardContent Class="pt-6 stack" style="gap:8px">
-                        <strong>Your cartoons</strong>
+                        <strong>Your films</strong>
                         <div data-testid="cartoon-add">
                             <label class="param-label" for="cartoon-add-title">Title of a finished video</label>
                             <Input Id="cartoon-add-title" @bind-Value="objFilmTitle" Placeholder="Optional; the file's name is used" data-testid="cartoon-add-title" />
@@ -179,14 +269,14 @@
                         }
                         @if (objReels.Count == 0)
                         {
-                            <p class="muted-sm" style="margin:0">No cartoons yet.</p>
+                            <p class="muted-sm" style="margin:0">No films yet.</p>
                         }
                         @foreach (var vItem in objReels)
                         {
                             <div class="ep-take" @key="vItem.Id">
                                 <span class="cartoon-scene-text">@vItem.Title</span>
                                 <Badge Variant="@Look(vItem.State)">@Word(vItem.State)</Badge>
-                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Open(vItem))" Disabled="@(objOpen?.Id == vItem.Id)" AriaLabel="@($"Open {vItem.Title}")">Open</Button>
+                                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => OpenAsync(vItem))" Disabled="@(objOpen?.Id == vItem.Id)" AriaLabel="@($"Open {vItem.Title}")">Open</Button>
                             </div>
                         }
                     </CardContent>
@@ -197,6 +287,7 @@
 </div>
 
 @code {
+    private const string OnLocal = "local";
     private const string OnTechieRag = CartoonShotsOn.TechieRag;
     private const string OnThisMac = "mac";
     private const string OnRented = "rented";
@@ -205,9 +296,17 @@
 
     private readonly CancellationTokenSource objCts = new();
     private bool objCartoon;
-    // BRD-369 (owner, 29 Dec 2026): This Mac (TechieRag) is picked at first for a new cartoon.
-    private string objShotsOn = OnTechieRag;
-    private bool OnRag => objShotsOn == OnTechieRag;
+    // BRD-384: This Mac, with TrStudio's own engines, is picked at first for a new film.
+    private string objShotsOn = OnLocal;
+    private IReadOnlyList<FilmStepsBar.Step>? objSteps;
+    private string objMissing = string.Empty;
+    private string objParts = string.Empty;
+    private IReadOnlyList<string> objNames = [];
+    private List<RealisticPerson> objPeople = [];
+    private readonly Dictionary<string, Guid> objCast = new(StringComparer.OrdinalIgnoreCase);
+    // The people picked on Realistic people, waiting for a story to say who plays whom.
+    private readonly List<Guid> objWanted = [];
+    private int objPlanCount;
     private bool Rented => objShotsOn == OnRented;
     private List<CartoonReelView> objReels = new();
     private CartoonReelView? objOpen;
@@ -226,7 +325,33 @@
     private string objFilmTitle = string.Empty;
     private string objFilmMessage = string.Empty;
     private bool objAdding;
+    private int objTyped;
     private Guid objFilmKey = Guid.NewGuid();
+    // REQ-UI-220 and REQ-FN-203: the chat the story came from and its model, and the story as it was before a text model wrote its scenes.
+    private FilmFromChat? objFromChat;
+    private StudioChatModelChoice objChatModel = new();
+    private StudioChatModelChoice? objChatHad;
+    private OtherStory? objOther;
+    private bool objPlain;
+    private bool objWriting;
+    // What the user has begun, kept beside the page; and what the form got from a film itself, which needs no keeping.
+    private FilmDrafts objDrafts = new();
+    private FilmDraft objGiven = new();
+    private bool objShown;
+
+    private FilmDraft Now => new()
+    {
+        Title = objTitle, Text = objText, FileName = objFileName, FileText = objFileText, Other = objOther, FromChat = objFromChat, Model = objChatModel, ChatHad = objChatHad, Cartoon = objCartoon, ShotsOn = objShotsOn,
+        Cast = string.Join(';', objCast.OrderBy(aPair => aPair.Key, StringComparer.Ordinal).Select(aPair => $"{aPair.Value:N}{aPair.Key}")),
+    };
+
+    private static string Called(FilmDraft aDraft)
+    {
+        var vName = aDraft.Title.Trim() is { Length: > 0 } vTitle ? vTitle : aDraft.FileName.Length > 0 ? aDraft.FileName : aDraft.Text.Trim().ReplaceLineEndings(" ");
+        return vName.Length > 60 ? vName[..60].TrimEnd() + "…" : vName;
+    }
+
+    private static RenderFragment FromChatLine(FilmFromChat aChat, string aTestId) => @<p class="muted-sm" style="margin:6px 0 0;overflow-wrap:anywhere" data-testid="@aTestId">From the chat “@(aChat.Title.Length > 0 ? aChat.Title : "without a title")”. <a href="@($"/chat?chat={aChat.ChatId}")" style="text-decoration:underline">Open the chat</a></p>;
 
     /// <summary>The scene chooser, what is wrong, and Make this scene again: under a finished video, and under a failed first making (B3).</summary>
     private RenderFragment RedoForm(CartoonReelView vReel) => @<text>
@@ -261,16 +386,40 @@
         try
         {
             await AuthSession.EnsureLoadedAsync();
+            objDrafts = FilmDrafts.Of(AuthSession, (await AuthSession.GetAsync())?.UserId);
             objCartoon = (await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<FilmSettings>($"{ApiRoutes.FilmSteps}/settings"))?.Cartoon ?? false;
             await LoadAsync();
-            // What was being made when the app closed is open again, so one press of Make cartoon goes on.
-            if (objReels.FirstOrDefault(aReel => aReel.State is CartoonStates.Making or CartoonStates.Stopped) is { } vUnfinished)
+            objPeople = await PeopleAsync();
+            objGiven = Now;
+            objShown = true;
+            if (await FromAddressAsync())
             {
-                Open(vUnfinished);
+                objLoading = false;
+                StateHasChanged();
+                _ = PollAsync();
+
+                // The button that led here was pressed once. Coming back to this page is no second press, so the address says only Films from now on.
+                Navigation.NavigateTo("/cartoon-reels", replace: true);
+                return;
+            }
+
+            if (objDrafts.Form is { } vBegun)
+            {
+                objOpen = objReels.FirstOrDefault(aReel => aReel.Id == objDrafts.Open);
+                objWrongScene = (objOpen?.Scenes.FirstOrDefault(aScene => aScene.State == CartoonStates.Failed) ?? objOpen?.Scenes.FirstOrDefault())?.Number ?? 1;
+                Show(vBegun);
+                objMessage = objDrafts.WasWriting ? "The writing of the scenes ended when you left this page. Your story is as it was." : string.Empty;
+                await PlanAsync();
+            }
+
+            // What was being made when the app closed is open again, so one press of Make film goes on.
+            else if (objReels.FirstOrDefault(aReel => aReel.State is CartoonStates.Making or CartoonStates.Stopped or CartoonStates.SheetsReady) is { } vUnfinished)
+            {
+                await OpenAsync(vUnfinished);
             }
             else if (objReels.Count > 0)
             {
-                Open(objReels[0]);
+                await OpenAsync(objReels[0]);
             }
         }
         catch
@@ -282,6 +431,230 @@
         StateHasChanged();
         _ = PollAsync();
     }
+
+    /// <summary>Realistic people opens this page with the look and the people chosen: a new film, whatever was open before.</summary>
+    private async Task<bool> FromAddressAsync()
+    {
+        var vAsked = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
+        if (vAsked["look"] is not { } vLook)
+        {
+            return false;
+        }
+
+        // What was begun here stays: another story is put in its place only when there is one.
+        Show(objDrafts.Form ?? Now);
+        if (Guid.TryParse(vAsked["chat"], out var vChat))
+        {
+            await TakeChatAsync(vChat, ChatStory.ReadNumbers(vAsked["messages"]));
+        }
+
+        objCartoon = vLook == "cartoon";
+        objWanted.AddRange((vAsked["cast"] ?? string.Empty).Split(',').Select(aText => Guid.TryParse(aText, out var vId) ? vId : Guid.Empty).Where(aId => objPeople.Any(aPerson => aPerson.Character.CharacterId == aId)));
+        await PlanAsync();
+        return true;
+    }
+
+    /// <summary>Reads the chosen messages of a chat as the story, word for word. When one of them is not there, none is taken, and that is said.</summary>
+    private async Task TakeChatAsync(Guid aChat, IReadOnlyList<int> aPlaces)
+    {
+        try
+        {
+            var vClient = new ChatClient(HttpClientFactory.CreateClient("TrStudioApi"));
+            var vChat = await vClient.GetSessionAsync(aChat);
+            var vNames = (await vClient.GetDetailsAsync(aChat)).SpeakerNames;
+            if (aPlaces.Count == 0 || aPlaces[^1] > vChat.Messages.Count || aPlaces.Any(aPlace => !ChatThread.IsStory(vChat.Messages[aPlace - 1])))
+            {
+                objMessage = "The marked messages are not in this chat any more, so no story was taken. Open the chat and mark them again.";
+                return;
+            }
+
+            PutAside();
+            (objTitle, objFileName, objFileText, objOther) = (string.Empty, string.Empty, string.Empty, null);
+            objCast.Clear();
+            objText = ChatStory.Build([.. aPlaces.Select(aPlace => vChat.Messages[aPlace - 1]).Select(aMessage => (aMessage.Role == "user" ? "You" : vNames.GetValueOrDefault(aMessage.MessageId) ?? "Answer", aMessage.Text))]);
+            (objFromChat, objChatModel, objChatHad) = (new FilmFromChat(aChat, vChat.Title), vChat.Model, vChat.Model);
+            // The same messages taken once more are not also kept beside themselves.
+            objDrafts.Drop(Now);
+        }
+        catch (StudioContractException vException)
+        {
+            objMessage = vException.Error.Code == StudioErrorCode.NotFound ? "That chat is not there any more, so no story was taken." : $"The story could not be taken from the chat. {vException.Error.Message}";
+        }
+    }
+
+    /// <summary>Shows the written scenes in the story box. The words from before are kept beside them.</summary>
+    private Task TakeScenesAsync(string aScenes)
+    {
+        PutOtherAside();
+        objOther = new OtherStory(objText, objFileName, objFileText, false);
+        (objText, objFileName, objFileText, objMessage) = (aScenes, string.Empty, string.Empty, string.Empty);
+        objTyped++;
+        return PlanAsync();
+    }
+
+    /// <summary>Puts a draft into the form.</summary>
+    private void Show(FilmDraft aDraft)
+    {
+        (objTitle, objText, objFileName, objFileText) = (aDraft.Title, aDraft.Text, aDraft.FileName, aDraft.FileText);
+        (objOther, objFromChat, objChatModel, objChatHad) = (aDraft.Other, aDraft.FromChat, aDraft.Model, aDraft.ChatHad);
+        (objCartoon, objShotsOn) = (aDraft.Cartoon, aDraft.ShotsOn);
+        objCast.Clear();
+        foreach (var vPart in aDraft.Cast.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(aPart => aPart.Length > 32))
+        {
+            objCast[vPart[32..]] = Guid.ParseExact(vPart[..32], "N");
+        }
+
+        objTyped++;
+    }
+
+    /// <summary>Keeps the user's own story before another one takes its place. A story that stands in a film already is not kept twice.</summary>
+    private void PutAside()
+    {
+        if (Now is { HasStory: true } vNow && !vNow.Equals(objGiven))
+        {
+            objDrafts.Keep(vNow);
+        }
+    }
+
+    /// <summary>Keeps the words that stand beside the story, when they are about to go.</summary>
+    private void PutOtherAside()
+    {
+        if (objOther is { } vOther)
+        {
+            objDrafts.Keep(Now with { Text = vOther.Text, FileName = vOther.FileName, FileText = vOther.FileText, Other = null });
+        }
+    }
+
+    private Task BringBackAsync(FilmDraft aBack)
+    {
+        objDrafts.Drop(aBack);
+        PutAside();
+        Show(aBack);
+        objMessage = string.Empty;
+        return PlanAsync();
+    }
+
+    private Task ClearAsync()
+    {
+        PutAside();
+        Show(Now.WithStoryOf(new FilmDraft()));
+        objMessage = string.Empty;
+        return PlanAsync();
+    }
+
+    private Task SwapAsync()
+    {
+        if (objOther is { } vOther)
+        {
+            objOther = new OtherStory(objText, objFileName, objFileText, !vOther.IsScenes);
+            (objText, objFileName, objFileText, objMessage) = (vOther.Text, vOther.FileName, vOther.FileText, string.Empty);
+            objTyped++;
+        }
+
+        return PlanAsync();
+    }
+
+    private async Task<List<RealisticPerson>> PeopleAsync()
+    {
+        try
+        {
+            return await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<RealisticPerson>>(RealisticPerson.Route) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            // Films stays usable; everyone in the story is then made up from its words, and the server still names a missing agreement.
+            return [];
+        }
+    }
+
+    private Task ChangedAsync(Action aChange)
+    {
+        aChange();
+        return PlanAsync();
+    }
+
+    private Task PickAsync(string aName, string? aId) => ChangedAsync(() =>
+    {
+        objCast.Remove(aName);
+        if (Guid.TryParse(aId, out var vId) && vId != Guid.Empty)
+        {
+            objCast[aName] = vId;
+        }
+    });
+
+    /// <summary>The story in the box or the picked file; empty when there is none.</summary>
+    private string Story => objFileName.Length > 0 ? objFileText : objText;
+
+    private FilmRequest Ask => new(objTitle, Story, objFileName, objCartoon, objShotsOn, objCartoon ? null : objCast, objFromChat);
+
+    /// <summary>Shows the four steps: of the open film while its own story is here, else what this story will need. It starts nothing.</summary>
+    private async Task PlanAsync()
+    {
+        // A story from a chat is filmed on this Mac, also when another computer was chosen before it came.
+        objShotsOn = Rented && objFromChat is not null ? OnLocal : objShotsOn;
+        var vCount = ++objPlanCount;
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        FilmStepsBar.Plan? vPlan = null;
+        FilmStepsBar.Plan? vNow = null;
+        try
+        {
+            if (Story.Trim().Length > 0)
+            {
+                var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.CartoonReels}/plan", Ask);
+                vPlan = vResponse.IsSuccessStatusCode ? await vResponse.Content.ReadFromJsonAsync<FilmStepsBar.Plan>() : null;
+            }
+
+            vNow = objOpen is { } vOpen && (Story.Trim().Length == 0 || Story.Trim() == vOpen.SourceText.Trim())
+                ? await vClient.GetFromJsonAsync<FilmStepsBar.Plan>($"{ApiRoutes.CartoonReels}/{vOpen.Id:D}/steps") : null;
+        }
+        catch (HttpRequestException)
+        {
+            // The steps stay as they were; Make film says what is wrong.
+            return;
+        }
+
+        if (vCount != objPlanCount)
+        {
+            return;
+        }
+
+        objSteps = (vNow ?? vPlan)?.Steps;
+        objParts = vPlan?.Parts ?? string.Empty;
+        objMissing = objOpen?.State == CartoonStates.Making ? string.Empty : vPlan?.Missing ?? string.Empty;
+        objNames = vPlan?.People ?? [];
+        objPlain = vPlan?.Plain == true && (vNow is null || objOpen?.State != CartoonStates.Making);
+        if (GiveParts())
+        {
+            await PlanAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>The people picked on Realistic people get their part: the name that is theirs, else the first one nobody plays yet.</summary>
+    private bool GiveParts()
+    {
+        if (objNames.Count == 0 || objWanted.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var vPerson in objWanted.Select(aId => objPeople.First(aOne => aOne.Character.CharacterId == aId)).ToList())
+        {
+            if ((objNames.FirstOrDefault(aName => aName.Equals(vPerson.Character.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? objNames.FirstOrDefault(aName => !objCast.ContainsKey(aName) && !objPeople.Any(aOne => aOne.Character.Name.Trim().Equals(aName, StringComparison.OrdinalIgnoreCase)))) is { } vPart)
+            {
+                objCast[vPart] = vPerson.Character.CharacterId;
+            }
+        }
+
+        objWanted.Clear();
+        return true;
+    }
+
+    private sealed record FilmRequest(string Title, string Text, string FileName, bool Cartoon, string MadeOn, Dictionary<string, Guid>? Cast, FilmFromChat? FromChat, bool ReviewSheets = false);
+
+    private sealed record FilmAgain(string Wrong, string MadeOn);
 
     private async Task LoadAsync()
     {
@@ -302,6 +675,7 @@
                 }
 
                 await LoadAsync();
+                await InvokeAsync(PlanAsync);
                 await InvokeAsync(StateHasChanged);
             }
             catch (OperationCanceledException)
@@ -315,33 +689,96 @@
         }
     }
 
-    private void Open(CartoonReelView aReel)
+    private async Task OpenAsync(CartoonReelView aReel)
     {
         objOpen = aReel;
+        if (aReel.State != CartoonStates.Ready)
+        {
+            PutAside();
+        }
+
         objMessage = string.Empty;
         objWrong = string.Empty;
         objWrongMessage = string.Empty;
         objWrongScene = (aReel.Scenes.FirstOrDefault(aScene => aScene.State == CartoonStates.Failed) ?? aReel.Scenes.FirstOrDefault())?.Number ?? 1;
+        objCast.Clear();
+        objWanted.Clear();
+        if (await StepsAsync(aReel.Id) is { MadeOn.Length: > 0 } vKept)
+        {
+            objShotsOn = vKept.MadeOn;
+        }
+        else if (aReel.State != CartoonStates.Ready && aReel.Scenes.Count > 0)
+        {
+            // A film from before this was kept goes on the way that was picked at first then.
+            objShotsOn = OnTechieRag;
+        }
+
         if (aReel.State == CartoonStates.Ready)
         {
+            objCartoon = aReel.Cartoon;
+            objGiven = Now.WithStoryOf(objGiven);
+            await PlanAsync();
             return;
         }
 
-        // An unfinished cartoon brings its story back, so Make cartoon goes on with it.
+        // An unfinished film brings its story back, so Make film goes on with it.
         objCartoon = aReel.Cartoon;
         objTitle = aReel.Title;
         objFileName = aReel.FileName;
         objFileText = aReel.FileName.Length > 0 ? aReel.SourceText : string.Empty;
         objText = aReel.FileName.Length > 0 ? string.Empty : aReel.SourceText;
+        (objFromChat, objChatModel, objChatHad, objOther) = (aReel.FromChat, new StudioChatModelChoice(), null, null);
+        objGiven = Now;
+        await PlanAsync();
     }
 
-    private void OnTextChanged(string? aValue)
+    private async Task<FilmStepsBar.Plan?> StepsAsync(Guid aReelId)
     {
+        try
+        {
+            return await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<FilmStepsBar.Plan>($"{ApiRoutes.CartoonReels}/{aReelId:D}/steps");
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+    }
+
+    private async Task OnTextChanged(string? aValue)
+    {
+        if (objText == (aValue ?? string.Empty))
+        {
+            return;
+        }
+
+        // Typing takes the place of a picked file; and a story taken out of the box at one go may be wanted again. Words deleted one by one are not kept.
+        if (objFileName.Length > 0 || (string.IsNullOrEmpty(aValue) && objText.Length > 1))
+        {
+            PutAside();
+        }
+        else if (string.IsNullOrEmpty(aValue))
+        {
+            PutOtherAside();
+        }
+
         objText = aValue ?? string.Empty;
         if (objText.Length > 0)
         {
             objFileName = string.Empty;
             objFileText = string.Empty;
+        }
+        else
+        {
+            // The box is empty: what comes next is another story.
+            (objFromChat, objChatModel, objChatHad, objOther) = (null, new StudioChatModelChoice(), null, null);
+        }
+
+        // One look after the typing has paused, not one for every letter.
+        var vTyped = ++objTyped;
+        await Task.Delay(400);
+        if (vTyped == objTyped && !objCts.IsCancellationRequested)
+        {
+            await PlanAsync();
         }
     }
 
@@ -352,10 +789,13 @@
         {
             await using var vStream = aArgs.File.OpenReadStream(MaxFileBytes);
             using var vReader = new StreamReader(vStream);
-            objFileText = await vReader.ReadToEndAsync();
+            var vPicked = await vReader.ReadToEndAsync();
+            PutAside();
+            objFileText = vPicked;
             objFileName = aArgs.File.Name;
             objText = string.Empty;
             objTitle = string.Empty;
+            (objFromChat, objChatModel, objChatHad, objOther) = (null, new StudioChatModelChoice(), null, null);
         }
         catch (Exception vException)
         {
@@ -363,6 +803,7 @@
         }
 
         objPickKey = Guid.NewGuid();
+        await PlanAsync();
     }
 
     /// <summary>Adds the picked film (BRD-347): it is written to the waiting folder piece by piece, never held in memory whole, and added from there.</summary>
@@ -408,16 +849,41 @@
         }
     }
 
-    private Task MakeAsync() => SendAsync(ApiRoutes.CartoonReels, new CartoonMakeRequest(objTitle, objFileName.Length > 0 ? objFileText : objText, objFileName, objCartoon, Rented, OnRag), aProblem => objMessage = aProblem);
+    private Task MakeAsync() => MakeAsync(false);
+
+    /// <summary>Make the sheets first: the film stops at its sheets until the person used them (REQ-UI-223).</summary>
+    private Task MakeSheetsAsync() => MakeAsync(true);
+
+    /// <summary>The film goes on with its sheets, or one of them is drawn again.</summary>
+    private async Task StartedAsync(CartoonReelView aReel)
+    {
+        objOpen = aReel;
+        await LoadAsync();
+        await PlanAsync();
+    }
+
+    private async Task MakeAsync(bool aSheetsFirst)
+    {
+        var vSent = Now;
+        if (await SendAsync(ApiRoutes.CartoonReels, Ask with { ReviewSheets = aSheetsFirst }, aProblem => objMessage = aProblem))
+        {
+            // From here on the story stands in the film itself.
+            objGiven = vSent;
+            objDrafts.Form = vSent.Equals(objDrafts.Form) ? null : objDrafts.Form;
+            objDrafts.Drop(vSent);
+        }
+    }
 
     private async Task AgainAsync(Guid aReelId)
     {
-        await SendAsync($"{ApiRoutes.CartoonReels}/{aReelId:D}/scenes/{objWrongScene}/again", new CartoonAgainRequest(objWrong, Rented, OnRag), aProblem => objWrongMessage = aProblem);
+        await SendAsync($"{ApiRoutes.CartoonReels}/{aReelId:D}/scenes/{objWrongScene}/again", new FilmAgain(objWrong, objShotsOn), aProblem => objWrongMessage = aProblem);
         objWrong = objWrongMessage.Length == 0 ? string.Empty : objWrong;
     }
 
-    private async Task SendAsync<T>(string aUrl, T aBody, Action<string> aShow)
+    /// <returns>Whether there is a film now.</returns>
+    private async Task<bool> SendAsync<T>(string aUrl, T aBody, Action<string> aShow)
     {
+        var vMade = false;
         objSending = true;
         aShow(string.Empty);
         try
@@ -429,7 +895,9 @@
             if (vAnswer?.Reel is { } vReel)
             {
                 objOpen = vReel;
+                vMade = true;
                 await LoadAsync();
+                await PlanAsync();
             }
         }
         catch (Exception)
@@ -440,6 +908,8 @@
         {
             objSending = false;
         }
+
+        return vMade;
     }
 
     private async Task RevealAsync(string aPath)
@@ -456,6 +926,7 @@
         CartoonStates.Stopped => "Stopped",
         CartoonStates.Failed => "Not finished",
         CartoonStates.PicturesReady => "Pictures ready",
+        CartoonStates.SheetsReady => "Sheets ready",
         CartoonStates.Ready => "Ready",
         CartoonStates.Done => "Done",
         _ => "Waiting"
@@ -463,7 +934,7 @@
 
     private static BadgeVariant Look(string aState) => aState switch
     {
-        CartoonStates.Ready or CartoonStates.Done or CartoonStates.PicturesReady => BadgeVariant.Success,
+        CartoonStates.Ready or CartoonStates.Done or CartoonStates.PicturesReady or CartoonStates.SheetsReady => BadgeVariant.Success,
         CartoonStates.Failed => BadgeVariant.Danger,
         CartoonStates.Stopped => BadgeVariant.Warning,
         _ => BadgeVariant.Outline
@@ -472,6 +943,12 @@
     /// <inheritdoc />
     public void Dispose()
     {
+        if (objShown)
+        {
+            objDrafts.Form = Now is var vNow && !vNow.Equals(objGiven) ? vNow : null;
+            (objDrafts.Open, objDrafts.WasWriting) = (objOpen?.Id, objWriting);
+        }
+
         objCts.Cancel();
         objCts.Dispose();
     }

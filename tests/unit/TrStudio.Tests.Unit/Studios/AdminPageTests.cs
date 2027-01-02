@@ -96,15 +96,19 @@ public class AdminPageTests : BunitContext
         Assert.Contains("Needs", vCut.Find("[data-testid='page-needs']").TextContent);
     }
 
-    /// <summary>REQ-UI-162: Model Library says what it needs and shows "no enabled sources" with nothing connected.</summary>
-    [Fact(DisplayName = "REQ-UI-162 ModelLibraryEmptyStateAndNeeds")]
-    public void ModelLibraryEmptyStateAndNeeds()
+    /// <summary>REQ-UI-162, REQ-UI-215: with nothing connected Model Library has its boxes, names where the built-in list downloads from, and shows no empty banner; the guide says the rest (owner, 1 January 2027).</summary>
+    [Fact(DisplayName = "REQ-UI-162 ModelLibraryWithNothingConnectedHasItsBoxesAndNoEmptyBanner")]
+    public void ModelLibraryWithNothingConnected()
     {
         objApi.Json(ApiRoutes.Sources, new List<object>());
         objApi.Json(ApiRoutes.Installs, new List<object>());
         var vCut = Render<AdminModels>();
-        vCut.WaitForAssertion(() => Assert.NotNull(vCut.Find("[data-testid='no-sources-empty']")));
-        Assert.Contains("Needs", vCut.Find("[data-testid='page-needs']").TextContent);
+        vCut.WaitForAssertion(() => Assert.Contains("downloaded from Hugging Face. You added no other source.", vCut.Find("[data-testid='text-sources-line']").TextContent));
+        Assert.Equal(4, vCut.FindAll("[data-testid='model-boxes'] > *").Count);
+        Assert.Empty(vCut.FindAll("[data-testid='no-sources-empty']"));
+        Assert.Equal("0 active", vCut.Find("[data-testid='badge-2-active']").TextContent);
+        Assert.True(vCut.Find("[data-testid='btn-downloads-show']").HasAttribute("disabled"));
+        Assert.NotNull(vCut.Find("[data-testid='btn-guide']"));
     }
 
     /// <summary>REQ-UI-162: ComfyUI models says it needs a running ComfyUI and opens with nothing stored.</summary>

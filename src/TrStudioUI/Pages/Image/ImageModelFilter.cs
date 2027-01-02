@@ -86,7 +86,7 @@ public static class ImageModelFilter
 
     /// <summary>
     /// Classifies a failed job submit so the page shows the right alert: 402 SPEND_CAP_EXCEEDED is the
-    /// over-cap alert (REQ-FN-085); 502 PROVIDER_FAILED shows the provider's own text word for word (BRD-113).
+    /// over-cap alert (REQ-FN-085), 402 BALANCE_SHORT says that the money with the provider is short; 502 PROVIDER_FAILED shows the provider's own text word for word (BRD-113).
     /// </summary>
     /// <param name="aStatusCode">The HTTP status of the submit answer.</param>
     /// <param name="aTitle">The problem title (the error code).</param>
@@ -94,6 +94,12 @@ public static class ImageModelFilter
     /// <returns>The outcome kind and the text to show.</returns>
     public static SubmitFailure ClassifySubmitFailure(int aStatusCode, string? aTitle, string? aDetail)
     {
+        if (aTitle == "BALANCE_SHORT")
+        {
+            return new SubmitFailure(SubmitFailureKind.BalanceShort,
+                string.IsNullOrWhiteSpace(aDetail) ? "Your balance with the provider is too low for this. Nothing was sent." : aDetail!);
+        }
+
         if (aStatusCode == 402 || aTitle == "SPEND_CAP_EXCEEDED")
         {
             return new SubmitFailure(SubmitFailureKind.OverCap,
@@ -116,6 +122,9 @@ public enum SubmitFailureKind
 {
     /// <summary>Over the monthly spend cap (402 SPEND_CAP_EXCEEDED).</summary>
     OverCap,
+
+    /// <summary>The balance with the provider is lower than the price (402 BALANCE_SHORT); the app's own monthly cap has nothing to do with it.</summary>
+    BalanceShort,
 
     /// <summary>The provider refused the call (502 PROVIDER_FAILED); the text is the provider's own.</summary>
     ProviderFailed,

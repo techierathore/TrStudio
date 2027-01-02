@@ -75,6 +75,12 @@ public sealed class EngineHostOptions
     /// </summary>
     public string? StartupRefusal { get; init; }
 
+    /// <summary>
+    /// Where a whole copy of the library is kept before a version of the app opens it for the first time (REQ-NFR-026); null makes none. Another
+    /// user's library lies inside the app's own and is copied with it, so its engine gets none of this.
+    /// </summary>
+    public LibraryCopies? Copies { get; init; }
+
     /// <summary>A copy of these options for another data folder, sharing the sessions given.</summary>
     /// <param name="aDataFolder">The other library's folder.</param>
     /// <param name="aSessions">The sessions to share.</param>

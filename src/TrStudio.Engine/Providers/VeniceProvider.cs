@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using TrStudio.Engine.Domain.Chat;
+using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Domain.Venice;
+using TrStudio.Engine.Infrastructure.Jobs;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Providers;
@@ -18,7 +21,7 @@ namespace TrStudio.Engine.Providers;
 /// <see cref="GetStatusAsync"/> (the worker turns each poll into SignalR progress). A failure keeps
 /// Venice's own text: "Venice: …" (BRD-119).
 /// </summary>
-public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.IResumableGenerationProvider
+public class VeniceProvider : IGenerationProvider, IResumableGenerationProvider, IResultKeeper
 {
     /// <summary>The tasks Venice serves.</summary>
     public static readonly IReadOnlySet<GenerationTaskType> SupportedTasks = new HashSet<GenerationTaskType>
@@ -36,6 +39,8 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
     private readonly VeniceAssetIo objAssetIo;
     private readonly ISafetyPolicyService objSafetyPolicy;
     private readonly ILogger<VeniceProvider> objLogger;
+    private readonly JobQueueStore? objQueueStore;
+    private readonly IChatReachRule? objChatReach;
     private readonly ConcurrentDictionary<Guid, VeniceExecution> objExecutions = new();
 
     /// <summary>
@@ -47,14 +52,20 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
     /// <param name="aAssetIo">Reads input pictures and stores outputs.</param>
     /// <param name="aSafetyPolicy">The owner's content policy (unrestricted mode turns safe mode off).</param>
     /// <param name="aLogger">Structured logger (never logs the key).</param>
+    /// <param name="aQueueStore">Where a clip's queue id is kept as soon as Venice gives it.</param>
+    /// <param name="aChatReach">Keeps what was brought from a chat where that chat allows it (REQ-UI-221).</param>
     public VeniceProvider(
         IRegistryRepository aRegistryRepository,
         IVeniceConnectionReader aConnectionReader,
         VeniceClient aClient,
         VeniceAssetIo aAssetIo,
         ISafetyPolicyService aSafetyPolicy,
-        ILogger<VeniceProvider> aLogger)
+        ILogger<VeniceProvider> aLogger,
+        JobQueueStore? aQueueStore = null,
+        IChatReachRule? aChatReach = null)
     {
+        objChatReach = aChatReach;
+        objQueueStore = aQueueStore;
         objRegistryRepository = aRegistryRepository;
         objConnectionReader = aConnectionReader;
         objClient = aClient;
@@ -81,6 +92,14 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
             var vModel = await GetModelAsync(aJob, aCancellationToken).ConfigureAwait(false);
             var vConnection = await objConnectionReader.ReadAsync(aCancellationToken).ConfigureAwait(false);
             var vParams = VeniceJobParams.Parse(aJob.ParamsJson);
+
+            // REQ-UI-221: asked for the very address that was read here. The whole job goes to that one and to no other.
+            if (objChatReach is not null && await objChatReach.RefusalAsync(vModel, aJob.ParamsJson, aJob.UserId, aCancellationToken, vConnection.BaseUrl).ConfigureAwait(false) is { } vNotThere)
+            {
+                vExecution.Status = new JobStatus(JobState.Failed, 0, null, vNotThere, null) { NothingOrdered = true };
+                return aJob.JobId;
+            }
+
             vExecution.Connection = vConnection;
             vExecution.ProviderModelId = vModel.ProviderModelId;
 
@@ -90,9 +109,8 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
             }
             else
             {
-                var vBytes = await RunPictureAsync(aJob, vModel, vParams, vConnection, aCancellationToken).ConfigureAwait(false);
-                vExecution.Result = await objAssetIo.SaveAsync(aJob, vBytes, "image", aCancellationToken).ConfigureAwait(false);
-                vExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
+                vExecution.Held = await RunPictureAsync(aJob, vModel, vParams, vExecution, aCancellationToken).ConfigureAwait(false);
+                await SaveHeldAsync(vExecution, aCancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception vException) when (vException is not OperationCanceledException)
@@ -106,6 +124,34 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
     /// <inheritdoc />
     public string? GetProviderRef(Guid aJobId)
         => objExecutions.TryGetValue(aJobId, out var vExecution) ? vExecution.QueueId : null;
+
+    /// <inheritdoc />
+    public bool HasUnsaved(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) && vExecution is { Held: not null, Result: null };
+
+    /// <inheritdoc />
+    public bool HasArrived(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) && (vExecution.IsDone || vExecution.Held is not null || vExecution.Result is not null);
+
+    /// <inheritdoc />
+    public void LetGo(Guid aJobId)
+    {
+        if (objExecutions.TryGetValue(aJobId, out var vExecution))
+        {
+            vExecution.Held = null;
+        }
+    }
+
+    /// <summary>Stores what has arrived, also when the app is closing: it is paid. Until that works the bytes stay in memory, and each look tries it again.</summary>
+    private async Task SaveHeldAsync(VeniceExecution aExecution, CancellationToken aCancellationToken)
+    {
+        var vIsClip = VenicePriceSources.IsVideo(aExecution.Job.Task);
+        aExecution.Result = await objAssetIo.SaveAsync(aExecution.Job, aExecution.Held!, vIsClip ? "video" : "image", CancellationToken.None).ConfigureAwait(false);
+        aExecution.Held = null;
+        aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
+        if (vIsClip)
+        {
+            await TryCompleteAsync(aExecution, aCancellationToken).ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc />
     public async Task<bool> ResumeAsync(GenerationJob aJob, string aProviderRef, CancellationToken aCancellationToken)
@@ -124,6 +170,7 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
                 Connection = vConnection,
                 ProviderModelId = vModel.ProviderModelId,
                 QueueId = aProviderRef,
+                DownloadUrl = objExecutions.TryGetValue(aJob.JobId, out var vBefore) && vBefore.QueueId == aProviderRef ? vBefore.DownloadUrl : null,
                 LastPollUtc = DateTime.MinValue,
                 Status = new JobStatus(JobState.Running, Math.Max(1, aJob.Progress), null, null, null)
             };
@@ -145,6 +192,20 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
             throw new InvalidOperationException($"Job '{aJobId}' was not submitted to this provider instance.");
         }
 
+        if (HasUnsaved(aJobId))
+        {
+            try
+            {
+                await SaveHeldAsync(vExecution, aCancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception vException) when (vException is not OperationCanceledException)
+            {
+                Fail(vExecution, vException);
+            }
+
+            return vExecution.Status;
+        }
+
         if (vExecution.Status.State != JobState.Running || vExecution.QueueId is null
             || DateTime.UtcNow - vExecution.LastPollUtc < PollInterval)
         {
@@ -161,6 +222,7 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
                 return vExecution.Status;
             }
 
+            vExecution.IsDone = true;
             var vBytes = vRetrieved.Video;
             var vUrl = vRetrieved.DownloadUrl ?? vExecution.DownloadUrl;
             if (vBytes is null && vUrl is not null)
@@ -173,9 +235,8 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
                 throw new VeniceApiException(200, $"{VeniceApiException.Prefix}the clip finished but no video was returned (HTTP 200)");
             }
 
-            vExecution.Result = await objAssetIo.SaveAsync(vExecution.Job, vBytes, "video", aCancellationToken).ConfigureAwait(false);
-            vExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
-            await TryCompleteAsync(vExecution, aCancellationToken).ConfigureAwait(false);
+            vExecution.Held = vBytes;
+            await SaveHeldAsync(vExecution, aCancellationToken).ConfigureAwait(false);
         }
         catch (Exception vException) when (vException is not OperationCanceledException)
         {
@@ -227,8 +288,9 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
         return vPrice ?? 0m;
     }
 
-    private async Task<byte[]> RunPictureAsync(GenerationJob aJob, RegistryModel aModel, VeniceJobParams aParams, VeniceConnection aConnection, CancellationToken aCancellationToken)
+    private async Task<byte[]> RunPictureAsync(GenerationJob aJob, RegistryModel aModel, VeniceJobParams aParams, VeniceExecution aExecution, CancellationToken aCancellationToken)
     {
+        var vConnection = aExecution.Connection!;
         var vSafeMode = await SafeModeAsync(aCancellationToken).ConfigureAwait(false);
         switch (aJob.Task)
         {
@@ -236,14 +298,16 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
             {
                 var vRefs = await objAssetIo.LoadAsync(aParams.ReferenceAssetIds, aJob.UserId, aCancellationToken).ConfigureAwait(false);
                 var vBody = VeniceRequestBuilder.TextToImage(aModel, aParams, aJob.SeedUsed ?? 0, vSafeMode, vRefs.Select(aRef => aRef.DataUrl).ToList());
-                return await objClient.GenerateImageAsync(aConnection, vBody, aCancellationToken).ConfigureAwait(false);
+                aExecution.IsSent = true;
+                return await objClient.GenerateImageAsync(vConnection, vBody, aCancellationToken).ConfigureAwait(false);
             }
 
             case GenerationTaskType.ImageToImage:
             {
                 var vSources = await objAssetIo.LoadAsync(aParams.SourceAssetIds.Concat(aParams.ReferenceAssetIds), aJob.UserId, aCancellationToken).ConfigureAwait(false);
                 var (vBody, vMulti) = VeniceRequestBuilder.ImageToImage(aModel, aParams, vSafeMode, vSources.Select(aSource => aSource.DataUrl).ToList());
-                return await objClient.EditImageAsync(aConnection, vBody, vMulti, aCancellationToken).ConfigureAwait(false);
+                aExecution.IsSent = true;
+                return await objClient.EditImageAsync(vConnection, vBody, vMulti, aCancellationToken).ConfigureAwait(false);
             }
 
             case GenerationTaskType.Upscale:
@@ -254,7 +318,8 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
                     throw new InvalidOperationException("Upscale needs a source picture (sourceAssetId).");
                 }
 
-                return await objClient.UpscaleImageAsync(aConnection, VeniceRequestBuilder.Upscale(aParams, vSources[0].Base64), aCancellationToken).ConfigureAwait(false);
+                aExecution.IsSent = true;
+                return await objClient.UpscaleImageAsync(vConnection, VeniceRequestBuilder.Upscale(aParams, vSources[0].Base64), aCancellationToken).ConfigureAwait(false);
             }
 
             default:
@@ -278,12 +343,21 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
 
         var vExplicit = await LoadReferencesAsync(aJob, aParams, aCancellationToken).ConfigureAwait(false);
         var vBody = VeniceRequestBuilder.VideoQueue(aModel, aParams, vImageUrl, vReferences, vExplicit);
+        aExecution.IsSent = true;
         var vQueued = await objClient.QueueVideoAsync(aExecution.Connection!, vBody, aCancellationToken).ConfigureAwait(false);
         aExecution.QueueId = vQueued.QueueId;
         aExecution.DownloadUrl = vQueued.DownloadUrl;
         aExecution.LastPollUtc = DateTime.MinValue;
         aExecution.Status = new JobStatus(JobState.Running, 1, null, null, null);
         objLogger.LogInformation("Venice clip queued for job {JobId} (queue {QueueId})", aJob.JobId, vQueued.QueueId);
+        try
+        {
+            await (objQueueStore?.KeepProviderRefAsync(aJob, vQueued.QueueId) ?? Task.CompletedTask).ConfigureAwait(false);
+        }
+        catch (Exception vException)
+        {
+            objLogger.LogWarning("Venice's queue id for job {JobId} could not be kept just now: {Message}", aJob.JobId, vException.Message);
+        }
     }
 
     /// <summary>
@@ -339,10 +413,16 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
 
     private void Fail(VeniceExecution aExecution, Exception aException)
     {
-        var vHint = aException is VeniceApiException vVenice
-            ? vVenice.RemediationHint
-            : "Check Venice's address, key and the model's Venice id on Registry & providers.";
-        aExecution.Status = new JobStatus(JobState.Failed, aExecution.Status.Progress, null, aException.Message, vHint);
+        var vVenice = aException as VeniceApiException;
+        var vHint = aExecution.Held is not null
+            ? "TrStudio keeps the result and tries to save it again while it is open. Check the free space on the disk."
+            : vVenice?.RemediationHint ?? "Check Venice's address, key and the model's Venice id on Registry & providers.";
+        aExecution.Status = new JobStatus(JobState.Failed, aExecution.Status.Progress, null, aExecution.Held is null ? aException.Message : $"The result is here but could not be saved: {aException.Message}", vHint)
+        {
+            // The clip's number is the order; before it there is none when nothing was sent, or when Venice refused it.
+            NothingOrdered = aExecution.QueueId is null && aExecution.Held is null && (!aExecution.IsSent || (vVenice is not null && PaidOrder.IsNotTaken(vVenice.Connection, vVenice.StatusCode))),
+            IsMade = aExecution.IsDone || aExecution.Held is not null
+        };
         objLogger.LogWarning("Venice job {JobId} failed: {Message}", aExecution.Job.JobId, aException.Message);
     }
 
@@ -354,6 +434,9 @@ public class VeniceProvider : IGenerationProvider, TrStudio.Engine.Domain.Jobs.I
         public GenerationJob Job { get; }
         public JobStatus Status { get; set; } = new(JobState.Running, 0, null, null, null);
         public AssetReference? Result { get; set; }
+        public byte[]? Held { get; set; }
+        public bool IsSent { get; set; }
+        public bool IsDone { get; set; }
         public VeniceConnection? Connection { get; set; }
         public string? ProviderModelId { get; set; }
         public string? QueueId { get; set; }

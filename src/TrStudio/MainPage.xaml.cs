@@ -18,6 +18,10 @@ public partial class MainPage : ContentPage
 	/// opens at 1.5; a laptop's own screen (1512 or 1728 points), a 1440p or a HiDPI display at 1.0.</summary>
 	private const double ReferenceWidthPoints = 2560.0;
 
+#if MACCATALYST
+	private Platforms.MacCatalyst.MicrophoneAnswer? objMicrophone;
+#endif
+
 	/// <summary>Initialises the page and hands the web view to <see cref="BlazorZoom"/>.</summary>
 	public MainPage()
 	{
@@ -33,9 +37,17 @@ public partial class MainPage : ContentPage
 		{
 			aArgs.Configuration.AllowsInlineMediaPlayback = true;
 			aArgs.Configuration.MediaTypesRequiringUserActionForPlayback = WebKit.WKAudiovisualMediaTypes.None;
+			if (MauiProgram.WorkspaceName is not null)
+			{
+				// REQ-NFR-026: the page's own store (theme, zoom, last choices) is the owner's; a test workspace keeps nothing.
+				aArgs.Configuration.WebsiteDataStore = WebKit.WKWebsiteDataStore.NonPersistentDataStore;
+			}
 		};
 #endif
 		blazorWebView.BlazorWebViewInitialized += (aSender, aArgs) => BlazorZoom.Attach(aArgs.WebView);
+#if MACCATALYST
+		blazorWebView.BlazorWebViewInitialized += (aSender, aArgs) => objMicrophone = Platforms.MacCatalyst.MicrophoneAnswer.Attach(aArgs.WebView);
+#endif
 #if MACCATALYST && (DEBUG || TRSTUDIO_TEST_LIBRARIES)
 		blazorWebView.BlazorWebViewInitialized += (aSender, aArgs) => Dev.MacTestDriver.Attach(aArgs.WebView);
 #endif

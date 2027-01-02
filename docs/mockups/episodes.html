@@ -177,8 +177,17 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
   <p class="sub">A Lekhak episode script in, a finished video out. Each shot's spoken line becomes the voice in the video.</p>
   </div>
 
+  <div class="card stack" data-testid="film-steps-bar" style="margin-bottom:12px">
+    <div class="flexrow" style="flex-wrap:wrap">
+      <span class="badge ok" data-testid="film-step-story">1 Story · read</span>
+      <span class="badge brand" data-testid="film-step-sheets">2 Sheets · 3 of 5</span>
+      <span class="badge" data-testid="film-step-shots">3 Shots · 6 planned</span>
+      <span class="badge" data-testid="film-step-film">4 Film · about 1 minute</span>
+    </div>
+    <p class="muted-sm" style="margin:0" data-testid="film-steps-line">The steps run one after the other. You do not have to approve anything.</p>
+  </div>
   <div class="card stack" data-testid="film-steps" data-tf-state="making">
-    <strong>Film steps · Live action</strong>
+    <strong>Film steps · Realistic people</strong>
     <div>Cast, places and props · Meera · Tea stall · Cup</div>
     <div class="flexrow"><div class="card">Face · Front · Back</div><div class="card">Wide · Reverse · Counter</div><div class="card">Front · Side · Scale</div></div>
     <div>Shot 1 · ARRI Alexa · 50 mm · Eye level · Dolly in · Meera pours tea.</div>
@@ -350,6 +359,9 @@ tr.diff td:first-child{border-left:3px solid var(--brand)}
           <div class="ep-take" data-tf-state="h3-running" data-testid="take-h3-current"><span class="ep-take-name">Shot 3 of 8 (ComfyUI, 480 × 864)</span><div class="bar moving"><i></i></div><span class="muted-sm ep-take-word">Making, 6 min of about 19</span></div>
           <!-- Added 9 Dec 2026 (BRD-305): a clip that said wrong words twice is left out with a note -->
           <div class="ep-take" data-tf-state="clip-left-out" data-testid="take-left-out"><span class="ep-take-name">Shot 6</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Left out: wrong words twice (seeds 42, 43); heard "वाह अविक, क्या कि मारी"</span></div>
+          <!-- Added 1 Jan 2027 (BRD-265): a paid shot is never ordered twice by itself -->
+          <div class="ep-take" data-tf-state="paid-left-out" data-testid="take-paid-left-out"><span class="ep-take-name">Shot 7</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Left out</span></div>
+          <div class="stack" style="gap:6px" data-tf-state="paid-left-out" data-testid="take-order-7"><p style="margin:0"><strong>Venice may already have charged for this shot.</strong> <span class="muted-sm">Fetch the same order asks Venice for what was ordered already; it is not a new order. Place a new paid order is a second order: Venice charges for it again, about $0.20.</span></p><div class="flexrow" style="flex-wrap:wrap"><button class="btn brand" type="button" data-testid="btn-take-fetch-7" onclick="alert('Mockup: this button works in the app')">Fetch the same order</button><button class="btn outline" type="button" data-testid="btn-take-new-7" onclick="alert('Mockup: this button works in the app')">Place a new paid order</button></div></div>
           <div class="ep-take" data-tf-state="waiting-for-comfyui" data-testid="take-waiting-comfyui"><span class="ep-take-name">Shot 5 (Local)</span><div class="bar wait"><i></i></div><span class="muted-sm ep-take-word">Waiting for ComfyUI</span></div>
         </div>
       </div>

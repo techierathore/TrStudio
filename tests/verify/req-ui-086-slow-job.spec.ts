@@ -1,4 +1,5 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
+import { choose, optionsOf } from './steps';
 
 // REQ-UI-086 / REQ-UI-010 / REQ-UI-040 / REQ-UI-119 (owner point 4, 22 Nov 2026): a studio keeps waiting
 // until its job has finished. The test host's stand-in Venice (tests/TrStudio.TestHost/TestVenice.cs)
@@ -44,25 +45,21 @@ test('REQ-UI-119 REQ-UI-086 Image studio keeps working for the 8 s the picture p
   await page.goto('/image');
   await settle(page);
 
-  const model = page.getByTestId('field-1');
-  await expect(async () => {
-    await model.selectOption('venice-stand-in-image');
-    await expect(model).toHaveValue('venice-stand-in-image', { timeout: 2000 });
-  }).toPass({ timeout: 30000 });
+  await choose(page, 'field-1', (await optionsOf(page, 'field-1')).find((name) => name.startsWith('Stand-in picture'))!);
   await typeInto(page, '[data-testid=field-prompt]', 'A brass diya lantern on marble');
 
   const started = Date.now();
   await page.getByTestId('btn-generate').click();
 
-  // Watch the screen for the whole wait: from the first "Generating" until a picture shows, the
+  // Watch the screen for the whole wait: from the first "Making your picture" until a picture shows, the
   // studio must never read "Ready" with no picture.
   let sawWorking = false;
   let readyWithoutPicture = 0;
   let pictureAt = 0;
   while (Date.now() - started < 40000) {
-    const status = (await page.locator('.flex-between .muted-sm').first().innerText().catch(() => '')).trim();
+    const status = (await page.getByText(/^\s*(Ready|Making your picture — \d+%)\s*$/).first().innerText().catch(() => '')).trim();
     const pictures = await page.getByTestId('result-picture').count();
-    if (status.startsWith('Generating')) sawWorking = true;
+    if (status.startsWith('Making your picture')) sawWorking = true;
     if (pictures > 0) { pictureAt = Date.now() - started; break; }
     if (sawWorking && status === 'Ready') readyWithoutPicture++;
     await page.waitForTimeout(250);
@@ -84,11 +81,7 @@ test('REQ-UI-119 REQ-UI-040 Video studio keeps working for the 8 s the clip prov
   await settle(page);
   await page.getByTestId('btn-text-video').click();
 
-  const model = page.getByTestId('field-video-model');
-  await expect(async () => {
-    await model.selectOption('venice-stand-in-t2v');
-    await expect(model).toHaveValue('venice-stand-in-t2v', { timeout: 2000 });
-  }).toPass({ timeout: 30000 });
+  await choose(page, 'field-video-model', (await optionsOf(page, 'field-video-model')).find((name) => name.startsWith('Stand-in clip'))!);
 
   const started = Date.now();
   await page.getByTestId('generate-btn').click();

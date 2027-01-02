@@ -1,6 +1,7 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
+import { choose, optionsOf } from './steps';
 
 // Phase 2 (Venice) headless checks against tests/TrStudio.TestHost, the same TrStudioUI screens and
 // in-process engine as the desktop app. No Venice key is used: a stand-in Venice runs inside this
@@ -35,6 +36,8 @@ const VideoList = {
 
 let objServer: http.Server;
 let objBaseUrl = '';
+// What the stand-in says is on the account; the app sends nothing it cannot pay for.
+let objBalanceUsd = 5;
 // REQ-FN-052: what Venice's /video/queue received, in order.
 const objQueued: Record<string, unknown>[] = [];
 // The smallest MP4 header the app accepts as a clip.
@@ -62,7 +65,7 @@ test.beforeAll(async () => {
     // The key check (owner run of 22 Nov 2026): Venice's model list is public, this address is not.
     if (vUrl.pathname.endsWith('/api_keys/rate_limits')) {
       if (!vAuth) { send(aResponse, 401, { error: 'Authentication failed' }); return; }
-      send(aResponse, 200, { data: {} });
+      send(aResponse, 200, { data: { balances: { USD: objBalanceUsd } } });
       return;
     }
     if (vUrl.pathname.endsWith('/image/generate')) {
@@ -159,21 +162,19 @@ async function noCircuitCrash(aPage: Page) {
   await expect(aPage.locator('#blazor-error-ui'), 'the page crashed (Blazor "An unhandled error has occurred")').toBeHidden();
 }
 
-async function isTicked(aBox: import('@playwright/test').Locator) {
-  const vState = (await aBox.getAttribute('aria-checked')) ?? (await aBox.getAttribute('data-state'));
-  return vState === 'true' || vState === 'checked';
-}
+const Names: Record<string, string> = { 'fake-pic': 'Fake Pic', 'fake-reference-to-video': 'Fake R2V', 'fake-t2v': 'Fake T2V' };
 
-// Ticks one model of Venice's own list on the Venice screen (BRD-207); the app fills its settings.
-async function addVeniceRow(aPage: Page, aProviderModelId: string, aSave: boolean) {
+// Ticks one model of Venice's own list on the Venice screen (BRD-207, one searchable list since REQ-UI-147); the app fills its settings.
+async function addVeniceRow(aPage: Page, aProviderModelId: string) {
   await openVenice(aPage);
   await noCircuitCrash(aPage);
-  const vBox = aPage.getByTestId(`tick-${aProviderModelId}`);
-  await expect(vBox).toBeVisible({ timeout: 30000 });
-  if (aSave && !(await isTicked(vBox))) {
-    await vBox.click();
-    await expect.poll(async () => isTicked(aPage.getByTestId(`tick-${aProviderModelId}`)), { timeout: 15000 }).toBeTruthy();
+  const vChosen = aPage.getByTestId(`chosen-${aProviderModelId}`);
+  if (!(await vChosen.isVisible())) {
+    await aPage.getByTestId('field-model-picker').click();
+    await aPage.getByRole('option', { name: Names[aProviderModelId] }).first().click();
+    await aPage.keyboard.press('Escape');
   }
+  await expect(vChosen).toBeVisible({ timeout: 30000 });
   await settle(aPage);
 }
 
@@ -213,7 +214,7 @@ test('REQ-UI-083 REQ-FN-122 Connect says plainly why a key is refused and switch
 test('REQ-UI-097 REQ-UI-131 ticking a Venice model fills its task, abilities, durations and sizes from Venice', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-reference-to-video', true);
+  await addVeniceRow(page, 'fake-reference-to-video');
   const vRow = await registryRow(request, 'venice-fake-reference-to-video');
   expect(vRow.takesReferencePicture).toBeTruthy();
   expect(vRow.keepsFixedCharacter).toBeTruthy();
@@ -228,7 +229,7 @@ test('REQ-UI-097 REQ-UI-131 ticking a Venice model fills its task, abilities, du
 test('REQ-UI-084 REQ-UI-128 a ticked Venice model lists under Venice on Registry & Providers', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-reference-to-video', true);
+  await addVeniceRow(page, 'fake-reference-to-video');
   await openRegistry(page);
   await expect(page.getByTestId('provider-card-venice')).toContainText('Fake R2V', { timeout: 15000 });
 });
@@ -236,11 +237,10 @@ test('REQ-UI-084 REQ-UI-128 a ticked Venice model lists under Venice on Registry
 test('REQ-FN-077 reference picture and fixed character remain after reload', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-reference-to-video', true);
+  await addVeniceRow(page, 'fake-reference-to-video');
   await page.reload();
   await openVenice(page);
-  await expect(page.getByTestId('tick-fake-reference-to-video')).toBeVisible({ timeout: 30000 });
-  expect(await isTicked(page.getByTestId('tick-fake-reference-to-video'))).toBeTruthy();
+  await expect(page.getByTestId('chosen-fake-reference-to-video')).toBeVisible({ timeout: 30000 });
   const vRow = await registryRow(request, 'venice-fake-reference-to-video');
   expect(vRow.takesReferencePicture).toBeTruthy();
   expect(vRow.keepsFixedCharacter).toBeTruthy();
@@ -249,23 +249,21 @@ test('REQ-FN-077 reference picture and fixed character remain after reload', asy
 test('REQ-UI-085 Image studio lists an enabled Venice picture row badged Cloud · Venice', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-pic', true);
+  await addVeniceRow(page, 'fake-pic');
   await page.goto('/image');
   await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
   await settle(page);
-  // The model list is a native select (as the mockup draws it): its options are listed, not shown.
-  await expect(page.getByTestId('field-1').locator('option', { hasText: 'Fake Pic — Cloud · Venice' })).toHaveCount(1, { timeout: 15000 });
+  expect((await optionsOf(page, 'field-1')).filter((aName) => aName === 'Fake Pic — Cloud · Venice')).toHaveLength(1);
 });
 
 test('REQ-UI-096 picking a Venice model shows the sent-to-Venice notice', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-pic', true);
+  await addVeniceRow(page, 'fake-pic');
   await page.goto('/image');
   await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
   await settle(page);
-  await expect(page.getByTestId('field-1').locator('option', { hasText: 'Fake Pic — Cloud · Venice' })).toHaveCount(1, { timeout: 15000 });
-  await page.getByTestId('field-1').selectOption({ label: 'Fake Pic — Cloud · Venice' });
+  await choose(page, 'field-1', 'Fake Pic — Cloud · Venice');
   await expect(page.getByTestId('alert-sent-to-venice')).toContainText('Your prompt and pictures are sent to Venice.');
   await expect(page.getByTestId('badge-cloud-venice')).toBeVisible();
 });
@@ -273,12 +271,11 @@ test('REQ-UI-096 picking a Venice model shows the sent-to-Venice notice', async 
 test('REQ-UI-086 generating with a Venice model shows Venice picture in a result tile', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-pic', true);
+  await addVeniceRow(page, 'fake-pic');
   await page.goto('/image');
   await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
   await settle(page);
-  await expect(page.getByTestId('field-1').locator('option', { hasText: 'Fake Pic — Cloud · Venice' })).toHaveCount(1, { timeout: 15000 });
-  await page.getByTestId('field-1').selectOption({ label: 'Fake Pic — Cloud · Venice' });
+  await choose(page, 'field-1', 'Fake Pic — Cloud · Venice');
   const vPrompt = page.getByTestId('field-prompt');
   await vPrompt.fill('a small red apple');
   await vPrompt.press('Tab');
@@ -288,32 +285,72 @@ test('REQ-UI-086 generating with a Venice model shows Venice picture in a result
   await expect(vTile.first().getByTestId('result-picture')).toBeVisible();
 });
 
+test('REQ-FN-085 with too little money on the account nothing is sent, and the page says whose money it is', async ({ page, request }) => {
+  objBalanceUsd = 0;
+  try {
+    await openOwnerSession(page, request);
+    await saveVenice(page, GoodKey, request);
+    await addVeniceRow(page, 'fake-pic');
+    await page.goto('/image');
+    await expect(page.getByTestId('image-studio')).toBeVisible({ timeout: 30000 });
+    await settle(page);
+    await choose(page, 'field-1', 'Fake Pic — Cloud · Venice');
+    await typeInto(page, '[data-testid=field-prompt]', 'a small red apple');
+    await page.getByTestId('btn-generate').click();
+    const vAlert = page.getByTestId('alert-over-cap');
+    await expect(vAlert).toContainText('Not enough money with the provider', { timeout: 30000 });
+    await expect(vAlert).toContainText('your Venice balance is 0.00 USD');
+    await expect(vAlert).not.toContainText('Monthly spend cap');
+
+    // Video studio says the same in its short message.
+    await addVeniceRow(page, 'fake-t2v');
+    await page.goto('/video');
+    await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
+    await settle(page);
+    await page.getByTestId('btn-text-video').click();
+    await page.getByTestId('btn-paid').click();
+    await choose(page, 'field-video-model', 'Fake T2V (Venice)');
+    await page.getByTestId('video-studio').locator('textarea').first().fill('a small red apple rolls over a table');
+    await page.keyboard.press('Tab');
+    const vSentBefore = objQueued.length;
+    await page.getByRole('button', { name: /^Generate/ }).first().click();
+    await expect(page.getByText('Not enough money with the provider')).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('your Venice balance is 0.00 USD')).toBeVisible();
+    await expect(page.getByText('Over the cap')).toHaveCount(0);
+    expect(objQueued.length).toBe(vSentBefore);
+  } finally {
+    objBalanceUsd = 5;
+  }
+});
+
 test('REQ-UI-089 Text to video lists Venice text-to-video rows badged', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-t2v', true);
+  await addVeniceRow(page, 'fake-t2v');
   await page.goto('/video');
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
   await settle(page);
   await page.getByTestId('btn-text-video').click();
-  const vModels = page.getByTestId('field-video-model');
-  await expect(vModels.locator('option', { hasText: 'Fake T2V — Cloud · Venice' })).toHaveCount(1, { timeout: 15000 });
-  await expect(vModels.locator('option', { hasText: /Fake R2V/ })).toHaveCount(0);
+  await page.getByTestId('btn-paid').click();
+  const vModels = await optionsOf(page, 'field-video-model');
+  expect(vModels.filter((aName) => aName === 'Fake T2V (Venice)')).toHaveLength(1);
+  expect(vModels.filter((aName) => aName.includes('Fake R2V'))).toHaveLength(0);
 });
 
 test('REQ-UI-091 Image to video lists only image-to-video rows', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-reference-to-video', true);
-  await addVeniceRow(page, 'fake-t2v', true);
+  await addVeniceRow(page, 'fake-reference-to-video');
+  await addVeniceRow(page, 'fake-t2v');
   await page.goto('/video');
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
   await settle(page);
   await page.getByTestId('btn-text-video').click();
   await page.getByTestId('btn-image-video').click();
-  const vModels = page.getByTestId('field-video-model');
-  await expect(vModels.locator('option', { hasText: 'Fake R2V — Cloud · Venice' })).toHaveCount(1, { timeout: 15000 });
-  await expect(vModels.locator('option', { hasText: /Fake T2V/ })).toHaveCount(0);
+  await page.getByTestId('btn-paid').click();
+  const vModels = await optionsOf(page, 'field-video-model');
+  expect(vModels.filter((aName) => aName === 'Fake R2V (Venice)')).toHaveLength(1);
+  expect(vModels.filter((aName) => aName.includes('Fake T2V'))).toHaveLength(0);
 });
 
 // REQ-FN-052 (owner run of 17 Nov 2026): the frames pinned on Video studio reach the model. Before, only
@@ -322,7 +359,7 @@ const RedPng = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DA
 test('REQ-FN-052 pinned first and last frames reach Venice as the start and end pictures', async ({ page, request }) => {
   await openOwnerSession(page, request);
   await saveVenice(page, GoodKey, request);
-  await addVeniceRow(page, 'fake-reference-to-video', true);
+  await addVeniceRow(page, 'fake-reference-to-video');
   await page.goto('/video');
   await expect(page.getByTestId('video-studio')).toBeVisible({ timeout: 30000 });
   await settle(page);
@@ -331,8 +368,8 @@ test('REQ-FN-052 pinned first and last frames reach Venice as the start and end 
   await vFrames.nth(1).setInputFiles({ name: 'end.png', mimeType: 'image/png', buffer: Buffer.from(RedPng, 'base64') });
   await expect(page.getByTestId('card-conditioning-frames')).toContainText('start.png');
   await expect(page.getByTestId('card-conditioning-frames')).toContainText('end.png');
-  const vModels = page.getByTestId('field-video-model');
-  await vModels.selectOption({ label: 'Fake R2V — Cloud · Venice' });
+  await page.getByTestId('btn-paid').click();
+  await choose(page, 'field-video-model', 'Fake R2V (Venice)');
   const vBefore = objQueued.length;
   await page.getByRole('button', { name: 'Generate from frame' }).click();
   await expect.poll(() => objQueued.length, { timeout: 30000 }).toBeGreaterThan(vBefore);

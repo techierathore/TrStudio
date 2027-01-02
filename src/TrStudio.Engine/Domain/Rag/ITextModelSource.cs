@@ -92,7 +92,7 @@ public sealed class RegistryTextModelSource : ITextModelSource
             && (vUri.IsLoopback || TrStudio.Engine.Infrastructure.ComfyServers.HomeNetworkBlock.IsOnHomeNetwork(vRow.Endpoint));
         if (!vLocal)
         {
-            return (null, "The chosen text model is an online service, and Cartoon reels sends nothing to one. Choose a text model on this computer on Registry & Providers, or pick a story file with scenes.");
+            return (null, "The chosen text model is an online service, and Films sends nothing to one. Choose a text model on this computer on Registry & Providers, or pick a story file with scenes.");
         }
 
         var vKey = await objKeyStore.RetrieveAsync(vRow.Id, aCancellationToken).ConfigureAwait(false);
@@ -104,6 +104,7 @@ public sealed class RegistryTextModelSource : ITextModelSource
         var vBuilder = new TechieRagBuilder();
         vBuilder.UseOllama();
         vBuilder.UseSqliteVec(Path.Combine(Path.GetTempPath(), "trstudio-textmodel.db"));
+        TextCalls.AskOnceOnline(vBuilder, aEndpoint);
         var vEndpoint = aEndpoint.ToLowerInvariant();
         if (vEndpoint.Contains("anthropic"))
         {

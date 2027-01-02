@@ -41,6 +41,8 @@ public static class AvatarModule
         aServices.TryAddSingleton<ICharacterBibleService, CharacterBibleService>();
         aServices.TryAddSingleton<CharacterPictureService>();
         aServices.TryAddSingleton<CharacterPhotoService>();
+        // The one rule for everybody. A build for one Mac puts its list of checked recordings in the place of the empty one.
+        aServices.TryAddSingleton(new KnownVoices(string.Empty));
         aServices.TryAddSingleton<CharacterVoiceRule>();
         aServices.TryAddSingleton<CharacterVoiceConsentService>();
         aServices.TryAddSingleton<PhotoCharacterGuard>();

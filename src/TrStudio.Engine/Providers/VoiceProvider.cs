@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Domain.Voice;
 using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models.Entities;
@@ -122,12 +123,12 @@ public class VoiceProvider : IGenerationProvider
     {
         var vUserFolder = SanitizeForPath(aJob.UserId);
         var vStoragePath = await objAssetStorage
-            .SaveAsync(Path.Combine(vUserFolder, "voice", $"{aJob.JobId}.wav"), aBytes)
+            .SaveAsync(Path.Combine(vUserFolder, "voice", JobOutput.FileName(aJob, ".wav")), aBytes)
             .ConfigureAwait(false);
 
         var vAsset = new GeneratedAsset
         {
-            AssetId = Guid.NewGuid(),
+            AssetId = JobOutput.AssetId(vStoragePath),
             JobId = aJob.JobId,
             UserId = aJob.UserId,
             ProjectId = aJob.ProjectId,

@@ -68,6 +68,50 @@ public sealed class VoiceConsentPanelTests
         Assert.NotNull(await vKit.RefusalAsync());
     }
 
+    [Fact(DisplayName = "REQ-FN-194 an agreement from before that cannot be tied to the recording: the card plays it and asks once, and the voice is not used until then")]
+    public async Task AnUnclearAgreementIsAskedForOnce()
+    {
+        await using var vKit = await Kit.StartAsync("Mira", CharacterVoiceOrigin.RecordingModelId, aAdult: true);
+        await vKit.Engine.Host.Services.GetRequiredService<IConsentRepository>().InsertAsync(new ConsentEvidence
+        {
+            EvidenceId = Guid.NewGuid(), UserId = UserId, SubjectReference = TechieRagSafety.VoiceSubjectOf(vKit.Character.CharacterId, vKit.Character.VoiceSampleAssetId!.Value),
+            Modality = ConsentModality.Voice, EvidenceType = "ticked", ConsentGranted = true, CreatedUtc = DateTime.UtcNow,
+        });
+        var vCard = vKit.Render();
+
+        vCard.WaitForAssertion(() => Assert.NotEmpty(vCard.FindAll("[data-testid=text-voice-consent-hear]")), TimeSpan.FromSeconds(5));
+        var vSaid = vCard.Find("[data-testid=text-voice-consent-hear]").TextContent;
+        Assert.Contains(DateTime.Now.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), vSaid, StringComparison.Ordinal);
+        Assert.Contains("Listen to it", vSaid, StringComparison.Ordinal);
+        Assert.NotEmpty(vCard.FindAll("[data-testid=player-voice-consent]"));
+        Assert.DoesNotContain("<assetmedia", vCard.Markup, StringComparison.OrdinalIgnoreCase);
+        Assert.NotEmpty(vCard.FindAll("[data-testid=player-voice-consent] *"));
+        Assert.Empty(vCard.FindAll("[data-testid=text-voice-consent-given]"));
+        Assert.NotNull(await vKit.RefusalAsync());
+
+        await vKit.GiveOnCardAsync(vCard);
+
+        Assert.Empty(vCard.FindAll("[data-testid=text-voice-consent-hear]"));
+        Assert.Null(await vKit.RefusalAsync());
+        var vAgain = vKit.Render();
+        vAgain.WaitForAssertion(() => Assert.NotEmpty(vAgain.FindAll("[data-testid=text-voice-consent-given]")), TimeSpan.FromSeconds(5));
+        Assert.Empty(vAgain.FindAll("[data-testid=text-voice-consent-hear]"));
+    }
+
+    [Fact(DisplayName = "REQ-FN-194 when the recording's file is missing the card says so and what to do, and records nothing")]
+    public async Task AMissingFileIsSaid()
+    {
+        await using var vKit = await Kit.StartAsync("Mira", CharacterVoiceOrigin.RecordingModelId, aAdult: true);
+        File.Delete((await vKit.Engine.Host.Services.GetRequiredService<IAssetRepository>().GetAsync(vKit.Character.VoiceSampleAssetId!.Value, UserId))!.StoragePath);
+        var vCard = vKit.Render();
+        vCard.WaitForAssertion(() => Assert.NotEmpty(vCard.FindAll("[data-testid=check-voice-consent]")), TimeSpan.FromSeconds(5));
+        await vCard.InvokeAsync(() => vCard.Find("[data-testid=check-voice-consent]").Change(true));
+        await vCard.InvokeAsync(() => vCard.Find("[data-testid=btn-save-voice-consent]").Click());
+
+        vCard.WaitForAssertion(() => Assert.Contains("Add the recording again under Voice sample", vCard.Markup, StringComparison.Ordinal), TimeSpan.FromSeconds(5));
+        Assert.Equal(0, vKit.Count("SELECT COUNT(*) FROM \"ConsentEvidence\""));
+    }
+
     [Fact(DisplayName = "REQ-UI-212 a name in Hindi letters gets voice consent on the card; a child asks the parent or guardian")]
     public async Task AHindiNameAndAChild()
     {
@@ -320,14 +364,16 @@ public sealed class VoiceConsentPanelTests
             await Task.Delay(15);
         }
 
-        private static readonly string ClonedRecording = new('c', 64);
+        private static readonly byte[] ClonedSound = [7, 7, 7];
+        private static readonly string ClonedRecording = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(ClonedSound));
 
         /// <summary>Asks Voice studio's clone of this character over its own route, without recording a consent first.</summary>
         public async Task<VoiceCloneResponse> CloneAsync()
         {
             await Task.Delay(15);
             using var vClient = Engine.Client(Engine.SignIn(UserRole.Creator, UserId));
-            var vResponse = await vClient.PostAsJsonAsync("/api/v1/voice/clone", new VoiceCloneRequest { VoiceName = "tara", IsRealPerson = true, CharacterId = Character.CharacterId, RecordingHash = ClonedRecording });
+            var vKept = await (await vClient.PostAsJsonAsync("/api/v1/voice/samples", new TrStudio.Engine.Domain.Voice.VoiceSampleUpload { Content = ClonedSound })).Content.ReadFromJsonAsync<TrStudio.Engine.Domain.Voice.VoiceSampleKept>();
+            var vResponse = await vClient.PostAsJsonAsync("/api/v1/voice/clone", new VoiceCloneRequest { VoiceName = "tara", IsRealPerson = true, CharacterId = Character.CharacterId, RecordingHash = ClonedRecording, SampleReference = vKept!.SampleReference });
             return (await vResponse.Content.ReadFromJsonAsync<VoiceCloneResponse>())!;
         }
 
@@ -375,7 +421,6 @@ public sealed class VoiceConsentPanelTests
         {
             await objContext.DisposeAsync();
             await Engine.DisposeAsync();
-            SqliteConnection.ClearAllPools();
         }
     }
 }

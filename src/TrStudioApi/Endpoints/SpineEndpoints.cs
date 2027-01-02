@@ -97,7 +97,7 @@ public static class SpineEndpoints
         {
             // REQ-FN-029/NFR-007: an over-cap submit is blocked with an actionable payment-required
             // problem rather than being silently enqueued.
-            return Results.Problem(statusCode: StatusCodes.Status402PaymentRequired, title: "SPEND_CAP_EXCEEDED", detail: vException.Message);
+            return Results.Problem(statusCode: StatusCodes.Status402PaymentRequired, title: vException is TrStudio.Engine.Domain.Cost.BalanceShortException ? "BALANCE_SHORT" : "SPEND_CAP_EXCEEDED", detail: vException.Message);
         }
         catch (TrStudio.Engine.Domain.Venice.VeniceApiException vException)
         {

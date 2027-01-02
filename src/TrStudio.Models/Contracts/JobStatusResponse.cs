@@ -31,4 +31,13 @@ public class JobStatusResponse
 
     /// <summary>Actual recorded cost after completion, if the provider is billed.</summary>
     public decimal? ActualCost { get; set; }
+
+    /// <summary>For a job that ended without a result: who was asked for money, such as Venice; null when nobody was.</summary>
+    public string? PaidTo { get; set; }
+
+    /// <summary>The order that was placed still has its number, so the same one can be fetched again without paying.</summary>
+    public bool CanFetchOrder { get; set; }
+
+    /// <summary>The order may already have been charged.</summary>
+    public bool MayBeCharged { get; set; }
 }

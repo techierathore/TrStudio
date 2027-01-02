@@ -764,6 +764,12 @@ Get uses the Hugging Face key saved on RunPod & Ops, if any; TechieRag sends it 
 | /admin/ops | Address of a port on a RunPod computer | Settings of the RunPod computer card, filled once; the mockup draws the card running (10 Dec 2026) |
 | /admin/ops | Cards to try (RunPod's ids, comma between) | Shown only when the key may not read RunPod's lists; the mockup draws the list read from RunPod (10 Dec 2026) |
 | /admin/ops | ComfyUI image | Shown only when the key may not read RunPod's lists; the mockup draws the list read from RunPod (10 Dec 2026) |
+| /compare/versions | the Compare two versions page (src/TrStudioUI/Pages/Compare/CompareVersions.razor) | Built on 1 Jan 2027 without a mockup of its own (REQ-UI-217); it has the parts of the picture and video comparisons: two versions, the same words, two results side by side, what differs |
+| /avatar/characters | Realistic or cartoon | The label above the two choices, Realistic person and Cartoon, in the New Character form; not drawn in the mockup yet (1 Jan 2027) |
+| /chat | Name | The persona's name, shown only in the panel where a persona is made or changed (1 Jan 2027) |
+| /chat | Something to remember | Shown only in the memory panel; while a line is added (1 Jan 2027) |
+| /chat | The question for both | Shown only when two models are compared; the mockup draws one model answering (1 Jan 2027) |
+| /image | Whose face or voice is in the file you added? | Shown only after a file was added for a version on this Mac; the mockup draws the form without one (1 Jan 2027) |
 
 ## Click-through flow
 
@@ -784,7 +790,9 @@ flowchart LR
   AV --> G["Gallery"]
   AV --> PR["Projects"]
   AV --> LB["Library"]
-  AV --> CR["Cartoon reels"]
+  AV --> CR["Films"]
+  RP["Realistic people"] --> CR
+  AV --> RP
   AV --> AC["Account & spend"]
   G --> CMP["Comparison"]
   CMP --> G

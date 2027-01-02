@@ -1,0 +1,188 @@
+@* Two models, one question, side by side (BRD-392). They are asked one after the other, so two local models never need the memory together. *@
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+<div data-testid="chat-compare">
+    <div class="chat-pair">
+        <ChatModelPicker Models="Models" Value="Form.First" ValueChanged="@(aModel => Form.First = aModel)" Label="The first model" TestId="chat-compare-first" />
+        <ChatModelPicker Models="Models" Value="Form.Second" ValueChanged="@(aModel => Form.Second = aModel)" Label="The second model" TestId="chat-compare-second" />
+    </div>
+    <div class="chat-form">
+        <Textarea @bind-Value="Form.Question" Placeholder="The question for both" data-testid="chat-compare-question" />
+        <div class="chat-row">
+            <Button Size="ButtonSize.Small" Disabled="@Asking" OnClick="AskAsync" data-testid="chat-compare-ask">@ButtonText</Button>
+            @if (Asking)
+            {
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="StopAsync" data-testid="chat-compare-stop">Stop</Button>
+            }
+        </div>
+    </div>
+    @if (strProblem is not null)
+    {
+        <p class="chat-problem" role="alert" data-testid="chat-compare-problem">@strProblem</p>
+    }
+    @if (objSides.Length == 2)
+    {
+        <div class="chat-pair">
+            @foreach (var vSide in objSides)
+            {
+                <div class="chat-side" data-testid="chat-compare-side">
+                    <div class="chat-who">@ChatLabels.Short(vSide.Session.Model, Models)</div>
+                    <div class="chat-text">@vSide.Text</div>
+                    @if (vSide.Problem is not null)
+                    {
+                        <p class="chat-problem">@vSide.Problem</p>
+                    }
+                    @if (!Asking)
+                    {
+                        <button type="button" class="chat-link" @onclick="@(() => OnOpen.InvokeAsync(vSide.Session.SessionId))">Go on with this chat</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string? strProblem;
+    private Side[] objSides = [];
+    private CancellationTokenSource? objAsking;
+    private Task objStopping = Task.CompletedTask;
+
+    /// <summary>The question and the two models. They are kept with the place, so they are there again when the panel is opened again.</summary>
+    [Parameter] public ChatPlaceForm Form { get; set; } = new();
+
+    /// <summary>The models there are.</summary>
+    [Parameter] public IReadOnlyList<StudioChatModel> Models { get; set; } = [];
+
+    /// <summary>Where the two chats go.</summary>
+    [Parameter] public Guid? ProjectId { get; set; }
+
+    /// <summary>Refuses when another user is signed in to the window now.</summary>
+    [Parameter] public Func<Task>? Check { get; set; }
+
+    /// <summary>Waits for what was changed on the page just before and goes along with the question. It throws when that could not be saved.</summary>
+    [Parameter] public Func<Task> Ready { get; set; } = () => Task.CompletedTask;
+
+    /// <summary>Stops the answer in a chat. The page remembers it until it has arrived.</summary>
+    [Parameter] public Func<Guid, Task> StopChat { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>Raised to go on with one of the two chats.</summary>
+    [Parameter] public EventCallback<Guid> OnOpen { get; set; }
+
+    /// <summary>Raised when the comparison has made its two chats, and when it ends.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool Asking => objAsking is not null;
+
+    private ChatClient Chat => new(HttpClientFactory.CreateClient("TrStudioApi"), Check);
+
+    /// <summary>Each remote choice is named on the button (BRD-395), also one that is not in the list any more.</summary>
+    private string ButtonText
+    {
+        get
+        {
+            var vRemote = new[] { Form.First, Form.Second }.Select(aChoice => (Choice: aChoice, There: Models.FirstOrDefault(aModel => aModel.Choice == aChoice)))
+                .Where(aOne => aOne.There?.IsRemote ?? aOne.Choice.Provider == StudioChatProvider.Connected).Select(aOne => aOne.There?.Name ?? aOne.Choice.ModelId).Distinct().ToArray();
+            return Asking ? "Asking…" : vRemote.Length == 0 ? "Ask both" : $"Ask both, sends to {string.Join(" and ", vRemote)}";
+        }
+    }
+
+    /// <summary>Stops with the page.</summary>
+    public void Dispose() => _ = StopAsync();
+
+    private async Task AskAsync()
+    {
+        if (Form.Question.Trim().Length == 0)
+        {
+            strProblem = "Write the question first.";
+            return;
+        }
+
+        using var vStop = new CancellationTokenSource();
+        objAsking = vStop;
+        (strProblem, objSides) = (null, []);
+        var (vFirst, vSecond, vQuestion, vProject) = (Form.First, Form.Second, Form.Question, ProjectId);
+        try
+        {
+            await Ready();
+            vStop.Token.ThrowIfCancellationRequested();
+            var vBoth = await Chat.CompareAsync(new ChatCompareRequestDto(vFirst, vSecond, vProject, null, vQuestion));
+            objSides = [new Side(vBoth.First, vFirst), new Side(vBoth.Second, vSecond)];
+            foreach (var (vSide, vIsShown) in new (Side, Func<bool>)[] { (objSides[0], () => Form.First == vFirst), (objSides[1], () => Form.Second == vSecond) })
+            {
+                // The second waits for the first. When another model was chosen in its place meanwhile, it gets nothing.
+                if (vIsShown())
+                {
+                    await AskOneAsync(vSide, vQuestion, vStop.Token);
+                }
+                else
+                {
+                    vSide.Problem = "Not sent: who answers in this chat has changed. Press Ask both again.";
+                }
+            }
+        }
+        catch (StudioContractException vException)
+        {
+            strProblem = vException.Error.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
+        finally
+        {
+            // A Stop that is still on its way would end the next answer in one of these chats.
+            await objStopping;
+            objAsking = null;
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AskOneAsync(Side aSide, string aQuestion, CancellationToken aStop)
+    {
+        try
+        {
+            await foreach (var vEvent in Chat.AskAsync(aSide.Session.SessionId, aSide.Meant, null, new StudioChatSendRequest { Text = aQuestion }, aStop))
+            {
+                aSide.Text += vEvent.Kind == StudioChatEventKind.Text ? vEvent.Text : string.Empty;
+                aSide.Problem = vEvent.Error?.Message ?? (vEvent.Kind == StudioChatEventKind.Stopped ? "Stopped." : null);
+                StateHasChanged();
+            }
+        }
+        catch (StudioContractException vException)
+        {
+            // One model that fails does not keep the other from answering.
+            aSide.Problem = vException.Error.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            // Stop may have come before this answer had begun; then it is stopped now.
+            await StopChat(aSide.Session.SessionId);
+            throw;
+        }
+    }
+
+    private Task StopAsync()
+    {
+        if (objAsking is not { } vAsking)
+        {
+            return Task.CompletedTask;
+        }
+
+        vAsking.Cancel();
+        return objStopping = Task.WhenAll(objSides.Select(aSide => StopChat(aSide.Session.SessionId)));
+    }
+
+    private sealed class Side(StudioChatSession aSession, StudioChatModelChoice aMeant)
+    {
+        public StudioChatSession Session { get; } = aSession;
+
+        /// <summary>The model the panel showed when the question was asked.</summary>
+        public StudioChatModelChoice Meant { get; } = aMeant;
+
+        public string Text { get; set; } = string.Empty;
+
+        public string? Problem { get; set; }
+    }
+}

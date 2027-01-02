@@ -1,0 +1,16 @@
+@using TrStudio.Models.Enums
+@* BRD-379: the two things the realistic look of a real person needs, the same in New Character and in the Bible. *@
+<div role="radiogroup" aria-label="Adult or under 18" style="font-size:14px">
+    <label class="flex-row" style="gap:6px;align-items:center"><input type="radio" name="photo-age" checked="@(Age == CharacterAge.Adult)" @onchange="@(() => AgeChanged.InvokeAsync(CharacterAge.Adult))" disabled="@Disabled" data-testid="photo-adult" /> Adult</label>
+    <label class="flex-row" style="gap:6px;align-items:center;margin-top:4px"><input type="radio" name="photo-age" checked="@(Age == CharacterAge.Under18)" @onchange="@(() => AgeChanged.InvokeAsync(CharacterAge.Under18))" disabled="@Disabled" data-testid="photo-under-18" /> Under 18</label>
+</div>
+<label class="flex-row" style="gap:6px;align-items:center;margin-top:4px;font-size:14px"><input type="checkbox" checked="@Agreed" @onchange="@(aEvent => AgreedChanged.InvokeAsync(aEvent.Value is true))" disabled="@Disabled" data-testid="photo-agreed" /> This person agreed that I use their likeness from this photo</label>
+<p class="muted-sm" style="margin:6px 0" data-testid="photo-consent-line">Without both, only the cartoon look is offered. A new photo asks again.</p>
+
+@code {
+    [Parameter] public CharacterAge Age { get; set; }
+    [Parameter] public EventCallback<CharacterAge> AgeChanged { get; set; }
+    [Parameter] public bool Agreed { get; set; }
+    [Parameter] public EventCallback<bool> AgreedChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+}

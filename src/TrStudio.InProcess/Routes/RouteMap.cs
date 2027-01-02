@@ -24,12 +24,14 @@ public static class RouteMap
         aApp.MapWorkspaceEndpoints();
         aApp.MapPhase3Endpoints();
         aApp.MapVoiceEndpoints();
+        aApp.MapStudioVoiceEndpoints();
         aApp.MapRagEndpoints();
         aApp.MapCharacterEndpoints();
         aApp.MapAvatarEndpoints();
         aApp.MapSequenceEndpoints();
         aApp.MapEpisodeEndpoints();
         aApp.MapCartoonEndpoints();
+        aApp.MapFilmSheetEndpoints();
         aApp.MapLanguageMusicEndpoints();
         aApp.MapBalanceEndpoints();
         aApp.MapTwinEndpoints();
@@ -39,8 +41,11 @@ public static class RouteMap
         aApp.MapComfyServerEndpoints();
         aApp.MapRunPodComputerEndpoints();
         aApp.MapTechieRagEndpoints();
+        aApp.MapStudioModelEndpoints();
+        aApp.MapStudioGenerationEndpoints();
         aApp.MapPhase9Endpoints();
         aApp.MapPromptChatEndpoints();
+        aApp.MapStudioChatEndpoints();
         aApp.MapDesktopProviderEndpoints();
         aApp.MapProviderSetupEndpoints();
         aApp.MapComparisonEndpoints();

@@ -18,11 +18,9 @@ public class NoOutsideVideoProgramTests
     public void NoEntitlementAndNoSourceNamesTheRemovedVideoProgram()
     {
         var vRepo = Repo();
-        var vKinds = new[] { ".cs", ".razor", ".plist", ".sh", ".py", ".md", ".json", ".sql", ".js", ".css" };
-        var vSkip = new[] { "bin", "obj", "lib" };
-        var vFound = new[] { "src", "tools" }
-            .SelectMany(aTop => Directory.EnumerateFiles(Path.Combine(vRepo, aTop), "*", SearchOption.AllDirectories))
-            .Where(aPath => vKinds.Contains(Path.GetExtension(aPath)) && !Path.GetRelativePath(vRepo, aPath).Split(Path.DirectorySeparatorChar).Any(vSkip.Contains))
+        var vFound = RepoScan.Files("REQ-NFR-028 removed video program", ["src", "tools"], [".cs", ".razor", ".plist", ".sh", ".py", ".md", ".json", ".sql", ".js", ".css"],
+                ["src/TrStudio/Platforms/MacCatalyst/Entitlements.plist", "src/TrStudio.Engine/DependencyInjection/TechieRagModule.cs", "tools/mac-install.sh"],
+                aPath => !aPath.Split('/').Contains("lib"))
             .Where(aPath =>
             {
                 var vText = File.ReadAllText(aPath);

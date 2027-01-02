@@ -25,6 +25,7 @@ public sealed class EngineHost : IAsyncDisposable
 {
     private readonly ServiceProvider objServices;
     private readonly List<IHostedService> objHostedServices = new();
+    private bool boolWorkers;
 
     private EngineHost(EngineHostOptions aOptions, ServiceProvider aServices, WebApplication aRoutes, string aDatabasePath)
     {
@@ -79,6 +80,7 @@ public sealed class EngineHost : IAsyncDisposable
         {
             [LocalStoreOptions.DataFolderKey] = aOptions.DataFolder,
             [LocalStoreOptions.DatabasePathKey] = vDatabasePath,
+            [LibrarySizeEndpoints.CopiesFolderKey] = aOptions.Copies?.Folder,
             [LocalStoreOptions.VectorsPathKey] = Path.Combine(aOptions.DataFolder, LocalStoreOptions.VectorsFileName),
             ["Storage:AssetsRoot"] = Path.Combine(aOptions.DataFolder, "assets"),
             ["Setup:ManagedEnvRoot"] = Path.Combine(aOptions.DataFolder, "managed"),
@@ -153,15 +155,18 @@ public sealed class EngineHost : IAsyncDisposable
         vServices.AddVideoModule(vConfiguration);
         vServices.AddComfyModule(vConfiguration);
         vServices.AddLocalVoiceModule(vConfiguration);
+        vServices.AddStudioVoiceModule();
         vServices.AddVeniceModule(vConfiguration);
         vServices.AddSequenceModule();
         vServices.AddEpisodeModule();
         vServices.AddCartoonModule();
         vServices.AddTechieRagModule();
+        vServices.AddStudioModelsModule();
         vServices.AddPhase9Module(vConfiguration);
         vServices.AddPromptChatModule(vConfiguration);
         vServices.AddSafetyModule(vConfiguration, false);
         vServices.AddCompareModule();
+        vServices.AddStudioChatModule();
         vServices.AddDesktopProviderSettings();
 
         aOptions.ConfigureServices?.Invoke(vServices);
@@ -186,6 +191,21 @@ public sealed class EngineHost : IAsyncDisposable
         {
             StartupProblem = vRefusal;
             Logger.LogError("No library was opened: {Reason}", vRefusal);
+            return false;
+        }
+
+        try
+        {
+            // The way back (REQ-NFR-026): nothing of the library is opened or changed before a whole copy of it is there.
+            if (Options.Copies is { } vCopies)
+            {
+                LibraryCopy.MakeBeforeOpening(DataFolder, vCopies, Logger);
+            }
+        }
+        catch (Exception vException)
+        {
+            StartupProblem = $"TrStudio did not open your library, because it could not make a copy of it first: {Describe(vException)} Nothing in it was changed. The library is in {DataFolder}.";
+            Logger.LogError(vException, "No copy of the library could be made, so it was not opened: {Folder}", DataFolder);
             return false;
         }
 
@@ -225,26 +245,41 @@ public sealed class EngineHost : IAsyncDisposable
         var vRunner = objServices.GetRequiredService<InAppJobRunner>();
         var vRecovered = await vRunner.RecoverAsync(aCancellationToken).ConfigureAwait(false);
         vRunner.Start();
+        boolWorkers = true;
         return vRecovered;
     }
+
+    /// <summary>How long the app waits for its engine when it closes. Everything in the engine ends within it.</summary>
+    public static TimeSpan CloseTime { get; } = TimeSpan.FromSeconds(4);
 
     /// <summary>Stops the workers and the engine's services.</summary>
     /// <returns>A task.</returns>
     public async ValueTask DisposeAsync()
     {
-        foreach (var vHosted in objHostedServices)
-        {
-            try
-            {
-                await vHosted.StopAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
-                // Closing.
-            }
-        }
+        // One limit for all of it. Everything is told at the same time to end, so that the last part is not told when the app is gone already.
+        var vClock = System.Diagnostics.Stopwatch.StartNew();
+        using var vLimit = new CancellationTokenSource(StopTime);
+        await EndAsync(() => Task.WhenAll(objHostedServices.Select(aHosted => Task.Run(() => aHosted.StopAsync(vLimit.Token))).Append(Task.Run(StopWorkersAsync))), StopTime).ConfigureAwait(false);
+        var vRest = CloseTime - TimeSpan.FromMilliseconds(300) - vClock.Elapsed;
+        await EndAsync(() => objServices.DisposeAsync().AsTask(), vRest > TimeSpan.Zero ? vRest : TimeSpan.Zero).ConfigureAwait(false);
+    }
 
-        await objServices.DisposeAsync().ConfigureAwait(false);
+    /// <summary>The part of <see cref="CloseTime"/> in which the services end their work; the rest is for closing the library.</summary>
+    private static readonly TimeSpan StopTime = TimeSpan.FromSeconds(2.5);
+
+    private Task StopWorkersAsync() => boolWorkers ? objServices.GetRequiredService<InAppJobRunner>().DisposeAsync().AsTask() : Task.CompletedTask;
+
+    /// <summary>Waits for a part of the close, and no longer than it may take. What does not end is ended with the app.</summary>
+    private static async Task EndAsync(Func<Task> aPart, TimeSpan aMost)
+    {
+        try
+        {
+            await aPart().WaitAsync(aMost).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Closing.
+        }
     }
 
     private static string Describe(Exception aException)

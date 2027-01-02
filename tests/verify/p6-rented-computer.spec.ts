@@ -172,13 +172,13 @@ test('REQ-UI-193 a RunPod computer picked on Video studio lists its models with 
   expect(seen.prompts[1]).not.toContain('Fresh bread');
 
   // The owner's finding of 23 Dec: after leaving and coming back a clip keeps its model's name and its length.
+  // Since 30 Dec the length is the one measured in the file, and the pretend computer's file is 2 seconds long. Until the page is left the
+  // strip shows the length that was asked for; this way of making clips is parked since 24 Dec, so that stays.
   await open(page, '/image');
   await open(page, '/video');
   await expect(page.locator('.vid-clip')).toHaveCount(2, { timeout: 30000 });
-  const strip = (await page.locator('.vid-clip').allInnerTexts()).join('\n');
-  expect(strip).not.toContain('comfy-test');
-  expect(strip).toContain('10s');
-  expect(strip).toContain('5s');
+  expect(await page.locator('.vid-clip').allInnerTexts()).toEqual(['clip01 · 2s', 'clip02 · 2s']);
+  await expect(page.getByTestId('timeline-clip').or(page.locator('.vid-clip')).first()).not.toContainText('comfy-test');
   await page.screenshot({ path: `${SHOTS}/video-after-return.png`, fullPage: true });
 });
 
@@ -279,6 +279,9 @@ test('REQ-UI-193 the ComfyUI server box keeps a long RunPod name on one line ins
           // Episodes shows the box once its model is the Local one.
           await page.getByText('Pick a video model').or(page.getByTestId('select-episode-model')).first().click();
           await page.getByRole('option', { name: /Local/ }).first().click();
+          await page.waitForLoadState('networkidle');
+          const look = page.getByTestId('btn-other-ways'); // the servers show once the creator asked for ComfyUI
+          if (await look.isVisible()) await look.click();
         }
         await expect(trigger).toBeVisible();
         if (!(await trigger.textContent())!.includes(LONG)) {

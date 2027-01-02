@@ -5,9 +5,11 @@ public sealed class ClipException : Exception
 {
     /// <summary>Initialises the exception.</summary>
     /// <param name="aMessage">The plain message.</param>
-    public ClipException(string aMessage) : base(aMessage)
-    {
-    }
+    /// <param name="aIsFinal">Another try cannot help: the reason lies in what was asked, or in a consent or safety rule.</param>
+    public ClipException(string aMessage, bool aIsFinal = false) : base(aMessage) => IsFinal = aIsFinal;
+
+    /// <summary>Whether another try cannot help.</summary>
+    public bool IsFinal { get; }
 }
 
 /// <summary>One spoken line of a shot, in the order spoken.</summary>

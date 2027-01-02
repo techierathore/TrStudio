@@ -13,6 +13,9 @@ public static class TrStudioNavSets
     /// <summary>Default landing route for the management surface (Hardware and Setup, REQ-UI-139).</summary>
     public const string ManagementLandingPath = "/admin/setup/hardware";
 
+    /// <summary>The models of this Mac (REQ-UI-213): in the studio menu for a role that may open it, and in the management menu.</summary>
+    public const string ModelsPath = "/admin/models";
+
     /// <summary>
     /// Builds the creator-studios navigation (Studios + Workspace groups).
     /// </summary>
@@ -29,9 +32,13 @@ public static class TrStudioNavSets
                 new("Video Studio", "/video", "video"),
                 new("Voice Studio", "/voice", "mic"),
                 new("Prompt Studio", "/prompt-studio", "message-square"),
+                new("Chat", "/chat", "message-circle"),
                 // BRD-259: a Lekhak episode script in, a finished video out.
                 new("Episodes", "/episodes", "clapperboard"),
-                new("Cartoon reels", "/cartoon-reels", "film"),
+                new("Realistic people", "/realistic-people", "user-check"),
+                new("Films", "/cartoon-reels", "film"),
+                // The same page as Model Library in the management menu; AppShellNavigation leaves it out for a role that may not open it.
+                new("Models", ModelsPath, "package"),
             }),
             new("Workspace", new List<AppNavItem>
             {
@@ -40,6 +47,7 @@ public static class TrStudioNavSets
                 new("Library", "/library", "book-open"),
                 new("Compare pictures", "/compare/pictures", "image"),
                 new("Compare video", "/compare/video", "video"),
+                new("Compare versions", "/compare/versions", "columns-2"),
                 new("Account", "/account", "circle-user"),
             }),
         };
@@ -64,7 +72,7 @@ public static class TrStudioNavSets
             new("Models", new List<AppNavItem>
             {
                 new("Model Sources", "/admin/sources", "link"),
-                new("Model Library", "/admin/models", "package"),
+                new("Model Library", ModelsPath, "package"),
                 new("Registry & Providers", "/admin/registry", "database"),
                 new("ComfyUI Import", "/admin/comfy/import", "workflow"),
             }),

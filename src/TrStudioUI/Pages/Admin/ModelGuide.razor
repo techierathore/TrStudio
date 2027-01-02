@@ -1,0 +1,45 @@
+@*
+    The chapter "Model Library" of the user guide, opened by the small Guide button of the page. The same words stand in docs/TrStudio-UsageGuide.md;
+    a change of one is a change of both.
+*@
+
+<Sheet Open="Open" OpenChanged="OpenChanged">
+    <SheetContent Class="w-[400px] sm:w-[520px] sheet-scroll">
+        <SheetHeader>
+            <SheetTitle>Model Library</SheetTitle>
+            <SheetDescription>From the user guide</SheetDescription>
+        </SheetHeader>
+        <div class="models-guide" data-testid="sheet-guide">
+            <h3>What the table shows</h3>
+            <p>Every version of a model is one row. What is on this Mac stands first. All is always On this Mac plus Can be downloaded, also with a type or a search.</p>
+            <p>The small arrow in front of a name opens the files, where they are kept, their revision and the other controls.</p>
+            <h3>What the states mean</h3>
+            <ul>
+                <li><b>Ready.</b> Every file is here and was checked. Try it opens the studio with exactly this version.</li>
+                <li><b>Checking.</b> The files are being read and compared with their list. This starts by itself when you open the page and files are here that were not checked yet, for example from another app. It can take some minutes, happens once and downloads nothing.</li>
+                <li><b>Needs checking.</b> The files are here and were not checked to the end. Press Check files.</li>
+                <li><b>Incomplete.</b> Some files are missing. Finish download fetches only those.</li>
+                <li><b>Can be downloaded.</b> Nothing is here yet. Download says how much will come.</li>
+                <li><b>Unavailable.</b> Files are here, and nothing in this app can run them. The row says why.</li>
+            </ul>
+            <p>Versions that nothing in this app can run stand in one line below the table. They have no download.</p>
+            <h3>Downloading</h3>
+            <p>Nothing is downloaded before you press the button. Cancel keeps what came, and the next press goes on from there. A download goes on when you leave the page.</p>
+            <p>The built-in list downloads from Hugging Face. Models go to one folder on this Mac that all apps share, so no file is fetched twice. If another app is fetching the same model, this page says so and waits.</p>
+            <h3>Adding a model</h3>
+            <p>Press Add a model, paste its address on Hugging Face or Civitai and press Look. Look reads the list of files and downloads nothing.</p>
+            <h3>Removing a model</h3>
+            <p>Open the row and press Remove. It is there only for files TrStudio fetched itself. You first see which files go and which stay, and after it you can press Undo.</p>
+            <h3>ComfyUI and rented computers</h3>
+            <p>Under Destination you pick the ComfyUI server. Files for ComfyUI go there and not to this Mac. With a running RunPod computer the buttons for the video models show below the boxes. Downloads shows how far they are and what the computer costs.</p>
+        </div>
+    </SheetContent>
+</Sheet>
+
+@code {
+    /// <summary>Whether the guide is open.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Raised when it opens or closes.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+}

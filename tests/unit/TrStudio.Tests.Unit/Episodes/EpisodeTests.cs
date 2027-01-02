@@ -465,50 +465,78 @@ public class EpisodeRunTests
         Assert.Equal(vSentBefore + 1, vKit.Venice.To("video/queue").Count);
     }
 
-    /// <summary>REQ-FN-145: a call that fails is sent once more; when that works the episode finishes with every shot.</summary>
-    [Fact(DisplayName = "REQ-FN-145 FailedCallIsTriedOnceMore")]
-    public async Task FailedCallIsTriedOnceMore()
+    /// <summary>REQ-FN-145, REQ-NFR-007: a paid call that fails is never sent a second time by itself; the user's click on the shot places the new order, and the episode is put together again with it.</summary>
+    [Fact(DisplayName = "REQ-FN-145 REQ-NFR-007 a paid shot that failed is ordered once, left out with its note, and ordered again only by the user's click")]
+    public async Task FailedPaidCallWaitsForTheUser()
+    {
+        var vVenice = Failing(1);
+        await using var vKit = await Kit.StartAsync(vVenice);
+
+        var vRunId = (await vKit.MakeAsync(vKit.Body(LekhakSamples.Json(false)))).GetProperty("runIds")[0].GetGuid();
+        var vRun = await vKit.WaitAsync();
+        Assert.Equal(2, vKit.Venice.To("video/queue").Count);
+        Assert.Equal(("Succeeded", "Skipped", 1), (vRun.GetProperty("state").GetString(), vRun.GetProperty("takes")[0].GetProperty("state").GetString(), vRun.GetProperty("takes")[0].GetProperty("attempts").GetInt32()));
+        Assert.Contains("Left out: ", vRun.GetProperty("message").GetString());
+        var vFirst = vRun.GetProperty("takes")[0].GetProperty("takeIndex").GetInt32();
+        Assert.Contains("Venice may already have charged for this order.", vRun.GetProperty("takes")[0].GetProperty("note").GetString());
+        var vOrder = vRun.GetProperty("orders").GetProperty(vFirst.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(("Venice", true, true), (vOrder.GetProperty("paidTo").GetString(), vOrder.GetProperty("canFetchOrder").GetBoolean(), vOrder.GetProperty("mayBeCharged").GetBoolean()));
+
+        // A shot that is in the episode has no order to place again.
+        Assert.False((await vKit.Client.PostAsJsonAsync($"/api/v1/episodes/{vRunId}/order", new { take = vFirst + 1, newOrder = true })).IsSuccessStatusCode);
+        Assert.Equal(2, vKit.Venice.To("video/queue").Count);
+
+        (await vKit.Client.PostAsJsonAsync($"/api/v1/episodes/{vRunId}/order", new { take = vFirst, newOrder = true })).EnsureSuccessStatusCode();
+        vRun = await vKit.WaitAsync();
+        Assert.Equal(3, vKit.Venice.To("video/queue").Count);
+        Assert.Equal(("Succeeded", "Succeeded", 2), (vRun.GetProperty("state").GetString(), vRun.GetProperty("takes")[0].GetProperty("state").GetString(), vRun.GetProperty("takes")[0].GetProperty("attempts").GetInt32()));
+        Assert.Equal(2, vKit.Composer.Calls[^1].Segments.Count(aSegment => aSegment.ClipPath is not null));
+    }
+
+    /// <summary>REQ-NFR-007: the order of a shot that was left out is fetched under its own number; nothing new is ordered.</summary>
+    [Fact(DisplayName = "REQ-NFR-007 a paid shot that was left out is fetched again under its number: no new order")]
+    public async Task LeftOutShotIsFetched()
+    {
+        await using var vKit = await Kit.StartAsync(Failing(1));
+        var vRunId = (await vKit.MakeAsync(vKit.Body(LekhakSamples.Json(false)))).GetProperty("runIds")[0].GetGuid();
+        var vShot = (await vKit.WaitAsync()).GetProperty("takes")[0];
+        Assert.Equal("Skipped", vShot.GetProperty("state").GetString());
+
+        (await vKit.Client.PostAsJsonAsync($"/api/v1/episodes/{vRunId}/order", new { take = vShot.GetProperty("takeIndex").GetInt32(), newOrder = false })).EnsureSuccessStatusCode();
+        var vRun = await vKit.WaitAsync();
+        Assert.Equal(2, vKit.Venice.To("video/queue").Count);
+        Assert.Equal(("Succeeded", "Succeeded"), (vRun.GetProperty("state").GetString(), vRun.GetProperty("takes")[0].GetProperty("state").GetString()));
+    }
+
+    private static FakeVeniceHandler Failing(int aTimes)
     {
         var vVenice = new FakeVeniceHandler();
         vVenice.Json("video/quote", "{\"quote\":0.98}");
         vVenice.Json("video/queue", "{\"model\":\"wan-3-0-reference-to-video\",\"queue_id\":\"q-ep\"}");
-        vVenice.Json("video/retrieve", "{\"status\":\"FAILED\",\"error\":\"content filtered\"}", System.Net.HttpStatusCode.BadRequest);
+        for (var vTime = 0; vTime < aTimes; vTime++)
+        {
+            vVenice.Json("video/retrieve", "{\"status\":\"FAILED\",\"error\":\"content filtered\"}", System.Net.HttpStatusCode.BadRequest);
+        }
+
         for (byte vClip = 1; vClip <= 4; vClip++)
         {
             vVenice.Binary("video/retrieve", new byte[] { 0, 0, 0, 24, 102, 116, 121, 112, vClip }, "video/mp4");
         }
 
         vVenice.Json("video/complete", "{\"success\":true}");
-        await using var vKit = await Kit.StartAsync(vVenice);
-
-        await vKit.MakeAsync(vKit.Body(LekhakSamples.Json(false)));
-        var vRun = await vKit.WaitAsync();
-
-        Assert.Equal("Succeeded", vRun.GetProperty("state").GetString());
-        var vTakes = vRun.GetProperty("takes").EnumerateArray().ToList();
-        Assert.Equal(2, vTakes[0].GetProperty("attempts").GetInt32());
-        Assert.Equal("Succeeded", vTakes[0].GetProperty("state").GetString());
-        Assert.Equal(3, vKit.Venice.To("video/queue").Count);
+        return vVenice;
     }
 
-    /// <summary>REQ-FN-145: a call that fails twice is left out with a note and the episode still finishes with the other shots.</summary>
-    [Fact(DisplayName = "REQ-FN-145 CallFailingTwiceIsLeftOutAndEpisodeFinishes")]
-    public async Task CallFailingTwiceIsLeftOutAndEpisodeFinishes()
+    /// <summary>REQ-FN-145: a call that fails is left out with a note and the episode still finishes with the other shots.</summary>
+    [Fact(DisplayName = "REQ-FN-145 FailedCallIsLeftOutAndEpisodeFinishes")]
+    public async Task FailedCallIsLeftOutAndEpisodeFinishes()
     {
-        var vVenice = new FakeVeniceHandler();
-        vVenice.Json("video/quote", "{\"quote\":0.98}");
-        vVenice.Json("video/queue", "{\"model\":\"wan-3-0-reference-to-video\",\"queue_id\":\"q-ep\"}");
-        vVenice.Json("video/retrieve", "{\"status\":\"FAILED\",\"error\":\"content filtered\"}", System.Net.HttpStatusCode.BadRequest);
-        vVenice.Json("video/retrieve", "{\"status\":\"FAILED\",\"error\":\"content filtered\"}", System.Net.HttpStatusCode.BadRequest);
-        vVenice.Binary("video/retrieve", new byte[] { 0, 0, 0, 24, 102, 116, 121, 112, 9 }, "video/mp4");
-        vVenice.Json("video/complete", "{\"success\":true}");
-        await using var vKit = await Kit.StartAsync(vVenice);
+        await using var vKit = await Kit.StartAsync(Failing(1));
 
         await vKit.MakeAsync(vKit.Body(LekhakSamples.Json(false), true));
         var vRun = await vKit.WaitAsync();
 
         Assert.Equal("Succeeded", vRun.GetProperty("state").GetString());
-        Assert.Contains("Left out after two tries", vRun.GetProperty("message").GetString());
         var vTakes = vRun.GetProperty("takes").EnumerateArray().ToList();
         Assert.Equal("Skipped", vTakes[0].GetProperty("state").GetString());
         Assert.False(string.IsNullOrWhiteSpace(vTakes[0].GetProperty("note").GetString()));
@@ -558,8 +586,12 @@ public class EpisodeRunTests
     {
         await using var vKit = await Kit.StartAsync(Venice());
         var vOptions = JsonDocument.Parse(await vKit.Client.GetStringAsync("/api/v1/episodes/options")).RootElement;
-        Assert.False(vOptions.GetProperty("localAvailable").GetBoolean());
-        Assert.Contains("ComfyUI", vOptions.GetProperty("localNote").GetString());
+        // REQ-FN-195: this Mac's own engines need no ComfyUI, so Local can be chosen; the way through ComfyUI is still refused with its reason.
+        Assert.True(vOptions.GetProperty("thisMacReady").GetBoolean());
+        Assert.True(vOptions.GetProperty("localAvailable").GetBoolean());
+        Assert.False(vOptions.GetProperty("localVideoAvailable").GetBoolean());
+        Assert.False(vOptions.GetProperty("clipsReady").GetBoolean());
+        Assert.Contains("ComfyUI", vOptions.GetProperty("clipsNote").GetString());
         Assert.Equal(EpisodeService.ReferenceModelId, vOptions.GetProperty("videoModels")[0].GetProperty("id").GetString());
 
         var vBody = new { files = new[] { new { name = "tea.json", text = LekhakSamples.Json(false) } }, videoModelId = "local" };

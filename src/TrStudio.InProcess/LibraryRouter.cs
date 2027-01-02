@@ -112,22 +112,20 @@ public sealed class LibraryRouter : IAsyncDisposable
     /// <returns>A task.</returns>
     public async ValueTask DisposeAsync()
     {
-        foreach (var vLibrary in objLibraries.Values)
+        // All at the same time: each engine keeps to EngineHost.CloseTime, and the app waits only that long for all of them.
+        await Task.WhenAll(objLibraries.Values.Where(aLibrary => aLibrary.IsValueCreated).Select(CloseAsync).Append(Root.DisposeAsync().AsTask())).ConfigureAwait(false);
+
+        static async Task CloseAsync(Lazy<Task<EngineHost>> aLibrary)
         {
-            if (vLibrary.IsValueCreated)
+            try
             {
-                try
-                {
-                    await (await vLibrary.Value.ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
-                }
-                catch (Exception)
-                {
-                    // Closing.
-                }
+                await (await aLibrary.Value.ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Closing.
             }
         }
-
-        await Root.DisposeAsync().ConfigureAwait(false);
     }
 
     /// <summary>A user id as a folder name: letters, digits, '-' and '_' kept; anything else hashed.</summary>

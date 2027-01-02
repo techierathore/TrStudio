@@ -8,12 +8,17 @@
         <true/>
         <key>com.apple.security.network.client</key>
         <true/>
+        <!-- BRD-380: the Voice studio's Talk button hears the microphone; macOS asks the person first. -->
+        <key>com.apple.security.device.audio-input</key>
+        <true/>
         <!-- REQ-UI-153, REQ-FN-144: exported clips and finished episodes go to ~/Movies/TrStudio. -->
         <key>com.apple.security.assets.movies.read-write</key>
         <true/>
-        <!-- REQ-UI-158, REQ-FN-141 (run of 29 Nov): without it the sandbox shows no Open panel, so every file button
-             in the web view (Prompt Studio attach, the twin's files, the studios' uploads, Episodes) opened nothing. -->
-        <key>com.apple.security.files.user-selected.read-only</key>
+        <!-- REQ-UI-158, REQ-FN-141 (run of 29 Nov): without a user-selected right the sandbox shows no Open panel, so every file button
+             in the web view (Prompt Studio attach, the twin's files, the studios' uploads, Episodes) opened nothing.
+             REQ-UI-222 (2 Jan 2027): read-write, because macOS shows no save panel to an app that may only read what is picked (Save the film).
+             It opens the one file the person names in that window. -->
+        <key>com.apple.security.files.user-selected.read-write</key>
         <true/>
         <!-- Debug only: the test library lives inside the project (library-root launch argument, tests/.artifacts/test-libraries). -->
         <key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>

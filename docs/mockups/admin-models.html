@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-rev="2027-01-02">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrStudioAdmin — Model Library</title>
+<title>TrStudio — Model Library</title>
 <style>
 :root{
   --bg:#f6f6fa;--card:#ffffff;--border:#e5e5ef;--ink:#17171f;--muted:#6f6f83;
@@ -100,237 +100,304 @@ tr.sel td{background:var(--sel)}
 .toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .toggle.on::after{left:18px}
 .kv{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}
-/* page-specific */
-.layout{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start}
-.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.qitem{padding:12px 0;border-bottom:1px solid var(--border)}
-.qitem:last-child{border-bottom:none;padding-bottom:2px}
-.qitem .t{font-weight:600;font-size:15px}
-.pgfoot{display:flex;align-items:center;gap:6px;padding:12px 16px;font-size:13px}
-.pgbtn{min-width:34px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;font-size:15px}
-.pgbtn:hover{background:var(--hover)}
-.pgbtn.active{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;border-color:transparent;font-weight:600}
+/* page-specific, 2 Jan 2027 */
+.others{border-top:1px solid var(--border)}.others button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 14px;border:none;background:none;color:var(--muted);font:inherit;font-size:14px;text-align:left;cursor:pointer}.others button[aria-expanded=true] svg{transform:rotate(90deg)}.others ul{list-style:none;margin:0;padding:0 14px 10px 38px;font-size:14px}.others li{padding:6px 0}.others li b{font-weight:600}.others li span{display:block;color:var(--muted)}
+.btn{justify-content:center;min-height:40px;text-decoration:none;white-space:nowrap}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn.outline{box-shadow:none;background:var(--card)}
+.btn.main{background:var(--brand);box-shadow:none;min-width:190px}
+html:not(.dark) .btn.main{background:var(--brand)}
+.btn.full{width:100%}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.head .h{margin:0}
+.boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.box{display:flex;flex-direction:column;gap:8px;min-width:0}
+.box .bh{display:flex;align-items:center;gap:8px;min-width:0}.box h2{margin:0;font-size:15px;font-weight:625}.box .bh svg{color:var(--muted);flex:none}
+.box .bl{color:var(--muted);font-size:14px;line-height:1.4;flex:1}
+.count{font-size:13px;color:var(--muted)}
+.select{min-height:40px;font-size:14px;text-overflow:ellipsis}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar .input{width:240px;min-height:40px}.bar .select{width:150px}
+.seg button{min-height:38px}.seg button .n{color:var(--muted);font-weight:500;margin-left:5px}.seg button.active .n{color:inherit}
+.panel{margin-bottom:12px}
+.panel[hidden]{display:none}
+.tbl{padding:0;overflow:hidden}
+table{font-size:14px;table-layout:fixed}
+th{text-transform:none;letter-spacing:0;padding:11px 12px;white-space:nowrap}
+td{padding:9px 12px;vertical-align:middle;overflow-wrap:break-word}
+.w2{width:84px}.w3{width:15%}.w4{width:16%}.w5{width:124px}.w6{width:166px}.w7{width:226px}
+.md{display:flex;align-items:center;gap:6px;min-height:40px}.c-size span{display:block}.state,.seg button,tr.r td[data-l=Type]{white-space:nowrap}
+.nm{min-width:0}.nm b,.nm span{display:block}.nm b{font-weight:625}.nm span,.c-src span{font-size:13px}
+.c-src div span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.open{width:26px;margin-left:-6px;height:40px;border:none;background:transparent;color:var(--muted);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.open:hover{background:var(--hover);color:var(--ink)}.open[aria-expanded=true] svg{transform:rotate(90deg)}
+.state{display:inline-flex;align-items:center;gap:6px;font-weight:550}.state svg{flex:none;color:var(--muted)}
+.state.ok,.state.ok svg{color:var(--ok-ink)}.state.warn,.state.warn svg{color:var(--warn-ink)}.state.off,.state.off svg{color:var(--muted);font-weight:500}
+.c-act .btn{width:100%;min-width:0;padding:8px 6px}
+tbody.ver:last-child tr:last-child td,tbody.ver:last-child tr.r td{border-bottom:none}
+tbody tr.more:hover td,tr.more td{background:var(--hover)}
+.more[hidden]{display:none}
+.facts{margin:0 0 8px}.facts div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:2px 0}.facts dt{color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere}
+.part{display:grid;grid-template-columns:110px minmax(0,2fr) 90px minmax(0,1.4fr);gap:10px;padding:5px 0;border-top:1px solid var(--border)}
+.wrap{overflow-wrap:anywhere}.small{font-size:13px;padding-top:4px}
+.none{padding:22px;text-align:center;color:var(--muted)}
+.mock{margin-top:14px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mock button{font:inherit;color:inherit;background:none;border:none;text-decoration:underline;cursor:pointer;min-height:32px}
+@media (min-width:1900px){.w2{width:7%}.w3{width:17%}.w4{width:25%}.w5{width:9%}.w6{width:10%}.w7{width:230px}}
+@media (max-width:1400px){td,th{padding-left:8px;padding-right:8px}th{white-space:normal}.w2{width:74px}.w3{width:13%}.w4{width:13%}.w5{width:84px}.w6{width:158px}.w7{width:214px}}
+@media (max-width:1180px){.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){.app{grid-template-columns:1fr}.side{display:none}
+ table,tbody.ver,tr.r,tr.r td{display:block}thead{display:none}tr.r{padding:12px 14px;border-bottom:1px solid var(--border)}
+ tr.r td{border:none;padding:3px 0}tr.r td[data-l]{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px}tr.r td[data-l]::before{content:attr(data-l);color:var(--muted)}
+ .c-act .btn{width:100%;margin-top:8px}.c-act:empty{display:none!important}
+ tr.more:not([hidden]){display:block}tr.more td{display:block}.part{grid-template-columns:minmax(0,1fr) 90px}.part span:first-child,.part span:last-child{font-size:13px}}
+@media (max-width:600px){.content{padding:16px 12px}.boxes{grid-template-columns:minmax(0,1fr)}.seg{width:100%}.seg button{flex:1 1 auto;padding:8px 6px;font-size:14px}.head .h{order:3;width:100%}.c-size span{display:inline}.c-size span+span::before{content:" · "}.bar .input,.bar .select,.bar .btn{width:100%}}
 </style>
-<style data-note="tf-phone-layout: owner decision 13, the app shows the sidebar as a slide-out menu on a phone">@media (max-width:600px){.app{grid-template-columns:1fr}.side[data-testid="sidebar"]{display:none}}</style>
-<style data-note="tf-phone-topbar: on a phone the top bar wraps onto a second row instead of clipping; the role badge keeps its word whole">@media (max-width:640px){.top{flex-wrap:wrap;height:auto;min-height:56px;padding:8px 10px;gap:8px}.top>*{min-width:0}.top .badge{white-space:nowrap;flex:none}}</style>
+<style data-note="tf-phone-topbar: on a phone the top bar wraps onto a second row instead of clipping">@media (max-width:640px){.top{flex-wrap:wrap;height:auto;min-height:56px;padding:8px 10px;gap:8px}.top>*{min-width:0}}</style>
 </head>
 <body>
+<!-- 2 Jan 2027: one table for every version, four equal boxes on top. Names, sizes, parts and sources are those of the built-in list; the three versions on this Mac and their states are those of the owner's pictures of 1 January. -->
 <div class="app">
 <aside class="side" data-testid="sidebar">
-  <div class="brand"><div class="logo" data-testid="shell-logo">TR</div><div>TrStudioAdmin</div></div>
-  <div class="navgroup">Environment</div>
+  <div class="brand"><div class="logo" data-testid="shell-logo">TR</div>TrStudio</div>
+  <div class="navgroup">Studios</div>
   <nav class="nav">
-    <a href="admin-hardware.html" data-testid="nav-admin-hardware"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M9 2v2M15 20v2M9 20v2M2 15h2M2 9h2M20 15h2M20 9h2"/></svg>Hardware &amp; Setup</a>
-    <a href="admin-ops.html" data-testid="nav-admin-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.4-8.98 6 6 0 1 0-11.6 2.2A3.5 3.5 0 0 0 6.5 19z"/></svg>RunPod &amp; Ops</a>
+    <a href="avatar-studio.html" data-testid="nav-avatar-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Avatar Studio</a>
+    <a href="character-library.html" data-testid="nav-character-library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Characters</a>
+    <a href="image-studio.html" data-testid="nav-image-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Image Studio</a>
+    <a href="video-studio.html" data-testid="nav-video-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>Video Studio</a>
+    <a href="voice-studio.html" data-testid="nav-voice-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10a7 7 0 0 1-14 0M12 19v3"/></svg>Voice Studio</a>
+    <a href="prompt-studio.html" data-testid="nav-prompt-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>Prompt Studio</a>
+    <a href="chat.html" data-testid="nav-chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9h10M7 13h6"/><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>Chat</a>
+    <a href="episodes.html" data-testid="nav-episodes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4l-2 5M13 4l-2 5M18 4l-2 5"/></svg>Episodes</a>
+    <a href="realistic-people.html" data-testid="nav-realistic-people"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/><path d="M19 3v4M17 5h4"/></svg>Realistic people</a>
+    <a href="cartoon-reels.html" data-testid="nav-cartoon-reels"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Films</a>
+    <a href="admin-models.html" class="active" data-testid="nav-models"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Models</a>
   </nav>
-  <div class="navgroup">Models</div>
+  <div class="navgroup">Workspace</div>
   <nav class="nav">
-    <a href="admin-sources.html" data-testid="nav-admin-sources"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Model Sources</a>
-    <a class="active" href="admin-models.html" data-testid="nav-admin-models"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>Model Library</a>
-    <a href="admin-registry.html" data-testid="nav-admin-registry"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>Registry &amp; Providers</a>
-    <a href="admin-comfy.html" data-testid="nav-admin-comfy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>ComfyUI Import</a>
-  </nav>
-  <div class="navgroup">Governance</div>
-  <nav class="nav">
-    <a href="admin-policy.html" data-testid="nav-admin-policy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Content Policy</a>
+    <a href="gallery.html" data-testid="nav-gallery"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Gallery</a>
+    <a href="projects.html" data-testid="nav-projects"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</a>
+    <a href="library.html" data-testid="nav-library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Library</a>
+    <a href="compare-pictures.html" data-testid="nav-compare-pictures"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare pictures</a>
+    <a href="compare-video.html" data-testid="nav-compare-video"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3 3 21"/></svg>Compare video</a>
+    <a href="account.html" data-testid="nav-account"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></svg>Account</a>
   </nav>
 </aside>
 <div class="main" data-testid="main">
 <header class="top" data-testid="topbar">
-  <span class="crumb">Admin</span><span class="crumb">/</span><span class="crumb here">Model Library</span>
+  <span class="crumb" data-testid="crumb-group">Studios</span><span class="crumb">›</span><span class="crumb here" data-testid="crumb-screen">Models</span>
   <span class="spacer"></span>
-  <span class="badge ok" data-testid="badge-status"><span class="dot ok"></span>2 sources enabled</span>
-  <a href="admin-sources.html" class="btn outline" style="text-decoration:none" data-testid="link-manage-sources">Manage sources</a>
-  <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" onclick="/* switches light and dark: page script */" data-testid="icon-btn-toggle-dark-mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
-  <span class="badge" data-testid="badge-admin">admin</span>
+  <button id="themeBtn" class="iconbtn" type="button" aria-label="Toggle dark mode" data-testid="icon-btn-toggle-dark-mode"></button>
   <div class="userchip" data-testid="user-chip" title="Your account menu">Asha</div>
 </header>
 <div class="content" data-testid="content">
-  <div>
+  <div class="head">
+    <a class="btn outline" href="chat.html" data-testid="btn-back-to-studio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to the studio</a>
     <h1 class="h">Model Library</h1>
-    <p class="sub">Browse and install open models from your enabled sources — Hugging Face and Civitai.</p>
-  </div>
-
-  <!-- Added 29 Dec 2026 (owner; BRD-363): the two models TechieRag gives on this Mac, shown with or without an enabled source. Get fetches the files once into TechieRag's model folder; a stopped fetch carries on. Nothing about the files shows until Get (TR-RAG-011). -->
-  <div class="card" style="margin-bottom:14px" data-testid="card-techierag-models">
-    <div class="row"><h3 style="margin:0">This Mac (TechieRag)</h3><span class="spacer"></span><span class="badge" data-testid="badge-techierag">2 models</span></div>
-    <p class="muted" style="font-size:13px;margin:6px 0 10px">Pictures and talking shots made inside TrStudio on this Mac. Get fetches a model's files once; files already in place are kept.</p>
-    <div class="qitem" data-testid="row-techierag-picture">
-      <div class="row" style="gap:8px"><b data-testid="text-techierag-picture-name">Picture model · SD-Turbo</b><span class="spacer"></span><button class="btn outline" style="padding:5px 10px;font-size:13px" type="button" onclick="alert('Get: done in the built app')" data-testid="btn-techierag-picture-get">Get</button></div>
-      <div class="muted" style="font-size:13px;margin-top:4px" data-testid="text-techierag-picture-line">Ready</div>
-      <div class="muted" style="font-size:13px;margin-top:2px;overflow-wrap:anywhere" data-testid="text-techierag-picture-folder">Folder: ~/Library/Application Support/TechieRag/models/media/sd-turbo</div>
-    </div>
-    <div class="qitem" data-testid="row-techierag-shot">
-      <div class="row" style="gap:8px"><b data-testid="text-techierag-shot-name">Talking-shot model · MiniMax H3</b><span class="spacer"></span><button class="btn outline" style="padding:5px 10px;font-size:13px" type="button" onclick="alert('Cancel: done in the built app')" data-testid="btn-techierag-shot-cancel">Cancel</button></div>
-      <div class="prog" style="margin:8px 0 4px" data-testid="progress-techierag-shot"><i style="width:38%"></i></div>
-      <div class="muted" style="font-size:13px;margin-top:4px" data-testid="text-techierag-shot-line">Fetching Ref2VA/transformer: 51,200 of 134,000 MB.</div>
-      <div class="muted" style="font-size:13px;margin-top:2px;overflow-wrap:anywhere" data-testid="text-techierag-shot-folder">Folder: ~/Library/Application Support/TechieRag/models/media/MiniMax-H3</div>
-    </div>
-  </div>
-
-  <!-- Added 11 Dec 2026 (BRD-333): search the picked source, or paste a model's address. -->
-  <div class="card" style="margin-bottom:14px" data-testid="card-find-model">
-    <h3 style="margin:0 0 6px">Find a model</h3>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><select class="select" style="max-width:180px" aria-label="Source to search" data-testid="select-find-source" data-tf-sample><option>Hugging Face</option><option>Civitai</option></select><input class="input" style="max-width:320px" placeholder="Search by name, for example ultrasharp" data-testid="input-find-query"><button class="btn brand" type="button" data-testid="btn-find-search">Search</button></div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input class="input" style="max-width:508px" placeholder="Or paste a model's address" aria-label="A model's address" data-testid="input-model-address"><button class="btn outline" type="button" data-testid="btn-address-look">Show its files</button></div>
-    <div data-tf-state="found" data-testid="list-found-models" style="margin-top:10px"><div class="row"><b>Kim2091/UltraSharp</b><span class="spacer"></span><button class="btn outline" data-testid="btn-found-files">Show files</button></div><div class="row"><span>4x-UltraSharp.pth · 67 MB</span><span class="spacer"></span><button class="btn brand" data-testid="btn-found-pick">Pick</button></div></div>
-  </div>
-
-  <div class="filters">
-    <input class="input" style="max-width:260px" placeholder="Search models… e.g. avatar, sdxl, tts" data-testid="field-search-models-e-g-avatar">
-    <div class="seg">
-      <button class="active" onclick="/* selects this option: page script */" data-testid="btn-all">All</button><button onclick="/* selects this option: page script */" data-testid="btn-image">Image</button><button onclick="/* selects this option: page script */" data-testid="btn-video">Video</button><button onclick="/* selects this option: page script */" data-testid="btn-avatar">Avatar</button><button onclick="/* selects this option: page script */" data-testid="btn-voice">Voice</button>
-    </div>
-    <select class="select" style="max-width:160px" data-testid="field-2"><option>All sources</option><option>Hugging Face</option><option>Civitai</option></select>
     <span class="spacer"></span>
-    <span class="muted" style="font-size:13px">8 models · sorted by downloads</span>
+    <button class="btn outline" type="button" onclick="alert('Opens the chapter about models in the user guide.')" data-testid="btn-guide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>Guide</button>
   </div>
 
-  <div class="layout">
-    <!-- Results -->
-    <div class="card" style="padding:0;overflow:hidden" data-testid="card-1">
-      <table data-testid="table-1">
-        <thead><tr><th>Model</th><th>Source</th><th>Task</th><th>Size</th><th>Min VRAM</th><th>License</th><th style="text-align:right">Action</th></tr></thead>
-        <tbody>
-          <tr data-tf-sample>
-            <td><b>Hunyuan-Avatar</b><div class="muted" style="font-size:13px">tencent/HunyuanVideo-Avatar</div></td>
-            <td>Hugging Face</td><td>Avatar / video</td><td>24.0 GB</td><td>24 GB</td>
-            <td><span class="badge warn" data-testid="badge-tencent-community">Tencent Community</span></td>
-            <td style="text-align:right"><span class="badge brand" data-testid="badge-status-2"><span class="dot brand"></span>Installing 62%</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>SDXL 1.0</b><div class="muted" style="font-size:13px">stabilityai/stable-diffusion-xl · base + refiner</div></td>
-            <td>Hugging Face</td><td>Image</td><td>13.4 GB</td><td>12 GB</td>
-            <td><span class="badge warn" data-testid="badge-openrail">OpenRAIL++</span></td>
-            <td style="text-align:right"><span class="badge" data-testid="badge-status-3"><span class="dot warn"></span>Refiner paused</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>MuseTalk</b><div class="muted" style="font-size:13px">TMElyralab/MuseTalk · lip-sync</div></td>
-            <td>Hugging Face</td><td>Avatar</td><td>1.8 GB</td><td>8 GB</td>
-            <td><span class="badge ok" data-testid="badge-mit">MIT</span></td>
-            <td style="text-align:right"><span class="badge ok" data-testid="badge-status-4"><span class="dot ok"></span>Installed</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>FLUX.1 [dev]</b><div class="muted" style="font-size:13px">black-forest-labs/FLUX.1-dev</div></td>
-            <td>Hugging Face</td><td>Image</td><td>23.8 GB</td><td>24 GB</td>
-            <td><span class="badge warn" data-testid="badge-flux-non-commercial">FLUX non-commercial</span></td>
-            <td style="text-align:right"><span class="badge warn" data-testid="badge-needs-volume">Needs volume</span></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>XTTS v2</b><div class="muted" style="font-size:13px">coqui/XTTS-v2 · voice clone</div></td>
-            <td>Hugging Face</td><td>Voice</td><td>1.9 GB</td><td>6 GB</td>
-            <td><span class="badge warn" data-testid="badge-coqui-cpml">Coqui CPML</span></td>
-            <td style="text-align:right"><button class="btn brand" data-act="Install" onclick="/* shows Working then Done: page script */" data-testid="btn-install">Install</button></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>IndicF5</b><div class="muted" style="font-size:13px">ai4bharat/IndicF5 · Hindi + 10 Indic languages</div></td>
-            <td>Hugging Face</td><td>Voice</td><td>1.2 GB</td><td>6 GB</td>
-            <td><span class="badge ok" data-testid="badge-apache-2-0">Apache-2.0</span></td>
-            <td style="text-align:right"><button class="btn brand" data-act="Install" onclick="/* shows Working then Done: page script */" data-testid="btn-install-2">Install</button></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>Realistic Vision v6</b><div class="muted" style="font-size:13px">SD 1.5 checkpoint · photoreal portraits</div></td>
-            <td>Civitai</td><td>Image</td><td>4.3 GB</td><td>8 GB</td>
-            <td><span class="badge warn" data-testid="badge-openrail-m">OpenRAIL-M</span></td>
-            <td style="text-align:right"><button class="btn brand" data-act="Install" onclick="/* shows Working then Done: page script */" data-testid="btn-install-3">Install</button></td>
-          </tr>
-          <tr data-tf-sample>
-            <td><b>RealESRGAN x4</b><div class="muted" style="font-size:13px">4× upscaler for final renders</div></td>
-            <td>Civitai</td><td>Image</td><td>67 MB</td><td>4 GB</td>
-            <td><span class="badge ok" data-testid="badge-bsd-3">BSD-3</span></td>
-            <td style="text-align:right"><button class="btn brand" data-act="Install" onclick="/* shows Working then Done: page script */" data-testid="btn-install-4">Install</button></td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="pgfoot">
-        <span class="muted">Showing 1–8 of 42 models</span>
-        <span class="spacer"></span>
-        <button class="pgbtn" type="button" onclick="alert('Prev: done in the built app')" data-testid="btn-prev">Prev</button>
-        <button class="pgbtn active" type="button" data-page="1" onclick="alert('1: done in the built app')" data-testid="btn-1">1</button>
-        <button class="pgbtn" type="button" data-tf-sample data-page="2" onclick="alert('2: done in the built app')" data-testid="btn-2">2</button>
-        <button class="pgbtn" type="button" data-tf-sample data-page="3" onclick="alert('3: done in the built app')" data-testid="btn-3">3</button>
-        <button class="pgbtn" type="button" data-tf-sample data-page="4" onclick="alert('4: done in the built app')" data-testid="btn-4">4</button>
-        <button class="pgbtn" type="button" data-tf-sample data-page="5" onclick="alert('5: done in the built app')" data-testid="btn-5">5</button>
-        <button class="pgbtn" type="button" data-tf-sample data-page="6" onclick="alert('6: done in the built app')" data-testid="btn-6">6</button>
-        <button class="pgbtn" type="button" onclick="alert('Next: done in the built app')" data-testid="btn-next">Next</button>
-      </div>
+  <div class="boxes" data-testid="model-boxes"><section class="card box" data-testid="card-sources"><div class="bh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><h2>Sources</h2><span class="spacer"></span></div><div class="bl"><span id="srcline">Built-in list: 19 versions, downloaded from Hugging Face. You added no other source.</span></div><a class="btn outline full" href="admin-sources.html" data-testid="link-manage-sources">Manage sources</a></section><section class="card box" data-testid="card-destination"><div class="bh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><h2>Destination</h2><span class="spacer"></span></div><div class="bl">This Mac: one folder that all apps share. ComfyUI files go to:</div><select class="select" aria-label="ComfyUI server" data-testid="select-install-server"><option>Mini (default) · helper answers</option></select></section><section class="card box" data-testid="card-install-queue"><div class="bh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><h2>Downloads</h2><span class="spacer"></span><span class="count" id="dlcount" data-testid="badge-2-active">0 active</span></div><div class="bl"><span id="dlline">Nothing is downloading.</span></div><button class="btn outline full" type="button" disabled id="dlshow" data-testid="btn-downloads-show">Show downloads</button></section><section class="card box" data-testid="card-registry"><div class="bh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg><h2>Registry &amp; Providers</h2><span class="spacer"></span></div><div class="bl">Online services, and which model does which job.</div><a class="btn outline full" href="admin-registry.html" data-testid="link-registry-providers">Open Registry &amp; Providers</a></section></div>
+
+  <div class="bar" data-testid="model-filters">
+    <div class="seg" role="group" aria-label="Which models">
+      <button class="active" type="button" data-show="all" data-testid="btn-all">All<span class="n">13</span></button><button type="button" data-show="here" data-testid="btn-here">On this Mac<span class="n">3</span></button><button type="button" data-show="get" data-testid="btn-get">Can be downloaded<span class="n">10</span></button>
     </div>
-
-    <!-- Install queue -->
-    <div class="grid">
-      <div class="card" data-testid="card-install-queue">
-        <div class="row"><h3 style="margin:0">Install queue</h3><span class="spacer"></span><span class="badge brand" data-testid="badge-2-active">2 active</span></div>
-        <div class="qitem">
-          <div class="row" style="gap:8px"><span class="t">Hunyuan-Avatar</span><span class="spacer"></span><span class="badge brand" data-testid="badge-downloading">downloading</span></div>
-          <div class="prog" style="margin:8px 0 4px" data-testid="progress"><i style="width:62%"></i></div>
-          <div class="row" style="font-size:13px;color:var(--muted)"><span>14.9 / 24.0 GB · 62% · 41 MB/s</span><span class="spacer"></span><span data-testid="text-queue-server">→ Mini · ComfyUI models/checkpoints</span></div>
-          <div class="row" style="margin-top:8px"><button class="btn outline" style="padding:5px 10px;font-size:13px" onclick="alert('Pause: done in the built app')" data-testid="btn-pause">Pause</button><button class="btn ghost" style="padding:5px 10px;font-size:13px" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel">Cancel</button></div>
-        </div>
-        <div class="qitem">
-          <div class="row" style="gap:8px"><span class="t">SDXL refiner</span><span class="spacer"></span><span class="badge warn" data-testid="badge-paused">paused</span></div>
-          <div class="prog" style="margin:8px 0 4px" data-testid="progress-2"><i style="width:46%;opacity:.55"></i></div>
-          <div class="row" style="font-size:13px;color:var(--muted)"><span>2.8 / 6.1 GB · resumable</span><span class="spacer"></span><span>→ Mini · ComfyUI models/checkpoints</span></div>
-          <div class="row" style="margin-top:8px"><button class="btn outline" style="padding:5px 10px;font-size:13px" data-act="Resume" onclick="/* shows Working then Done: page script */" data-testid="btn-resume">Resume</button><button class="btn ghost" style="padding:5px 10px;font-size:13px" onclick="alert('Cancel: done in the built app')" data-testid="btn-cancel-2">Cancel</button></div>
-        </div>
-        <div class="qitem">
-          <div class="row" style="gap:8px"><span class="t">MuseTalk</span><span class="spacer"></span><span class="badge ok" data-testid="badge-completed">completed</span></div>
-          <div class="muted" style="font-size:13px;margin-top:4px">1.8 GB · Mini · ComfyUI lists it in its folder · verified checksum</div>
-        </div>
-        <!-- 23 Dec 2026 (BRD-324): the video set on a RunPod computer. One file downloads at a time; the others wait. -->
-        <div data-tf-state="video-set-installing">
-          <!-- 23 Dec 2026 (BRD-360): the rented computer's cost stays in sight above the video files while they come. -->
-          <p class="muted" role="status" style="font-size:13px;margin:8px 0 0" data-testid="text-install-cost">Rented computer · $2.69 an hour · ran 0:09 · $0.404 so far</p>
-          <div class="qitem">
-            <div class="row" style="gap:8px"><span class="t" style="overflow-wrap:anywhere;min-width:0">minimax_h3_fl2va_pruned_bf16.safetensors</span><span class="spacer"></span><span class="badge brand" data-testid="badge-downloading">downloading</span></div>
-            <div class="row" style="font-size:13px;color:var(--muted);margin-top:4px;flex-wrap:wrap"><span>12.4 GB · 88 MB/s</span><span class="spacer"></span><span data-testid="text-queue-server">→ RunPod · RTX PRO 6000 · ComfyUI models/diffusion_models</span></div>
-          </div>
-          <div class="qitem">
-            <div class="row" style="gap:8px"><span class="t" style="overflow-wrap:anywhere;min-width:0">wan_2.1_vae.safetensors</span><span class="spacer"></span><span class="badge brand" data-testid="badge-queued">queued</span></div>
-            <div class="muted" style="font-size:13px;margin-top:4px">Waiting · 254 MB · → RunPod · RTX PRO 6000 · ComfyUI models/vae</div>
-          </div>
-          <!-- 23 Dec 2026 (BRD-360): a file slower than 2 MB/s for two minutes says so in one plain line with the speed. -->
-          <div class="qitem" data-tf-state="video-file-slow">
-            <div class="row" style="gap:8px"><span class="t" style="overflow-wrap:anywhere;min-width:0">qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors</span><span class="spacer"></span><span class="badge brand" data-testid="badge-downloading-2">downloading</span></div>
-            <div class="row" style="font-size:13px;color:var(--muted);margin-top:4px;flex-wrap:wrap"><span>0.1 / 15.7 GB · 1% · 0.1 MB/s</span><span class="spacer"></span><span>→ RunPod · RTX PRO 6000 · ComfyUI models/text_encoders</span></div>
-            <div class="muted" role="status" style="font-size:13px" data-testid="text-install-error">Slow download: 0.1 MB/s for over 2 minutes. The rented computer is billed meanwhile: stop it on RunPod &amp; Ops if it stays this slow.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Changed 9 Dec 2026, later (BRD-316): a model installs onto a ComfyUI server, downloaded by that server's TrStudio helper straight into its ComfyUI models folder; never onto this Mac when the server has no helper -->
-      <div class="card" data-testid="card-destination">
-        <h3>Destination</h3>
-        <label class="label" for="dest-server">ComfyUI server</label>
-        <select class="select" id="dest-server" aria-label="ComfyUI server" data-testid="select-install-server"><option selected>Mini (default) · helper answers</option><option>This MacBook · no helper</option><option data-tf-sample>RunPod · RTX PRO 6000</option></select>
-        <!-- 23 Dec 2026 (BRD-324): only with a RunPod computer picked; needs no model source. -->
-        <div data-tf-state="runpod-picked">
-          <p class="muted" style="font-size:13px;margin:10px 0 6px">H3, Wan and RealVisXL · 11 public files. Each goes into its own ComfyUI folder on RunPod · RTX PRO 6000.</p>
-          <button class="btn brand" type="button" style="width:100%;justify-content:center" onclick="alert('Install video models: done in the built app')" data-testid="btn-install-video-models">Install video models</button>
-        </div>
-        <label class="label" for="dest-folder" style="margin-top:8px">Folder</label>
-        <select class="select" id="dest-folder" aria-label="Models folder" data-testid="select-install-folder"><option selected>checkpoints</option><option>loras</option><option>vae</option><option>upscale_models</option></select>
-        <div class="kv" style="margin-top:8px"><span class="muted">Free on Mini</span><b>412 GB</b></div>
-        <p class="muted" style="font-size:13px;margin:8px 0 0">The server's TrStudio helper downloads the file into its ComfyUI models folder. A broken download carries on where it stopped; at the end ComfyUI is asked to list the folder.</p>
-      </div>
-
-      <div class="alert danger" data-tf-state="no-helper" data-testid="alert-no-helper"><b>This MacBook has no TrStudio helper; nothing was downloaded.</b> Install the helper (Usage guide) or put the file yourself into &lt;models folder&gt;/upscale_models.</div>
-
-      <div class="alert warn" data-tf-state="over-disk" data-testid="alert-warn"><b>FLUX.1 [dev] exceeds the free space on Mini.</b> 23.8 GB needed, 12 GB headroom reserved — pick another server, or free space; see <a href="admin-hardware.html" style="color:inherit;font-weight:600" data-testid="link-hardware-setup">Hardware &amp; Setup</a>.</div>
-
-      <div class="alert" data-testid="alert-info">Restrictive licenses are flagged <span class="badge warn" style="vertical-align:middle" data-testid="badge-amber">amber</span>. A downloaded model shows in the model pickers by itself. Online services are on <a href="admin-registry.html" style="color:inherit;font-weight:600" data-testid="link-registry-providers">Registry &amp; Providers →</a></div>
-    </div>
+    <select class="select" id="kind" aria-label="Type" data-testid="select-model-type"><option value="">All types</option><option>Pictures</option><option>Video</option><option>Voice</option></select>
+    <input class="input" id="q" placeholder="Search by name" aria-label="Search models" data-testid="field-search-models-e-g-avatar">
+    <span class="spacer"></span>
+    <button class="btn outline" type="button" aria-expanded="false" data-panel="panel-add" data-testid="btn-add-model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a model</button>
   </div>
+
+  <div class="card panel" id="panel-add" hidden data-testid="card-add-model">
+    <label class="label" for="addr">A model's address on Hugging Face or Civitai</label>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><input class="input" id="addr" style="max-width:480px;min-height:40px" placeholder="https://huggingface.co/…" data-testid="input-model-look"><button class="btn main" style="min-width:0" type="button" onclick="alert('Reads the list of files. Nothing is downloaded yet.')" data-testid="btn-model-look">Look</button></div>
+    <div id="find" hidden style="margin-top:12px" data-testid="card-find-model"><label class="label" for="fq">Search a source for a ComfyUI file</label><div class="row" style="flex-wrap:wrap;gap:8px"><select class="select" style="max-width:170px" aria-label="Source to search" data-testid="select-find-source"><option>Hugging Face</option><option>Civitai</option></select><input class="input" id="fq" style="max-width:300px;min-height:40px" placeholder="Search by name" data-testid="input-find-query"><button class="btn outline" type="button" onclick="alert('Searches the picked source.')" data-testid="btn-find-search">Search</button></div></div>
+  </div>
+
+  <div class="card tbl" data-testid="card-models">
+    <table data-testid="table-models">
+      <colgroup><col class="w1"><col class="w2"><col class="w3"><col class="w4"><col class="w5"><col class="w6"><col class="w7"></colgroup>
+      <thead><tr><th>Model</th><th>Type</th><th>Source</th><th>Details</th><th>Parts and size</th><th>State</th><th>Action</th></tr></thead>
+      <tbody class="ver" data-state="ready" data-here="1" data-type="Pictures">
+<tr class="r" data-testid="row-techierag-picture">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of SD-Turbo, Full file" data-testid="btn-techierag-picture-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>SD-Turbo</b><span class="muted">Full file</span></div></div></td>
+  <td data-l="Type">Pictures</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">stabilityai/sd-turbo</span></div></td>
+  <td data-l="Details">Takes words</td>
+  <td class="c-size" data-l="Parts and size"><div><span>1 part</span><span>5.2 GB</span></div></td>
+  <td data-l="State"><span class="state ok" data-testid="row-techierag-picture-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Ready</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Try it" data-testid="btn-techierag-picture-try">Try it</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Kept in</dt><dd>~/Library/Application Support/TechieRag/models/media/sd-turbo</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/stabilityai/sd-turbo</dd></div></dl><div class="part"><span class="muted">weights</span><span class="wrap">sd_turbo.safetensors</span><span>5.2 GB</span><span class="muted wrap">stabilityai/sd-turbo</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="incomplete" data-here="1" data-type="Video">
+<tr class="r" data-testid="row-h3-fl-bf16">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, first and last picture, BF16, official" data-testid="btn-h3-fl-bf16-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, first and last picture</b><span class="muted">BF16, official</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">MiniMaxAI/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words, a first picture and a last picture</td>
+  <td class="c-size" data-l="Parts and size"><div><span>81 parts</span><span>144 GB</span></div></td>
+  <td data-l="State"><span class="state warn" data-testid="row-h3-fl-bf16-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/></svg><span>Incomplete</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Finish download 66.3 GB" data-testid="btn-h3-fl-bf16-get">Finish download 66.3 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Kept in</dt><dd>~/Library/Application Support/TechieRag/models/media/MiniMax-H3/FL2VA</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/MiniMaxAI/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">configuration</span><span class="wrap">FL2VA/transformer/config.json</span><span>missing</span><span class="muted wrap">MiniMaxAI/MiniMax-H3</span></div><div class="part"><span class="muted">transformer</span><span class="wrap">FL2VA/transformer/model-00001-of-00013.safetensors</span><span>missing</span><span class="muted wrap">MiniMaxAI/MiniMax-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="ready" data-here="1" data-type="Video">
+<tr class="r" data-testid="row-techierag-shot">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, references, BF16, official" data-testid="btn-techierag-shot-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, references</b><span class="muted">BF16, official</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">MiniMaxAI/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words, up to 9 pictures and up to 3 voice samples</td>
+  <td class="c-size" data-l="Parts and size"><div><span>147 parts</span><span>144 GB</span></div></td>
+  <td data-l="State"><span class="state ok" data-testid="row-techierag-shot-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Ready</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Try it" data-testid="btn-techierag-shot-try">Try it</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Kept in</dt><dd>~/Library/Application Support/TechieRag/models/media/MiniMax-H3</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/MiniMaxAI/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">Ref2VA/transformer/model-00001-of-00013.safetensors</span><span>5.2 GB</span><span class="muted wrap">MiniMaxAI/MiniMax-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Pictures">
+<tr class="r" data-testid="row-klein">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of FLUX.2 klein 4B, BF16" data-testid="btn-klein-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>FLUX.2 klein 4B</b><span class="muted">BF16</span></div></div></td>
+  <td data-l="Type">Pictures</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Comfy-Org/Flux-2-Klein-4B</span></div></td>
+  <td data-l="Details">Takes words and up to 4 pictures</td>
+  <td class="c-size" data-l="Parts and size"><div><span>3 parts</span><span>16.1 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-klein-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 16.1 GB" data-testid="btn-klein-get">Download 16.1 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Comfy-Org/Flux-2-Klein-4B</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">flux-2-klein-4b.safetensors</span><span>7.8 GB</span><span class="muted wrap">Comfy-Org/Flux-2-Klein-4B</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">qwen_3_4b.safetensors</span><span>8 GB</span><span class="muted wrap">Comfy-Org/Flux-2-Klein-4B</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">flux2-vae.safetensors</span><span>336 MB</span><span class="muted wrap">Comfy-Org/Flux-2-Klein-4B</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Video">
+<tr class="r" data-testid="row-h3-fl-pi4">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, first and last picture, INT8 with the pi-H3 4-step adapter" data-testid="btn-h3-fl-pi4-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, first and last picture</b><span class="muted">INT8 with the pi-H3 4-step adapter</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Comfy-Org/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words</td>
+  <td class="c-size" data-l="Parts and size"><div><span>5 parts</span><span>43.1 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-h3-fl-pi4-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 43.1 GB" data-testid="btn-h3-fl-pi4-get">Download 43.1 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Comfy-Org/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">minimax_h3_fl2va_pruned_int8_convrot.safetensors</span><span>21 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">qwen3vl_32b_minimax_h3-Q4_K_M.gguf</span><span>18.2 GB</span><span class="muted wrap">leejet/MiniMax-H3-GGUF</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">minimax_h3_video_vae_int8_convrot.safetensors</span><span>2.8 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">sound-decoder</span><span class="wrap">minimax_h3_audio_vae_fp32.safetensors</span><span>605 MB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">adapter</span><span class="wrap">pi_h3_4step_adapter.safetensors</span><span>503 MB</span><span class="muted wrap">Lakonik/pi-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Video">
+<tr class="r" data-testid="row-h3-fl-pika">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, first and last picture, INT8 with the Pika Flex adapter" data-testid="btn-h3-fl-pika-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, first and last picture</b><span class="muted">INT8 with the Pika Flex adapter</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Comfy-Org/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words, a first picture and a last picture</td>
+  <td class="c-size" data-l="Parts and size"><div><span>5 parts</span><span>44.6 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-h3-fl-pika-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 44.6 GB" data-testid="btn-h3-fl-pika-get">Download 44.6 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Comfy-Org/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">minimax_h3_fl2va_pruned_int8_convrot.safetensors</span><span>21 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">qwen3vl_32b_minimax_h3-Q4_K_M.gguf</span><span>18.2 GB</span><span class="muted wrap">leejet/MiniMax-H3-GGUF</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">minimax_h3_video_vae_int8_convrot.safetensors</span><span>2.8 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">sound-decoder</span><span class="wrap">minimax_h3_audio_vae_fp32.safetensors</span><span>605 MB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">adapter</span><span class="wrap">pika_h3_flex_fl2va_v1_bf16.safetensors</span><span>2 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Video">
+<tr class="r" data-testid="row-h3-fl-int8">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, first and last picture, INT8, pruned" data-testid="btn-h3-fl-int8-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, first and last picture</b><span class="muted">INT8, pruned</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Comfy-Org/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words, a first picture and a last picture</td>
+  <td class="c-size" data-l="Parts and size"><div><span>4 parts</span><span>42.6 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-h3-fl-int8-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 42.6 GB" data-testid="btn-h3-fl-int8-get">Download 42.6 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Comfy-Org/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">minimax_h3_fl2va_pruned_int8_convrot.safetensors</span><span>21 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">qwen3vl_32b_minimax_h3-Q4_K_M.gguf</span><span>18.2 GB</span><span class="muted wrap">leejet/MiniMax-H3-GGUF</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">minimax_h3_video_vae_int8_convrot.safetensors</span><span>2.8 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">sound-decoder</span><span class="wrap">minimax_h3_audio_vae_fp32.safetensors</span><span>605 MB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Video">
+<tr class="r" data-testid="row-h3-ref-pika">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, references, INT8 with the Pika Flex adapter" data-testid="btn-h3-ref-pika-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, references</b><span class="muted">INT8 with the Pika Flex adapter</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Comfy-Org/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words, up to 9 pictures and up to 3 voice samples</td>
+  <td class="c-size" data-l="Parts and size"><div><span>5 parts</span><span>44.6 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-h3-ref-pika-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 44.6 GB" data-testid="btn-h3-ref-pika-get">Download 44.6 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Comfy-Org/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">minimax_h3_ref2va_pruned_int8_convrot.safetensors</span><span>21 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">qwen3vl_32b_minimax_h3-Q4_K_M.gguf</span><span>18.2 GB</span><span class="muted wrap">leejet/MiniMax-H3-GGUF</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">minimax_h3_video_vae_int8_convrot.safetensors</span><span>2.8 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">sound-decoder</span><span class="wrap">minimax_h3_audio_vae_fp32.safetensors</span><span>605 MB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">adapter</span><span class="wrap">pika_h3_flex_ref2va_v1_bf16.safetensors</span><span>2 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Video">
+<tr class="r" data-testid="row-h3-ref-int8">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of MiniMax H3, references, INT8, pruned" data-testid="btn-h3-ref-int8-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>MiniMax H3, references</b><span class="muted">INT8, pruned</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Comfy-Org/MiniMax-H3</span></div></td>
+  <td data-l="Details">Takes words, up to 9 pictures and up to 3 voice samples</td>
+  <td class="c-size" data-l="Parts and size"><div><span>4 parts</span><span>42.6 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-h3-ref-int8-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 42.6 GB" data-testid="btn-h3-ref-int8-get">Download 42.6 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Comfy-Org/MiniMax-H3</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">minimax_h3_ref2va_pruned_int8_convrot.safetensors</span><span>21 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">qwen3vl_32b_minimax_h3-Q4_K_M.gguf</span><span>18.2 GB</span><span class="muted wrap">leejet/MiniMax-H3-GGUF</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">minimax_h3_video_vae_int8_convrot.safetensors</span><span>2.8 GB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="part"><span class="muted">sound-decoder</span><span class="wrap">minimax_h3_audio_vae_fp32.safetensors</span><span>605 MB</span><span class="muted wrap">Comfy-Org/MiniMax-H3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Video">
+<tr class="r" data-testid="row-ltx-q8">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of LTX 2.5 Distilled, GGUF Q8_0" data-testid="btn-ltx-q8-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>LTX 2.5 Distilled</b><span class="muted">GGUF Q8_0</span></div></div></td>
+  <td data-l="Type">Video</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">unsloth/LTX-2.5-GGUF</span></div></td>
+  <td data-l="Details">Takes words, a first picture and a last picture</td>
+  <td class="c-size" data-l="Parts and size"><div><span>4 parts</span><span>50.9 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-ltx-q8-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 50.9 GB" data-testid="btn-ltx-q8-get">Download 50.9 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/unsloth/LTX-2.5-GGUF</dd></div></dl><div class="part"><span class="muted">transformer</span><span class="wrap">ltx-2.5-22b-distilled-Q8_0.gguf</span><span>22.8 GB</span><span class="muted wrap">unsloth/LTX-2.5-GGUF</span></div><div class="part"><span class="muted">text-encoder</span><span class="wrap">gemma4-12b-with-proj-ltx-2.5-bf16.safetensors</span><span>26.3 GB</span><span class="muted wrap">unsloth/LTX-2.5-GGUF</span></div><div class="part"><span class="muted">picture-decoder</span><span class="wrap">ltx-2.5-video-vae-conv-bf16.safetensors</span><span>1.5 GB</span><span class="muted wrap">unsloth/LTX-2.5-GGUF</span></div><div class="part"><span class="muted">sound-decoder</span><span class="wrap">ltx-2.5-audio-vae-bf16.safetensors</span><span>365 MB</span><span class="muted wrap">unsloth/LTX-2.5-GGUF</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Voice">
+<tr class="r" data-testid="row-parler">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of Indic Parler-TTS, Speaks, with its second word list" data-testid="btn-parler-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>Indic Parler-TTS</b><span class="muted">Speaks, with its second word list</span></div></div></td>
+  <td data-l="Type">Voice</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">RXD03/indic-parler-tts</span></div></td>
+  <td data-l="Details">Takes words</td>
+  <td class="c-size" data-l="Parts and size"><div><span>11 parts</span><span>3.8 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-parler-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 3.8 GB" data-testid="btn-parler-get">Download 3.8 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/RXD03/indic-parler-tts</dd></div></dl><div class="part"><span class="muted">weights</span><span class="wrap">model.safetensors</span><span>3.8 GB</span><span class="muted wrap">RXD03/indic-parler-tts</span></div><div class="part"><span class="muted">tokenizer</span><span class="wrap">description-tokenizer/tokenizer.json</span><span>2 MB</span><span class="muted wrap">google/flan-t5-large</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Voice">
+<tr class="r" data-testid="row-chatterbox">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of Chatterbox, Multilingual, speaks in the voice of a recording" data-testid="btn-chatterbox-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>Chatterbox</b><span class="muted">Multilingual, speaks in the voice of a recording</span></div></div></td>
+  <td data-l="Type">Voice</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">ResembleAI/chatterbox</span></div></td>
+  <td data-l="Details">Takes words and a voice sample</td>
+  <td class="c-size" data-l="Parts and size"><div><span>6 parts</span><span>3.2 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-chatterbox-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 3.2 GB" data-testid="btn-chatterbox-get">Download 3.2 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/ResembleAI/chatterbox</dd></div></dl><div class="part"><span class="muted">weights</span><span class="wrap">t3_mtl23ls_v2.safetensors</span><span>2.1 GB</span><span class="muted wrap">ResembleAI/chatterbox</span></div><div class="part"><span class="muted">weights</span><span class="wrap">s3gen.pt</span><span>1.1 GB</span><span class="muted wrap">ResembleAI/chatterbox</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody><tbody class="ver" data-state="get" data-here="0" data-type="Voice">
+<tr class="r" data-testid="row-whisper">
+  <td class="c-model"><div class="md"><button class="open" type="button" aria-expanded="false" aria-label="Files and details of Whisper large v3, For faster-whisper, listens" data-testid="btn-whisper-details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div class="nm"><b>Whisper large v3</b><span class="muted">For faster-whisper, listens</span></div></div></td>
+  <td data-l="Type">Voice</td>
+  <td class="c-src" data-l="Source"><div>Hugging Face<span class="muted">Systran/faster-whisper-large-v3</span></div></td>
+  <td data-l="Details">Writes down speech</td>
+  <td class="c-size" data-l="Parts and size"><div><span>5 parts</span><span>3.1 GB</span></div></td>
+  <td data-l="State"><span class="state " data-testid="row-whisper-state"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Can be downloaded</span></span></td>
+  <td class="c-act"><button class="btn main" type="button" data-go="Download 3.1 GB" data-testid="btn-whisper-get">Download 3.1 GB</button></td>
+</tr>
+<tr class="more" hidden><td colspan="7"><dl class="facts"><div><dt>Goes to</dt><dd>~/Library/Application Support/TechieRag/models</dd></div><div><dt>Comes from</dt><dd>https://huggingface.co/Systran/faster-whisper-large-v3</dd></div></dl><div class="part"><span class="muted">weights</span><span class="wrap">model.bin</span><span>3.1 GB</span><span class="muted wrap">Systran/faster-whisper-large-v3</span></div><div class="muted small">and the other files of this version, each with its size, revision and digest</div></td></tr>
+</tbody>
+    </table>
+    <div class="none" id="none" hidden>No model fits these filters.</div>
+    <div class="others"><button type="button" aria-expanded="false" data-panel="cannot" data-testid="btn-cannot-run"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span id="cannotline">6 more versions that nothing in this app can run yet</span></button>
+      <ul id="cannot" hidden data-testid="list-cannot-run"><li data-type="Video"><b>MiniMax H3, first and last picture · GGUF Q4_K_M</b><span>Video · Hugging Face leejet/MiniMax-H3-GGUF · 40.4 GB</span></li><li data-type="Video"><b>MiniMax H3, first and last picture · GGUF Q4_K_M, pruned</b><span>Video · Hugging Face leejet/MiniMax-H3-GGUF · 33.1 GB</span></li><li data-type="Video"><b>MiniMax H3, references · GGUF Q4_K_M</b><span>Video · Hugging Face leejet/MiniMax-H3-GGUF · 40.4 GB</span></li><li data-type="Video"><b>MiniMax H3, references · GGUF Q4_K_M, pruned</b><span>Video · Hugging Face leejet/MiniMax-H3-GGUF · 33.1 GB</span></li><li data-type="Video"><b>LTX 2.5 · MLX, Q8</b><span>Video · Hugging Face dgrauet/ltx-2.5-mlx-q8 · not known yet</span></li><li data-type="Video"><b>LTX-Video 2B · Distilled 0.9.8, silent</b><span>Video · Hugging Face Lightricks/LTX-Video · not known yet</span></li></ul></div>
+  </div>
+  <div class="mock">Only in this picture: show the page with <button type="button" data-src="Built-in list: 19 versions, downloaded from Hugging Face. You added no other source." data-on2="0">no extra source</button> or with <button type="button" data-src="Built-in list: 19 versions, downloaded from Hugging Face. Added by you: Civitai, My mirror." data-on2="1">two sources</button>.</div>
 </div>
 </div>
 </div>
 <script>
 (function(){
-  document.addEventListener('click',function(e){
-    var b=e.target.closest&&e.target.closest('.pgbtn[data-page]');
-    if(!b)return;
-    Array.prototype.forEach.call(document.querySelectorAll('.pgbtn[data-page]'),function(x){x.classList.remove('active');});
-    b.classList.add('active');
+  var show='all',kind='',text='';
+  var all=[].slice.call(document.querySelectorAll('tbody.ver'));
+  function fits(b,words){return(!kind||b.dataset.type===kind)&&(!text||words.toLowerCase().indexOf(text)>=0);}
+  function draw(){var n=0,sum={here:0,get:0};all.forEach(function(b){
+    var fit=fits(b,b.querySelector('.r').textContent),is=b.dataset.here==='1'?'here':'get';if(fit)sum[is]++;
+    var ok=fit&&(show==='all'||show===is);
+    b.hidden=!ok;b.style.display=ok?'':'none';if(ok)n++;});
+    document.getElementById('none').hidden=n>0;
+    [['all',sum.here+sum.get],['here',sum.here],['get',sum.get]].forEach(function(p){document.querySelector('[data-show='+p[0]+'] .n').textContent=p[1];});
+    var left=0;[].forEach.call(document.querySelectorAll('#cannot li'),function(b){var fit=fits(b,b.textContent);b.hidden=!fit;if(fit)left++;});
+    document.querySelector('.others').hidden=!left;document.getElementById('cannotline').textContent=left+(left===1?' more version':' more versions')+' that nothing in this app can run yet';}
+  document.addEventListener('click',function(ev){
+    var t=ev.target.closest('button');if(!t)return;
+    if(t.dataset.show){show=t.dataset.show;draw();}
+    if(t.classList.contains('open')){var m=t.closest('tbody').querySelector('.more'),o=m.hidden;m.hidden=!o;t.setAttribute('aria-expanded',o);}
+    if(t.dataset.panel){var p=document.getElementById(t.dataset.panel);p.hidden=!p.hidden;t.setAttribute('aria-expanded',!p.hidden);}
+    if(t.dataset.go==='Try it')alert('Opens the studio with exactly this version.');
+    else if(t.dataset.go){var s=t.closest('tr').querySelector('.state span'),on=t.dataset.on==='1';t.dataset.on=on?'':'1';if(!on){t.dataset.was=s.textContent;s.textContent='Downloading 0%';t.textContent='Cancel';t.classList.remove('main');t.classList.add('outline');}else{s.textContent=t.dataset.was;t.textContent=t.dataset.go;t.classList.add('main');t.classList.remove('outline');}
+      var c=document.querySelectorAll('[data-on="1"]').length;document.getElementById('dlcount').textContent=c+' active';document.getElementById('dlline').textContent=c?'Downloading now. It goes on when you leave this page.':'Nothing is downloading.';document.getElementById('dlshow').disabled=!c;}
+    if(t.dataset.src){document.getElementById('srcline').textContent=t.dataset.src;document.getElementById('find').hidden=t.dataset.on2!=='1';}
   });
+  document.getElementById('kind').addEventListener('change',function(){kind=this.value;draw();});
+  document.getElementById('q').addEventListener('input',function(){text=this.value.toLowerCase();draw();});
 })();
 </script>
 <script>

@@ -20,7 +20,7 @@ public sealed record CartoonTrack(float[] Samples)
 public sealed record CartoonPassage(CartoonTrack? Sound, double Seconds);
 
 /// <summary>
-/// The sound work of Cartoon reels in C#, the same on the Mac app and the test host (BRD-342): the lines of one speaker joined into one
+/// The sound work of Films in C#, the same on the Mac app and the test host (BRD-342): the lines of one speaker joined into one
 /// clip, every scene brought to the same loudness, the tune under them and quieter while someone speaks, and no peak over the limit.
 /// </summary>
 public static class CartoonSound
@@ -95,7 +95,7 @@ public static class CartoonSound
     }
 
     /// <summary>Makes the whole film's sound.</summary>
-    /// <param name="aPassages">Every stretch of the film in order, the closing picture last.</param>
+    /// <param name="aPassages">Every stretch of the film in order, a cartoon's closing picture last.</param>
     /// <param name="aTune">The tune, or null.</param>
     /// <returns>A WAV as long as the film.</returns>
     public static byte[] Film(IReadOnlyList<CartoonPassage> aPassages, CartoonTrack? aTune)
@@ -307,7 +307,12 @@ public static class CartoonSound
         }
     }
 
-    private static float[] Resample(float[] aSamples, int aFrom, int aTo)
+    /// <summary>The same sound with another number of samples a second.</summary>
+    /// <param name="aSamples">One channel.</param>
+    /// <param name="aFrom">Its samples a second.</param>
+    /// <param name="aTo">The wanted samples a second.</param>
+    /// <returns>The samples.</returns>
+    internal static float[] Resample(float[] aSamples, int aFrom, int aTo)
     {
         var vOut = new float[(int)((long)aSamples.Length * aTo / aFrom)];
         for (var vIndex = 0; vIndex < vOut.Length; vIndex++)

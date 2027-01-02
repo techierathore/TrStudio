@@ -133,6 +133,7 @@ try
     vBuilder.Services.AddVideoModule(vBuilder.Configuration);
     vBuilder.Services.AddComfyModule(vBuilder.Configuration);
     vBuilder.Services.AddLocalVoiceModule(vBuilder.Configuration);
+    vBuilder.Services.AddStudioVoiceModule();
     vBuilder.Services.AddVeniceModule(vBuilder.Configuration);
     vBuilder.Services.AddPhase9Module(vBuilder.Configuration);
     vBuilder.Services.AddPromptChatModule(vBuilder.Configuration);
@@ -192,6 +193,7 @@ try
     vApp.MapWorkspaceEndpoints();
     vApp.MapPhase3Endpoints();
     vApp.MapVoiceEndpoints();
+    vApp.MapStudioVoiceEndpoints();
     vApp.MapRagEndpoints();
     vApp.MapCharacterEndpoints();
     vApp.MapAvatarEndpoints();

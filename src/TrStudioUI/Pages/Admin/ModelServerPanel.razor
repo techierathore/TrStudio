@@ -1,0 +1,49 @@
+@*
+    What goes to the ComfyUI server picked under Destination (REQ-UI-199, REQ-UI-208, REQ-FN-171): the picked file with its folder, and on a rented
+    computer the public video models. It shows only when there is something to start there.
+*@
+
+<Card data-testid="card-server-files">
+    <CardContent Class="pt-6">
+        @if (Installs.Picked is { } vPicked)
+        {
+            <div class="models-line" data-testid="form-picked-model">
+                <div class="models-picked"><b data-testid="text-picked-model">@vPicked.File.FileName@(vPicked.File.SizeBytes is > 0 and var vSize ? $" · {StudioModelsClient.Size(vSize)}" : string.Empty)</b><span class="mt-dim">from <span data-testid="text-picked-source">@vPicked.Source.Name</span> to @(Installs.Server?.Name ?? "your ComfyUI server")</span></div>
+                <div class="models-type"><StudioSelect Value="@Installs.Folder" ValueChanged="@(aFolder => Installs.Folder = aFolder ?? "checkpoints")" Items="@ServerModelInstalls.Folders.Select(aFolder => (aFolder, aFolder))" AriaLabel="Models folder" TestId="select-install-folder" /></div>
+                <Button Class="mt-btn" OnClick="Installs.InstallPickedAsync" data-testid="btn-install-picked">Download</Button>
+            </div>
+        }
+        @if (Installs.Rented is { } vPod)
+        {
+            @* Jarvis, 24 Dec 2026 (REQ-UI-208): only the files the waiting shots' model needs, the biggest first, and how many GB will come. *@
+            <p class="models-hint" style="margin-top:0" data-testid="text-install-video-gb">MiniMax H3 for the talking shots · @RentedVideoModels.For("h3").Count files, biggest first · @Installs.H3GbToCome.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) GB will come to @vPod.Name.</p>
+            <div class="models-line">
+                <Button Class="mt-btn" OnClick="@(() => Installs.InstallVideoModelsAsync(null))" Disabled="@Installs.IsVideoBusy" data-testid="btn-install-video-models">Install video models</Button>
+                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => Installs.InstallVideoModelsAsync("wan"))" Disabled="@Installs.IsVideoBusy" data-testid="btn-install-wan-models">Install Wan files (@RentedVideoModels.GbOf(RentedVideoModels.For("wan")).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) GB)</Button>
+                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => Installs.InstallVideoModelsAsync("all"))" Disabled="@Installs.IsVideoBusy" data-testid="btn-install-all-video-models">Install all video models</Button>
+            </div>
+            <p class="models-hint">All: H3, Wan and RealVisXL · @RentedVideoModels.Files.Count public files · @RentedVideoModels.GbOf(RentedVideoModels.Files) GB · no token</p>
+            @if (Installs.ReadyToInstall)
+            {
+                @* Jarvis, 23 Dec 2026: one fixed line to wait on before Install video models. *@
+                <p class="models-hint" role="status" style="font-weight:600" data-testid="ready-to-install">@RentedLines.ReadyToInstall</p>
+            }
+        }
+        @if (!string.IsNullOrEmpty(Installs.Problem))
+        {
+            <Alert Variant="AlertVariant.Danger" Class="mt-2" data-testid="alert-no-helper">
+                <AlertDescription><b>@Installs.Problem</b></AlertDescription>
+            </Alert>
+        }
+    </CardContent>
+</Card>
+
+@code {
+    /// <summary>The downloads to a ComfyUI server.</summary>
+    [Parameter, EditorRequired] public ServerModelInstalls Installs { get; set; } = default!;
+
+    /// <summary>Whether there is something to start on the picked server.</summary>
+    /// <param name="aInstalls">The downloads to a ComfyUI server.</param>
+    /// <returns>True when the panel shows.</returns>
+    public static bool HasSomething(ServerModelInstalls aInstalls) => aInstalls.Picked is not null || aInstalls.Rented is not null || !string.IsNullOrEmpty(aInstalls.Problem);
+}

@@ -59,6 +59,10 @@ public sealed class CharacterAsIsTests : IDisposable
             Assert.False(vAdded.IsRealPerson);
         }
 
+        // A clip somebody brought in may be a real person's voice, on a drawn character too: it speaks only after the consent on its card (BRD-382).
+        Assert.Contains("no consent in force", (await vKit.MakeAsync(CartoonKit.TwoScenes())).Problem, StringComparison.Ordinal);
+        Assert.Empty(vKit.Studio.Spoken);
+        await vKit.ConsentAsync();
         var vAnswer = await vKit.MakeAsync(CartoonKit.TwoScenes());
 
         Assert.Equal(string.Empty, vAnswer.Problem);
@@ -146,6 +150,7 @@ public sealed class CharacterAsIsTests : IDisposable
         Assert.Contains("Nothing was changed", vAgain.Line, StringComparison.Ordinal);
 
         await using var vKit = await CartoonKit.StartAsync(vLibrary);
+        await vKit.ConsentAsync();
         Assert.Equal(string.Empty, (await vKit.MakeAsync(CartoonKit.TwoScenes())).Problem);
         var vImages = vKit.Studio.Clips[1].ReferenceImages;
         Assert.Equal(new[] { Picture(3), Picture(7) }, vImages.Take(2).Select(File.ReadAllBytes));

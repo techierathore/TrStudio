@@ -2,6 +2,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject ToastService ToastService
 @inject IAuthSession AuthSession
+@inject NavigationManager Navigation
 @using Microsoft.AspNetCore.Components.Sections
 
 @*
@@ -183,7 +184,7 @@ else
 
 @* ---- Create / edit character dialog ---- *@
 <Dialog @bind-Open="objCreateOpen">
-    <DialogContent ShowClose="false">
+    <DialogContent ShowClose="false" Class="dialog-scroll">
         <DialogHeader>
             <div class="char-dlg-head">
                 <DialogTitle>New Character</DialogTitle>
@@ -224,7 +225,7 @@ else
                     </label>
                     <span class="muted-sm" data-testid="text-photo-path">@(objPhotoName ?? "No photo picked yet")</span>
                 </div>
-                <div class="muted-sm" style="margin-top:4px">Made on this Mac in ComfyUI. The face, skin tone, hair and age are kept. The photo never leaves this Mac.</div>
+                <div class="muted-sm" style="margin-top:4px" data-testid="text-photo-help">@(Realistic ? "The photo itself is kept as the picture, and a film makes its sheets from it. The photo never leaves this Mac." : "Made on this Mac in ComfyUI. The face, skin tone, hair and age are kept. The photo never leaves this Mac.")</div>
             }
             else if (AsIsMode)
             {
@@ -256,7 +257,7 @@ else
                     </label>
                     <span class="muted-sm" data-testid="text-voice-name">@(objAsIsVoiceName ?? "No clip picked yet")</span>
                 </div>
-                <div class="muted-sm" style="margin-top:4px">WAV or MP3, 2 to 15 seconds. Cartoon reels needs it when this character speaks. You can add it later in Bible.</div>
+                <div class="muted-sm" style="margin-top:4px">WAV or MP3, 2 to 15 seconds. Films needs it when this character speaks. You can add it later in Bible.</div>
             }
             else
             {
@@ -264,17 +265,26 @@ else
             <Textarea @bind-Value="objDraftPrompt" @bind-Value:after="OnPromptTyped" Rows="3" Placeholder="@(FromPhotoMode ? "Clothes and look, for example: a green kurta. Left empty, TrStudio fills it in and you can change it later." : "Describe the character's face and style…")" Disabled="@objSaving" data-testid="field-image-gen-prompt" />
             }
 
-            <label class="param-label" style="margin-top:12px">Realism</label>
-            <RadioGroup @bind-Value="objDraftRealism" TValue="string" Class="char-realism-group">
+            <label class="param-label" style="margin-top:12px">Realistic or cartoon</label>
+            <RadioGroup @bind-Value="objDraftRealism" TValue="string" Class="char-realism-group" data-testid="choice-look">
                 <label class="char-realism @(objDraftRealism == "photoreal" ? "is-sel" : "")" for="realism-photoreal">
                     <RadioGroupItem Value="@("photoreal")" Id="realism-photoreal" TValue="string" />
-                    <span>Photoreal</span>
+                    <span>Realistic person</span>
                 </label>
                 <label class="char-realism @(objDraftRealism == "stylized" ? "is-sel" : "")" for="realism-stylized">
                     <RadioGroupItem Value="@("stylized")" Id="realism-stylized" TValue="string" />
-                    <span>Stylized</span>
+                    <span>Cartoon</span>
                 </label>
             </RadioGroup>
+
+            @if (NeedsConsent)
+            {
+                @* BRD-379: the server asks for both again; without them it keeps nothing. *@
+                <div style="margin-top:12px" data-testid="card-photo-consent">
+                    <div style="font-weight:600;margin-bottom:4px">This photo is a real person</div>
+                    <LikenessChoice @bind-Age="objDraftAge" @bind-Agreed="objDraftAgreed" Disabled="@objSaving" />
+                </div>
+            }
 
             @if (!AsIsMode)
             {
@@ -300,7 +310,7 @@ else
 
             @if (FromPhotoMode)
             {
-                <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price">@(objPhotoModel?.Message ?? "Asking ComfyUI which model keeps the face…")</div>
+                <div style="margin-top:12px;font-weight:600" data-testid="text-picture-price">@(Realistic ? "No picture program is asked and nothing is paid." : objPhotoModel?.Message ?? "Asking ComfyUI which model keeps the face…")</div>
             }
             else if (!AsIsMode)
             {
@@ -308,18 +318,18 @@ else
             }
         </div>
 
-        <DialogFooter>
+        <DialogFooter Class="dialog-foot">
             <Button Variant="ButtonVariant.Outline" OnClick="@(() => objCreateOpen = false)" Disabled="@objSaving" data-testid="btn-cancel">Cancel</Button>
             @if (FromPhotoMode)
             {
-                <Button OnClick="MakeFromPhotoAsync" Disabled="@(objSaving || objPhotoBase64 is null || objPhotoModel is not { Available: true })" data-testid="btn-make-from-photo">
+                <Button OnClick="MakeFromPhotoAsync" Disabled="@(objSaving || objPhotoBase64 is null || (Realistic ? !BothGiven : objPhotoModel is not { Available: true }))" data-testid="btn-make-from-photo">
                     <LucideIcon Name="check" Size="14" />
-                    <span>@(objSaving ? "Making the picture…" : "Make from photo")</span>
+                    <span>@(objSaving ? (Realistic ? "Adding…" : "Making the picture…") : "Make from photo")</span>
                 </Button>
             }
             else if (AsIsMode)
             {
-                <Button OnClick="AddAsIsAsync" Disabled="@(objSaving || objAsIsPicture is null)" data-testid="btn-add-as-is">
+                <Button OnClick="AddAsIsAsync" Disabled="@(objSaving || objAsIsPicture is null || (NeedsConsent && !BothGiven))" data-testid="btn-add-as-is">
                     <LucideIcon Name="check" Size="14" />
                     <span>@(objSaving ? "Adding…" : "Add character")</span>
                 </Button>
@@ -337,7 +347,7 @@ else
 
 @* ---- Regenerate dialog (REQ-FN-137): pick a picture model, see its price, make a new picture ---- *@
 <Dialog @bind-Open="objRegenOpen">
-    <DialogContent ShowClose="false">
+    <DialogContent ShowClose="false" Class="dialog-scroll">
         <DialogHeader>
             <div class="char-dlg-head">
                 <DialogTitle>Regenerate picture</DialogTitle>
@@ -348,7 +358,7 @@ else
         <div style="padding:8px 0">
             @PictureModelPicker()
         </div>
-        <DialogFooter>
+        <DialogFooter Class="dialog-foot">
             <Button Variant="ButtonVariant.Outline" OnClick="@(() => objRegenOpen = false)" Disabled="@objSaving" data-testid="btn-regenerate-cancel">Cancel</Button>
             <Button OnClick="RegenerateAsync" Disabled="@(objSaving || objQuoteLoading || objQuote is not { Available: true })" data-testid="btn-regenerate-make">
                 <LucideIcon Name="check" Size="14" />
@@ -384,6 +394,10 @@ else
                         <Button Size="ButtonSize.Small" OnClick="SaveLookAsync" Disabled="@(objLookBusy || string.IsNullOrWhiteSpace(objLookText))" data-testid="btn-save-look">@(objLookBusy ? "Saving…" : "Save look")</Button>
                     </div>
                 </Card>
+                @if (objBibleChar.FromPhoto || objBibleChar.Photoreal)
+                {
+                    <LikenessConsentPanel @key="(objBibleChar.Id, objBibleChar.Age, objBibleChar.Photoreal)" CharacterId="@Guid.Parse(objBibleChar.Id)" Realistic="@objBibleChar.Photoreal" OnAge="AgeSavedAsync" OnLook="SetLookAsync" />
+                }
                 @* REQ-UI-184 (BRD-302): the voice sample, 2 to 15 seconds; the Local voice copies it for this character's lines. *@
                 <Card Class="char-bible-card" data-testid="card-voice-sample">
                     <h3 style="margin:0 0 4px;font-size:15px">Voice sample
@@ -590,6 +604,20 @@ else
     /// <summary>Whether the dialog makes the character from a photo (REQ-UI-183); a photo-made character is Stylized (3D cartoon).</summary>
     private bool FromPhotoMode => objDraftSource == "photo";
 
+    /// <summary>Whether the realistic look is chosen in the dialog.</summary>
+    private bool Realistic => objDraftRealism == "photoreal";
+
+    /// <summary>Whether what is about to be kept is a real person shown realistically (BRD-379).</summary>
+    private bool NeedsConsent => Realistic && (FromPhotoMode || (AsIsMode && objAsIsRealPerson));
+
+    private bool BothGiven => objDraftAge == CharacterAge.Adult && objDraftAgreed;
+
+    private CharacterAge objDraftAge;
+    private bool objDraftAgreed;
+
+    /// <summary>New character was pressed on Realistic people: afterwards that page is open again.</summary>
+    private bool objFromPeople;
+
     /// <summary>Whether the dialog keeps a finished picture as it is (BRD-337).</summary>
     private bool AsIsMode => objDraftSource == "as-is";
 
@@ -624,6 +652,17 @@ else
         var vHasSession = await AuthSession.EnsureLoadedAsync();
         await TryLoadCharactersAsync(vHasSession);
         objLoading = false;
+        var vAsked = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
+        if (vAsked["new"] == "realistic" && !objApiDown)
+        {
+            objFromPeople = true;
+            OpenCreate();
+        }
+        else if (vAsked["open"] is { } vOpen && objCharacters.FirstOrDefault(aChar => aChar.Id.Equals(vOpen, StringComparison.OrdinalIgnoreCase)) is { } vCard)
+        {
+            await OpenBibleAsync(vCard);
+        }
+
         StateHasChanged();
     }
 
@@ -710,6 +749,8 @@ else
         objAsIsVoice = null;
         objAsIsVoiceKey++;
         objAsIsRealPerson = false;
+        objDraftAge = CharacterAge.NotChosen;
+        objDraftAgreed = false;
         objQuote = null;
         objCreateOpen = true;
         _ = LoadPictureChoiceAsync();
@@ -893,15 +934,13 @@ else
                 ToastService.Error($"{vName} was saved, but the picture was not made: {vProblem}", "Character");
             }
 
-            objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
-            objCreateOpen = false;
+            Created(vCreated);
         }
         catch (Exception vException) when (vException is not OperationCanceledException)
         {
             if (vCreated is not null)
             {
-                objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
-                objCreateOpen = false;
+                Created(vCreated);
                 ToastService.Error($"{vCreated.Name} was saved, but the picture was not made: {vException.Message}", "Character");
             }
             else
@@ -912,6 +951,17 @@ else
         finally
         {
             objSaving = false;
+        }
+    }
+
+    /// <summary>Shows the new character's card and closes the dialog; Realistic people opens again when it was asked from there.</summary>
+    private void Created(CharacterResponse aCharacter)
+    {
+        objCharacters = objCharacters.Prepend(ToCard(aCharacter, objCharacters.Count)).ToList();
+        objCreateOpen = false;
+        if (objFromPeople)
+        {
+            Navigation.NavigateTo("/realistic-people");
         }
     }
 
@@ -1097,6 +1147,54 @@ else
         IsAdult = aNow.IsAdult
     };
 
+    /// <summary>The photo card saved an age: Adult is saved there with the agreement, Under 18 like the choice below.</summary>
+    private async Task AgeSavedAsync(CharacterAge aAge)
+    {
+        if (aAge == CharacterAge.Under18)
+        {
+            await SetAgeAsync(aAge);
+        }
+        else if (objBibleChar is { } vCard)
+        {
+            vCard.Age = aAge;
+            objAgeKey++;
+        }
+    }
+
+    /// <summary>BRD-379: gives the open character the other look; the server refuses the realistic one without Adult and the agreement.</summary>
+    private async Task SetLookAsync(bool aRealistic)
+    {
+        if (objBibleChar is not { } vCard)
+        {
+            return;
+        }
+
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            if (await vClient.GetFromJsonAsync<CharacterResponse>($"{CharactersApiRoute}/{vCard.Id}") is { } vNow)
+            {
+                var vChange = AsRequest(vNow);
+                vChange.Realism = aRealistic ? CharacterRealism.Photoreal : CharacterRealism.Stylized;
+                var vResponse = await vClient.PutAsJsonAsync($"{CharactersApiRoute}/{vCard.Id}", vChange);
+                if (vResponse.IsSuccessStatusCode)
+                {
+                    vCard.Photoreal = aRealistic;
+                    return;
+                }
+
+                ToastService.Error(await ReadErrorAsync(vResponse, "The look was not saved. Try again."), vCard.Name);
+                return;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // Said below.
+        }
+
+        ToastService.Error("The look was not saved. Try again.", vCard.Name);
+    }
+
     private static readonly (CharacterAge Age, string Label, string TestId)[] AgeChoices =
     [
         (CharacterAge.Adult, "Adult", "age-adult"),
@@ -1156,9 +1254,12 @@ else
             objDraftRealism = "stylized";
         }
 
+        // A photo says nothing about the person's age or agreement, so both are asked for each one.
+        objDraftAge = CharacterAge.NotChosen;
+        objDraftAgreed = false;
         if (FromPhotoMode)
         {
-            objDraftRealism = "stylized";
+            objDraftRealism = objFromPeople ? "photoreal" : "stylized";
             objPhotoModel = null;
             try
             {
@@ -1224,6 +1325,8 @@ else
                 picture = objAsIsPicture,
                 realism = objDraftRealism == "photoreal" ? 0 : 1,
                 isRealPersonPhoto = objAsIsRealPerson,
+                adult = objDraftAge == CharacterAge.Adult,
+                agreed = objDraftAgreed,
                 voiceFileName = objAsIsVoiceName,
                 voice = objAsIsVoice
             });
@@ -1233,10 +1336,9 @@ else
                 return;
             }
 
-            objCharacters = objCharacters.Prepend(ToCard(vAdded, objCharacters.Count)).ToList();
-            objCreateOpen = false;
+            Created(vAdded);
             ToastService.Success(vAdded.VoiceSampleAssetId is null
-                ? $"{vAdded.Name} is added, with the picture as it is. Add a voice clip in Bible before {vAdded.Name} speaks in Cartoon reels."
+                ? $"{vAdded.Name} is added, with the picture as it is. Add a voice clip in Bible before {vAdded.Name} speaks in Films."
                 : $"{vAdded.Name} is added, with the picture as it is and the voice clip.", "Character");
         }
         catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
@@ -1260,6 +1362,7 @@ else
             await vStream.CopyToAsync(vMemory);
             objPhotoBase64 = Convert.ToBase64String(vMemory.ToArray());
             objPhotoName = aArgs.File.Name;
+            objDraftAgreed = false;
             if (!objNameTyped && string.IsNullOrWhiteSpace(objDraftName))
             {
                 objDraftName = CharacterNaming.Suggest(System.IO.Path.GetFileNameWithoutExtension(aArgs.File.Name));
@@ -1302,6 +1405,9 @@ else
                 look = string.IsNullOrWhiteSpace(objDraftPrompt) ? null : objDraftPrompt.Trim(),
                 photoFileName = objPhotoName,
                 photoBase64 = objPhotoBase64,
+                realism = Realistic ? 0 : 1,
+                adult = objDraftAge == CharacterAge.Adult,
+                agreed = objDraftAgreed,
                 seed = long.TryParse(objDraftSeed, out var vParsed) ? (long?)vParsed : null
             });
             if (!vStart.IsSuccessStatusCode)
@@ -1317,7 +1423,15 @@ else
                 return;
             }
 
-            var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(vClient, vStarted.JobId, null, CancellationToken.None);
+            if (vStarted.JobId is not { } vJobId)
+            {
+                // BRD-379: the realistic look keeps the photo itself; there is no picture to wait for.
+                ToastService.Success($"{vName} is ready, with the photo as the picture.", "Character");
+                Created(vCreated);
+                return;
+            }
+
+            var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(vClient, vJobId, null, CancellationToken.None);
             string? vProblem = null;
             if (vWait.TimedOut || vWait.Status is null)
             {
@@ -1329,7 +1443,7 @@ else
             }
             else
             {
-                var vKeep = await vClient.PostAsJsonAsync($"{CharactersApiRoute}/{vStarted.CharacterId}/picture/keep", new { jobId = vStarted.JobId });
+                var vKeep = await vClient.PostAsJsonAsync($"{CharactersApiRoute}/{vStarted.CharacterId}/picture/keep", new { jobId = vJobId });
                 vProblem = vKeep.IsSuccessStatusCode ? null : await ReadErrorAsync(vKeep, "the picture could not be kept.");
             }
 
@@ -1343,8 +1457,7 @@ else
                 ToastService.Error($"{vName} was saved, but the picture was not made: {vProblem}", "Character");
             }
 
-            objCharacters = objCharacters.Prepend(ToCard(vCreated, objCharacters.Count)).ToList();
-            objCreateOpen = false;
+            Created(vCreated);
         }
         catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
         {
@@ -1627,7 +1740,7 @@ else
         public Guid CharacterId { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("jobId")]
-        public Guid JobId { get; set; }
+        public Guid? JobId { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("character")]
         public CharacterResponse? Character { get; set; }

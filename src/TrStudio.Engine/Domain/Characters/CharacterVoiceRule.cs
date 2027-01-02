@@ -13,6 +13,9 @@ public sealed record CharacterVoiceStanding(string Origin, DateTime? GivenUtc, C
 {
     /// <summary>A real person's recording, or one of unknown origin, needs consent; a voice TrStudio made, or no voice at all, does not.</summary>
     public bool NeedsConsent => Origin is CharacterVoiceRule.Recording or CharacterVoiceRule.Unknown;
+
+    /// <summary>When a consent from before was given of which nothing says that it was for this recording; it has no effect, and the card asks once more.</summary>
+    public DateTime? GivenBeforeUtc { get; init; }
 }
 
 /// <summary>
@@ -25,12 +28,14 @@ public sealed record CharacterVoiceStanding(string Origin, DateTime? GivenUtc, C
 /// screen writes: the card's from the general one, a clone's from Voice studio's. A withdrawal counts from both.</para>
 /// <para>Taken back: any withdrawal for the character, on the card or in Voice studio, for whichever recording, or under its name from before,
 /// ends every older voice consent of that character. A newer consent counts again, for its own recording only.</para>
+/// <para>Which bytes: the ones the recording had when the consent was given; for a consent from before, the ones checked from outside the library
+/// (<see cref="CharacterVoiceBinding"/>). Other bytes, a missing file and one that cannot be read have none in force.</para>
 /// <para>Whose consent: the owner chooses Adult or Under 18. While nothing is chosen none is in force, and one from before the choice last changed
 /// no longer counts.</para>
 /// <para>A voice clone (<see cref="CloneRefusalAsync"/>) has its own consent, given in Voice studio for the person and the recording's bytes, under
 /// the same choice and the same withdrawals.</para>
 /// </summary>
-public sealed class CharacterVoiceRule(IAssetRepository aAssets, IConsentRepository aConsents, IVoiceConsentRepository aVoiceConsents)
+public sealed class CharacterVoiceRule(IAssetRepository aAssets, IConsentRepository aConsents, IVoiceConsentRepository aVoiceConsents, KnownVoices aKnown)
 {
     /// <summary>The character has no voice sample, so no recording is used.</summary>
     public const string None = "none";
@@ -77,10 +82,16 @@ public sealed class CharacterVoiceRule(IAssetRepository aAssets, IConsentReposit
             return new CharacterVoiceStanding(vOrigin, null, aPerson.AgeChoice);
         }
 
-        var vGiven = aPerson.AgeChoice != CharacterAge.NotChosen
-            && await aConsents.LatestAsync(aUserId, TechieRagSafety.VoiceSubjectOf(aPerson, aVoice!.AssetId), ConsentModality.Voice, aCancellationToken).ConfigureAwait(false) is { Granted: true } vForIt
-            && await StillCountsAsync(aUserId, aPerson, vForIt.CreatedUtc, aCancellationToken).ConfigureAwait(false) ? vForIt.CreatedUtc : (DateTime?)null;
-        return new CharacterVoiceStanding(vOrigin, vGiven, aPerson.AgeChoice);
+        // A consent is for the bytes it was given for (BRD-382). One from before they were noted is tied to its recording here, once, and only while it is in force.
+        if (aPerson.AgeChoice == CharacterAge.NotChosen
+            || await aConsents.LatestAsync(aUserId, TechieRagSafety.VoiceSubjectOf(aPerson, aVoice!.AssetId), ConsentModality.Voice, aCancellationToken).ConfigureAwait(false) is not { Granted: true } vForIt
+            || !await StillCountsAsync(aUserId, aPerson, vForIt.CreatedUtc, aCancellationToken).ConfigureAwait(false))
+        {
+            return new CharacterVoiceStanding(vOrigin, null, aPerson.AgeChoice);
+        }
+
+        var vIsFor = await CharacterVoiceBinding.IsForAsync(aAssets, aVoice, aUserId, aKnown, aCancellationToken).ConfigureAwait(false);
+        return new CharacterVoiceStanding(vOrigin, vIsFor == true ? vForIt.CreatedUtc : null, aPerson.AgeChoice) { GivenBeforeUtc = vIsFor is null ? vForIt.CreatedUtc : null };
     }
 
     /// <summary>
@@ -131,17 +142,22 @@ public sealed class CharacterVoiceRule(IAssetRepository aAssets, IConsentReposit
     /// <summary>The part of a subject that marks a clone's recording by its bytes.</summary>
     public const string SoundMark = "#sound:";
 
+    /// <summary>The part of a subject that marks the photo a likeness consent is for, by its bytes.</summary>
+    public const string PhotoMark = "#photo:";
+
     /// <summary>The part of a subject that marks the recording on a character's card.</summary>
     public const string RecordingMark = "#voice:";
 
     /// <summary>
-    /// Whether a reference looks like one that only the card or Voice studio's own form may write. A route that takes a reference as text refuses
-    /// it, or a consent could be written past the age choice and the words that belong to it (third review of 31 Dec 2026).
+    /// Whether a reference looks like one that only the card, the photo panel or Voice studio's own form may write. A route that takes a reference as
+    /// text refuses it, or a consent could be written past the age choice and the words that belong to it (third review of 31 Dec 2026). A photo's
+    /// mark is reserved like the recordings' (REQ-FN-192): a likeness consent is for one person's photo, whose bytes the photo check itself hashes.
     /// </summary>
     /// <param name="aReference">The reference as it was sent.</param>
     /// <returns>True when it is reserved.</returns>
     public static bool IsReserved(string? aReference) => aReference is not null
-        && (aReference.Contains(SoundMark, StringComparison.OrdinalIgnoreCase) || aReference.Contains(RecordingMark, StringComparison.OrdinalIgnoreCase));
+        && (aReference.Contains(SoundMark, StringComparison.OrdinalIgnoreCase) || aReference.Contains(RecordingMark, StringComparison.OrdinalIgnoreCase)
+            || aReference.Contains(PhotoMark, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A voice consent of a character still counts: the choice has not changed since, and nothing as new or newer took one back.</summary>
     private async Task<bool> StillCountsAsync(string aUserId, Character aPerson, DateTime aGivenUtc, CancellationToken aCancellationToken)

@@ -164,7 +164,7 @@ public class CharacterPhotoTests
         var vNone = await Assert.ThrowsAsync<ArgumentException>(() => CreateService(null).SpeakVoiceSampleAsync(vId, UserId));
         Assert.Contains("not available", vNone.Message);
         var vDown = await Assert.ThrowsAsync<ArgumentException>(() => CreateService(new SpeakingVoice(null)).SpeakVoiceSampleAsync(vId, UserId));
-        Assert.Contains("Start it with", vDown.Message);
+        Assert.Contains("No local voice answered", vDown.Message);
         await objAssets.DidNotReceiveWithAnyArgs().InsertAsync(default!);
     }
 
@@ -350,23 +350,32 @@ public class CharacterPhotoTests
 
     /// <summary>
     /// REQ-FN-171 (BRD-324): a ComfyUI job on a RunPod computer is refused for a photo-made character, by the job's server or the
-    /// call's server scope; the same job on the Mac's own ComfyUI server goes.
+    /// call's server scope, and so is one on any other computer on the internet; the same job on a ComfyUI server of the home network goes.
     /// </summary>
     [Fact(DisplayName = "REQ-FN-171 PhotoCharacterIsNeverSentToARunPodComfyServer")]
     public async Task PhotoCharacterIsNeverSentToARunPodComfyServer()
     {
         GuardWithAvik(out var vAvik);
         var vPod = new ComfyServerContext(Guid.NewGuid(), "RunPod · card", "https://pod.example", string.Empty, string.Empty, "pw", "pod1");
-        var vMac = new ComfyServerContext(Guid.NewGuid(), "Mac", "http://mac.example", string.Empty, string.Empty);
+        var vMac = new ComfyServerContext(Guid.NewGuid(), "Mac", "http://192.168.1.20:8188", string.Empty, string.Empty);
+        var vFar = new ComfyServerContext(Guid.NewGuid(), "Somewhere", "https://comfy.example.com", string.Empty, string.Empty);
         var vServers = Substitute.For<IComfyServerResolver>();
         vServers.ResolveAsync(vPod.ServerId, Arg.Any<CancellationToken>()).Returns(vPod);
         vServers.ResolveAsync(vMac.ServerId, Arg.Any<CancellationToken>()).Returns(vMac);
+        vServers.ResolveAsync(vFar.ServerId, Arg.Any<CancellationToken>()).Returns(vFar);
         var vGuard = new PhotoCharacterGuard(objCharacters, vServers);
         var vComfy = Model(ProviderKind.ComfyUi, "Local video");
 
         var vRefusal = await vGuard.RefusalForJobAsync(vComfy, $"{{\"comfyServerId\":\"{vPod.ServerId:D}\",\"referenceAssetId\":\"{vAvik.PhotoAssetId:D}\"}}", UserId);
         Assert.Contains("RunPod is not Local", vRefusal);
         Assert.Null(await vGuard.RefusalForJobAsync(vComfy, $"{{\"comfyServerId\":\"{vMac.ServerId:D}\",\"referenceAssetId\":\"{vAvik.PhotoAssetId:D}\"}}", UserId));
+
+        Assert.NotNull(await vGuard.RefusalForJobAsync(vComfy, $"{{\"comfyServerId\":\"{vFar.ServerId:D}\",\"referenceAssetId\":\"{vAvik.PhotoAssetId:D}\"}}", UserId));
+
+        using (ComfyServerScope.Enter(vFar))
+        {
+            Assert.NotNull(await vGuard.RefusalForNamesAsync(vComfy, new[] { "Avik" }, "The Tea Stall", UserId));
+        }
 
         using (ComfyServerScope.Enter(vPod))
         {
@@ -487,7 +496,7 @@ public class CharacterPhotoTests
             VoiceKeyUsed = aVoiceKey;
             TextSpoken = aText;
             return objWav is null
-                ? throw new LocalVoiceException("No local voice server answered. Start it with: bash tools/local-voice/start.sh")
+                ? throw new LocalVoiceException("No local voice answered.")
                 : Task.FromResult(new LocalVoiceSpeech { Wav = objWav, AudioSeconds = 0.8 });
         }
     }

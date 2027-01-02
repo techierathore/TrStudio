@@ -14,6 +14,15 @@ public sealed class TestOutage
         get => objPath;
         set => objPath = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
+
+    /// <summary>Only calls of this kind, such as PUT; null for all.</summary>
+    public string? Method { get; set; }
+
+    /// <summary>How long such a call waits before it fails.</summary>
+    public TimeSpan Wait { get; set; }
+
+    /// <summary>Whether such a call goes on after the wait, as on a slow line, and does not fail.</summary>
+    public bool Passes { get; set; }
 }
 
 /// <summary>TEST ONLY: fails every call to the route <see cref="TestOutage"/> names, as an unreachable service does.</summary>
@@ -23,15 +32,22 @@ public sealed class TestOutageHandler : DelegatingHandler
 
     public TestOutageHandler(TestOutage aOutage) => objOutage = aOutage;
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage aRequest, CancellationToken aCancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage aRequest, CancellationToken aCancellationToken)
     {
         var vPath = objOutage.Path;
         if (vPath is not null && aRequest.RequestUri is not null
+            && (objOutage.Method is not { } vMethod || aRequest.Method.Method == vMethod)
             && aRequest.RequestUri.AbsolutePath.StartsWith(vPath, StringComparison.OrdinalIgnoreCase))
         {
+            await Task.Delay(objOutage.Wait, aCancellationToken);
+            if (objOutage.Passes)
+            {
+                return await base.SendAsync(aRequest, aCancellationToken);
+            }
+
             throw new HttpRequestException("The service could not be reached (test outage).");
         }
 
-        return base.SendAsync(aRequest, aCancellationToken);
+        return await base.SendAsync(aRequest, aCancellationToken);
     }
 }

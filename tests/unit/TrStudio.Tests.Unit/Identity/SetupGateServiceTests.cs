@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using TrStudio.Engine.Domain.SetupGate;
+using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
 using TrStudio.Models.Repositories;
@@ -108,6 +109,24 @@ public class SetupGateServiceTests
 
         Assert.False(vResponse.SetupComplete);
         Assert.Equal("/setup-required", vResponse.RedirectPath);
+    }
+
+    [Theory]
+    [InlineData(StudioModelReadiness.Verified, 0L, true)]
+    [InlineData(StudioModelReadiness.Verified, 5L, false)]
+    [InlineData(StudioModelReadiness.Incomplete, 0L, false)]
+    public async Task AVersionReadyOnThisMacIsEnoughWithoutAnySource(StudioModelReadiness aReadiness, long aLeft, bool aOpens)
+    {
+        ArrangeRepositories(false, false);
+        var vLibrary = Substitute.For<TrStudio.Models.Services.IStudioModelLibrary>();
+        vLibrary.GetCatalogueAsync(Arg.Any<StudioModelKind?>(), Arg.Any<CancellationToken>()).Returns(new StudioModelCatalogue
+        {
+            Versions = [Cartoons.LocalFakes.Picture with { Readiness = aReadiness, BytesLeft = aLeft }], ReadUtc = DateTime.UtcNow,
+        });
+
+        var vResponse = await new SetupGateService(objSourceRepository, objRegistryRepository, NullLogger<SetupGateService>.Instance, vLibrary).EvaluateAsync("1", UserRole.Creator);
+
+        Assert.Equal((aOpens, aOpens ? "/avatar" : "/setup-required"), (vResponse.SetupComplete, vResponse.RedirectPath));
     }
 
     private void ArrangeRepositories(bool aHasEnabledSource, bool aHasReadyModel)

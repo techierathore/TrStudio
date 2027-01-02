@@ -1,0 +1,846 @@
+@using TrBlazeUI.Components.FileUpload
+@using System.Globalization
+@using TrStudioUI.Pages.Compare
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject IAuthSession AuthSession
+@inject NavigationManager Navigation
+
+@*
+    "Version on this Mac" in Image and Video Studio (REQ-UI-218, REQ-FN-191, REQ-FN-197, REQ-FN-198, REQ-FN-199). The creator works with
+    one exact version, which Try it in the Model Library chooses by its id. Only what that version takes is shown. Work it cannot do says
+    which kind of version is missing and starts nothing; another version is used only when the creator chooses it. Everything is made in
+    this app; one heavy model works at a time, so a wait and its place show here. Control names follow docs/mockups/image-studio.html and
+    video-studio.html. The card is not shown when this app does not have the routes.
+*@
+
+@if (objIsServed)
+{
+    <Card Class="local-card" data-testid="card-local-version">
+        <h3 class="card-h3">Version on this Mac</h3>
+        @if (Versions.Count == 0 && objVersion is null)
+        {
+            <p class="lv-note" data-testid="local-none">@(objIsGone ? "That exact version is not on this Mac any more. " : string.Empty)No version for this studio is on this Mac.</p>
+            <Button Href="/admin/models" Variant="ButtonVariant.Outline" Size="ButtonSize.Small" data-testid="link-local-models">Open Model Library</Button>
+        }
+        else
+        {
+            <StudioSelect Value="@objVersion?.VersionId" ValueChanged="OnVersionPicked" Items="@Versions.Select(aVersion => (aVersion.VersionId, StudioModelsClient.Option(aVersion)))" AriaLabel="Version on this Mac" Placeholder="Choose a version" TestId="local-version" />
+            @if (objIsGone)
+            {
+                <p class="lv-warn" role="alert" data-testid="local-gone">That exact version is not on this Mac any more. Choose one; nothing was chosen for you.</p>
+            }
+        }
+        @if (objVersion is { } vVersion)
+        {
+            <p class="lv-note" data-testid="local-takes">@TakesLine(vVersion)</p>
+            @if (StudioModelsClient.IsReady(vVersion) && vVersion.Kind is StudioModelKind.Picture or StudioModelKind.Video)
+            {
+                <p class="lv-note"><a href="@CompareLinks.New(vVersion.Kind == StudioModelKind.Video ? ComparisonKinds.Video : ComparisonKinds.Pictures, vVersion.VersionId, null, objPrompt, CompareLinks.FromTryIt)" style="text-decoration:underline" data-testid="link-local-compare">Compare with another version</a></p>
+            }
+            @if (!StudioModelsClient.IsReady(vVersion))
+            {
+                <p class="lv-warn" data-testid="local-not-ready">It cannot start yet: @(vVersion.MemoryFit.Fit == StudioFit.TooLarge ? vVersion.MemoryFit.Line : vVersion.ReadinessLine)</p>
+            }
+        }
+        <div class="lv-actions" role="group" aria-label="What to make">
+            @foreach (var vAction in Actions)
+            {
+                <Button Variant="@(objAction == vAction ? ButtonVariant.Default : ButtonVariant.Outline)" Size="ButtonSize.Small" OnClick="@(() => Choose(vAction))" Disabled="@IsWorking" aria-pressed="@(objAction == vAction ? "true" : "false")" data-testid="@($"btn-local-{vAction.Key}")">@vAction.Label</Button>
+            }
+        </div>
+        @if (objChatPicture is { } vFromChat)
+        {
+            <p class="lv-note" role="status" data-testid="local-chat-picture">@(objInputs.Exists(aInput => aInput.AssetId == vFromChat.AssetId) ? "The picture from the chat is given here. Nothing was started." : $"The picture from the chat is not used here. To use it, press {(IsPicture ? "Edit with words" : "Start from a picture")} and choose it there.")</p>
+        }
+        @if (objMissing is { } vMissing)
+        {
+            <p class="lv-warn" role="status" data-testid="local-missing">@vMissing.Line</p>
+            @foreach (var vOther in vMissing.Others)
+            {
+                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => UseOther(vOther, vMissing.Action))" data-testid="btn-local-use-other">Use @StudioModelsClient.Name(vOther)</Button>
+            }
+        }
+
+        @if (objVersion is not null && objTask is { } vTask)
+        {
+            <div class="lv-form" data-testid="local-form">
+                @if (vTask.TakesPrompt)
+                {
+                    <label class="param-label">@(objAction?.Key == "erase" ? "What is there instead" : "Words")</label>
+                    <div data-testid="local-prompt"><Textarea @bind-Value="objPrompt" AriaLabel="Words" Placeholder="@PromptHint" /></div>
+                }
+                @foreach (var vInput in vTask.Inputs)
+                {
+                    var vRole = vInput.Role;
+                    var vGiven = objInputs.Where(aInput => aInput.Role == vRole).ToList();
+                    <div class="lv-input" data-testid="@($"local-input-{vRole.ToString().ToLowerInvariant()}")">
+                        <label class="param-label">@StudioModelsClient.RoleLabel(vRole)@(vInput.Minimum == 0 ? " (optional)" : string.Empty)</label>
+                        @if (vInput.Maximum > 1)
+                        {
+                            <div class="muted-sm">@(vInput.Minimum > 1 ? $"{vInput.Minimum} to {vInput.Maximum}, in this order." : $"Up to {vInput.Maximum}, in this order.")</div>
+                        }
+                        @foreach (var vOne in vGiven)
+                        {
+                            <div class="lv-given"><span>@vOne.Name</span><Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => objInputs.Remove(vOne))" Disabled="@IsWorking" aria-label="@($"Leave out {vOne.Name}")">Leave out</Button></div>
+                        }
+                        @if (vGiven.Count < vInput.Maximum && !IsWorking)
+                        {
+                            <FileUpload @key="@($"{vRole}-{objUploads}")" Accept="@AcceptOf(vRole)" Multiple="@(vInput.Maximum > 1)" FilesChanged="@(aFiles => AddFilesAsync(vRole, vInput.Maximum, aFiles))" />
+                            @if (SourcesFor(vRole).Where(aSource => !vGiven.Exists(aOne => aOne.AssetId == aSource.AssetId)).ToList() is { Count: > 0 } vKept)
+                            {
+                                <StudioSelect Value="@cNone" ValueChanged="@(aValue => AddKept(vRole, aValue))" Items="@(new[] { (cNone, "Or choose one you have") }.Concat(vKept.Select(aSource => ($"{aSource.AssetId:N}{aSource.CharacterId:N}", aSource.Name))))" AriaLabel="@($"{StudioModelsClient.RoleLabel(vRole)}: one you have")" TestId="@($"local-pick-{vRole.ToString().ToLowerInvariant()}")" />
+                            }
+                        }
+                    </div>
+                }
+                @if (objInputs.Exists(aInput => aInput.IsUpload && aInput.Role != StudioReferenceRole.Mask))
+                {
+                    <label class="param-label" for="local-person">Whose face or voice is in the file you added?</label>
+                    <input id="local-person" class="input" type="text" placeholder="The person's name" @bind="objPerson" disabled="@IsWorking" data-testid="local-person" />
+                    <div class="muted-sm">An added photo, clip or recording counts as a real person's and needs that person's recorded consent. What TrStudio made, and your characters, need nothing here.</div>
+                }
+                @if (vTask.TakesSeed)
+                {
+                    <label class="param-label" for="local-seed">Seed</label>
+                    <input id="local-seed" class="input" type="number" min="0" placeholder="Leave empty for a new one" @bind="objSeed" disabled="@IsWorking" data-testid="local-seed" />
+                }
+                @foreach (var vSpec in vTask.Settings.Where(aSpec => !IsAdapters(aSpec)))
+                {
+                    var vKey = vSpec.Key;
+                    var vId = $"local-set-{vKey.ToLowerInvariant()}";
+                    @if (vSpec.Type == "bool")
+                    {
+                        <label class="lv-check"><input type="checkbox" checked="@(objValues.GetValueOrDefault(vKey) == "true")" @onchange="@(aEvent => objValues[vKey] = aEvent.Value is true ? "true" : "false")" disabled="@IsWorking" data-testid="@vId" /><span>@LabelOf(vSpec)</span></label>
+                    }
+                    else if (vSpec.Values is { Length: > 0 } vValues)
+                    {
+                        <label class="param-label">@LabelOf(vSpec)</label>
+                        <StudioSelect Value="@objValues.GetValueOrDefault(vKey)" ValueChanged="@(aValue => objValues[vKey] = aValue ?? string.Empty)" Items="@vValues.Select(aValue => (aValue, aValue))" AriaLabel="@LabelOf(vSpec)" TestId="@vId" />
+                    }
+                    else
+                    {
+                        var vIsNumber = vSpec.Type is "int" or "float" or "number";
+                        var vIsFixed = vSpec.Min is not null && vSpec.Min == vSpec.Max;
+                        <label class="param-label" for="@vId">@LabelOf(vSpec)@(vIsFixed ? " (fixed)" : vSpec is { Min: { } vLeast, Max: { } vMost } ? $" ({StudioModelsClient.Number(vLeast)} to {StudioModelsClient.Number(vMost)})" : string.Empty)</label>
+                        <input id="@vId" class="input" type="@(vIsNumber ? "number" : "text")" step="@(vSpec.Type == "int" ? "1" : "any")" value="@objValues.GetValueOrDefault(vKey)" @onchange="@(aEvent => objValues[vKey] = aEvent.Value?.ToString() ?? string.Empty)" disabled="@(IsWorking || vIsFixed)" data-testid="@vId" />
+                    }
+                }
+                @if (vTask.Settings.FirstOrDefault(IsAdapters) is { } vAdapterSpec)
+                {
+                    <label class="param-label">Adapter</label>
+                    @if (Adapters.Count == 0)
+                    {
+                        <div class="muted-sm" data-testid="local-adapter-none">No adapter is on this Mac.</div>
+                    }
+                    else
+                    {
+                        @for (var vIndex = 0; vIndex < objAdapters.Count; vIndex++)
+                        {
+                            var vUse = objAdapters[vIndex];
+                            var vPlace = vIndex + 1;
+                            <div class="lv-given" data-testid="@($"local-adapter-{vPlace}")">
+                                <span>@vPlace. @StudioModelsClient.Name(vUse.Version)</span>
+                                <label class="lv-strength">Strength <input class="input" type="number" min="0" max="2" step="0.05" value="@StudioModelsClient.Number(vUse.Strength)" @onchange="@(aEvent => vUse.Strength = Parse(aEvent.Value?.ToString()) ?? vUse.Strength)" disabled="@IsWorking" data-testid="@($"local-adapter-strength-{vPlace}")" /></label>
+                                <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="@(() => objAdapters.Remove(vUse))" Disabled="@IsWorking">Leave out</Button>
+                            </div>
+                        }
+                        @if (objAdapters.Count < (vAdapterSpec.Max ?? 4))
+                        {
+                            <StudioSelect Value="@cNone" ValueChanged="AddAdapter" Items="@AdapterItems" AriaLabel="Adapter" TestId="local-adapter" />
+                        }
+                    }
+                }
+                @if (!vTask.Proven)
+                {
+                    <p class="lv-note" data-testid="local-not-proven">No result was made this way on this Mac yet, so the first one is a try.</p>
+                }
+                <div class="lv-actions">
+                    <Button OnClick="MakeAsync" Disabled="@(IsWorking || !StudioModelsClient.IsReady(objVersion))" data-testid="btn-local-make">@(objAction?.Key == "learn" ? "Start learning" : "Make on this Mac")</Button>
+                    @if (IsWorking && objJob is not null)
+                    {
+                        <Button Variant="ButtonVariant.Outline" OnClick="StopAsync" Disabled="@objStopping" data-testid="btn-local-stop">Stop</Button>
+                    }
+                    @if (!IsWorking && objLast is not null && (objJob is { State: not JobState.Succeeded } || objError is not null))
+                    {
+                        <Button Variant="ButtonVariant.Outline" OnClick="RetryAsync" data-testid="btn-local-retry">Try again</Button>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (objJob is { } vJob)
+        {
+            @if (vJob is { IsOver: false, QueuePlace: > 0 })
+            {
+                <p class="lv-note" role="status" data-testid="local-queue">@vJob.Line</p>
+            }
+            else
+            {
+                @if (!vJob.IsOver && vJob.Progress is { } vPercent)
+                {
+                    <Progress Value="@vPercent" data-testid="local-progress" />
+                }
+                @if (vJob.State != JobState.Failed)
+                {
+                    <p class="lv-note" role="status" data-testid="local-line">@vJob.Line</p>
+                }
+            }
+            @foreach (var vChange in vJob.Differences)
+            {
+                <p class="lv-note" data-testid="local-difference">@vChange.Line (asked @vChange.Asked, used @(vChange.Used ?? "none"))</p>
+            }
+            @foreach (var vResult in vJob.Results)
+            {
+                <div class="lv-result" data-testid="local-result">
+                    @if (vResult.Kind is "image" or "video" or "audio")
+                    {
+                        <AssetMedia @key="vResult.AssetId" AssetId="vResult.AssetId" Kind="@vResult.Kind" Alt="@StudioModelsClient.Name(objVersion ?? new())" Playable="true" FullPicture="true" />
+                    }
+                    <div class="lv-note" data-testid="local-result-facts">@ResultLine(vJob, vResult)</div>
+                    <Button Href="/gallery" Variant="ButtonVariant.Outline" Size="ButtonSize.Small" data-testid="link-local-gallery">Open Gallery</Button>
+                </div>
+            }
+        }
+        @if (objError is not null)
+        {
+            <p class="lv-warn" role="alert" data-testid="local-error">@objError</p>
+        }
+    </Card>
+}
+
+<style>
+    .local-card { margin-bottom: 14px; padding: 16px; }
+    .lv-note { margin: 6px 0; font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+    .lv-warn { margin: 6px 0; font-size: 14px; overflow-wrap: anywhere; color: var(--destructive); }
+    .lv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .lv-form { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .lv-given { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; }
+    .lv-given > span { min-width: 0; overflow-wrap: anywhere; }
+    /* The app has no style of its own for a plain input, so these are drawn like the other boxes of the page. */
+    .local-card input:not([type=checkbox]):not([type=file]) { width: 100%; min-width: 0; height: 40px; padding: 0 12px; font-size: 15px; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: 10px; }
+    .local-card input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+    .local-card input:disabled { opacity: 0.6; }
+    /* A version's whole name is read, on two lines when it needs them. */
+    .local-card .studio-select-trigger { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; text-align: left; }
+    .local-card .studio-select-trigger > * { text-align: left; }
+    .lv-strength { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .local-card .lv-strength input { width: 84px; }
+    .lv-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .lv-result { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+</style>
+
+@code {
+    /// <summary>One thing the studio can be asked for.</summary>
+    /// <param name="Key">Its control name.</param>
+    /// <param name="Label">Its button.</param>
+    /// <param name="Task">The work.</param>
+    /// <param name="Needs">What to say when no version can do it.</param>
+    /// <param name="Marks">The inputs that tell this work from others of the same task; none for plain work.</param>
+    private sealed record LocalAction(string Key, string Label, GenerationTaskType[] Task, string Needs, params StudioReferenceRole[] Marks);
+
+    private static readonly LocalAction[] cPicture =
+    [
+        new("words", "From words", [GenerationTaskType.TextToImage], "A picture from words"),
+        new("edit", "Edit with words", [GenerationTaskType.ImageToImage], "Editing a picture with words", StudioReferenceRole.SourcePicture, StudioReferenceRole.Reference),
+        new("mask", "Mask", [GenerationTaskType.Inpaint], "A change inside a mask", StudioReferenceRole.Mask),
+        new("erase", "Take something out", [GenerationTaskType.Inpaint], "Taking something out of a picture", StudioReferenceRole.Mask),
+        new("background", "Remove background", [GenerationTaskType.BackgroundRemove], "Removing the background"),
+        new("enlarge", "Enlarge", [GenerationTaskType.Upscale], "Enlarging a picture", StudioReferenceRole.SourcePicture),
+        new("3d", "3D object", [GenerationTaskType.ImageToThreeD], "A 3D object"),
+        new("learn", "Learn an adapter", [GenerationTaskType.AdapterTraining], "Learning an adapter"),
+    ];
+
+    private static readonly LocalAction[] cVideo =
+    [
+        new("words", "From words", [GenerationTaskType.TextToVideo], "A clip from words"),
+        new("frame", "Start from a picture", [GenerationTaskType.ImageToVideo], "A clip that starts with your picture", StudioReferenceRole.FirstFrame),
+        new("people", "With these people or things", [GenerationTaskType.ImageToVideo], "A clip that keeps to your pictures", StudioReferenceRole.Reference),
+        new("voices", "Talking characters", [GenerationTaskType.LipSync], "Talking characters in a given voice", StudioReferenceRole.VoiceSample),
+        new("talk", "Talk to a recording", [GenerationTaskType.LipSync], "Talking to a recording", StudioReferenceRole.Soundtrack),
+        new("longer", "Make it longer", [GenerationTaskType.TextToVideo, GenerationTaskType.ImageToVideo], "Making a clip longer", StudioReferenceRole.SourceClip),
+        new("motion", "Follow a movement", [GenerationTaskType.ImageToVideo, GenerationTaskType.TextToVideo], "Following a movement", StudioReferenceRole.MotionClip),
+        new("enlarge", "Enlarge", [GenerationTaskType.Upscale], "Enlarging a clip", StudioReferenceRole.SourceClip),
+        new("music", "Music", [GenerationTaskType.TextToMusic], "Music from words"),
+        new("learn", "Learn an adapter", [GenerationTaskType.AdapterTraining], "Learning an adapter"),
+    ];
+
+    /// <summary>A file or character given for the work.</summary>
+    private sealed record Given(StudioReferenceRole Role, Guid AssetId, string Name, Guid? CharacterId = null, bool IsUpload = false);
+
+    private sealed class AdapterChoice(StudioModelVersion aVersion)
+    {
+        public StudioModelVersion Version { get; } = aVersion;
+
+        public double Strength { get; set; } = 1;
+    }
+
+    /// <summary>Something on the page or in the character library that can be given instead of a file.</summary>
+    /// <param name="AssetId">The kept file.</param>
+    /// <param name="Kind">picture, clip or voice.</param>
+    /// <param name="Name">Its name.</param>
+    /// <param name="CharacterId">The character it belongs to, for the consent check.</param>
+    /// <param name="IsUpload">Whether it is a file somebody added, which needs the name of whoever is in it.</param>
+    public sealed record LocalSource(Guid AssetId, string Kind, string Name, Guid? CharacterId = null, bool IsUpload = false);
+
+    private const string cNone = "none";
+    private readonly CancellationTokenSource objClosed = new();
+    private readonly List<Given> objInputs = [];
+    private readonly List<AdapterChoice> objAdapters = [];
+    private readonly Dictionary<string, string> objValues = [];
+    private List<StudioModelVersion> objAll = [];
+    private List<LocalSource> objPeople = [];
+    private List<LocalSource> objLibrary = [];
+    private LocalSource? objGallery;
+    private LocalSource? objChatPicture;
+    private bool objChatPictureGiven;
+    private StudioModelVersion? objVersion;
+    private LocalAction? objAction;
+    private StudioModelTask? objTask;
+    private (LocalAction Action, string Line, List<StudioModelVersion> Others)? objMissing;
+    private StudioGenerationJob? objJob;
+    private StudioGenerationRequest? objLast;
+    private string? objError;
+    private string objPrompt = string.Empty;
+    private string objPerson = string.Empty;
+    private long? objSeed;
+    private bool objIsServed;
+    private bool objIsGone;
+    private bool objStarting;
+    private bool objStopping;
+    private int objUploads;
+
+    /// <summary>Picture for Image Studio, Video for Video Studio.</summary>
+    [Parameter, EditorRequired] public StudioModelKind Kind { get; set; }
+
+    /// <summary>What is on the page now and can be worked on further.</summary>
+    [Parameter] public IReadOnlyList<LocalSource> Sources { get; set; } = [];
+
+    /// <summary>Told when something was made, so the page shows it among its results.</summary>
+    [Parameter] public EventCallback<StudioGenerationJob> OnMade { get; set; }
+
+    /// <summary>How often running work is looked at; component tests use a shorter time.</summary>
+    [Parameter] public int PollMilliseconds { get; set; } = 1000;
+
+    private bool IsPicture => Kind == StudioModelKind.Picture;
+
+    private LocalAction[] Actions => IsPicture ? cPicture : cVideo;
+
+    private bool IsWorking => objStarting || objJob is { IsOver: false };
+
+    /// <summary>The versions of this studio that are on this Mac, also those that cannot start, which say why.</summary>
+    private List<StudioModelVersion> Versions => [.. objAll.Where(IsHere).Where(aVersion => aVersion.Kind == Kind || aVersion.Kind == (IsPicture ? StudioModelKind.ThreeD : StudioModelKind.Music))];
+
+    private List<StudioModelVersion> Adapters => [.. objAll.Where(aVersion => aVersion.Kind == StudioModelKind.Adapter && IsHere(aVersion) && aVersion.BytesLeft is null or 0)];
+
+    private IEnumerable<(string Value, string Text)> AdapterItems =>
+        new[] { (cNone, objAdapters.Count == 0 ? "None" : "Add another") }.Concat(Adapters.Where(aAdapter => !objAdapters.Exists(aUse => aUse.Version.VersionId == aAdapter.VersionId)).Select(aAdapter => (aAdapter.VersionId, StudioModelsClient.Name(aAdapter))));
+
+    private string PromptHint => objAction?.Key switch
+    {
+        "voices" => "Scene, action and camera. Put the spoken line in quotes.",
+        "erase" => "What shows where it was, for example: the empty wall",
+        "music" => "The mood, the instruments and the speed",
+        "learn" => "A word that calls it up later",
+        _ => IsPicture ? "What the picture shows" : "Scene, action and camera",
+    };
+
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (aFirstRender && await AuthSession.EnsureLoadedAsync())
+        {
+            Navigation.LocationChanged += OnLocationChanged;
+            await ReadAsync();
+            await ArriveAsync(Navigation.Uri);
+            StateHasChanged();
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        var vReply = await StudioModelsClient.GetAsync<StudioModelCatalogue>(Client(), ApiRoutes.StudioModels, objClosed.Token);
+        objIsServed = vReply.IsServed;
+        objAll = [.. vReply.Value?.Versions ?? []];
+        objError = vReply.IsServed ? vReply.Error?.Message : null;
+        if (objIsServed)
+        {
+            // What TrStudio made before. An added file is not offered again: it needs its person each time.
+            var vPage = (await StudioModelsClient.GetAsync<PagedResult<AssetResponse>>(Client(), $"{ApiRoutes.Assets}?aPageSize=60", objClosed.Token)).Value;
+            objLibrary = [.. (vPage?.Items ?? []).Where(aAsset => aAsset.Kind is "image" or "video" or "audio" && !IsAdded(aAsset))
+                .Select(aAsset => new LocalSource(aAsset.AssetId, aAsset.Kind switch { "video" => "clip", "audio" => "voice", _ => "picture" }, LibraryName(aAsset)))];
+        }
+
+        if (objIsServed && objPeople.Count == 0)
+        {
+            var vCharacters = (await StudioModelsClient.GetAsync<List<CharacterResponse>>(Client(), ApiRoutes.Characters, objClosed.Token)).Value ?? [];
+            objPeople =
+            [
+                .. vCharacters.Select(aOne => (One: aOne, Picture: aOne.PhotoAssetId ?? aOne.ReferenceAssets.Select(aText => Guid.TryParse(aText, out var vId) ? vId : (Guid?)null).FirstOrDefault(aId => aId is not null)))
+                    .Where(aPair => aPair.Picture is not null).Select(aPair => new LocalSource(aPair.Picture!.Value, "picture", aPair.One.Name, aPair.One.CharacterId)),
+                .. vCharacters.Where(aOne => aOne.VoiceSampleAssetId is not null).Select(aOne => new LocalSource(aOne.VoiceSampleAssetId!.Value, "voice", $"{aOne.Name}'s kept voice", aOne.CharacterId)),
+            ];
+        }
+    }
+
+    /// <summary>Takes the exact version and the words of the page's address. A version that is gone is said; none takes its place.</summary>
+    private async Task ArriveAsync(string aAddress)
+    {
+        if (PromptStudioQuery.ReadPrompt(aAddress) is { } vWords)
+        {
+            objPrompt = vWords;
+        }
+
+        // From a chat (REQ-UI-221): the creator pressed the button under an answer that has this picture, so it is given where the version takes one.
+        if (Guid.TryParse(System.Web.HttpUtility.ParseQueryString(new Uri(aAddress).Query)["picture"], out var vPicture) && await TechieRagClient.AssetAsync(Client(), vPicture, objClosed.Token) is { Kind: "image" } vShown)
+        {
+            (objChatPicture, objChatPictureGiven) = (new LocalSource(vPicture, "picture", "the picture from the chat", null, IsAdded(vShown)), false);
+        }
+
+        var vAsked = System.Web.HttpUtility.ParseQueryString(new Uri(aAddress).Query)["version"];
+        if (!string.IsNullOrEmpty(vAsked))
+        {
+            var vExact = objAll.Find(aVersion => aVersion.VersionId == vAsked && IsHere(aVersion));
+            objIsGone = vExact is null;
+            Take(vExact);
+        }
+        else if (objVersion is null)
+        {
+            Take((objChatPicture is null ? null : StartsFromPicture.SelectMany(_ => Versions, (aAction, aVersion) => (aAction, aVersion)).FirstOrDefault(aOne => StudioModelsClient.IsReady(aOne.aVersion) && TaskFor(aOne.aVersion, aOne.aAction) is not null).aVersion) ?? Versions.Find(StudioModelsClient.IsReady));
+        }
+        else
+        {
+            GiveChatPicture();
+        }
+
+        // From the Gallery: the item can be given to this version; it is not given before the creator says so.
+        if (Guid.TryParse(System.Web.HttpUtility.ParseQueryString(new Uri(aAddress).Query)["source"], out var vItem) && await TechieRagClient.AssetAsync(Client(), vItem, objClosed.Token) is { } vAsset)
+        {
+            objGallery = new LocalSource(vItem, vAsset.Kind == "video" ? "clip" : "picture", "the Gallery item");
+        }
+    }
+
+    private static bool IsAdded(AssetResponse aAsset) => aAsset.ModelId.Contains("upload", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The works that start from a picture, the most fitting first: a clip's first picture, a picture to keep to, a picture to change.</summary>
+    private IEnumerable<LocalAction> StartsFromPicture => Actions.Where(aAction => aAction.Key is "frame" or "people" or "edit");
+
+    private (LocalAction Action, StudioModelTask Task, StudioReferenceRole Role)? ForPicture(StudioModelVersion aVersion)
+    {
+        foreach (var vAction in StartsFromPicture)
+        {
+            if (TaskFor(aVersion, vAction) is { } vTask && vTask.Inputs.FirstOrDefault(aInput => vAction.Marks.Contains(aInput.Role)) is { } vInput)
+            {
+                return (vAction, vTask, vInput.Role);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Gives the chat's picture once, to the first version that takes one. What the creator changes afterwards stays.</summary>
+    private void GiveChatPicture()
+    {
+        if (objChatPicture is { } vPicture && !objChatPictureGiven && objVersion is { } vVersion && ForPicture(vVersion) is { } vWork)
+        {
+            objChatPictureGiven = true;
+            objMissing = null;
+            objJob = null;
+            SetTask(vWork.Action, vWork.Task);
+            objInputs.RemoveAll(aInput => aInput.Role == vWork.Role);
+            objInputs.Add(new Given(vWork.Role, vPicture.AssetId, vPicture.Name, vPicture.CharacterId, vPicture.IsUpload));
+        }
+    }
+
+    private void OnLocationChanged(object? aSender, LocationChangedEventArgs aArgs)
+    {
+        if (new Uri(aArgs.Location).AbsolutePath.Equals(IsPicture ? "/image" : "/video", StringComparison.OrdinalIgnoreCase) && !IsWorking)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await ReadAsync();
+                await ArriveAsync(aArgs.Location);
+                StateHasChanged();
+            });
+        }
+    }
+
+    /// <summary>A Gallery item in a list: its title or first words, and when it was made.</summary>
+    private static string LibraryName(AssetResponse aAsset)
+    {
+        string? vWords = null;
+        try
+        {
+            using var vParams = System.Text.Json.JsonDocument.Parse(string.IsNullOrWhiteSpace(aAsset.ParamsJson) ? "{}" : aAsset.ParamsJson);
+            foreach (var vKey in new[] { "prompt", "Text", "title" })
+            {
+                if (vParams.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && vParams.RootElement.TryGetProperty(vKey, out var vText) && vText.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrWhiteSpace(vText.GetString()))
+                {
+                    vWords = vText.GetString();
+                }
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Only the name in the list is lost.
+        }
+
+        return $"Gallery: {(vWords is null ? "no words" : vWords.Length > 40 ? vWords[..40].TrimEnd() + "…" : vWords)} · {aAsset.CreatedUtc.ToLocalTime():d MMM, HH:mm}";
+    }
+
+    // ----- Choosing -----
+
+    private static bool IsHere(StudioModelVersion aVersion) => aVersion.Keeper != StudioModelKeeper.None;
+
+    private void OnVersionPicked(string? aVersionId)
+    {
+        if (!IsWorking && objAll.Find(aVersion => aVersion.VersionId == aVersionId) is { } vVersion)
+        {
+            objIsGone = false;
+            Take(vVersion);
+        }
+    }
+
+    /// <summary>Takes a version and keeps the chosen work when it can do it, else its first.</summary>
+    private void Take(StudioModelVersion? aVersion)
+    {
+        objVersion = aVersion;
+        objMissing = null;
+        objJob = null;
+        objError = null;
+        var vAction = aVersion is null ? null : objAction is { } vNow && TaskFor(aVersion, vNow) is not null ? vNow : Array.Find(Actions, aAction => TaskFor(aVersion, aAction) is not null);
+        SetTask(vAction, aVersion is null || vAction is null ? null : TaskFor(aVersion, vAction));
+        GiveChatPicture();
+    }
+
+    private static StudioModelTask? TaskFor(StudioModelVersion aVersion, LocalAction aAction) => aVersion.Tasks.FirstOrDefault(aTask => aAction.Task.Contains(aTask.Task) && Fits(aTask, aAction));
+
+    /// <summary>Whether a task of the version is this work: it takes one of the marking inputs, and nothing that marks other work must be given.</summary>
+    private static bool Fits(StudioModelTask aTask, LocalAction aAction)
+    {
+        StudioReferenceRole[] vOthers = [StudioReferenceRole.Mask, StudioReferenceRole.FirstFrame, StudioReferenceRole.SourceClip, StudioReferenceRole.MotionClip, StudioReferenceRole.Soundtrack];
+        return (aAction.Marks.Length == 0 || aTask.Inputs.Any(aInput => aAction.Marks.Contains(aInput.Role)))
+            && !aTask.Inputs.Any(aInput => aInput.Minimum > 0 && vOthers.Contains(aInput.Role) && !aAction.Marks.Contains(aInput.Role))
+            && (aAction.Marks.Length > 0 || aAction.Task[0] is not (GenerationTaskType.TextToImage or GenerationTaskType.TextToVideo) || !aTask.Inputs.Any(aInput => aInput.Minimum > 0));
+    }
+
+    /// <summary>One press: opens the work, or says which kind of version is missing. Nothing starts here.</summary>
+    private void Choose(LocalAction aAction)
+    {
+        objError = null;
+        if (objVersion is { } vVersion && TaskFor(vVersion, aAction) is { } vTask)
+        {
+            objMissing = null;
+            objJob = null;
+            SetTask(aAction, vTask);
+            return;
+        }
+
+        var vOthers = Versions.Where(aVersion => StudioModelsClient.IsReady(aVersion) && TaskFor(aVersion, aAction) is not null).ToList();
+        objMissing = (aAction, vOthers.Count > 0
+            ? $"{aAction.Needs} needs a version that can do it. {(objVersion is null ? "None is chosen" : $"{StudioModelsClient.Name(objVersion)} cannot")}; nothing was started. This Mac has one that can:"
+            : $"{aAction.Needs} needs a version that can do it. None is on this Mac; nothing was started.", vOthers);
+    }
+
+    private void UseOther(StudioModelVersion aVersion, LocalAction aAction)
+    {
+        objIsGone = false;
+        Take(aVersion);
+        Choose(aAction);
+    }
+
+    private void SetTask(LocalAction? aAction, StudioModelTask? aTask)
+    {
+        objAction = aAction;
+        objTask = aTask;
+        objInputs.RemoveAll(aInput => aTask?.Inputs.Any(aOne => aOne.Role == aInput.Role) != true);
+        objAdapters.Clear();
+        objValues.Clear();
+        foreach (var vSpec in aTask?.Settings ?? [])
+        {
+            objValues[vSpec.Key] = vSpec.DefaultValue ?? (vSpec.Type == "bool" ? "false" : string.Empty);
+        }
+    }
+
+    private void AddKept(StudioReferenceRole aRole, string? aValue)
+    {
+        if (SourcesFor(aRole).FirstOrDefault(aSource => $"{aSource.AssetId:N}{aSource.CharacterId:N}" == aValue) is { } vSource)
+        {
+            objInputs.Add(new Given(aRole, vSource.AssetId, vSource.Name, vSource.CharacterId, vSource.IsUpload));
+        }
+    }
+
+    private void AddAdapter(string? aVersionId)
+    {
+        if (Adapters.Find(aAdapter => aAdapter.VersionId == aVersionId) is { } vAdapter)
+        {
+            objAdapters.Add(new AdapterChoice(vAdapter));
+        }
+    }
+
+    private string TakesLine(StudioModelVersion aVersion)
+    {
+        if (StudioModelsClient.Takes(aVersion) is not { Length: > 0 } vTakes)
+        {
+            return aVersion.ReadinessLine;
+        }
+
+        string[] vNot = IsPicture
+            ? [.. new[] { (StudioReferenceRole.Mask, "No mask") }.Where(aRole => !Takes(aVersion, aRole.Item1)).Select(aRole => aRole.Item2)]
+            : [.. new[] { (StudioReferenceRole.FirstFrame, "No exact first picture") }.Where(aRole => !Takes(aVersion, aRole.Item1)).Select(aRole => aRole.Item2)];
+        var vSound = !IsPicture && !aVersion.Tasks.Any(aTask => aTask.MakesSound) ? " Makes no sound." : string.Empty;
+        return $"Takes {vTakes}.{(vNot.Length > 0 ? $" {string.Join(". ", vNot)}." : string.Empty)}{vSound}{StudioModelsClient.FirstPictureNote(aVersion)}";
+    }
+
+    private static bool Takes(StudioModelVersion aVersion, StudioReferenceRole aRole) => aVersion.Tasks.Any(aTask => aTask.Inputs.Any(aInput => aInput.Role == aRole));
+
+    private IEnumerable<LocalSource> SourcesFor(StudioReferenceRole aRole)
+    {
+        var vKind = StudioModelsClient.FileKind(aRole);
+        return aRole == StudioReferenceRole.Mask ? [] : new[] { objGallery, objChatPicture }.OfType<LocalSource>().Concat(Sources).Concat(objPeople).Concat(objLibrary).DistinctBy(aSource => (aSource.AssetId, aSource.CharacterId)).Where(aSource => aSource.Kind == vKind);
+    }
+
+    private static string AcceptOf(StudioReferenceRole aRole) => StudioModelsClient.FileKind(aRole) switch { "clip" => ".mp4,.mov", "voice" => ".wav,.mp3", _ => ".png,.jpg,.jpeg,.webp" };
+
+    private static bool IsAdapters(ModelParamSpec aSpec) => aSpec.Key.Equals(nameof(StudioGenerationSettings.Adapters), StringComparison.OrdinalIgnoreCase);
+
+    private static string LabelOf(ModelParamSpec aSpec) => aSpec.Label ?? aSpec.Key switch
+    {
+        nameof(StudioGenerationSettings.Seconds) => "Length in seconds",
+        nameof(StudioGenerationSettings.FramesPerSecond) => "Pictures per second",
+        nameof(StudioGenerationSettings.WithSound) => "Sound",
+        nameof(StudioGenerationSettings.NegativePrompt) => "What to leave out",
+        nameof(StudioGenerationSettings.Change) => "How much may change",
+        _ => aSpec.Key,
+    };
+
+    private static double? Parse(string? aText) => double.TryParse(aText, NumberStyles.Float, CultureInfo.InvariantCulture, out var vNumber) && double.IsFinite(vNumber) ? vNumber : null;
+
+    private static string ResultLine(StudioGenerationJob aJob, StudioResultAsset aResult)
+    {
+        var vFacts = new List<string>();
+        if (aResult is { Width: { } vWidth, Height: { } vHeight })
+        {
+            vFacts.Add($"{vWidth} × {vHeight}");
+        }
+
+        if (aResult.Seconds is { } vSeconds)
+        {
+            vFacts.Add($"{StudioModelsClient.Number(Math.Round(vSeconds, 2))} seconds");
+        }
+
+        if (aResult.Kind == "video")
+        {
+            vFacts.Add(aResult.HasSound ? "with sound" : "silent");
+        }
+
+        if (aResult.Kind == "model3d")
+        {
+            vFacts.Add("a 3D object, kept in the Gallery");
+        }
+
+        if (aJob.SeedUsed is { } vSeed)
+        {
+            vFacts.Add($"seed {vSeed}");
+        }
+
+        if (aJob.Measurements.MakeSeconds is { } vMade)
+        {
+            vFacts.Add($"made in {StudioModelsClient.Number(Math.Round(vMade))} s");
+        }
+
+        if (aJob.Measurements.PeakMemoryBytes is { } vPeak)
+        {
+            vFacts.Add($"{StudioModelsClient.Size(vPeak)} of memory at most");
+        }
+
+        return string.Join(" · ", vFacts);
+    }
+
+    // ----- Making -----
+
+    private HttpClient Client() => HttpClientFactory.CreateClient("TrStudioApi");
+
+    private async Task AddFilesAsync(StudioReferenceRole aRole, int aMost, IReadOnlyList<FileUploadItem> aFiles)
+    {
+        objError = null;
+        foreach (var vFile in aFiles)
+        {
+            if (objInputs.Count(aInput => aInput.Role == aRole) >= aMost)
+            {
+                objError = $"This takes at most {aMost}. {vFile.Name} was left out.";
+                break;
+            }
+
+            try
+            {
+                await using var vStream = vFile.File.OpenReadStream(60L * 1024 * 1024, objClosed.Token);
+                using var vMemory = new MemoryStream();
+                await vStream.CopyToAsync(vMemory, objClosed.Token);
+                var vKind = StudioModelsClient.FileKind(aRole);
+                var vKept = await StudioModelsClient.PostAsync<DigitalTwinUploadResponse>(Client(), vKind == "picture" ? ApiRoutes.FrameUploads : "/api/v1/avatar/twin-uploads",
+                    new DigitalTwinUploadRequest { Kind = vKind, FileName = vFile.Name, Base64Content = Convert.ToBase64String(vMemory.ToArray()) }, objClosed.Token);
+                if (vKept.Value is { } vAsset)
+                {
+                    objInputs.Add(new Given(aRole, vAsset.AssetId, vFile.Name, null, true));
+                }
+                else
+                {
+                    objError = $"{vFile.Name} could not be taken. Use {AcceptOf(aRole).Replace(".", string.Empty).Replace(",", ", ")}, 60 MB at most.";
+                }
+            }
+            catch (IOException)
+            {
+                objError = $"{vFile.Name} could not be read. A file can be 60 MB at most.";
+            }
+        }
+
+        // The box starts empty again: what was taken is in the list above it.
+        objUploads++;
+    }
+
+    private Task MakeAsync()
+    {
+        if (objVersion is not { } vVersion || objTask is not { } vTask)
+        {
+            return Task.CompletedTask;
+        }
+
+        var vSettings = new StudioGenerationSettings { Adapters = [.. objAdapters.Select(aUse => new StudioAdapterUse(aUse.Version.VersionId, aUse.Strength))] };
+        foreach (var vSpec in vTask.Settings.Where(aSpec => !IsAdapters(aSpec)))
+        {
+            var vText = objValues.GetValueOrDefault(vSpec.Key)?.Trim() ?? string.Empty;
+            if (vText.Length == 0)
+            {
+                continue;
+            }
+
+            var vNumber = Parse(vText);
+            var vIsWhole = vNumber is { } vValue && vValue == Math.Truncate(vValue) && Math.Abs(vValue) < int.MaxValue;
+            if (vSpec.Key is nameof(StudioGenerationSettings.Width) or nameof(StudioGenerationSettings.Height) or nameof(StudioGenerationSettings.Steps) && !vIsWhole
+                || vSpec.Key is nameof(StudioGenerationSettings.Seconds) or nameof(StudioGenerationSettings.FramesPerSecond) or nameof(StudioGenerationSettings.Guidance) or nameof(StudioGenerationSettings.Change) && vNumber is null)
+            {
+                objError = $"{LabelOf(vSpec)} must be a {(vNumber is null ? "number" : "whole number")}. Nothing was started.";
+                return Task.CompletedTask;
+            }
+
+            switch (vSpec.Key)
+            {
+                case nameof(StudioGenerationSettings.Width): vSettings.Width = (int)vNumber!; break;
+                case nameof(StudioGenerationSettings.Height): vSettings.Height = (int)vNumber!; break;
+                case nameof(StudioGenerationSettings.Steps): vSettings.Steps = (int)vNumber!; break;
+                case nameof(StudioGenerationSettings.Seconds): vSettings.Seconds = vNumber; break;
+                case nameof(StudioGenerationSettings.FramesPerSecond): vSettings.FramesPerSecond = vNumber; break;
+                case nameof(StudioGenerationSettings.Guidance): vSettings.Guidance = vNumber; break;
+                case nameof(StudioGenerationSettings.Change): vSettings.Change = vNumber; break;
+                case nameof(StudioGenerationSettings.NegativePrompt): vSettings.NegativePrompt = vText; break;
+                case nameof(StudioGenerationSettings.WithSound): vSettings.WithSound = vText == "true"; break;
+                default: vSettings.Extra[vSpec.Key] = vText; break;
+            }
+        }
+
+        var vPerson = objPerson.Trim();
+        return StartAsync(new StudioGenerationRequest
+        {
+            Task = vTask.Task, ModelVersionId = vVersion.VersionId, Prompt = vTask.TakesPrompt ? objPrompt : string.Empty, Seed = vTask.TakesSeed ? objSeed : null, Settings = vSettings,
+            References =
+            [
+                .. vTask.Inputs.SelectMany(aInput => objInputs.Where(aGiven => aGiven.Role == aInput.Role)).Select(aGiven => new StudioAssetReference
+                {
+                    AssetId = aGiven.AssetId, Role = aGiven.Role, CharacterId = aGiven.CharacterId, PersonName = aGiven.IsUpload && vPerson.Length > 0 ? vPerson : null,
+                }),
+            ],
+        });
+    }
+
+    /// <summary>The same work once more, as a new request.</summary>
+    private Task RetryAsync() => objLast is { } vLast ? StartAsync(vLast with { RequestId = Guid.NewGuid() }) : Task.CompletedTask;
+
+    private async Task StartAsync(StudioGenerationRequest aRequest)
+    {
+        if (IsWorking)
+        {
+            return;
+        }
+
+        objStarting = true;
+        objStopping = false;
+        objJob = null;
+        objError = null;
+        objMissing = null;
+        objLast = aRequest;
+        StateHasChanged();
+        try
+        {
+            var vReply = await StudioModelsClient.PostAsync<StudioGenerationJob>(Client(), ApiRoutes.StudioGenerations, aRequest, objClosed.Token);
+            objJob = vReply.Value;
+            objError = vReply.Error?.Message;
+            objStarting = false;
+            if (objJob is not null)
+            {
+                await FollowAsync(objJob);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was closed; the work goes on and its result is in the Gallery.
+        }
+        finally
+        {
+            objStarting = false;
+        }
+    }
+
+    private async Task FollowAsync(StudioGenerationJob aStarted)
+    {
+        var vAfter = 0L;
+        while (objJob is { IsOver: false })
+        {
+            await InvokeAsync(StateHasChanged);
+            await Task.Delay(PollMilliseconds, objClosed.Token);
+            var vPage = await StudioModelsClient.GetAsync<StudioEventPage<StudioGenerationEvent>>(Client(), $"{ApiRoutes.StudioGenerations}/{aStarted.JobId}/events?after={vAfter}", objClosed.Token);
+            if (vPage.Value is { } vNew)
+            {
+                vAfter = vNew.Next;
+                objJob = vNew.Events.Count > 0 ? vNew.Events[^1].Job : objJob;
+            }
+            else if (vPage.Error is { Code: StudioErrorCode.NotFound } vGone)
+            {
+                objJob = null;
+                objError = vGone.Message;
+            }
+        }
+
+        if (objJob is { } vEnd)
+        {
+            objError = vEnd.State is JobState.Failed or JobState.Blocked ? vEnd.Error?.Message ?? vEnd.Line : null;
+            if (vEnd.State == JobState.Succeeded)
+            {
+                if (vEnd.MadeVersionId is not null)
+                {
+                    await ReadAsync();
+                }
+
+                await OnMade.InvokeAsync(vEnd);
+            }
+        }
+    }
+
+    private async Task StopAsync()
+    {
+        if (objJob is { IsOver: false } vJob)
+        {
+            objStopping = true;
+            var vReply = await StudioModelsClient.PostAsync<StudioGenerationJob>(Client(), $"{ApiRoutes.StudioGenerations}/{vJob.JobId}/cancel", null, objClosed.Token);
+            objError = vReply.Error?.Message;
+            objStopping = vReply.Error is null;
+        }
+    }
+
+    /// <summary>Stops looking; work that runs goes on and is kept in the Gallery.</summary>
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        objClosed.Cancel();
+        objClosed.Dispose();
+    }
+}

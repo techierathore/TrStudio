@@ -1,0 +1,50 @@
+@*
+    One model of an added source that runs in ComfyUI on a server, in the same table as the versions of this Mac (owner, 1 January 2027).
+    Its state is the real queue's. It goes to the server picked under Destination.
+*@
+
+<tbody class="mt-ver" data-testid="@($"row-server-{Model.Parts[0].Reference}")" data-server="@Model.Name" data-here="0">
+    <tr class="mt-r">
+        <td class="mt-c-model"><div class="mt-md"><span class="mt-open"></span><div class="mt-nm"><b>@Model.Name</b><span>@Model.Subtitle</span></div></div></td>
+        <td class="mt-c-type" data-l="Type">@ModelRowWords.Type(Model.Kind)</td>
+        <td data-l="Source"><div class="mt-src">@Model.Source<span title="@Model.Parts[0].Reference">@Model.Parts[0].Reference</span></div></td>
+        <td data-l="Details">For ComfyUI, needs a card with @Model.MinVram</td>
+        <td data-l="Parts and size"><div class="mt-size"><span>@ModelRowWords.Count(Model.Parts.Length, "part")</span><span>@Model.SizeLabel</span></div></td>
+        <td data-l="State"><span class="mt-state @vTone" data-testid="@($"state-server-{Model.Parts[0].Reference}")"><LucideIcon Name="@vSign" Size="15" /><span>@vSay.Label</span></span></td>
+        <td class="mt-c-act">
+            @if (vSay.Kind == ServerModelState.Available)
+            {
+                <Button Class="mt-main" OnClick="@(() => Installs.InstallAsync(Model, Source))" data-testid="@($"btn-server-{Model.Parts[0].Reference}-get")">Download @Model.SizeLabel</Button>
+            }
+        </td>
+    </tr>
+</tbody>
+
+@code {
+    private (ServerModelState Kind, string Label) vSay;
+    private string vSign = "arrow-down";
+    private string vTone = "plain";
+
+    /// <summary>The model.</summary>
+    [Parameter, EditorRequired] public ServerModel Model { get; set; } = default!;
+
+    /// <summary>The downloads to a server.</summary>
+    [Parameter, EditorRequired] public ServerModelInstalls Installs { get; set; } = default!;
+
+    /// <summary>The model's source, which is on.</summary>
+    [Parameter, EditorRequired] public ModelSource Source { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        vSay = Installs.StateOf(Model);
+        (vSign, vTone) = vSay.Kind switch
+        {
+            ServerModelState.Installed => ("check", "ok"),
+            ServerModelState.Coming => ("loader-circle", "busy"),
+            ServerModelState.Paused => ("circle-alert", "warn"),
+            ServerModelState.NeedsVolume => ("minus", "off"),
+            _ => ("arrow-down", "plain"),
+        };
+    }
+}

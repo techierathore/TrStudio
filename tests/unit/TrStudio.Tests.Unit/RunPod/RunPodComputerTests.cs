@@ -447,18 +447,10 @@ public class RunPodComputerTests
     [Fact(DisplayName = "REQ-NFR-034 NoRunPodAddressCardOrKeySourceWrittenInSrc")]
     public void REQ_NFR_034_NoRunPodAddressCardOrKeySourceWrittenInSrc()
     {
-        var vDir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (vDir is not null && !Directory.Exists(Path.Combine(vDir.FullName, "src")))
-        {
-            vDir = vDir.Parent;
-        }
-
         var vFound = new List<string>();
-        foreach (var vFile in Directory.EnumerateFiles(Path.Combine(vDir!.FullName, "src"), "*.*", SearchOption.AllDirectories)
-                     .Where(aFile => aFile.EndsWith(".cs", StringComparison.Ordinal) || aFile.EndsWith(".razor", StringComparison.Ordinal) || aFile.EndsWith(".json", StringComparison.Ordinal))
-                     // BRD-329 (11 Dec 2026): the app's settings file is where these values live; code and screens still hold none.
-                     .Where(aFile => !Path.GetFileName(aFile).StartsWith("appsettings", StringComparison.Ordinal))
-                     .Where(aFile => !aFile.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !aFile.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        // BRD-329 (11 Dec 2026): the app's settings file is where these values live; code and screens still hold none.
+        foreach (var vFile in RepoScan.Files("REQ-NFR-034 RunPod words", ["src"], [".cs", ".razor", ".json"], ["src/TrStudio.Engine/DependencyInjection/RunPodModule.cs", "src/TrStudio/MauiProgram.cs"],
+                     aFile => !Path.GetFileName(aFile).StartsWith("appsettings", StringComparison.Ordinal)))
         {
             var vText = File.ReadAllText(vFile);
             foreach (var vWord in new[] { "runpod.io", "proxy.runpod.net", "RaviRunPod", "RUNPOD_API_KEY", "GeForce", "RTX A" })

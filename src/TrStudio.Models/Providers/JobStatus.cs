@@ -15,4 +15,11 @@ public record JobStatus(
     int Progress,
     TimeSpan? Eta,
     string? FailureMessage,
-    string? RemediationHint);
+    string? RemediationHint)
+{
+    /// <summary>A failure before anything was ordered, or an order the provider refused. Nothing is paid then.</summary>
+    public bool NothingOrdered { get; init; }
+
+    /// <summary>The provider made the result; only fetching or saving it failed. It is fetched again, not made again.</summary>
+    public bool IsMade { get; init; }
+}

@@ -10,6 +10,16 @@ namespace TrStudio.Tests.Unit.Venice;
 /// </summary>
 public class VideoModelFilterTests
 {
+    /// <summary>A refusal about money names what refused: the balance with the provider, or the app's own monthly cap.</summary>
+    [Theory(DisplayName = "REQ-FN-085 VideoStudioSaysWhoseMoneyIsShort")]
+    [InlineData("{\"title\":\"BALANCE_SHORT\",\"detail\":\"Not sent: 0.01 USD is missing.\"}", "Not enough money with the provider", "Not sent: 0.01 USD is missing.")]
+    [InlineData("{\"title\":\"SPEND_CAP_EXCEEDED\",\"detail\":\"Monthly cap of $20 reached.\"}", "Over the cap", "Monthly cap of $20 reached.")]
+    [InlineData("{\"title\":\"BALANCE_SHORT\"}", "Not enough money with the provider", "Your balance with the provider is too low for this. Nothing was sent.")]
+    [InlineData("no problem body", "Over the cap", "This month's spending cap is reached; nothing was sent.")]
+    [InlineData("[]", "Over the cap", "This month's spending cap is reached; nothing was sent.")]
+    public void MoneyIsNamed(string aBody, string aTitle, string aText)
+        => Assert.Equal((aTitle, aText), VideoModelFilter.MoneyRefusal(aBody));
+
     private static CatalogModelResponse Row(
         string aId,
         GenerationTaskType aTask,

@@ -220,6 +220,12 @@ public sealed class EpisodeOptionsView
     /// <summary>Whether TechieRag can make the talking shots here: its model is on this Mac and ComfyUI has the first picture's files (F1).</summary>
     public bool TechieRagReady { get; set; }
 
+    /// <summary>Whether this build has engines of its own, which make every part of an episode without another program (REQ-FN-195).</summary>
+    public bool ThisMacReady { get; set; }
+
+    /// <summary>Whether ComfyUI, TechieRag and the voice server were looked for too; false when only this Mac's own engines were asked about.</summary>
+    public bool OthersAsked { get; set; } = true;
+
     /// <summary>What film shots are right now, in plain words.</summary>
     public string ClipsNote { get; set; } = string.Empty;
 

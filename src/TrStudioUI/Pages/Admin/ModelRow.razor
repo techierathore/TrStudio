@@ -1,0 +1,183 @@
+@*
+    One version in the table of Model Library (owner, 1 January 2027): one line with its one main button; the small arrow opens its files, revisions,
+    paths and the other controls. The questions before a removal and before an own file is used stand below the row. Mockup: docs/mockups/admin-models.html.
+*@
+
+<tbody class="mt-ver" data-testid="row-@Key" data-version="@Version.VersionId" data-here="@(IsHere ? "1" : "0")">
+    <tr class="mt-r">
+        <td class="mt-c-model">
+            <div class="mt-md">
+                <button type="button" class="mt-open" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@($"Files and details of {StudioModelsClient.Name(Version)}")" @onclick="@(() => OnAct.InvokeAsync(ModelRowAct.Open))" data-testid="btn-@Key-details"><LucideIcon Name="chevron-right" Size="16" /></button>
+                <div class="mt-nm" data-testid="text-@Key-name"><b>@Version.ModelName</b>@if (Version.VersionName.Length > 0) {<span>@Version.VersionName</span>}</div>
+            </div>
+        </td>
+        <td class="mt-c-type" data-l="Type">@ModelRowWords.Type(Version.Kind)</td>
+        <td data-l="Source"><div class="mt-src">@vSource.Name@if (vSource.Place.Length > 0) {<span title="@vSource.Place">@vSource.Place</span>}</div></td>
+        <td data-l="Details">@ModelRowWords.Details(Version)</td>
+        <td data-l="Parts and size"><div class="mt-size" data-testid="row-@Key-size">@if (vSize.Parts.Length > 0) {<span>@vSize.Parts</span>}<span>@vSize.Size</span></div></td>
+        <td data-l="State"><span class="mt-state @vSay.Tone" data-testid="row-@Key-state"><LucideIcon Name="@vSay.Sign" Size="15" /><span>@vSay.Words</span></span></td>
+        <td class="mt-c-act">
+            @if (vMain is { } vDo)
+            {
+                <Button Variant="@(vDo.Act == ModelRowAct.Cancel ? ButtonVariant.Outline : ButtonVariant.Default)" Class="mt-main" Disabled="@(IsBusy && vDo.Act is not (ModelRowAct.Cancel or ModelRowAct.Try))" OnClick="@(() => OnAct.InvokeAsync(vDo.Act))" data-testid="@NameOf(vDo.Act)">@vDo.Words</Button>
+            }
+        </td>
+    </tr>
+    @if (Going is not null || HasFailed)
+    {
+        <tr class="mt-go">
+            <td colspan="7">
+                @if (Going is not null)
+                {
+                    <Progress Value="@ModelRowWords.Percent(Going)" Class="mt-prog" data-testid="@($"progress-{Key}")" />
+                }
+                <div class="mt-small @(HasFailed ? "mt-bad" : "")" role="status" data-testid="text-@Key-line">@Line</div>
+            </td>
+        </tr>
+    }
+    @if (IsOpen)
+    {
+        <tr class="mt-more">
+            <td colspan="7">
+                <dl class="mt-facts">
+                    @if (Going is null && !HasFailed)
+                    {
+                        <div><dt>State</dt><dd data-testid="text-@Key-line">@Version.ReadinessLine</dd></div>
+                    }
+                    @if (ModelRowWords.FolderOf(Version) is { } vFolder)
+                    {
+                        <div><dt>Kept in</dt><dd data-testid="text-@Key-folder">@vFolder</dd></div>
+                    }
+                    <div><dt>Runs with</dt><dd>@(Version.Engine.Length == 0 ? "nothing in this app yet" : Version.Engine)</dd></div>
+                    <div><dt>Memory</dt><dd>@Version.MemoryFit.Line</dd></div>
+                    @if (Version.Tasks.Count > 0 && !Version.Tasks.Any(aTask => aTask.Proven))
+                    {
+                        <div><dt>Results</dt><dd>None made with it here yet</dd></div>
+                    }
+                    <div><dt>Format</dt><dd>@Version.Format</dd></div>
+                    <div><dt>Revision</dt><dd>@(Version.SourceRevision ?? "not known")</dd></div>
+                    <div><dt>Version id</dt><dd>@Version.VersionId</dd></div>
+                </dl>
+                @if (Going is null)
+                {
+                    <div class="mt-acts">
+                        @if (vState == ModelRowState.NeedsChecking && Version.Parts.Any(aPart => aPart.Sha256 is null) && StudioModelsClient.IsReady(Version) && StudioModelsClient.TryAddress(Version) is not null)
+                        {
+                            <Button Variant="ButtonVariant.Outline" OnClick="@(() => OnAct.InvokeAsync(ModelRowAct.Try))" data-testid="@NameOf(ModelRowAct.Try)">Try it</Button>
+                        }
+                        @if (ModelRowWords.NeedsList(Version, vState))
+                        {
+                            <Button Variant="ButtonVariant.Outline" OnClick="@(() => OnAct.InvokeAsync(ModelRowAct.Get))" Disabled="@IsBusy" data-testid="@NameOf(ModelRowAct.Get)">Read its list</Button>
+                        }
+                        @if (Version.Keeper == StudioModelKeeper.TrStudio)
+                        {
+                            <Button Variant="ButtonVariant.Outline" OnClick="@(() => OnAct.InvokeAsync(ModelRowAct.AskRemove))" Disabled="@IsBusy" data-testid="@NameOf(ModelRowAct.AskRemove)">Remove</Button>
+                        }
+                    </div>
+                }
+                <div class="mt-parts" data-testid="@($"parts-{Key}")">
+                    @foreach (var vPart in Version.Parts)
+                    {
+                        <div class="mt-part" data-testid="part-row">
+                            <span class="mt-dim">@vPart.Role</span>
+                            <span>@(vPart.FileName == "*" ? "The list of files is read when you press Download" : vPart.FileName)</span>
+                            <span class="mt-num">@(vPart.SizeBytes is { } vBytes ? StudioModelsClient.Size(vBytes) : "not known")</span>
+                            <span class="mt-dim mt-wide">@PartLine(vPart)</span>
+                        </div>
+                    }
+                </div>
+            </td>
+        </tr>
+    }
+    @if (Asks is not null)
+    {
+        <tr class="mt-ask"><td colspan="7">@Asks</td></tr>
+    }
+</tbody>
+
+@code {
+    private (string Name, string Place) vSource;
+    private (string Parts, string Size) vSize;
+    private ModelRowState vState;
+    private (string Words, string Sign, string Tone) vSay;
+    private (ModelRowAct Act, string Words)? vMain;
+
+    /// <summary>The version.</summary>
+    [Parameter, EditorRequired] public StudioModelVersion Version { get; set; } = new();
+
+    /// <summary>The name of its controls.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = string.Empty;
+
+    /// <summary>Whether it stands under On this Mac.</summary>
+    [Parameter] public bool IsHere { get; set; }
+
+    /// <summary>Whether its details are open.</summary>
+    [Parameter] public bool IsOpen { get; set; }
+
+    /// <summary>Whether another press is still being answered.</summary>
+    [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>Its last download or check.</summary>
+    [Parameter] public StudioModelTransfer? Last { get; set; }
+
+    /// <summary>A question that stands below the row.</summary>
+    [Parameter] public RenderFragment? Asks { get; set; }
+
+    /// <summary>Raised with what was pressed.</summary>
+    [Parameter] public EventCallback<ModelRowAct> OnAct { get; set; }
+
+    private StudioModelTransfer? Going => Last is not null && ModelRowWords.IsRunning(Last) ? Last : null;
+
+    private bool HasFailed => Last is { State: StudioTransferState.Failed };
+
+    private string Line => Going?.Line ?? $"The last try failed: {Last?.Error?.Message ?? Last?.Line} {Version.ReadinessLine}";
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        vSource = ModelRowWords.Source(Version);
+        vSize = ModelRowWords.Size(Version);
+        vState = ModelRowWords.StateOf(Version, Going);
+        vSay = ModelRowWords.Say(vState, Going);
+        vMain = ModelRowWords.Main(Version, vState);
+    }
+
+    /// <summary>The controls keep the names they had on the page before.</summary>
+    private string NameOf(ModelRowAct aAct)
+    {
+        var vShort = Key.StartsWith("techierag-", StringComparison.Ordinal) ? Key["techierag-".Length..] : Key;
+        return aAct switch
+        {
+            ModelRowAct.Try => $"btn-try-{vShort}",
+            ModelRowAct.AskRemove => $"btn-remove-{vShort}",
+            ModelRowAct.Check => $"btn-{Key}-inspect",
+            ModelRowAct.AskOwn => $"btn-{Key}-own",
+            ModelRowAct.Cancel => $"btn-{Key}-cancel",
+            _ => $"btn-{Key}-get",
+        };
+    }
+
+    private static string PartLine(StudioModelPart aPart)
+    {
+        var vSaid = new List<string>();
+        if (aPart.SizeBytes is { } vSize && aPart.BytesHere > 0 && aPart.BytesHere < vSize)
+        {
+            vSaid.Add($"{StudioModelsClient.Size(aPart.BytesHere)} here");
+        }
+
+        if (aPart.IsShared)
+        {
+            vSaid.Add("shared with another version, counted once");
+        }
+
+        vSaid.Add(aPart.LocalPath ?? "not here");
+        if (aPart.SourceAddress is not null)
+        {
+            vSaid.Add(aPart.SourceAddress);
+        }
+
+        vSaid.Add($"revision {aPart.SourceRevision ?? "not known"}");
+        vSaid.Add($"SHA-256 {aPart.Sha256 ?? "not known"}");
+        return string.Join(" · ", vSaid);
+    }
+}

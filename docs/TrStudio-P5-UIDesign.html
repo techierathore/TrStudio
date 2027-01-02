@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TrStudio — UI Design — Phase 5: Cartoon reels</title>
+<title>TrStudio — UI Design — Phase 5: Local film studio</title>
 <script>
 /* Resolve the theme BEFORE first paint (no flash). Saved choice wins; otherwise
    pick by time of day — light 07:00–19:00 local, softened dark at night. */
@@ -105,8 +105,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <button id="themeToggle" class="theme-toggle" title="Toggle light / dark">&#9790; Dark</button>
 <div class="layout no-toc">
   <main>
-    <h1>TrStudio — UI Design — Phase 5: Cartoon reels</h1>
-    <div class="subtitle">Rendered 2026-12-29 &middot; source <code>TrStudio-P5-UIDesign.md</code></div>
+    <h1>TrStudio — UI Design — Phase 5: Local film studio</h1>
+    <div class="subtitle">Rendered 2027-01-01 &middot; source <code>TrStudio-P5-UIDesign.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -116,7 +116,9 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
         <li class="h3"><a href="#screen-hardware-setup-admin-setup-hardware">Screen: Hardware &amp;amp; Setup (/admin/setup/hardware)</a></li>
         <li class="h3"><a href="#screen-runpod-ops-admin-ops">Screen: RunPod &amp;amp; Ops (/admin/ops)</a></li>
         <li class="h3"><a href="#screen-model-library-admin-models">Screen: Model Library (/admin/models)</a></li>
-        <li class="h3"><a href="#screen-cartoon-reels-cartoon-reels">Screen: Cartoon reels (/cartoon-reels)</a></li>
+        <li class="h3"><a href="#screen-realistic-people-realistic-people">Screen: Realistic people (/realistic-people)</a></li>
+        <li class="h3"><a href="#screen-chat-chat">Screen: Chat (/chat)</a></li>
+        <li class="h3"><a href="#screen-films-cartoon-reels">Screen: Films (/cartoon-reels)</a></li>
         <li><a href="#where-the-rest-lives">Where the rest lives</a></li>
       </ol>
     </div>
@@ -125,7 +127,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tbody>
 <tr><td>App</td><td>TrStudio</td></tr>
 <tr><td>Kind</td><td>app</td></tr>
-<tr><td>Size</td><td>Small</td></tr>
+<tr><td>Size</td><td>Medium</td></tr>
 <tr><td>Phase</td><td>5 of 5</td></tr>
 </tbody>
 </table>
@@ -201,22 +203,91 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p><strong>States:</strong> empty: no installs yet · loading: Waiting and the size · error: the file's plain failure line, Resume · slow: one plain line with the speed · no rented computer: no cost line.</p>
-<h3 id="screen-cartoon-reels-cartoon-reels">Screen: Cartoon reels (<code>/cartoon-reels</code>)<a class="anchor-link" href="#screen-cartoon-reels-cartoon-reels">#</a></h3>
-<p><strong>Mockup:</strong> <a href="mockups/cartoon-reels.html">mockups/cartoon-reels.html</a> · <strong>Roles:</strong> Creator · <strong>BRD:</strong> BRD-334 to BRD-354</p>
+<h4 id="versions-links-and-removal-1-jan-2027-brd-377-brd-385-brd-386">Versions, links and removal (1 Jan 2027; BRD-377, BRD-385, BRD-386)<a class="anchor-link" href="#versions-links-and-removal-1-jan-2027-brd-377-brd-385-brd-386">#</a></h4>
 <table>
 <thead><tr><th>Region</th><th>Control</th><th>Shows or binds</th></tr></thead>
 <tbody>
-<tr><td>Title <code>cartoon-title</code></td><td><code>Input</code></td><td>the cartoon's title; the story's own when empty</td></tr>
+<tr><td>On this Mac <code>card-techierag-models</code>, <code>row-…</code>, <code>row-…-state</code>, <code>row-…-facts</code></td><td>a row for each exact version, <code>Badge</code>, <code>Button</code> Try it, Remove, Get, Cancel, Resume, Look again</td><td>state; parts, size, bytes left, fit, what it takes, folder</td></tr>
+<tr><td>Remove <code>card-remove-preview</code>, <code>btn-remove-undo</code></td><td><code>Card</code>, <code>Button</code></td><td>what goes, what stays, space freed; Undo after it</td></tr>
+<tr><td>Available <code>card-models-available</code></td><td>the same rows</td><td>what can be fetched; too large says why</td></tr>
+<tr><td>Linked folders <code>card-model-links</code></td><td>rows, <code>Button</code></td><td>LM Studio, Ollama or a chosen folder, read only; Forget link</td></tr>
+</tbody>
+</table>
+<h4 id="local-studio-controls-on-screens-of-other-phases-1-jan-2027">Local studio controls on screens of other phases (1 Jan 2027)<a class="anchor-link" href="#local-studio-controls-on-screens-of-other-phases-1-jan-2027">#</a></h4>
+<table>
+<thead><tr><th>Screen</th><th>Region</th><th>Shows or binds</th></tr></thead>
+<tbody>
+<tr><td>Voice studio</td><td><code>card-own-voice</code>, <code>btn-voice-interrupt</code>, <code>btn-voice-listen</code></td><td>state, "Starting Local voice…", Interrupt, speech to text (BRD-380)</td></tr>
+<tr><td>Voice studio</td><td><code>card-voice-consents</code>, <code>btn-withdraw-n</code></td><td>everybody who agreed, also not a character; Withdraw (BRD-382)</td></tr>
+<tr><td>Character library</td><td><code>card-photo-consent</code>, <code>photo-adult</code>, <code>photo-agreed</code></td><td>Adult and consent for this very photo, Withdraw (BRD-379)</td></tr>
+<tr><td>Image studio</td><td><code>card-local-version</code>, <code>local-takes</code>, <code>local-missing</code></td><td>exact version, edit, mask, background, enlarge, adapter, 3D object (BRD-386 to BRD-389)</td></tr>
+<tr><td>Video studio</td><td><code>card-local-version</code>, <code>local-queue</code>, <code>local-missing</code></td><td>exact version, longer, follow a movement, talk, enlarge, place in the line (BRD-378, BRD-387)</td></tr>
+<tr><td>Image studio, Video studio</td><td><code>studio-from-chat</code>, <code>studio-own-words</code>, <code>studio-may-not-go</code></td><td>the chat the words came from; Write my own description; why nothing is sent (BRD-397)</td></tr>
+<tr><td>Image, Video and Avatar studio</td><td><code>paid-order</code>, <code>btn-fetch-order</code>, <code>btn-new-order</code>, <code>btn-hide-order</code></td><td>a paid order that gave nothing back: fetch the same one, or place a new one (BRD-75)</td></tr>
+<tr><td>Episodes</td><td><code>take-order-n</code>, <code>btn-take-fetch-n</code>, <code>btn-take-new-n</code></td><td>the same two buttons under a paid shot that was left out (BRD-265)</td></tr>
+<tr><td>Studio menu</td><td><code>nav-models</code>, <code>btn-back-to-studio</code></td><td>Models under Films; the way back (BRD-375)</td></tr>
+<tr><td>Gallery</td><td>kinds</td><td>3D object and music open beside pictures and clips (BRD-389)</td></tr>
+<tr><td>Compare pictures, Compare video</td><td><code>card-local-compare</code>, <code>table-local-results</code></td><td>two versions or saved results, same inputs, differences, both together, benchmark, Retry one side (BRD-383)</td></tr>
+</tbody>
+</table>
+<h3 id="screen-realistic-people-realistic-people">Screen: Realistic people (<code>/realistic-people</code>)<a class="anchor-link" href="#screen-realistic-people-realistic-people">#</a></h3>
+<p><strong>Mockup:</strong> <a href="mockups/realistic-people.html">mockups/realistic-people.html</a> · <strong>Roles:</strong> Creator · <strong>BRD:</strong> BRD-375, BRD-379</p>
+<table>
+<thead><tr><th>Region</th><th>Control</th><th>Shows or binds</th></tr></thead>
+<tbody>
+<tr><td>Actions <code>people-new</code>, <code>people-make-film</code></td><td>two <code>Button</code> links</td><td>New Character on Character library; Films with Realistic people and this cast chosen</td></tr>
+<tr><td>Cast <code>people-list</code>, <code>person-n</code></td><td><code>Card</code> grid</td><td>picture, name, made up or from a photo, <code>Badge</code> with Ready, the day of consent, or Cartoon look only</td></tr>
+<tr><td>Missing consent <code>person-n-consent</code></td><td><code>Button</code> link</td><td>the photo's Adult and consent boxes on Character library</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
+<tbody>
+<tr><td>none</td><td>—</td><td>—</td><td>the page only lists and leads on</td></tr>
+</tbody>
+</table>
+<p><strong>States:</strong> empty: "No realistic people yet" · loading: grey cards · error: one line, nothing changed · ready: the cast.</p>
+<h3 id="screen-chat-chat">Screen: Chat (<code>/chat</code>)<a class="anchor-link" href="#screen-chat-chat">#</a></h3>
+<p><strong>Mockup:</strong> <a href="mockups/chat.html">mockups/chat.html</a> · <strong>Roles:</strong> Creator · <strong>BRD:</strong> BRD-381, BRD-390 to BRD-393, BRD-396, BRD-397</p>
+<table>
+<thead><tr><th>Region</th><th>Control</th><th>Shows or binds</th></tr></thead>
+<tbody>
+<tr><td>Chats <code>chat-list</code>, <code>chat-project</code>, <code>chat-new</code>, <code>chat-import</code>, <code>chat-export</code></td><td><code>Card</code>, <code>Select</code>, <code>Button</code></td><td>the chats of the account or of one project; read and save files</td></tr>
+<tr><td>Who answers <code>chat-provider</code>, <code>chat-model</code>, <code>chat-effort</code>, <code>chat-persona</code>, <code>chat-where</code></td><td>four <code>Select</code>, a line</td><td>who answers, exact model, effort and persona where the model has them; whether words leave this Mac</td></tr>
+<tr><td>Messages <code>chat-messages</code>, <code>chat-stop</code>, <code>chat-again</code>, <code>chat-read-aloud</code></td><td>message list, <code>Badge</code>, <code>Button</code></td><td>the answer as it is written, Stop, Answer again, Read aloud</td></tr>
+<tr><td>Under each answer <code>chat-make-film</code>, <code>chat-make-video</code>, <code>chat-make-picture</code>; <code>chat-film</code>, <code>chat-mark</code></td><td><code>Button</code></td><td>Make a film (then the look), a video, a picture; a film from the marked messages</td></tr>
+<tr><td>Write <code>chat-text</code>, <code>chat-picture</code>, <code>chat-speak</code>, <code>chat-send</code></td><td><code>Textarea</code>, <code>Button</code></td><td>text, a picture where the model takes one, the microphone, Send</td></tr>
+<tr><td>Remembered <code>chat-memory</code>, <code>chat-forget-n</code></td><td>rows with <code>Button</code></td><td>each kept line and Forget</td></tr>
+<tr><td>Tools <code>chat-tools-on</code>, <code>chat-read-only</code>, <code>chat-tool-asked</code></td><td><code>Checkbox</code>, <code>Card</code></td><td>off at first; what a tool would do, Allow once, No</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
+<tbody>
+<tr><td>Who answers, Model</td><td>choice</td><td>yes</td><td>a model that can answer now</td></tr>
+<tr><td>Message</td><td>text</td><td>yes, unless a picture is added</td><td>not empty</td></tr>
+<tr><td>Picture</td><td>Library picture</td><td>no</td><td>only with a model that takes pictures</td></tr>
+</tbody>
+</table>
+<p><strong>States:</strong> empty: "No chats yet" · loading: Answering with Stop · listening: a line · error: one line with Retry, nobody else is asked · ready: the chat.</p>
+<h3 id="screen-films-cartoon-reels">Screen: Films (<code>/cartoon-reels</code>)<a class="anchor-link" href="#screen-films-cartoon-reels">#</a></h3>
+<p><strong>Mockup:</strong> <a href="mockups/cartoon-reels.html">mockups/cartoon-reels.html</a> · <strong>Roles:</strong> Creator · <strong>BRD:</strong> BRD-334 to BRD-354, BRD-376, BRD-384, BRD-396, BRD-398</p>
+<table>
+<thead><tr><th>Region</th><th>Control</th><th>Shows or binds</th></tr></thead>
+<tbody>
+<tr><td>Look first <code>card-film-look</code></td><td><code>FilmLookPicker</code></td><td>Realistic people or Cartoon</td></tr>
+<tr><td>Four steps <code>film-steps-bar</code>, <code>film-step-story</code>, <code>film-step-sheets</code>, <code>film-step-shots</code>, <code>film-step-film</code></td><td><code>Badge</code> row</td><td>what is planned and done; no approval; the same on Episodes</td></tr>
+<tr><td>Missing <code>film-missing</code></td><td>plain line</td><td>which step has no version that can do it; nothing starts</td></tr>
+<tr><td>Title <code>cartoon-title</code></td><td><code>Input</code></td><td>the story's own when empty</td></tr>
 <tr><td>Story <code>cartoon-story</code></td><td><code>Textarea</code></td><td>the story as text</td></tr>
+<tr><td>Kept story <code>film-clear</code>, <code>film-aside</code>, <code>film-bring-back</code>, <code>film-scenes-swap</code></td><td><code>Button</code></td><td>what is typed stays; Clear the story; every earlier story can be brought back or thrown away; the words or the scenes</td></tr>
+<tr><td>Write scenes <code>film-scenes-model</code>, <code>film-scenes-write</code>, <code>film-scenes-stop</code>, <code>film-scenes-from-chat</code>, <code>film-scenes-problem</code></td><td><code>Select</code>, <code>Button</code>, line</td><td>who writes; the button names a provider outside this Mac; the chat with its link; Stop; one line with Retry</td></tr>
 <tr><td>Story file <code>cartoon-file</code></td><td>file pick</td><td>a Lekhak file or a story file with scenes</td></tr>
-<tr><td>Film look and steps</td><td><code>FilmLookPicker</code>, <code>FilmSteps</code></td><td>Same controls as Episodes</td></tr>
+<tr><td>Film steps <code>film-steps</code></td><td><code>FilmSteps</code></td><td>same as Episodes</td></tr>
+<tr><td>Made on <code>cartoon-shots-on</code>, note <code>cartoon-techierag-note</code>, <code>cartoon-only-here</code></td><td><code>Select</code>, plain line</td><td>This Mac (picked at first), This Mac (ComfyUI), Rented computer (off for a chat's story, with one line why); what it needs, how long it takes</td></tr>
 <tr><td>Message <code>cartoon-message</code></td><td>plain alert line</td><td>what is missing or which scene failed</td></tr>
-<tr><td>Make <code>cartoon-make</code></td><td><code>Button</code></td><td>Make cartoon</td></tr>
-<tr><td>Progress <code>cartoon-progress</code>, <code>cartoon-scenes</code></td><td><code>Badge</code> rows</td><td>current step and resume advice</td></tr>
-<tr><td>Video <code>cartoon-player</code>, <code>cartoon-finder</code></td><td>player, <code>Button</code></td><td>finished video, Show in Finder</td></tr>
-<tr><td>A wrong scene <code>cartoon-wrong-scene</code>, <code>cartoon-wrong-text</code>, <code>cartoon-redo</code></td><td><code>Select</code>, <code>Textarea</code>, <code>Button</code></td><td>the scene, what is wrong, Make this scene again; not shown for an added film</td></tr>
-<tr><td>Add a finished video <code>cartoon-add-title</code>, <code>cartoon-add-file</code>, <code>cartoon-add-message</code></td><td><code>Input</code>, file pick, plain line</td><td>the film's title; picking the MP4 adds it; what went wrong</td></tr>
-<tr><td>Earlier cartoons <code>cartoon-list</code></td><td>rows with <code>Badge</code> and <code>Button</code></td><td>title, state, Open</td></tr>
+<tr><td>Make <code>cartoon-make</code></td><td><code>Button</code></td><td>Make film</td></tr>
+<tr><td>Progress <code>cartoon-progress</code>, <code>cartoon-scenes</code></td><td><code>Badge</code> rows</td><td>current step, TechieRag's own step, resume advice</td></tr>
 </tbody>
 </table>
 <table>
@@ -225,22 +296,28 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <tr><td>Title</td><td>text</td><td>no</td><td>none</td></tr>
 <tr><td>Story</td><td>text, many lines</td><td>yes, unless a file is picked</td><td>not empty</td></tr>
 <tr><td>Story file</td><td>file (.json, .txt)</td><td>yes, unless text is typed</td><td>reads without a fault</td></tr>
-<tr><td>Scene</td><td>pick one</td><td>to make a scene again</td><td>a scene of this cartoon</td></tr>
-<tr><td>What is wrong</td><td>text</td><td>to make a scene again</td><td>not empty</td></tr>
-<tr><td>Title of a finished video</td><td>text</td><td>no; the file's name when empty</td><td>not a title already there</td></tr>
-<tr><td>Finished video</td><td>file (.mp4)</td><td>to add a film</td><td>opens as a video</td></tr>
 </tbody>
 </table>
 <p><strong>New Character</strong> (<a href="mockups/character-library.html">mockup</a>, BRD-337): “A picture as it is” keeps a picture, look and voice sample.</p>
 <p><strong>Dialogs opened here:</strong> none</p>
-<p><strong>States:</strong> empty: "No cartoons yet." · loading: the progress line and the scene rows · error: one plain line above the button (also a model file or the talking node missing in ComfyUI, BRD-355; nothing starts); the old video stays</p>
-<h4 id="this-mac-techierag-owner-29-dec-2026-brd-369-brd-371">This Mac (TechieRag) (owner, 29 Dec 2026; BRD-369, BRD-371)<a class="anchor-link" href="#this-mac-techierag-owner-29-dec-2026-brd-369-brd-371">#</a></h4>
+<p><strong>States:</strong> empty: "No films yet." · loading: the progress line and the scene rows · error: one plain line above the button (also a model file or the talking node missing in ComfyUI, BRD-355; nothing starts); the old video stays</p>
+<h4 id="a-finished-film-brd-336-to-brd-347">A finished film (BRD-336 to BRD-347)<a class="anchor-link" href="#a-finished-film-brd-336-to-brd-347">#</a></h4>
 <table>
 <thead><tr><th>Region</th><th>Control</th><th>Shows or binds</th></tr></thead>
 <tbody>
-<tr><td>Shots made on <code>cartoon-shots-on</code></td><td><code>select</code>, in order: This Mac (TechieRag), This Mac (ComfyUI), Rented computer · MiniMax H3 with voice</td><td>This Mac (TechieRag) is picked at first for a new cartoon</td></tr>
-<tr><td>Note <code>cartoon-techierag-note</code></td><td>plain line under the list, shown with This Mac (TechieRag)</td><td>"The talking scenes are made by TechieRag on this Mac with each speaker's kept voice sample; the first pictures and the silent scenes are made on ComfyUI. A talking scene takes about a quarter of an hour."</td></tr>
-<tr><td>Progress <code>cartoon-progress</code></td><td><code>Badge</code> row</td><td>"Making scene n of N on TechieRag: …" (TechieRag's step) while a scene is made there</td></tr>
+<tr><td>Video <code>cartoon-player</code>, <code>cartoon-finder</code></td><td>player, <code>Button</code></td><td>finished video, Show in Finder</td></tr>
+<tr><td>A wrong scene <code>cartoon-wrong-scene</code>, <code>cartoon-wrong-text</code>, <code>cartoon-redo</code></td><td><code>Select</code>, <code>Textarea</code>, <code>Button</code></td><td>the scene, what is wrong, Make this scene again; not shown for an added film</td></tr>
+<tr><td>Add a finished video <code>cartoon-add-title</code>, <code>cartoon-add-file</code>, <code>cartoon-add-message</code></td><td><code>Input</code>, file pick, plain line</td><td>the film's title; picking the MP4 adds it; what went wrong</td></tr>
+<tr><td>Earlier films <code>cartoon-list</code></td><td>rows with <code>Badge</code> and <code>Button</code></td><td>title, state, Open</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Validation</th></tr></thead>
+<tbody>
+<tr><td>Scene</td><td>pick one</td><td>to make a scene again</td><td>a scene of this film</td></tr>
+<tr><td>What is wrong</td><td>text</td><td>to make a scene again</td><td>not empty</td></tr>
+<tr><td>Title of a finished video</td><td>text</td><td>no; the file's name when empty</td><td>not a title already there</td></tr>
+<tr><td>Finished video</td><td>file (.mp4)</td><td>to add a film</td><td>opens as a video</td></tr>
 </tbody>
 </table>
 <h2 id="where-the-rest-lives">Where the rest lives<a class="anchor-link" href="#where-the-rest-lives">#</a></h2>

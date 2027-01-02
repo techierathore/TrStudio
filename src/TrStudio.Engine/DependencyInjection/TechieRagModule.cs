@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -15,21 +16,15 @@ public static class TechieRagModule
     /// <returns>The same collection.</returns>
     public static IServiceCollection AddTechieRagModule(this IServiceCollection aServices)
     {
-        aServices.TryAddSingleton<ITechieRagKeySource>(aProvider => new SavedHuggingFaceKey(aProvider.GetService<HuggingFaceKey>()));
         aServices.TryAddSingleton<ITechieRagMemoryFreer>(aProvider => new FilmWriterFreer(aProvider.GetService<IFilmWriter>(), aProvider.GetService<IFilmPictures>()));
         aServices.TryAddSingleton<ITechieRagMedia>(aProvider => new TechieRagMedia(
             aProvider.GetRequiredService<ILogger<TechieRagMedia>>(),
-            aProvider.GetService<ITechieRagKeySource>(),
-            aProvider.GetService<ITechieRagMemoryFreer>()));
+            aProvider.GetService<ITechieRagMemoryFreer>(),
+            // The same folder as Models: a test host never looks at the owner's (REQ-NFR-039).
+            string.IsNullOrWhiteSpace(aProvider.GetService<IConfiguration>()?[StudioModelsModule.ModelRootKey]) ? null : aProvider.GetRequiredService<IConfiguration>()[StudioModelsModule.ModelRootKey]!.Trim()));
         aServices.TryAddSingleton<TechieRagSafety>();
         aServices.TryAddSingleton<TechieRagStudio>();
         return aServices;
-    }
-
-    private sealed class SavedHuggingFaceKey(HuggingFaceKey? aKey) : ITechieRagKeySource
-    {
-        public async Task<string?> GetHuggingFaceKeyAsync() =>
-            aKey is null ? null : await aKey.ForAsync("https://huggingface.co/").ConfigureAwait(false);
     }
 
     /// <summary>

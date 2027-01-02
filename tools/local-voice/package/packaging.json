@@ -1,0 +1,65 @@
+{
+  "component": "trstudio-voice",
+  "goesTo": "TrStudio.app/Contents/Resources/voice",
+  "stagingFolder": "tests/.artifacts/voice-component",
+  "neverInside": ["model weights", "*.command", "launch agents or login items", "pip", "__pycache__", "links to outside", "paths of a developer's Mac"],
+  "runtime": {
+    "what": "python-build-standalone, install_only, Apple silicon. It can be moved: it finds its library beside itself.",
+    "version": "cpython-3.12.16+20261201-aarch64-apple-darwin",
+    "goesTo": "python",
+    "leftOut": "Every command except python3.12, pip, Tcl/Tk, the headers and the manual."
+  },
+  "worker": { "from": "tools/local-voice/component", "goesTo": "worker" },
+  "libraries": {
+    "why three": "Their pinned versions conflict, so each helper has its own folder and no other helper sees it.",
+    "versions": "The ones that work together in the owner's install of December 2026. Integration fixes them with hashes before it fetches any.",
+    "canBeLeftOut": "stage leaves these out: the reason, then the names of the packages and of the folders they bring. Nothing the helper imports may be among them.",
+    "speak": {
+      "goesTo": "worker/lib/speak",
+      "main": ["parler_tts 0.2.2", "transformers 4.46.1", "tokenizers 0.20.3", "torch 2.15.0", "torchaudio 2.11.1", "descript_audio_codec 1.0.0", "descript_audiotools 0.7.2", "sentencepiece 0.2.3", "numpy 2.5.5"],
+      "canBeLeftOut": {
+        "Training and its tests": ["training", "tests"],
+        "The server of the TensorBoard page": ["grpc", "grpcio", "tensorboard_data_server"],
+        "Reading, measuring and drawing sound files; speaking makes sound and reads none. Without numba this helper compiles no code while it runs": ["librosa", "numba", "llvmlite", "scikit_learn", "sklearn", "joblib", "threadpoolctl", "narwhals", "soxr", "pooch", "lazy_loader", "msgpack", "decorator", "pystoi", "torch_stoi", "pyloudnorm", "matplotlib", "mpl_toolkits", "pylab", "fonttools", "kiwisolver", "contourpy", "cycler", "pyparsing", "markdown2"]
+      }
+    },
+    "copy": {
+      "goesTo": "worker/lib/copy",
+      "main": ["chatterbox_tts 0.1.7", "transformers 5.2.0", "tokenizers 0.22.2", "torch 2.6.0", "torchaudio 2.6.0", "s3tokenizer 0.3.0", "resemble_perth 1.0.1", "librosa 0.11.0", "numba 0.68.1", "setuptools 80.10.2", "numpy 1.26.4"],
+      "canBeLeftOut": {
+        "The demo page": ["gradio", "gradio_client", "fastapi", "uvicorn", "starlette", "safehttpx", "groovy", "aiofiles", "orjson", "semantic_version", "python_multipart", "multipart", "ffmpy", "tomlkit", "pandas", "pytz"],
+        "The project's own tools": ["pre_commit", "virtualenv", "distlib", "identify", "cfgv", "nodeenv", "python_discovery"]
+      }
+    },
+    "listen": {
+      "goesTo": "worker/lib/listen",
+      "main": ["faster_whisper 1.2.1", "ctranslate2 4.9.1", "onnxruntime 1.32.0", "av 19.0.2", "tokenizers 0.23.3", "numpy 2.5.5"],
+      "canBeLeftOut": {
+        "librosa and what only it needs; it served the earlier server": ["librosa", "numba", "llvmlite", "scipy", "scikit_learn", "sklearn", "joblib", "threadpoolctl", "narwhals", "cloudpickle", "soxr", "soundfile", "_soundfile", "_soundfile_data", "licensing", "cffi", "_cffi_backend", "pycparser", "pooch", "platformdirs", "lazy_loader", "msgpack", "decorator"]
+      }
+    }
+  },
+  "programs": {
+    "ffmpeg": { "goesTo": "bin/ffmpeg", "must": "Be built for this Mac with nothing linked to Homebrew: only /usr/lib, /System and libraries inside the component. It needs pcm_s16le, wav, mp3, aac, flac and opus reading, the aresample and atempo filters, and pipes." },
+    "ffprobe": { "goesTo": "bin/ffprobe", "must": "The same build as ffmpeg." },
+    "onlyForThisMac": {
+      "flag": "--this-mac-homebrew-ffmpeg, for stage and for check",
+      "what": "The one exception, allowed by the owner on 1 January 2027 for the first install on his own Mac: exactly /opt/homebrew/bin/ffmpeg and /opt/homebrew/bin/ffprobe, used where they are and not copied. The manifest then says onlyForThisMac and names the two. Such a package is never given to anybody else.",
+      "needs": "The app's permission to read /opt/homebrew (Entitlements.plist has it); the helper takes it over."
+    }
+  },
+  "models": "Not in the component. The library gives each one's checked folder when a voice is first used; nothing downloads by itself. Engines: parler (with description-tokenizer/ inside its folder), chatterbox, faster-whisper.",
+  "signing": {
+    "order": "Every library first, then the programs with helper.entitlements, then the app. An app's signature does not cover programs under Resources by itself.",
+    "options": ["--force", "--timestamp", "--options runtime"],
+    "development": "--no-timestamp signs without asking Apple's time server; only for a development identity.",
+    "toFindOut": "Whether numba and torch need com.apple.security.cs.allow-jit or allow-unsigned-executable-memory under the hardened runtime. If they do, the programs that load them get exactly that one and no other."
+  },
+  "steps": [
+    "python3 tools/local-voice/package/voice_package.py stage --runtime <folder> --speak <folder> --copy <folder> --listen <folder> --ffmpeg <file> --ffprobe <file> --version <version> --out <new folder>",
+    "python3 tools/local-voice/package/voice_package.py check <new folder>",
+    "python3 tools/local-voice/package/voice_package.py sign <new folder> --identity <the app's identity>",
+    "dotnet build src/TrStudio/TrStudio.csproj -c Release -p:VoiceComponentFolder=<new folder>   (copies it into the app before the app itself is signed)",
+    "python3 tools/local-voice/package/voice_package.py check <app>/Contents/Resources/voice --signed --app <app>"
+  ]
+}

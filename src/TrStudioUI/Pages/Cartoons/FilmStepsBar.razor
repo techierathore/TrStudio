@@ -1,0 +1,54 @@
+@* BRD-376: the four steps from a story to a film, planned and done, the same in Films and in Episodes on this Mac. Nothing has to be approved, unless the film was begun with Make the sheets first. *@
+<div class="stack" style="gap:6px;min-width:0" data-testid="film-steps-bar">
+    <ol style="display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0" aria-label="Film steps">
+        @foreach (var (vNumber, vStep) in Shown.Index())
+        {
+            <li @key="vStep.Key"><Badge Variant="@Look(vStep.State)" data-testid="@($"film-step-{vStep.Key}")">@(vNumber + 1) @vStep.Name · @vStep.Text</Badge></li>
+        }
+    </ol>
+    <p class="muted-sm" style="margin:0" data-testid="film-steps-line">@(WaitsForLook ? "The sheets wait for your look. The other steps run after it." : "The steps run one after the other. You do not have to approve anything.")</p>
+    @if (Parts.Length > 0)
+    {
+        <p class="muted-sm" style="margin:0;white-space:pre-line" data-testid="film-parts">@Parts</p>
+    }
+    @if (Missing.Length > 0)
+    {
+        <p role="alert" class="cartoon-message" style="margin:0" data-testid="film-missing">@Missing</p>
+    }
+</div>
+
+@code {
+    /// <summary>One step as the server counts it.</summary>
+    public sealed record Step(string Key, string Name, string State, int Done, int Planned, string Text);
+
+    /// <summary>The four steps and what keeps the film from starting.</summary>
+    public sealed record Plan(IReadOnlyList<Step> Steps, bool Cartoon, string Missing, IReadOnlyList<string> People, string MadeOn, string Parts = "", bool Plain = false);
+
+    private static readonly Step[] cWaiting =
+    [
+        new("story", "Story", "waiting", 0, 1, "waiting"), new("sheets", "Sheets", "waiting", 0, 0, "waiting"),
+        new("shots", "Shots", "waiting", 0, 0, "waiting"), new("film", "Film", "waiting", 0, 1, "waiting"),
+    ];
+
+    /// <summary>The steps; without them all four wait.</summary>
+    [Parameter] public IReadOnlyList<Step>? Steps { get; set; }
+
+    /// <summary>Whether the film waits until the person used its sheets.</summary>
+    [Parameter] public bool WaitsForLook { get; set; }
+
+    /// <summary>What is missing, in plain words; empty when nothing is.</summary>
+    [Parameter] public string Missing { get; set; } = string.Empty;
+
+    /// <summary>Which silent shots are made in parts; empty when none is.</summary>
+    [Parameter] public string Parts { get; set; } = string.Empty;
+
+    private IReadOnlyList<Step> Shown => Steps is { Count: > 0 } ? Steps : cWaiting;
+
+    private static BadgeVariant Look(string aState) => aState switch
+    {
+        "done" => BadgeVariant.Success,
+        "failed" => BadgeVariant.Danger,
+        "working" => BadgeVariant.Warning,
+        _ => BadgeVariant.Outline,
+    };
+}

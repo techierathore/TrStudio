@@ -146,7 +146,7 @@ Build TrStudio — an avatar-led, self-hostable AI image & video generation plat
 | REQ-NFR-004 | Reliability (durable jobs, crash retry) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-004 WorkerKilledMidJobLeavesQueueIntactAndJobFailsCl` | [view](#d-req-nfr-004) |
 | REQ-NFR-005 | Security (auth, encrypted keys, no secret leaks) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-005 LogsAndUrlsHoldNoSecretAfterARun` | [view](#d-req-nfr-005) |
 | REQ-NFR-006 | Privacy (local stays local; closed-API routing flagged) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-006 LocalJobMakesNoExternalCall` | [view](#d-req-nfr-006) |
-| REQ-NFR-007 | Cost control (estimates, idle-stop, cap + alerts) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-007 PaidJobShowsEstimateBeforeRun` | [view](#d-req-nfr-007) |
+| REQ-NFR-007 | Cost control (estimates, idle-stop, cap + alerts, one paid order for one click) | Needs re-verify | 75% | 1 Jan 2027: a paid order is never placed again by itself (BRD-75 amended); built and tested with pretended providers | [view](#d-req-nfr-007) |
 | REQ-NFR-008 | Observability (Serilog + OpenTelemetry, job IDs) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-008 JobIdLinksSubmitProviderAndAssetInLogsAndMetrics` | [view](#d-req-nfr-008) |
 | REQ-NFR-009 | Extensibility (registry-driven UI; model = config) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-009 NewRegistryRowIsCreatorUsableWithZeroCodeChange` | [view](#d-req-nfr-009) |
 | REQ-NFR-010 | Compliance (provenance, audit, retention of log rows, DPDP) | Verified | 100% | 2026-11-23 verify: PASS — test `REQ-NFR-010 RetentionRemovesOldLogRowsAndKeepsEveryAsset` | [view](#d-req-nfr-010) |
@@ -459,7 +459,7 @@ Build TrStudio — an avatar-led, self-hostable AI image & video generation plat
 ### Phase 3 — Managed ComfyUI + RunPod
 
 <a id="d-req-fn-028"></a>
-- **REQ-FN-028** — RunPod serverless integration: register endpoint/template, submit jobs, stream status, scale to zero automatically (start/stop on demand). *Also checked:* a heavy job cold-starts a worker, runs, and the worker idle-stops to zero. (BRD-12)
+- **REQ-FN-028** — RunPod serverless integration: register endpoint/template, submit jobs, stream status, scale to zero automatically (start/stop on demand). TrStudio cannot fetch a result from this direct way yet, so it orders nothing there and says so in one line; a ComfyUI computer rented on RunPod is another way and works (changed 1 Jan 2027). *Also checked:* a heavy job cold-starts a worker, runs, and the worker idle-stops to zero. (BRD-12)
   - *Acceptance:* When a High-tier job is submitted on Avatar studio, then a RunPod worker starts, runs it, then stops.
 
 <a id="d-req-fn-029"></a>
@@ -715,7 +715,7 @@ Making a clip longer (BRD-46) moved to phase 3 on 17 Nov 2026 with its row; see 
   - *Acceptance:* When a local job runs, then no external call is made; a closed-API job shows the routing banner.
 
 <a id="d-req-nfr-007"></a>
-- **REQ-NFR-007** — Cost control: per-job estimates; RunPod idle auto-stop; monthly cap + alerts across RunPod and closed APIs. *Also checked:* estimates precede every paid run; cap alerts fire; idle workers stop. (BRD-75)
+- **REQ-NFR-007** — Cost control: per-job estimates; RunPod idle auto-stop; monthly cap + alerts across RunPod and closed APIs. A paid order is placed only by the creator's own click: when its answer is lost, or its result cannot be fetched or saved, nothing is ordered again by itself. The screen says that the first order may already have been charged and offers Fetch the same order and Place a new paid order (added 1 Jan 2027). *Also checked:* estimates precede every paid run; cap alerts fire; idle workers stop. (BRD-75)
   - *Acceptance:* When a paid job is about to run, then a cost estimate is shown first.
 
 <a id="d-req-nfr-008"></a>

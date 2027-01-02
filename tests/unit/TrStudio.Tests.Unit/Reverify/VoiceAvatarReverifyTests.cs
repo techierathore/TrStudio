@@ -40,7 +40,7 @@ public class VoiceAvatarReverifyTests
     [Fact(DisplayName = "REQ-FN-031 EnglishAndHindiSynthesizeDegradeToPlaceholderAudio")]
     public async Task EnglishAndHindiSynthesizeDegradeToPlaceholderAudioAsync()
     {
-        await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false);
+        await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false, aConfigure: AskForThePlaceholder);
         using var vClient = vEngine.Client(vEngine.SignIn(UserRole.Creator));
 
         var vVoices = await GetAsync<List<PresetVoiceResponse>>(vClient, "/api/v1/voice/preset-voices");
@@ -71,13 +71,14 @@ public class VoiceAvatarReverifyTests
         await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false);
         using var vClient = vEngine.Client(vEngine.SignIn(UserRole.Creator));
 
+        var vKept = await PostAsync<TrStudio.Engine.Domain.Voice.VoiceSampleKept>(vClient, "/api/v1/voice/samples", new TrStudio.Engine.Domain.Voice.VoiceSampleUpload { Content = [1, 2, 3] });
         var vRefused = await vClient.PostAsJsonAsync("/api/v1/voice/clone", new VoiceCloneRequest
         {
             VoiceName = "Jai clone",
             IsRealPerson = true,
             NotACharacter = true,
-            RecordingHash = new string('a', 64),
-            SampleReference = "sample.wav"
+            RecordingHash = vKept.RecordingHash,
+            SampleReference = vKept.SampleReference
         });
         Assert.Equal(HttpStatusCode.Forbidden, vRefused.StatusCode);
         var vRefusedBody = (await vRefused.Content.ReadFromJsonAsync<VoiceCloneResponse>(objJson))!;
@@ -92,14 +93,14 @@ public class VoiceAvatarReverifyTests
         var vConsent = await PostAsync<VoiceConsentResponse>(vClient, "/api/v1/voice/consent", new VoiceConsentRequest
         {
             NotACharacter = true,
-            RecordingHash = new string('a', 64),
+            RecordingHash = vKept.RecordingHash,
             EvidenceDetail = "Signed release form on file.",
             ConsentGranted = true
         });
         Assert.True(vConsent.Recorded);
 
         var vAllowed = await PostAsync<VoiceCloneResponse>(vClient, "/api/v1/voice/clone",
-            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = new string('a', 64), SampleReference = "sample.wav" });
+            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = vKept.RecordingHash, SampleReference = vKept.SampleReference });
         Assert.False(vAllowed.Blocked);
         Assert.True(vAllowed.ConsentVerified);
     }
@@ -145,7 +146,7 @@ public class VoiceAvatarReverifyTests
     [Fact(DisplayName = "REQ-FN-035 ClipSentToAvatarCarriesItsTiming")]
     public async Task ClipSentToAvatarCarriesItsTimingAsync()
     {
-        await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false);
+        await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false, aConfigure: AskForThePlaceholder);
         using var vClient = vEngine.Client(vEngine.SignIn(UserRole.Creator));
 
         var vClip = await PostAsync<VoiceSynthesizeResponse>(vClient, "/api/v1/voice/synthesize",
@@ -262,7 +263,7 @@ public class VoiceAvatarReverifyTests
     [Fact(DisplayName = "REQ-FN-038 ScriptToVideoRunsAllStagesAsOnePipeline")]
     public async Task ScriptToVideoRunsAllStagesAsOnePipelineAsync()
     {
-        await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false);
+        await using var vEngine = await DesktopEngine.StartAsync(aStartWorkers: false, aConfigure: AskForThePlaceholder);
         using var vClient = vEngine.Client(vEngine.SignIn(UserRole.Creator));
         var vCharacterId = await CreateCharacterAsync(vClient);
 
@@ -413,6 +414,10 @@ public class VoiceAvatarReverifyTests
         Assert.Contains("Hello everyone", vResult.Captions);
         Assert.Contains("Welcome to the show", vResult.Captions);
     }
+
+    /// <summary>The silent placeholder comes only when it is asked for by name; without that TrStudio's own voice speaks or says why it cannot (BRD-380).</summary>
+    private static void AskForThePlaceholder(IServiceCollection aServices)
+        => aServices.AddSingleton(new TrStudio.Engine.Domain.Voice.VoiceOptions { SyntheticFallback = true, SyntheticAskedFor = true });
 
     private static async Task<Guid> CreateCharacterAsync(HttpClient aClient)
     {

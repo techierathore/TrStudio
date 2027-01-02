@@ -19,6 +19,7 @@ namespace TrStudioUI.Navigation;
 public sealed class AppShellNavigation
 {
     private readonly AppNavigationConfig objCreatorNav;
+    private readonly AppNavigationConfig objCreatorOnlyNav;
     private readonly AppNavigationConfig objManagementNav;
     private readonly IAuthSession objAuthSession;
     private bool objInitialized;
@@ -33,6 +34,7 @@ public sealed class AppShellNavigation
         IAuthSession aAuthSession)
     {
         objCreatorNav = aCreatorNav;
+        objCreatorOnlyNav = aCreatorNav with { Groups = [.. aCreatorNav.Groups.Select(aGroup => aGroup with { Items = [.. aGroup.Items.Where(aItem => !IsManagementPath(aItem.Href))] })] };
         objManagementNav = aManagementNav;
         objAuthSession = aAuthSession;
     }
@@ -55,9 +57,31 @@ public sealed class AppShellNavigation
     /// <summary>Whether the user may switch surfaces in-app (Owner only — the sole role with both).</summary>
     public bool CanSwitchSurface => CanAccessCreator && CanAccessManagement;
 
-    /// <summary>The navigation configuration for the active surface.</summary>
+    /// <summary>The navigation configuration for the active surface. An entry of the studio menu that leads to a management page shows only for a role that may open it.</summary>
     public AppNavigationConfig Current =>
-        Surface == AppSurface.Management ? objManagementNav : objCreatorNav;
+        Surface == AppSurface.Management ? objManagementNav : CanAccessManagement ? objCreatorNav : objCreatorOnlyNav;
+
+    /// <summary>The page of the studio menu that was open last; the way back from Models leads there.</summary>
+    public string StudioPath { get; private set; } = TrStudioNavSets.CreatorLandingPath;
+
+    /// <summary>Keeps the page as the way back, when it is one of the studio menu and not a management page.</summary>
+    /// <param name="aRelativePath">The base-relative path of the current route.</param>
+    public void Remember(string aRelativePath)
+    {
+        if (!IsManagementPath(aRelativePath) && NavRouteMatcher.FindActive(objCreatorNav, aRelativePath) is not null)
+        {
+            StudioPath = "/" + aRelativePath.TrimStart('/');
+        }
+    }
+
+    /// <summary>Shows the studio menu again (for a role that has both).</summary>
+    public void ShowStudio()
+    {
+        if (Surface == AppSurface.Management)
+        {
+            SwitchSurface();
+        }
+    }
 
     /// <summary>The default landing route for the active surface.</summary>
     public string CurrentLandingPath =>

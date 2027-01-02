@@ -22,6 +22,15 @@ public class Program
 			Environment.Exit(vCode);
 		}
 
+		// REQ-NFR-026: before anything is written, a check gets a workspace of its own or the app ends here. No argument: the owner's own library.
+		if (MauiProgram.PrepareWorkspace(args) is { } vEnd)
+		{
+			var vSay = new StreamWriter(new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle((IntPtr)1, false), FileAccess.Write, 1, false)) { AutoFlush = true };
+			vSay.WriteLine(vEnd.Line);
+			vSay.Flush();
+			Environment.Exit(vEnd.Code);
+		}
+
 		// REQ-UI-190: the episode made without the screen; no window is opened and the process ends with the exit code.
 		if (TrStudio.Engine.Domain.Episodes.EpisodeCommandOptions.IsRequested(args))
 		{

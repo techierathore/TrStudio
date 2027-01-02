@@ -3,8 +3,8 @@ using TrStudio.Models.Contracts;
 namespace TrStudio.Engine.Providers.LocalVoice;
 
 /// <summary>
-/// What Hardware and Setup does with the local voice server: check the kept address, or take a new one and check it. The address is
-/// kept as typed (the server may be started right after), and the message says plainly what answered.
+/// What Hardware and Setup says of the voice: TrStudio's own, which needs no address and starts by itself (BRD-380), or a server on another machine
+/// whose address was typed. An address is kept as typed, and the message says plainly what answered.
 /// </summary>
 public static class LocalVoiceConnection
 {
@@ -57,6 +57,11 @@ public static class LocalVoiceConnection
         await aSpeech.LoadSavedAsync(aCancellationToken).ConfigureAwait(false);
         var vHealth = await aSpeech.CheckAsync(aCancellationToken).ConfigureAwait(false);
         var vAddress = aSpeech.BaseUrl;
+        if (vAddress.Length == 0 && vHealth.Ready)
+        {
+            return (true, string.Empty, "Speech check: TrStudio's own. It starts by itself.");
+        }
+
         if (vHealth.Ready)
         {
             return (true, vAddress, $"Speech check: answers at {vAddress} (faster-whisper large-v3)");
@@ -65,8 +70,8 @@ public static class LocalVoiceConnection
         return (false, vAddress, vHealth.Reachable
             ? $"Speech check: answers at {vAddress}, still loading its model"
             : vAddress.Length == 0
-                ? "Speech check: no address is saved. Type it below, or pick a server that has a TrStudio helper."
-                : $"Speech check: does not answer at {vAddress}. It starts with the Local voice (bash tools/local-voice/start.sh on that machine).");
+                ? "Speech check: " + vHealth.Message
+                : $"Speech check: does not answer at {vAddress}. Start it on that machine, or check the address.");
     }
 
     private static async Task<LocalVoiceConnectResult> CheckAsync(LocalVoiceClient aClient, CancellationToken aCancellationToken)
@@ -74,6 +79,15 @@ public static class LocalVoiceConnection
         var vHealth = await aClient.CheckAsync(aCancellationToken).ConfigureAwait(false);
         var vAddress = aClient.BaseUrl;
         var vSpeech = await SpeechAsync(aClient.Speech, aCancellationToken).ConfigureAwait(false);
+        if (vHealth.IsOwn)
+        {
+            return new LocalVoiceConnectResult
+            {
+                Connected = vHealth.Reachable, Ready = vHealth.Ready, Address = vAddress, SpeechCheckAnswers = vSpeech.Answers, SpeechCheckAddress = vSpeech.Address, SpeechCheckMessage = vSpeech.Message,
+                Message = vAddress.Length == 0 ? vHealth.Message : $"No Local voice answers at {vAddress}, so TrStudio uses its own. {vHealth.Message}",
+            };
+        }
+
         if (!vHealth.Reachable)
         {
             return new LocalVoiceConnectResult
@@ -81,7 +95,7 @@ public static class LocalVoiceConnection
                 Address = vAddress,
                 Message = vAddress.Length == 0
                     ? LocalVoiceClient.NoAddressMessage
-                    : $"Nothing answered at {vAddress}. Start the local voice (bash tools/local-voice/start.sh on that machine), or check the address.",
+                    : $"Nothing answered at {vAddress}. Start the local voice on that machine, or check the address.",
                 SpeechCheckAnswers = vSpeech.Answers,
                 SpeechCheckAddress = vSpeech.Address,
                 SpeechCheckMessage = vSpeech.Message

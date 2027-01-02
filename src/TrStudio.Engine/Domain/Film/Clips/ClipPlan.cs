@@ -40,13 +40,19 @@ public static class ClipPlan
     /// <summary>The value an Episodes request sends when the talking shots are made by TechieRag on this Mac (BRD-369, owner 29 Dec 2026).</summary>
     public const string TechieRagChoice = "techierag";
 
+    /// <summary>The choice for this Mac's own engines, which make every part of an episode with no other program (REQ-FN-195).</summary>
+    public const string ThisMacChoice = "local";
+
+    /// <summary>What an episode or film of this Mac's own engines is recorded as.</summary>
+    public const string ThisMacModelId = "trstudio-local-film";
+
     /// <summary>Frames in one second of a clip.</summary>
     public const int FramesPerSecond = 24;
 
     /// <summary>The fewest frames a shot is made with: 5 + 17 x 6 = 107, 4.46 seconds (shots are meant for 4 to 15 seconds).</summary>
     public const int MinFrames = 107;
 
-    /// <summary>The fewest frames a clip takes (about 3 seconds). Cartoon reels uses it: a clip much longer than its line may say the line twice (BRD-340).</summary>
+    /// <summary>The fewest frames a clip takes (about 3 seconds). Films uses it: a clip much longer than its line may say the line twice (BRD-340).</summary>
     public const int ShortestFrames = 73;
 
     /// <summary>The most frames a shot is made with: 5 + 17 x 20 = 345, 14.375 seconds (362 would pass 15 seconds).</summary>

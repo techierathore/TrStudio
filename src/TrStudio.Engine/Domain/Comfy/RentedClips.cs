@@ -15,10 +15,10 @@ public sealed record RentedShot(Guid FirstPictureAssetId, int Frames, int Width,
 public class RentedClips(IComfyServerStore aStore, RunPodComputerService aComputers, IComfyTestRunService aRuns)
 {
     /// <summary>Said when no rented computer runs (BRD-357).</summary>
-    public const string NoComputer = "No rented computer is running. Open RunPod & Ops and press Start, then press Make cartoon again.";
+    public const string NoComputer = "No rented computer is running. Open RunPod & Ops and press Start, then press Make film again.";
 
     /// <summary>Said when the rented computer lacks MiniMax H3 (BRD-357).</summary>
-    public const string NoModels = "The rented computer does not have MiniMax H3 yet. Open Model Library and press Install video models, then press Make cartoon again.";
+    public const string NoModels = "The rented computer does not have MiniMax H3 yet. Open Model Library and press Install video models, then press Make film again.";
 
     /// <summary>How often a run is asked whether it has ended.</summary>
     public TimeSpan Look { get; init; } = TimeSpan.FromSeconds(3);

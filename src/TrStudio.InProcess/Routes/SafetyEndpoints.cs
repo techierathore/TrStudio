@@ -81,9 +81,10 @@ public static class SafetyEndpoints
             return Results.Unauthorized();
         }
 
+        // Reserved: "#voice:" and "#sound:" for a recording, "#photo:" for a likeness. Their own screens check the person, the age and the bytes first.
         if (CharacterVoiceRule.IsReserved(aRequest.SubjectReference))
         {
-            return Results.BadRequest(new ConsentRecordResponse { Recorded = false, Message = "A consent for a recording is given on the character's card or in Voice studio, not here." });
+            return Results.BadRequest(new ConsentRecordResponse { Recorded = false, Message = "A consent for a recording or a photo is given on the character's card or in Voice studio, not here." });
         }
 
         var vResponse = await aConsentService.RecordAsync(aRequest, vUserId, aCancellationToken);

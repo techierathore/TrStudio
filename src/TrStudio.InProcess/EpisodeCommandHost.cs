@@ -64,10 +64,16 @@ public static class EpisodeCommandHost
         return vResult.ExitCode;
     }
 
-    /// <summary>Whether another process of the app is alive.</summary>
+    /// <summary>Whether another process of the app is alive. The marks say it on the Mac, where the sandbox shows no other process; the list of processes
+    /// says it elsewhere. When this process could not make its own mark nobody knows, and that counts as open.</summary>
     /// <returns>True when one is.</returns>
     public static bool AnotherAppProcessRunning()
     {
+        if (OpenCopies.CannotTell || OpenCopies.Mine?.AnotherIsOpen() == true)
+        {
+            return true;
+        }
+
         using var vSelf = Process.GetCurrentProcess();
         return Process.GetProcessesByName(vSelf.ProcessName).Any(aProcess =>
         {

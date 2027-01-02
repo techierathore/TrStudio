@@ -13,6 +13,9 @@ namespace TrStudio.InProcess.Routes;
 /// </summary>
 public static class LibrarySizeEndpoints
 {
+    /// <summary>The setting that names the folder of the library's copies; only the app's own library has one.</summary>
+    public const string CopiesFolderKey = "LocalStore:CopiesFolder";
+
     /// <summary>Maps the library-size route.</summary>
     /// <param name="aApp">The route table.</param>
     /// <returns>The same application for chaining.</returns>
@@ -21,7 +24,8 @@ public static class LibrarySizeEndpoints
         aApp.MapGet($"{ApiRoutes.Account}/library-size", (IConfiguration aConfiguration) =>
         {
             var vFolder = aConfiguration[LocalStoreOptions.DataFolderKey] ?? string.Empty;
-            return Results.Ok(new LibrarySizeResponse { Bytes = LibrarySize.MeasureBytes(vFolder, aSkipOtherLibraries: true) });
+            var vCopy = aConfiguration[CopiesFolderKey] is { Length: > 0 } vCopies ? LibraryCopy.Last(vCopies) : null;
+            return Results.Ok(new LibrarySizeResponse { Bytes = LibrarySize.MeasureBytes(vFolder, aSkipOtherLibraries: true), CopyFolder = vCopy?.Folder, CopyMadeUtc = vCopy?.MadeUtc });
         }).WithName("GetLibrarySize");
         return aApp;
     }

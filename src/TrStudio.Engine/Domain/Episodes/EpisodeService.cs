@@ -64,6 +64,9 @@ public sealed partial class EpisodeService
     private readonly TrStudio.Engine.Domain.Characters.PhotoCharacterGuard? objPhotoGuard;
     private readonly EpisodeMusicMaker? objMusic;
     private readonly TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia? objTechieRag;
+    private readonly TrStudio.Engine.Domain.Film.Local.LocalFilmStudio? objLocalFilm;
+    private readonly TrStudio.Engine.Domain.Cartoons.CartoonCast? objCast;
+    private readonly TrStudio.Engine.Domain.Film.FilmPlanner? objPlanner;
 
     /// <summary>Initialises the service.</summary>
     public EpisodeService(
@@ -82,8 +85,12 @@ public sealed partial class EpisodeService
         TrStudio.Engine.Domain.Characters.PhotoCharacterGuard? aPhotoGuard = null,
         EpisodeMusicMaker? aMusic = null,
         IProviderConnectionService? aConnections = null,
-        TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia? aTechieRag = null)
+        TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia? aTechieRag = null,
+        TrStudio.Engine.Domain.Film.Local.LocalFilmStudio? aLocalFilm = null,
+        TrStudio.Engine.Domain.Cartoons.CartoonCast? aCast = null,
+        TrStudio.Engine.Domain.Film.FilmPlanner? aPlanner = null)
     {
+        (objLocalFilm, objCast, objPlanner) = (aLocalFilm, aCast, aPlanner);
         objTechieRag = aTechieRag;
         objConnections = aConnections;
         objMusic = aMusic;
@@ -151,8 +158,9 @@ public sealed partial class EpisodeService
     /// <summary>The models, looks and Local's state for the screen.</summary>
     /// <param name="aUserId">The signed-in user.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>
+    /// <param name="aOnlyThisMac">Only this Mac's own engines are asked about, where the build has them; no other program is looked for.</param>
     /// <returns>The options.</returns>
-    public async Task<EpisodeOptionsView> OptionsAsync(string aUserId, CancellationToken aCancellationToken = default)
+    public async Task<EpisodeOptionsView> OptionsAsync(string aUserId, CancellationToken aCancellationToken = default, bool aOnlyThisMac = false)
     {
         var vView = new EpisodeOptionsView { OutputFolder = OutputFolder };
         var vVisible = OnCurrentServer(await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false));
@@ -187,6 +195,20 @@ public sealed partial class EpisodeService
             .Select(aPreset => new EpisodeStyleOption(aPreset.PresetId, aPreset.Name))
             .ToList();
 
+        // REQ-UI-191: the limits talking shots are planned with.
+        var vLimits = TrStudio.Engine.Domain.Film.Clips.TalkingPrograms.FilmShots;
+        vView.TalkingProgramName = vLimits.Name;
+        vView.TalkingLimits = vLimits.Text;
+        vView.ClipSizes = ClipPlan.Sizes.Select(aSize => new EpisodeClipSizeOption(aSize.Key, aSize.Label, aSize.Use, aSize == ClipPlan.DefaultSize)).ToList();
+        // REQ-FN-195: this Mac's own engines need no other program, so the choice stands also where ComfyUI is missing. What a script lacks is named by its plan.
+        vView.ThisMacReady = objLocalFilm is { IsInBuild: true };
+        if (aOnlyThisMac && vView.ThisMacReady)
+        {
+            // REQ-NFR-039: ComfyUI and the voice server are not looked for until the creator asks for another way.
+            (vView.LocalAvailable, vView.OthersAsked) = (true, false);
+            return vView;
+        }
+
         var (vLocal, vNote) = await LocalStateAsync(vVisible, aCancellationToken).ConfigureAwait(false);
         vView.LocalAvailable = vLocal is not null;
         vView.LocalNote = vNote;
@@ -206,10 +228,6 @@ public sealed partial class EpisodeService
         // Codex check F1: TechieRag's talking shots need its own model and ComfyUI's first-picture files only, never the talking node.
         vView.TechieRagReady = objTechieRag?.CheckOnDisk(TrStudio.Engine.Domain.Media.TechieRag.TechieRagModel.TalkingShot) is null && objTechieRag is not null
             && objClips is not null && await objClips.ReadyProblemAsync(false, aCancellationToken).ConfigureAwait(false) is null;
-        // REQ-UI-191: the limits talking shots are planned with.
-        var vLimits = TrStudio.Engine.Domain.Film.Clips.TalkingPrograms.FilmShots;
-        vView.TalkingProgramName = vLimits.Name;
-        vView.TalkingLimits = vLimits.Text;
         vView.ClipsNote = vClipsProblem ?? $"ComfyUI makes each talking shot from the character's picture and the shot's voice line, one shot at a time: {vLimits.Text}";
         if (vLocal is null && (vView.ClipsReady || vView.TechieRagReady))
         {
@@ -224,12 +242,17 @@ public sealed partial class EpisodeService
         }
 
         vView.LocalVideoAvailable = vLocal is not null;
+        if (vView.ThisMacReady && !vView.LocalAvailable)
+        {
+            vView.LocalAvailable = true;
+            vView.LocalNote = string.Empty;
+        }
+
         vView.ServerVideoModels = ServerVideoModels(vVisible, vView.ClipsReady);
         // REQ-UI-188: whether ComfyUI has the ACE-Step model that makes the music.
         var vMusic = objMusic is null ? new MusicModelState(false, string.Empty, "Music is not available in this build.") : await objMusic.ProbeAsync(aCancellationToken).ConfigureAwait(false);
         vView.MusicReady = vMusic.Present;
         vView.MusicNote = vMusic.Note;
-        vView.ClipSizes = ClipPlan.Sizes.Select(aSize => new EpisodeClipSizeOption(aSize.Key, aSize.Label, aSize.Use, aSize == ClipPlan.DefaultSize)).ToList();
         return vView;
     }
 
@@ -389,8 +412,12 @@ public sealed partial class EpisodeService
             throw new InvalidOperationException("An episode is being made. Stop it first, or wait for it to finish.");
         }
 
-        var vPlans = await PrepareAsync(aRequest, aUserId, aCancellationToken).ConfigureAwait(false);
-        if (vPlans[0].VideoModel.ProviderKind == ProviderKind.ComfyUi)
+        var vPlans = await PrepareAsync(aRequest, aUserId, aCancellationToken, true).ConfigureAwait(false);
+        if (LocalEpisodeMaker.OnThisMac(vPlans[0].Run))
+        {
+            // The check above found the versions; no picture model of ComfyUI is remembered or asked for.
+        }
+        else if (vPlans[0].VideoModel.ProviderKind == ProviderKind.ComfyUi)
         {
             if (vPlans[0].PictureModel is { } vLocalPicture)
             {
@@ -552,7 +579,7 @@ public sealed partial class EpisodeService
 
     private sealed record PreparedRun(EpisodeRun Run, RegistryModel VideoModel, RegistryModel? PictureModel, Func<string, string> KeyAt);
 
-    private async Task<IReadOnlyList<PreparedRun>> PrepareAsync(EpisodeRequest aRequest, string aUserId, CancellationToken aCancellationToken)
+    private async Task<IReadOnlyList<PreparedRun>> PrepareAsync(EpisodeRequest aRequest, string aUserId, CancellationToken aCancellationToken, bool aStart = false)
     {
         var (vFile, vView) = Read(aRequest.Files);
         if (vFile is null || vView.Faults.Count > 0)
@@ -573,15 +600,25 @@ public sealed partial class EpisodeService
         var vVisible = OnCurrentServer(await objCatalog.ListVisibleAsync(aCancellationToken).ConfigureAwait(false));
         var vKnown = await objCatalog.ListKnownAsync(aCancellationToken).ConfigureAwait(false);
         RegistryModel vVideo;
-        var vFilmShot = string.Equals(aRequest.VideoModelId, LocalModelId, StringComparison.OrdinalIgnoreCase)
+        var vOnThisMac = IsOnThisMac(aRequest);
+        var vFilmShot = vOnThisMac || string.Equals(aRequest.VideoModelId, LocalModelId, StringComparison.OrdinalIgnoreCase)
             && (string.Equals(aRequest.Talking, ClipPlan.TalkingChoice, StringComparison.OrdinalIgnoreCase) || string.Equals(aRequest.Talking, ClipPlan.TechieRagChoice, StringComparison.OrdinalIgnoreCase));
         var vOnRag = vFilmShot && string.Equals(aRequest.Talking, ClipPlan.TechieRagChoice, StringComparison.OrdinalIgnoreCase);
-        if (vOnRag && (objTechieRag is null ? "TechieRag cannot be used in this build." : objTechieRag.CheckOnDisk(TrStudio.Engine.Domain.Media.TechieRag.TechieRagModel.TalkingShot) is { } vMissing ? $"TechieRag's talking-shot model is not ready: {vMissing} Press Get on it in Model Library first." : null) is { } vNoRag)
+        if (vOnRag && (objTechieRag is null ? "TechieRag cannot be used in this build." : objTechieRag.CheckOnDisk(TrStudio.Engine.Domain.Media.TechieRag.TechieRagModel.TalkingShot) is { } vMissing ? $"TechieRag's talking-shot model is not ready: {vMissing} Press Download on it in Model Library first." : null) is { } vNoRag)
         {
             throw new ArgumentException(vNoRag);
         }
 
-        if (vFilmShot)
+        if (vOnThisMac)
+        {
+            if (await ThisMacProblemAsync(LocalEpisodeMaker.FilmStory(vFile), aRequest.Cartoon == true, aUserId, aStart, aCancellationToken).ConfigureAwait(false) is { } vNotNow)
+            {
+                throw new ArgumentException(vNotNow);
+            }
+
+            vVideo = new RegistryModel { Id = ClipPlan.ThisMacModelId, DisplayName = "This Mac", Task = GenerationTaskType.ImageToVideo, ProviderKind = ProviderKind.ComfyUi, IsEnabled = true, IsReady = true };
+        }
+        else if (vFilmShot)
         {
             // Film shots in ComfyUI make the talking shots (BRD-287); on TechieRag only the first picture's files are needed (Codex check F1).
             var vClipsProblem = objClips is null ? "Talking shots are not available in this build."
@@ -626,7 +663,12 @@ public sealed partial class EpisodeService
         RegistryModel? vKeepFace = null;
         var vIsLocal = vVideo.ProviderKind == ProviderKind.ComfyUi;
         string? vVoiceChoice = null;
-        if (vIsLocal)
+        if (vOnThisMac)
+        {
+            // Every part comes from the engines the check found; no ComfyUI model and no helper's voice is asked for.
+            vVoiceChoice = LocalVoice;
+        }
+        else if (vIsLocal)
         {
             // Local (BRD-279 to BRD-284): the character-picture model is the creator's pick (the one used last by default); the keep-the-face
             // model and the video model are the ones saved on ComfyUI models; the voice is the local voice or none.
@@ -675,16 +717,16 @@ public sealed partial class EpisodeService
         var vRunResolution = vIsLocal ? vLocalSize : vResolution;
         // A different picture model, keep-the-face model or voice makes a different episode, so it has its own run key.
         var vLocalKey = vIsLocal
-            ? LocalKey(vPicture?.Id, vKeepFace?.Id, vVoiceChoice, vLocalSize, vFilmShot, vOnRag, vBigShot, vSecondLanguage, aRequest.Music, aRequest.Cartoon)
+            ? LocalKey(vPicture?.Id, vKeepFace?.Id, vVoiceChoice, vLocalSize, vFilmShot, vOnRag, vBigShot, vSecondLanguage, aRequest.Music, aRequest.Cartoon) + (vOnThisMac ? "|this-mac" : string.Empty)
             : vResolution;
         var vRuns = new List<PreparedRun>();
         foreach (var vSourcePart in vFile.Parts)
         {
             // REQ-FN-158: with film shots each place opens silent and wide, and a talk between people is one shot with them all in it.
-            var vPart = vFilmShot && aRequest.Cartoon is null ? ClipShotPlan.Plan(vSourcePart) : vSourcePart;
+            var vPart = vFilmShot && !vOnThisMac && aRequest.Cartoon is null ? ClipShotPlan.Plan(vSourcePart) : vSourcePart;
             var vSingle = new EpisodeScriptFile
             {
-                Cartoon = vIsLocal ? aRequest.Cartoon : null,
+                Cartoon = vOnThisMac ? aRequest.Cartoon == true : vIsLocal ? aRequest.Cartoon : null,
                 Title = vFile.Title,
                 SeriesId = vFile.SeriesId,
                 Language = vFile.Language,
@@ -708,7 +750,7 @@ public sealed partial class EpisodeService
                 PictureModelId = vPicture?.Id,
                 KeepFaceModelId = vKeepFace?.Id,
                 Voice = vVoiceChoice,
-                Talking = vOnRag ? ClipPlan.TechieRagChoice : vFilmShot ? ClipPlan.TalkingChoice : null,
+                Talking = vOnThisMac ? ClipPlan.ThisMacChoice : vOnRag ? ClipPlan.TechieRagChoice : vFilmShot ? ClipPlan.TalkingChoice : null,
                 TalkingSize = vClipSize?.Key,
                 BigShot = vBigShot,
                 Language = vSecondLanguage,
@@ -884,7 +926,7 @@ public sealed partial class EpisodeService
         var vHealth = await objVoice.CheckAsync(aCancellationToken).ConfigureAwait(false);
         return vHealth.Ready
             ? (true, $"The local voice answers ({(string.IsNullOrEmpty(vHealth.Model) ? "ready" : vHealth.Model)}). One voice per character, the same through the story.")
-            : (false, $"{vHealth.Message} {LocalEpisodePlan.StartVoiceHint}");
+            : (false, LocalEpisodePlan.VoiceProblem(vHealth));
     }
 
     /// <summary>The price and the calls of a Local episode: nothing to pay; the steps still to make and the ones kept.</summary>
@@ -920,6 +962,16 @@ public sealed partial class EpisodeService
             var vIsFilm = LocalEpisodeMaker.IsFilm(vRun);
             var vAll = LocalEpisodePlan.Steps(vScript, vScript.Parts[0], vVoice, new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(), vIsFilm);
             var vToMake = LocalEpisodePlan.Steps(vScript, vScript.Parts[0], vVoice, vKept, vDone, vIsFilm);
+            if (LocalEpisodeMaker.OnThisMac(vRun))
+            {
+                // No time is told: this Mac's own engines were not measured yet. The steps bar tells what will be made.
+                vQuote.Resolution = vRun.Resolution;
+                var vShots = vScript.Parts[0].Shots.Where(aShot => aShot.Seconds > 0).Select(aShot => LocalEpisodePlan.ClipStep(aShot.ShotNumber, 1)).ToList();
+                vQuote.CallsKept += vShots.Count(vDone.Contains);
+                vQuote.CallsToMake += vShots.Count(aKey => !vDone.Contains(aKey));
+                continue;
+            }
+
             if (vIsFilm)
             {
                 // BRD-290: the time the shots still to make will take, from the measured rate of each size.

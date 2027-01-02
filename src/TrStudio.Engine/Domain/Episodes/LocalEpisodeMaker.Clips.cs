@@ -11,6 +11,8 @@ using TrStudio.Engine.Domain.Media.TechieRag;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 
+using TrStudio.Engine.Domain.Cartoons;
+
 namespace TrStudio.Engine.Domain.Episodes;
 
 /// <summary>
@@ -30,7 +32,7 @@ public sealed partial class LocalEpisodeMaker
     /// <summary>Whether the run makes its talking shots as film shots.</summary>
     /// <param name="aRun">The run.</param>
     /// <returns>True for film shots.</returns>
-    public static bool IsFilm(EpisodeRun aRun) => string.Equals(aRun.Talking, ClipPlan.TalkingChoice, StringComparison.OrdinalIgnoreCase) || OnTechieRag(aRun);
+    public static bool IsFilm(EpisodeRun aRun) => string.Equals(aRun.Talking, ClipPlan.TalkingChoice, StringComparison.OrdinalIgnoreCase) || OnTechieRag(aRun) || OnThisMac(aRun);
 
     /// <summary>Whether the run's talking shots are made by TechieRag on this Mac (BRD-369); its silent shots stay on ComfyUI.</summary>
     /// <param name="aRun">The run.</param>
@@ -383,7 +385,7 @@ public sealed partial class LocalEpisodeMaker
         var (vRate, _) = ClipPlan.MinutesPerSecond(aSize, decimal.TryParse(vMeasured, NumberStyles.Number, CultureInfo.InvariantCulture, out var vKeptRate) ? vKeptRate : null);
         var vExpected = ClipPlan.Duration(vRate * (decimal)ClipPlan.Seconds(aRequest.Frames));
         var vAttempt = vPrior.Count;
-        for (var vTry = 0; vTry < EpisodeRunner.MaxAttempts; vTry++)
+        for (var vTry = 0; vTry < TriesHere; vTry++)
         {
             aContext.Stop.ThrowIfCancellationRequested();
             var vAssetId = Guid.NewGuid();
@@ -484,16 +486,18 @@ public sealed partial class LocalEpisodeMaker
         // another character of the same name; only names with no card are found by name.
         var vSeen = vInfo?.Characters ?? [];
         var vHeard = vInfo?.Lines.Select(aLine => aLine.By).Where(aBy => !string.IsNullOrWhiteSpace(aBy)).ToList() ?? [];
-        var vUnsafe = vSafety is null
-            ? "The safety check is not available, so nothing was made."
-            : await vSafety.RefusalAsync(new TechieRagAsk(aContext.Run.UserId, TechieRagModels.ShotId, TrStudio.Models.Enums.GenerationTaskType.ImageToVideo, aRequest.Prompt)
+        var vAsk = new TechieRagAsk(aContext.Run.UserId, TechieRagModels.ShotId, TrStudio.Models.Enums.GenerationTaskType.ImageToVideo, aRequest.Prompt)
             {
                 Characters = vSeen.Where(aContext.CharacterIds.ContainsKey).Select(aName => aContext.CharacterIds[aName]).ToList(),
                 Faces = vSeen.Where(aName => !aContext.CharacterIds.ContainsKey(aName)).ToList(),
                 SpeakerCharacters = vHeard.Where(aContext.CharacterIds.ContainsKey).Select(aName => aContext.CharacterIds[aName]).ToList(),
                 Speakers = vHeard.Where(aName => !aContext.CharacterIds.ContainsKey(aName)).ToList(),
                 Title = aContext.Script.Title,
-            }, aContext.Stop).ConfigureAwait(false);
+            };
+        async Task<string?> RefusesAsync(CancellationToken aNow) => vSafety is null ? "The safety check is not available, so nothing was made."
+            : await vSafety.RefusalAsync(vAsk, aNow).ConfigureAwait(false)
+                ?? await objServices.GetRequiredService<CartoonCast>().VoicesStillAllowedAsync(vHeard.Where(aContext.Samples.ContainsKey).Select(aName => aContext.Samples[aName]), aContext.Run.UserId, aNow).ConfigureAwait(false);
+        var vUnsafe = await RefusesAsync(aContext.Stop).ConfigureAwait(false);
         if (vUnsafe is not null)
         {
             throw new ClipException(vUnsafe);
@@ -506,7 +510,7 @@ public sealed partial class LocalEpisodeMaker
             var vVoices = aRequest.ReferenceAudio.Take(3).Select(aPath => TechieRagParts.Fit(aPath, vShare, vWork)).ToList();
             var vSquare = aRequest.Width == aRequest.Height;
             var vShot = new TechieRagShot(aRequest.Prompt, aRequest.ReferenceImages.Take(9).ToList(), vVoices, aRequest.OutputPath,
-                Math.Min(TechieRagParts.MostSeconds, ClipPlan.Seconds(aRequest.Frames)), vSquare ? 640 : 480, vSquare ? 640 : 864, Seed: aRequest.Seed);
+                Math.Min(TechieRagParts.MostSeconds, ClipPlan.Seconds(aRequest.Frames)), vSquare ? 640 : 480, vSquare ? 640 : 864, Seed: aRequest.Seed) { Refuses = RefusesAsync };
             var vNote = aTake.Note;
             var vProgress = new Progress<TechieRagStatus>(aStatus => aTake.Note = $"{vNote} · {aStatus.Line}");
             var vStarted = DateTime.UtcNow;

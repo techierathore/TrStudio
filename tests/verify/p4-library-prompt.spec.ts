@@ -23,6 +23,8 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 async function makePreset(page: Page, type: string, name: string, content: string) {
   await page.goto('/library');
+  // The test host sends the drawn page first and makes it live after that; a click before it is live is lost. One click, once it is.
+  await page.waitForLoadState('networkidle');
   await page.getByTestId('btn-new-preset').click();
   const ed = page.getByTestId('preset-editor');
   await expect(ed).toBeVisible({ timeout: 30000 });

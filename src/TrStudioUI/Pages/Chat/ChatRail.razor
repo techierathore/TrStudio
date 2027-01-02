@@ -1,0 +1,86 @@
+@* The chats of one place. Account and project chats are never listed together (BRD-381). *@
+<div class="chat-rail" data-testid="chat-rail">
+    @if (Busy)
+    {
+        <p class="chat-place-now" data-testid="chat-place-now">@Places.FirstOrDefault(aPlace => aPlace.Value == (ProjectId?.ToString() ?? AccountKey)).Text</p>
+    }
+    else
+    {
+        <StudioSelect Value="@(ProjectId?.ToString() ?? AccountKey)" ValueChanged="PlaceAsync" Items="Places" AriaLabel="Where the chats are kept" TestId="chat-place" />
+    }
+    <Button OnClick="OnNew" Disabled="@Busy" data-testid="chat-new">
+        <LucideIcon Name="plus" Size="14" />
+        New chat
+    </Button>
+    @if (Sessions.Count == 0)
+    {
+        <p class="muted-sm" data-testid="chat-none">No chats here yet.</p>
+    }
+    @foreach (var vSession in Sessions)
+    {
+        <div class="chat-item @(vSession.SessionId == ActiveId ? "active" : string.Empty)" @key="vSession.SessionId" data-testid="chat-item">
+            @if (Titles.TryGetValue(vSession.SessionId, out var vTitle))
+            {
+                <Input Value="@vTitle" ValueChanged="@((string? aTitle) => Titles[vSession.SessionId] = aTitle ?? string.Empty)" AriaLabel="The chat's title" data-testid="chat-title" />
+                <div class="chat-item-row">
+                    <button type="button" class="chat-link" @onclick="@(() => OnRename.InvokeAsync((vSession.SessionId, Titles.GetValueOrDefault(vSession.SessionId, vTitle))))" data-testid="chat-title-save">Save</button>
+                    <button type="button" class="chat-link" @onclick="@(() => Titles.Remove(vSession.SessionId))">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" class="chat-item-open" disabled="@Busy" title="@Name(vSession)" @onclick="@(() => OnOpen.InvokeAsync(vSession.SessionId))" data-testid="chat-open">@Name(vSession)</button>
+                <div class="chat-item-row">
+                    <span>@vSession.UpdatedUtc.ToLocalTime().ToString("d MMM, HH:mm")</span>
+                    <button type="button" class="chat-icon" disabled="@Busy" title="Rename" aria-label="@($"Rename {Name(vSession)}")" @onclick="@(() => Rename(vSession))" data-testid="chat-rename"><LucideIcon Name="pencil" Size="13" /></button>
+                    <button type="button" class="chat-icon" disabled="@Busy" title="Delete" aria-label="@($"Delete {Name(vSession)}")" @onclick="@(() => OnDelete.InvokeAsync(vSession))" data-testid="chat-delete"><LucideIcon Name="trash-2" Size="13" /></button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const string AccountKey = "account";
+
+    /// <summary>The titles that are being changed. The page takes one away after a confirmed save.</summary>
+    [Parameter] public Dictionary<Guid, string> Titles { get; set; } = [];
+
+    /// <summary>The chats of the chosen place.</summary>
+    [Parameter] public IReadOnlyList<StudioChatSession> Sessions { get; set; } = [];
+
+    /// <summary>The user's projects.</summary>
+    [Parameter] public IReadOnlyList<ProjectResponse> Projects { get; set; } = [];
+
+    /// <summary>The chosen project; null for the account.</summary>
+    [Parameter] public Guid? ProjectId { get; set; }
+
+    /// <summary>The open chat.</summary>
+    [Parameter] public Guid? ActiveId { get; set; }
+
+    /// <summary>True while an answer is written: the chat stays open until it ends or is stopped.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Raised when another place is chosen.</summary>
+    [Parameter] public EventCallback<Guid?> OnPlace { get; set; }
+
+    /// <summary>Raised by New chat.</summary>
+    [Parameter] public EventCallback OnNew { get; set; }
+
+    /// <summary>Raised when a chat is opened.</summary>
+    [Parameter] public EventCallback<Guid> OnOpen { get; set; }
+
+    /// <summary>Raised when Delete is pressed; the page asks first.</summary>
+    [Parameter] public EventCallback<StudioChatSession> OnDelete { get; set; }
+
+    /// <summary>Raised with a new title.</summary>
+    [Parameter] public EventCallback<(Guid SessionId, string Title)> OnRename { get; set; }
+
+    private IEnumerable<(string Value, string Text)> Places => Projects.Select(aProject => (aProject.ProjectId.ToString(), "Project: " + aProject.Name)).Prepend((AccountKey, "My account"));
+
+    private static string Name(StudioChatSession aSession) => aSession.Title.Length > 0 ? aSession.Title : "New chat";
+
+    private Task PlaceAsync(string? aKey) => Busy ? Task.CompletedTask : OnPlace.InvokeAsync(Guid.TryParse(aKey, out var vProject) ? vProject : null);
+
+    private void Rename(StudioChatSession aSession) => Titles[aSession.SessionId] = aSession.Title;
+}

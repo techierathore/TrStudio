@@ -5,9 +5,12 @@ using TrStudio.Engine.Providers.LocalVoice;
 
 namespace TrStudio.Engine.Domain.Cartoons;
 
-/// <summary>The programs on the chosen local computer that Cartoon reels uses: the voice, the speech check, the video program and the tune.</summary>
+/// <summary>The programs on the chosen local computer that Films uses: the voice, the speech check, the video program and the tune.</summary>
 public interface ICartoonStudio
 {
+    /// <summary>The addresses a film's words and pictures go to at this moment, for the server of the call; the app's own programs have none.</summary>
+    IReadOnlyList<string> Addresses => [];
+
     /// <summary>Whether everything needed answers.</summary>
     /// <param name="aSpeaks">Whether anyone speaks in the story.</param>
     /// <param name="aCancellationToken">Token to cancel.</param>
@@ -27,7 +30,8 @@ public interface ICartoonStudio
         => throw new InvalidOperationException("This studio has no local voice presets.");
 
     /// <summary>Speaks a line in the voice of a sample.</summary>
-    Task<byte[]> SpeakAsync(string aWords, string aLanguage, byte[] aSample, long aSeed, CancellationToken aCancellationToken);
+    /// <remarks>aRefuses is asked once more when the line has its turn: a plain line refuses it, null lets it go.</remarks>
+    Task<byte[]> SpeakAsync(string aWords, string aLanguage, byte[] aSample, long aSeed, CancellationToken aCancellationToken, Func<CancellationToken, Task<string?>>? aRefuses = null);
 
     /// <summary>Hears a sound or a clip.</summary>
     Task<CartoonHeard> HearAsync(byte[] aSound, string aWords, string aLanguage, CancellationToken aCancellationToken);
@@ -60,6 +64,9 @@ public sealed class LocalCartoonStudio : ICartoonStudio
     }
 
     /// <inheritdoc />
+    public IReadOnlyList<string> Addresses => [.. new[] { objVideo.Address, objVoice.BaseUrl, objSpeech.BaseUrl }.Where(aAddress => aAddress.Length > 0)];
+
+    /// <inheritdoc />
     public Task<string?> ProblemAsync(bool aSpeaks, CancellationToken aCancellationToken) => CheckAsync(aSpeaks, true, aCancellationToken);
 
     public Task<string?> CheckAsync(bool aSpeaks, bool aCopies, CancellationToken aCancellationToken) => CheckAsync(aSpeaks, aCopies, true, aCancellationToken);
@@ -83,23 +90,24 @@ public sealed class LocalCartoonStudio : ICartoonStudio
         var vVoice = await objVoice.CheckAsync(aCancellationToken).ConfigureAwait(false);
         if (!vVoice.Reachable)
         {
-            return objVoice.BaseUrl.Length == 0 ? vVoice.Message : $"The Local voice is not running at {objVoice.BaseUrl}. Start it, then press the button again.";
+            return vVoice.IsOwn || objVoice.BaseUrl.Length == 0 ? vVoice.Message : $"The Local voice does not answer at {objVoice.BaseUrl}, the address on Hardware and Setup. Choose This Mac under Made on to use TrStudio's own voice.";
         }
 
         if (aCopies && !vVoice.CopiesSamples)
         {
-            return "The Local voice answers, but its sample-copying program does not, so the characters' voices cannot be used. Start the Local voice again on that computer.";
+            return vVoice.IsOwn ? "TrStudio's own voice can speak, but the voice that copies a recording is not on this Mac, so the characters' voices cannot be used. Get Chatterbox in Model Library."
+                : "The Local voice answers, but its sample-copying program does not, so the characters' voices cannot be used. Choose This Mac under Made on to use TrStudio's own voice.";
         }
 
         var vSpeech = await objSpeech.CheckAsync(aCancellationToken).ConfigureAwait(false);
         return vSpeech.Ready ? null
-            : vSpeech.Reachable || objSpeech.BaseUrl.Length == 0 ? vSpeech.Message
-            : $"The speech check is not running at {objSpeech.BaseUrl}. It starts with the Local voice. Start it, then press the button again.";
+            : vSpeech.IsOwn || vSpeech.Reachable || objSpeech.BaseUrl.Length == 0 ? vSpeech.Message
+            : $"The speech check does not answer at {objSpeech.BaseUrl}, the address on Hardware and Setup. Choose This Mac under Made on to use TrStudio's own.";
     }
 
     /// <inheritdoc />
-    public async Task<byte[]> SpeakAsync(string aWords, string aLanguage, byte[] aSample, long aSeed, CancellationToken aCancellationToken)
-        => (await objVoice.SpeakLikeAsync(aWords, aLanguage, aSample, aSeed, aCancellationToken).ConfigureAwait(false)).Wav;
+    public async Task<byte[]> SpeakAsync(string aWords, string aLanguage, byte[] aSample, long aSeed, CancellationToken aCancellationToken, Func<CancellationToken, Task<string?>>? aRefuses = null)
+        => (await objVoice.SpeakLikeAsync(aWords, aLanguage, aSample, aSeed, aCancellationToken, aRefuses).ConfigureAwait(false)).Wav;
 
     public async Task<byte[]> SpeakAsAsync(string aWords, string aLanguage, string aVoice, long aSeed, CancellationToken aStop)
         => (await objVoice.SpeakAsync(aWords, aLanguage, aVoice, aSeed, aStop)).Wav;

@@ -1,0 +1,93 @@
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    CompareTile (REQ-UI-217): one result inside a CompareStage, whole and in the page, so the stage can move it together with the other one.
+    The file is only read. A clip has no controls of its own: the stage's bar is the one place that plays, seeks and gives sound.
+*@
+
+<div class="cmpt" data-cmp-picture="@(Kind == "video" ? null : Side)" data-testid="@($"tile-{Side.ToLowerInvariant()}")">
+    @if (objProblem is not null)
+    {
+        <span class="cmpt-text" data-testid="@($"tile-problem-{Side.ToLowerInvariant()}")">@objProblem</span>
+    }
+    else if (objSource is null)
+    {
+        <span class="cmpt-text">Loading…</span>
+    }
+    else if (Kind == "video")
+    {
+        <video class="cmpt-media" src="@objSource" preload="auto" playsinline muted data-cmp-clip="@Side" aria-label="@Alt"></video>
+    }
+    else
+    {
+        <img class="cmpt-media cmpt-picture" src="@objSource" alt="@Alt" draggable="false" />
+    }
+</div>
+
+<style>
+    .cmpt { position: relative; width: 100%; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: #0b0b14; }
+    .cmpt-media { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .cmpt-picture { transform: scale(var(--cmp-zoom, 1)); transform-origin: var(--cmp-x, 50%) var(--cmp-y, 50%); touch-action: none; user-select: none; -webkit-user-select: none; }
+    .cmpt-text { color: #d7d7e4; font-size: 15px; text-align: center; padding: 12px; }
+</style>
+
+@code {
+    // The Mac's web view refuses a data address longer than 64 MB of text, which is 48 MB of file (see AssetMedia); this stays below it.
+    private const int LargestBytes = 40 * 1024 * 1024;
+
+    private Guid objLoadedFor;
+    private string? objSource;
+    private string? objProblem;
+
+    /// <summary>The result.</summary>
+    [Parameter] public Guid AssetId { get; set; }
+
+    /// <summary>image or video.</summary>
+    [Parameter] public string Kind { get; set; } = "image";
+
+    /// <summary>A or B.</summary>
+    [Parameter] public string Side { get; set; } = "A";
+
+    /// <summary>What it shows, for a screen reader.</summary>
+    [Parameter] public string Alt { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (objLoadedFor == AssetId)
+        {
+            return;
+        }
+
+        objLoadedFor = AssetId;
+        (objSource, objProblem) = (null, null);
+        var (vSource, vProblem) = await LoadAsync(AssetId);
+        if (objLoadedFor == AssetId || vSource is null)
+        {
+            (objSource, objProblem) = (vSource, vProblem);
+        }
+    }
+
+    private async Task<(string? Source, string? Problem)> LoadAsync(Guid aAssetId)
+    {
+        const string cGone = "This result's file is not on this Mac any more.";
+        try
+        {
+            using var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").GetAsync($"{ApiRoutes.Assets}/{aAssetId}/content");
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                return (null, cGone);
+            }
+
+            var vBytes = await vResponse.Content.ReadAsByteArrayAsync();
+            var vType = vResponse.Content.Headers.ContentType?.MediaType ?? (Kind == "video" ? "video/mp4" : "image/png");
+            return vBytes.Length > LargestBytes
+                ? (null, "This one is too large to show side by side. Open it in the Gallery.")
+                : ($"data:{vType};base64,{Convert.ToBase64String(vBytes)}", null);
+        }
+        catch (HttpRequestException)
+        {
+            return (null, cGone);
+        }
+    }
+}

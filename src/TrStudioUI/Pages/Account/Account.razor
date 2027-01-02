@@ -57,6 +57,11 @@
                         @* REQ-UI-157: the room this user's library takes on this Mac. *@
                         <span class="muted-sm" data-testid="library-size">@StudioPresets.LibraryUseLabel(vLibraryBytes)</span>
                     }
+                    @if (objLibraryCopy is { CopyFolder: { } vCopy, CopyMadeUtc: { } vMade })
+                    {
+                        @* REQ-NFR-026: the way back. The steps to put the copy back are in the folder itself. *@
+                        <span class="muted-sm" style="overflow-wrap:anywhere" data-testid="library-copy">A whole copy of your library from @vMade.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture), before this version first opened it, is in @vCopy. The steps to put it back are in that folder.</span>
+                    }
                 </div>
                 <div class="grow"></div>
                 <Button Variant="ButtonVariant.Outline" OnClick="ManageInAppManager" data-testid="btn-manage-in-appmanager">
@@ -287,6 +292,7 @@
     private bool objLoading = true;
     private bool objApiDown;
     private long? objLibraryBytes;
+    private LibrarySizeResponse? objLibraryCopy;
     private ProfileView objProfile = ProfileView.Empty;
     private LicenseView objLicense = LicenseView.Empty;
     private SpendView objSpend = SpendView.Empty;
@@ -381,7 +387,8 @@
         // REQ-UI-157: the room the library takes on this Mac (a nicety: left out when it cannot be read).
         try
         {
-            objLibraryBytes = (await vClient.GetFromJsonAsync<LibrarySizeResponse>($"{ApiRoutes.Account}/library-size"))?.Bytes;
+            objLibraryCopy = await vClient.GetFromJsonAsync<LibrarySizeResponse>($"{ApiRoutes.Account}/library-size");
+            objLibraryBytes = objLibraryCopy?.Bytes;
         }
         catch
         {

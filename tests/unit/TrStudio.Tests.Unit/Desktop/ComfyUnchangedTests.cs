@@ -9,6 +9,9 @@ namespace TrStudio.Tests.Unit.Desktop;
 /// phase-3 change); the 16 ComfyUI tests themselves run in the same suite. The provider's hash was renewed on 2 Dec 2026 when the
 /// stub became the real local-ComfyUI provider (owner brief of the night run); the new tests live in the ComfyLocal folder. It was renewed again on 2 Dec 2026 when the provider gained SubmitGraph (the import screen's real
 /// test run goes through the same path as a job) and shares its graph builder with the exact-JSON view. Renewed on 9 Dec 2026: the provider takes its address from the ComfyUI server picked for the job (REQ-FN-165) and has no written address (REQ-NFR-032). Renewed on 11 Dec 2026: a model read from a ComfyUI server carries its own workflow (REQ-UI-193). Renewed on 23 Dec 2026: a render on a rented computer is followed while ComfyUI still lists it, not to the local time limit (REQ-FN-169).
+/// Renewed on 1 Jan 2027: the files of one run are all stored, under the number of the call, before the first of them is listed (REQ-NFR-007), so a run whose
+/// rows could not be written is finished from its files and not started again. What is sent to ComfyUI and what is read back did not change.
+/// Renewed again on 1 Jan 2027: before a job with words from a chat is sent, the rule is asked for the very address it goes to (REQ-UI-221).
 /// </summary>
 public class ComfyUnchangedTests
 {
@@ -19,7 +22,7 @@ public class ComfyUnchangedTests
         ("tests/unit/TrStudio.Tests.Unit/Comfy/ComfyPipelineServiceTests.cs", "f43ea049a585e1f77f527470d7a97cf1b5d97ba32e756f199862391f659cb92d"),
         ("tests/unit/TrStudio.Tests.Unit/Comfy/ComfyUiProviderTests.cs", "a35f88cc83cf2c692a0584c35c7fc8531a61f512461b24545c1b4fbf677776c5"),
         ("tests/unit/TrStudio.Tests.Unit/Comfy/ComfyWorkflowParserTests.cs", "50420d3166f0cc58cf496bbe77b188ad4176d70eeab90a8165734a8abf51976b"),
-        ("src/TrStudio.Engine/Providers/ComfyUiProvider.cs", "c1ed7f7c3f8250cf053732f34b8c080ccf081029011638cfa5c1bb76cbd917c3")
+        ("src/TrStudio.Engine/Providers/ComfyUiProvider.cs", "29585636447281d4206fd4685b5ffc5fcd14a54ea76b1ecd3be857a693f404ff")
     };
 
     /// <summary>REQ-NFR-021: no ComfyUI test file and not the ComfyUI provider changed.</summary>

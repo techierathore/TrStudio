@@ -73,6 +73,8 @@ public static class SqliteDatabaseMigrator
             DataSource = aDatabasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Shared,
-            ForeignKeys = true
+            ForeignKeys = true,
+            // Nothing of it stays open: a kept connection would hold the library after the engine is closed (REQ-NFR-026).
+            Pooling = false
         }.ToString();
 }

@@ -62,13 +62,14 @@ public class LocalVoiceClientTests
     }
 
     [Fact]
-    public async Task Check_of_a_server_that_is_down_returns_not_reachable_with_the_start_command()
+    public async Task Check_of_a_server_that_is_down_returns_not_reachable_and_names_no_command()
     {
         var vServer = new FakeServer { Respond = _ => throw new HttpRequestException("refused") };
         var vHealth = await new LocalVoiceClient(vServer, Typed()).CheckAsync();
         Assert.False(vHealth.Reachable);
         Assert.False(vHealth.Ready);
-        Assert.Contains("tools/local-voice/start.sh", vHealth.Message);
+        Assert.Contains("http://127.0.0.1:8190", vHealth.Message);
+        Assert.DoesNotContain(".sh", vHealth.Message);
     }
 
     [Fact]
@@ -115,11 +116,12 @@ public class LocalVoiceClientTests
     }
 
     [Fact]
-    public async Task Speak_with_no_server_says_how_to_start_it()
+    public async Task Speak_with_no_server_says_where_none_answers()
     {
         var vServer = new FakeServer { Respond = _ => throw new HttpRequestException("refused") };
         var vEx = await Assert.ThrowsAsync<LocalVoiceException>(() => new LocalVoiceClient(vServer, Typed()).SpeakAsync("x", "hi", "meera"));
-        Assert.Contains("tools/local-voice/start.sh", vEx.Message);
+        Assert.Contains("http://127.0.0.1:8190", vEx.Message);
+        Assert.DoesNotContain(".sh", vEx.Message);
     }
 
     [Fact]

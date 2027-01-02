@@ -31,7 +31,8 @@ public class GenerationLogRepository : IGenerationLogRepository
         "\"Tier\", \"ParamsJson\", \"CostEstimate\", \"ActualCost\", \"DurationMs\", \"Outcome\", " +
         "\"FailureMessage\", \"PriceSource\", \"RequestSentUtc\", \"AnswerReceivedUtc\", \"BalanceBeforeUsd\", \"BalanceAfterUsd\", \"PeakMemoryGb\", \"PeakVramGb\", \"CreatedUtc\") " +
         "VALUES (@LogId, @JobId, @UserId, @ModelId, @Tier, @ParamsJson, @CostEstimate, " +
-        "@ActualCost, @DurationMs, @Outcome, @FailureMessage, @PriceSource, @RequestSentUtc, @AnswerReceivedUtc, @BalanceBeforeUsd, @BalanceAfterUsd, @PeakMemoryGb, @PeakVramGb, @CreatedUtc)";
+        "@ActualCost, @DurationMs, @Outcome, @FailureMessage, @PriceSource, @RequestSentUtc, @AnswerReceivedUtc, @BalanceBeforeUsd, @BalanceAfterUsd, @PeakMemoryGb, @PeakVramGb, @CreatedUtc) " +
+        "ON CONFLICT (\"GenerationLogId\") DO NOTHING";
 
     private readonly IDbConnectionFactory objConnectionFactory;
 

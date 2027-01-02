@@ -1,0 +1,54 @@
+@* What is remembered here. A line counts only in its own place, and Forget removes it from the disk too (BRD-390). *@
+<div data-testid="chat-memory">
+    <p class="muted-sm">These lines are given to the model in every chat @(IsProject ? "of this project" : "outside projects"), and nowhere else.</p>
+    @foreach (var vMemory in Memories)
+    {
+        <div class="chat-line" @key="vMemory.MemoryId" data-testid="chat-memory-line">
+            <span>@vMemory.Text @if (vMemory.PersonaId is { } vPersona)
+                {
+                    <span class="muted-sm">(only @(Personas.FirstOrDefault(aOne => aOne.PersonaId == vPersona)?.Name ?? "one persona"))</span>
+                }</span>
+            <button type="button" class="chat-link" @onclick="@(() => OnForget.InvokeAsync(vMemory.MemoryId))" data-testid="chat-forget">Forget</button>
+        </div>
+    }
+    @if (Memories.Count == 0)
+    {
+        <p class="muted-sm" data-testid="chat-memory-none">Nothing is remembered here.</p>
+    }
+    <div class="chat-form">
+        <Input @bind-Value="Form.Memory" Placeholder="Something to remember" AriaLabel="Something to remember" data-testid="chat-memory-text" />
+        @if (Personas.Count > 0 || Form.MemoryFor is not null)
+        {
+            <StudioSelect Value="@(Form.MemoryFor?.ToString() ?? Everyone)" ValueChanged="@(aValue => Form.MemoryFor = Guid.TryParse(aValue, out var vPersona) ? vPersona : null)" Items="For" AriaLabel="For whom" TestId="chat-memory-for" />
+        }
+        <Button Size="ButtonSize.Small" OnClick="AddAsync" data-testid="chat-remember">Remember</Button>
+    </div>
+</div>
+
+@code {
+    private const string Everyone = "all";
+
+    /// <summary>What is typed for this place. The page empties it after a confirmed save.</summary>
+    [Parameter] public ChatPlaceForm Form { get; set; } = new();
+
+    /// <summary>The lines of the chosen place.</summary>
+    [Parameter] public IReadOnlyList<ChatMemoryDto> Memories { get; set; } = [];
+
+    /// <summary>The user's personas.</summary>
+    [Parameter] public IReadOnlyList<ChatPersonaDto> Personas { get; set; } = [];
+
+    /// <summary>Whether the place is a project.</summary>
+    [Parameter] public bool IsProject { get; set; }
+
+    /// <summary>Raised with a line and the persona it is for.</summary>
+    [Parameter] public EventCallback<(string Text, Guid? PersonaId)> OnRemember { get; set; }
+
+    /// <summary>Raised by Forget.</summary>
+    [Parameter] public EventCallback<Guid> OnForget { get; set; }
+
+    /// <summary>Everybody, each persona, and the chosen one also when it is not there any more, so another can be chosen.</summary>
+    private IEnumerable<(string Value, string Text)> For => Personas.Select(aOne => (aOne.PersonaId.ToString(), "Only " + aOne.Name)).Prepend((Everyone, "Every persona"))
+        .Concat(Form.MemoryFor is { } vChosen && Personas.All(aOne => aOne.PersonaId != vChosen) ? [(vChosen.ToString(), "Only one persona that is not in the list")] : []);
+
+    private Task AddAsync() => OnRemember.InvokeAsync((Form.Memory, Form.MemoryFor));
+}

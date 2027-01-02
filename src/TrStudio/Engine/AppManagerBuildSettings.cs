@@ -18,6 +18,14 @@ public static class AppManagerBuildSettings
     /// <summary>The embedded local file (git-ignored).</summary>
     public const string LocalResource = "TrStudio.appmanager.local.json";
 
+    /// <summary>The embedded list of the recordings that were checked before their consents are tied; only a build for one Mac has it.</summary>
+    public const string KnownVoicesResource = "TrStudio.known-voices.local.txt";
+
+    /// <summary>The recordings this build knows.</summary>
+    /// <returns>The list, or null when the build has none.</returns>
+    public static TrStudio.Engine.Domain.Characters.KnownVoices? KnownVoices()
+        => Read(typeof(AppManagerBuildSettings).Assembly, KnownVoicesResource) is { } vList ? new(vList) : null;
+
     /// <summary>Loads the settings embedded in this build.</summary>
     /// <returns>The settings; <see cref="SignInSettings.IsConfigured"/> is false when the build has none.</returns>
     public static SignInSettings Load()

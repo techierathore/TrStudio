@@ -62,7 +62,7 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
     /// <summary>How often a call's job is looked at while it runs.</summary>
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>How many times a call is sent before it is left out (BRD-265: once more after a failure).</summary>
+    /// <summary>How many times a step on one's own computer is made before it is left out (BRD-265: once more after a failure). A paid one is sent once (REQ-NFR-007).</summary>
     public const int MaxAttempts = 2;
 
     /// <inheritdoc />
@@ -159,7 +159,8 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
 
         vRun.StartedUtc = DateTime.UtcNow;
         vRun.FinishedUtc = null;
-        var vRunServer = await ReadRunServerAsync(vRun.EpisodeRunId).ConfigureAwait(false);
+        // This Mac's own engines need no ComfyUI server, so none is looked up for such a run.
+        var vRunServer = LocalEpisodeMaker.OnThisMac(vRun) ? null : await ReadRunServerAsync(vRun.EpisodeRunId).ConfigureAwait(false);
         using var vServerScope = vRunServer is null ? null : ComfyServerScope.Enter(vRunServer);
         try
         {
@@ -215,7 +216,7 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
                 ? null
                 : string.Join(" ", new[]
                 {
-                    vSkipped.Count == 0 ? null : "Left out after two tries: " + string.Join("; ", vSkipped.Select(aTake => $"shot(s) {string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>())} — {aTake.Note}")),
+                    vSkipped.Count == 0 ? null : (vLocal ? "Left out after two tries: " : "Left out: ") + string.Join("; ", vSkipped.Select(aTake => $"shot(s) {string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>())} — {aTake.Note}")),
                     vVoiceProblems.Count == 0 ? null : LocalEpisodeMaker.ProblemsText(vVoiceProblems),
                     vMusicNote
                 }.Where(aPart => aPart is not null));
@@ -375,21 +376,66 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
         return vTotal;
     }
 
-    /// <summary>One call: look at a job already sent; else send, wait, and on a failure send once more, then leave out (BRD-265, BRD-266).</summary>
+    /// <summary>The order behind a shot that was left out (REQ-NFR-007); null when it has none.</summary>
+    /// <param name="aTake">The shot.</param>
+    /// <param name="aStop">Cancels the call.</param>
+    public async Task<JobStatusResponse?> OrderOfAsync(EpisodeTake aTake, CancellationToken aStop) =>
+        aTake is { State: EpisodeStates.Skipped, JobId: { } vJob } && await objOrchestrator.GetStatusAsync(vJob, aTake.UserId, aStop).ConfigureAwait(false) is { PaidTo: not null } vOrder ? vOrder : null;
+
+    /// <summary>The user's click on a shot that was left out: the same order is fetched, or a new paid one is placed. The run then goes on with it.</summary>
+    /// <param name="aTake">The shot.</param>
+    /// <param name="aNewOrder">Whether a new paid order is placed.</param>
+    /// <param name="aStop">Cancels the call.</param>
+    /// <returns>Whether the shot's job is under way.</returns>
+    public async Task<bool> OrderAgainAsync(EpisodeTake aTake, bool aNewOrder, CancellationToken aStop)
+    {
+        if (aTake is not { State: EpisodeStates.Skipped, JobId: { } vJob })
+        {
+            return false;
+        }
+
+        if (!aNewOrder)
+        {
+            return await objOrchestrator.FetchAgainAsync(vJob, aTake.UserId, aStop).ConfigureAwait(false) == true;
+        }
+
+        if (await objOrchestrator.OrderAgainAsync(vJob, aTake.UserId, aStop).ConfigureAwait(false) is not { } vSent)
+        {
+            return false;
+        }
+
+        aTake.Attempts++;
+        aTake.CostUsd += vSent.CostEstimate ?? 0m;
+        return true;
+    }
+
+    /// <summary>
+    /// One call: look at a job already sent; else send it once and wait; without a clip the shot is left out (BRD-265, BRD-266). A paid call is never sent a
+    /// second time by itself (REQ-NFR-007): the shot's own buttons fetch the same order or place a new one.
+    /// </summary>
     private async Task MakeTakeAsync(EpisodeRun aRun, EpisodeTake aTake, RegistryModel aModel, IReadOnlyDictionary<string, Guid> aPictures, Guid? aLastFrame, CancellationToken aStop)
     {
         if (aTake.JobId is { } vEarlier)
         {
             var vEarlierStatus = await objOrchestrator.GetStatusAsync(vEarlier, aRun.UserId, aStop).ConfigureAwait(false);
-            if (vEarlierStatus is not null && vEarlierStatus.State is JobState.Running or JobState.Pending or JobState.Succeeded)
+            if (vEarlierStatus is not null && vEarlierStatus.State is JobState.Running or JobState.Pending or JobState.Queued or JobState.Succeeded)
             {
                 // Sent before the stop: wait for it rather than pay for it again.
                 aTake.State = EpisodeStates.Running;
                 await objRepository.UpdateTakeAsync(aTake, CancellationToken.None).ConfigureAwait(false);
-                if (await FinishAsync(aRun, aTake, vEarlier, aStop).ConfigureAwait(false))
+                if (!await FinishAsync(aRun, aTake, vEarlier, aStop).ConfigureAwait(false))
                 {
-                    return;
+                    await LeaveOutAsync(aTake).ConfigureAwait(false);
                 }
+
+                return;
+            }
+
+            if (vEarlierStatus is { State: JobState.Failed, MayBeCharged: true })
+            {
+                aTake.Note = vEarlierStatus.FailureMessage;
+                await LeaveOutAsync(aTake).ConfigureAwait(false);
+                return;
             }
         }
 
@@ -410,47 +456,47 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
             vPrompt = EpisodeTakePrompt.WithReferences(vPrompt, vNames, vNames.Where(aPictures.ContainsKey).ToList());
         }
 
-        while (aTake.Attempts < MaxAttempts)
+        aStop.ThrowIfCancellationRequested();
+        aTake.State = EpisodeStates.Running;
+        aTake.StartedUtc = DateTime.UtcNow;
+        aTake.Note = null;
+        var vSubmit = await objOrchestrator.SubmitAsync(new JobSubmitRequest
         {
-            aStop.ThrowIfCancellationRequested();
-            aTake.State = EpisodeStates.Running;
-            aTake.StartedUtc = DateTime.UtcNow;
-            aTake.Note = null;
-            var vSubmit = await objOrchestrator.SubmitAsync(new JobSubmitRequest
-            {
-                ModelId = aModel.Id,
-                Task = aModel.Task,
-                Tier = aModel.Tier,
-                ParamsJson = EpisodeService.Params(new EpisodeTake { Prompt = vPrompt, ModelSeconds = aTake.ModelSeconds }, aRun, vReferences, vStart)
-            }, aRun.UserId, aStop).ConfigureAwait(false);
-            // Counted only once it is sent: a call refused before sending (money limit, balance) is not an attempt.
-            aTake.Attempts++;
-            aTake.JobId = vSubmit.JobId;
-            await objRepository.AddCallAsync(new EpisodeCall
-            {
-                EpisodeRunId = aRun.EpisodeRunId,
-                UserId = aRun.UserId,
-                JobId = vSubmit.JobId,
-                Kind = "video",
-                TakeIndex = aTake.TakeIndex,
-                Attempt = aTake.Attempts,
-                Label = "shots " + string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>()),
-                CreatedUtc = DateTime.UtcNow
-            }, CancellationToken.None).ConfigureAwait(false);
-            aTake.CostUsd += vSubmit.CostEstimate ?? 0m;
-            await objRepository.UpdateTakeAsync(aTake, CancellationToken.None).ConfigureAwait(false);
-            // The price so far shows as soon as a call is sent (Venice charges when it queues).
-            aRun.CostUsd += vSubmit.CostEstimate ?? 0m;
-            await objRepository.UpdateRunAsync(aRun, CancellationToken.None).ConfigureAwait(false);
-            if (await FinishAsync(aRun, aTake, vSubmit.JobId, aStop).ConfigureAwait(false))
-            {
-                return;
-            }
+            ModelId = aModel.Id,
+            Task = aModel.Task,
+            Tier = aModel.Tier,
+            ParamsJson = EpisodeService.Params(new EpisodeTake { Prompt = vPrompt, ModelSeconds = aTake.ModelSeconds }, aRun, vReferences, vStart)
+        }, aRun.UserId, aStop).ConfigureAwait(false);
+        // Counted only once it is sent: a call refused before sending (money limit, balance) is not an attempt.
+        aTake.Attempts++;
+        aTake.JobId = vSubmit.JobId;
+        await objRepository.AddCallAsync(new EpisodeCall
+        {
+            EpisodeRunId = aRun.EpisodeRunId,
+            UserId = aRun.UserId,
+            JobId = vSubmit.JobId,
+            Kind = "video",
+            TakeIndex = aTake.TakeIndex,
+            Attempt = aTake.Attempts,
+            Label = "shots " + string.Join(", ", JsonSerializer.Deserialize<List<int>>(aTake.ShotsJson) ?? new List<int>()),
+            CreatedUtc = DateTime.UtcNow
+        }, CancellationToken.None).ConfigureAwait(false);
+        aTake.CostUsd += vSubmit.CostEstimate ?? 0m;
+        await objRepository.UpdateTakeAsync(aTake, CancellationToken.None).ConfigureAwait(false);
+        // The price so far shows as soon as a call is sent (Venice charges when it queues).
+        aRun.CostUsd += vSubmit.CostEstimate ?? 0m;
+        await objRepository.UpdateRunAsync(aRun, CancellationToken.None).ConfigureAwait(false);
+        if (!await FinishAsync(aRun, aTake, vSubmit.JobId, aStop).ConfigureAwait(false))
+        {
+            await LeaveOutAsync(aTake).ConfigureAwait(false);
         }
+    }
 
+    private Task LeaveOutAsync(EpisodeTake aTake)
+    {
         aTake.State = EpisodeStates.Skipped;
         aTake.FinishedUtc = DateTime.UtcNow;
-        await objRepository.UpdateTakeAsync(aTake, CancellationToken.None).ConfigureAwait(false);
+        return objRepository.UpdateTakeAsync(aTake, CancellationToken.None);
     }
 
     /// <summary>Waits for a call's job; true when its clip is kept.</summary>
@@ -479,10 +525,6 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
         else
         {
             aTake.Note = vStatus.FailureMessage ?? $"the job ended {vStatus.State}";
-            if (vStatus.State == JobState.Blocked)
-            {
-                aTake.Attempts = MaxAttempts;
-            }
         }
 
         aTake.State = EpisodeStates.Pending;
@@ -560,7 +602,12 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
         // REQ-UI-188: one tune made on Local (ACE-Step in ComfyUI) under the whole file; kept when a stopped run carries on. A tune that cannot be made leaves the episode without it, and says so.
         EpisodeMusic? vMusic = null;
         string? vMusicNote = null;
-        if (aRun.Music && aLocal)
+        if (aRun.Music && LocalEpisodeMaker.OnThisMac(aRun))
+        {
+            (var vPath, vMusicNote) = await objServices.GetRequiredService<LocalEpisodeMaker>().TuneOnThisMacAsync(aRun, vSegments.Sum(aSegment => aSegment.Seconds), aStop).ConfigureAwait(false);
+            vMusic = vPath is null ? null : new EpisodeMusic(vPath, SpeechWindows(aRun, aPart, vMade, vShotSeconds));
+        }
+        else if (aRun.Music && aLocal)
         {
             var vMaker = objServices.GetService<EpisodeMusicMaker>();
             if (vMaker is null)
@@ -590,7 +637,21 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
             throw new InvalidOperationException("the shots are made and kept, but joining them failed: " + (vResult.Problem ?? vComposer.Name + " wrote no file"));
         }
 
+        // A joined file that does not open, or has no sound where someone speaks, is not a finished episode.
+        if (LocalEpisodeMaker.OnThisMac(aRun) && objServices.GetService<TrStudio.Engine.Domain.Cartoons.ICartoonMedia>() is { } vMedia
+            && await vMedia.MeasureAsync(vStoragePath, aStop).ConfigureAwait(false) is var vFacts && (!vFacts.Ok || (!vFacts.HasSound && aPart.Shots.Any(aShot => vMade.Contains(aShot.ShotNumber) && aShot.Spoken.Trim().Length > 0))))
+        {
+            throw new InvalidOperationException(vFacts.Ok ? "the shots are made and kept, but the joined file has no sound" : "the shots are made and kept, but the joined file cannot be opened");
+        }
+
         var vFirstClip = aRun.Takes.First(aTake => aTake.AssetId is not null);
+        var vShown = new List<Characters.DepictedPerson>();
+        foreach (var vClip in (await objRepository.ListCallsAsync(aRun.EpisodeRunId, aRun.UserId, CancellationToken.None).ConfigureAwait(false)).Select(aCall => aCall.AssetId).Concat(aRun.Takes.Select(aTake => aTake.AssetId)).OfType<Guid>().Distinct())
+        {
+            vShown.AddRange(Characters.DepictedPeople.Of(await objAssets.GetAsync(vClip, aRun.UserId, CancellationToken.None).ConfigureAwait(false)));
+        }
+
+        var vProvenance = JsonSerializer.Serialize(new { Generator = "TrStudio Make episode", Composer = vComposer.Name, DurationSeconds = vResult.DurationSeconds, Calls = aRun.Takes.Count, CreatedUtc = DateTime.UtcNow });
         await objAssets.InsertAsync(new GeneratedAsset
         {
             AssetId = vAssetId,
@@ -602,7 +663,7 @@ public sealed partial class EpisodeRunner : IHostedService, IAsyncDisposable
             Height = vResult.Height,
             ParamsJson = JsonSerializer.Serialize(new { episodeRunId = aRun.EpisodeRunId, title = aRun.Title, part = aRun.PartNumber, orientation = aRun.Orientation, styleName = aRun.StyleName, captions = aRun.Captions }),
             ModelId = aRun.VideoModelId,
-            ProvenanceJson = JsonSerializer.Serialize(new { Generator = "TrStudio Make episode", Composer = vComposer.Name, DurationSeconds = vResult.DurationSeconds, Calls = aRun.Takes.Count, CreatedUtc = DateTime.UtcNow }),
+            ProvenanceJson = Characters.DepictedPeople.With(vProvenance, vShown) ?? vProvenance,
             CreatedUtc = DateTime.UtcNow
         }, CancellationToken.None).ConfigureAwait(false);
 

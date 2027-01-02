@@ -32,8 +32,13 @@ public static class LocalEpisodePlan
     /// <summary>The voice of a voice-over in a shot that shows nobody.</summary>
     public const string NarratorVoice = "narrator";
 
-    /// <summary>The voice server's start line, said when it does not answer.</summary>
-    public const string StartVoiceHint = "Start the local voice: bash tools/local-voice/start.sh";
+    /// <summary>What is said when the voice at the address on Hardware and Setup does not answer: TrStudio's own voice needs no start.</summary>
+    public const string StartVoiceHint = "This way uses the voice at the address on Hardware and Setup. To use TrStudio's own voice, which starts by itself, choose \"This Mac: made by TrStudio itself\".";
+
+    /// <summary>What to say when no line can be spoken: the app's own voice says it itself; the address is named only when a voice was asked there.</summary>
+    /// <param name="aHealth">How the voice stands.</param>
+    /// <returns>One or two sentences.</returns>
+    public static string VoiceProblem(TrStudio.Engine.Providers.LocalVoice.LocalVoiceHealth aHealth) => aHealth.IsOwn ? aHealth.Message : $"{aHealth.Message} {StartVoiceHint}";
 
     /// <summary>The words shown on a take while ComfyUI is busy with another job.</summary>
     public const string WaitingNote = "Waiting for ComfyUI";

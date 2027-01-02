@@ -54,4 +54,23 @@ public static class CharacterVoiceOrigin
             return false;
         }
     }
+
+    /// <summary>The provenance field with the SHA-256 of the recording at the moment its consent was given on Character library.</summary>
+    public const string ConsentHashField = "VoiceConsentSha256";
+
+    /// <summary>The SHA-256 of the recording the card's consent was given for.</summary>
+    /// <param name="aProvenanceJson">The asset's provenance.</param>
+    /// <returns>Lower-case hex; null for a consent from before the bytes were noted.</returns>
+    public static string? ConsentHash(string? aProvenanceJson)
+    {
+        try
+        {
+            return !string.IsNullOrWhiteSpace(aProvenanceJson) && System.Text.Json.Nodes.JsonNode.Parse(aProvenanceJson) is System.Text.Json.Nodes.JsonObject vObject
+                && vObject[ConsentHashField] is System.Text.Json.Nodes.JsonValue vValue && vValue.TryGetValue<string>(out var vHash) ? vHash : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 }

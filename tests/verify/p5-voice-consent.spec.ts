@@ -2,7 +2,6 @@ import { test, expect, Page } from '@playwright/test';
 import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createHash } from 'crypto';
 import { guardScreenshots } from '../../.tfcore/utils/tf-secret-mask.mjs';
 
 // Owner findings of 31 Dec 2026, points 1 to 3, and their two reviews the same day (REQ-UI-212, REQ-UI-030): the voice consent on Character library's Voice sample card, and the check before a
@@ -28,7 +27,7 @@ let host: ChildProcess | undefined;
 
 async function openApp() {
   const log = fs.openSync(path.join(WORK, 'host.log'), 'a');
-  host = spawn('dotnet', [HOST, '--urls', BASE, '--contentRoot', path.join(ROOT, 'tests/TrStudio.TestHost'), `--TestHost:DataFolder=${DATA}`, '--TestHost:TechieRag=stand-in'],
+  host = spawn('dotnet', [HOST, '--urls', BASE, '--contentRoot', path.join(ROOT, 'tests/TrStudio.TestHost'), `--TestHost:DataFolder=${DATA}`, '--TestHost:TechieRag=stand-in-ready'],
     { cwd: ROOT, stdio: ['ignore', log, log] });
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch(BASE + '/')).status < 500) return; } catch { /* not up yet */ }
@@ -120,7 +119,7 @@ const recording = (tail: number) => Buffer.concat([fs.readFileSync(VOICE), Buffe
 
 /** Asks for a clone of this person's recording without recording a consent first; true when it is refused. */
 async function cloneRefused(userId: string, name: string, tail: number): Promise<boolean> {
-  return (await (await post('/test/clone', { userId, name, hash: createHash('sha256').update(recording(tail)).digest('hex') })).json()).blocked;
+  return (await (await post('/test/clone', { userId, name }, recording(tail))).json()).blocked;
 }
 
 const clone = (page: Page) => page.getByTestId('btn-create-clone-blocked-until-c');
@@ -150,6 +149,14 @@ async function give(page: Page) {
   await page.getByTestId('check-voice-consent').check();
   await page.getByTestId('btn-save-voice-consent').click();
   await expect(page.getByTestId('text-voice-consent-given')).toBeVisible();
+}
+
+/** REQ-FN-192: this person is from a photo, so they are shown realistically only with the agreement to exactly that photo; the card must be open. */
+async function agreesToPhoto(page: Page) {
+  await page.getByTestId('photo-adult').check();
+  await page.getByTestId('photo-agreed').check();
+  await page.getByTestId('btn-photo-consent-save').click();
+  await expect(page.getByTestId('btn-photo-consent-withdraw')).toBeVisible();
 }
 
 /** Avatar studio, This Mac (TechieRag), Render: the line the screen ends with. */
@@ -221,7 +228,7 @@ test('REQ-UI-212 a consent taken back is not shown as given and opens no film an
   await post('/test/consent', { userId: user, subject: 'Test Tara', kind: 'face', granted: 'true' });
 
   // While nothing is chosen no film is made with the recording, no clone can be asked for, and both screens say what to do.
-  expect(await makeFilm(page)).toContain('choose Adult or Under 18');
+  expect(await makeFilm(page)).toContain('Choose Adult and record that this person agreed to this photo');
   await openVoiceStudio(page);
   await attach(page, 'test-tara.wav', 0);
   await expect(clone(page)).toBeDisabled();
@@ -233,6 +240,11 @@ test('REQ-UI-212 a consent taken back is not shown as given and opens no film an
   expect(await cloneRefused(user, 'Test Tara', 0)).toBe(true);
   await openCard(page);
   await choose(page, 'age-adult', ADULT_WORDS);
+  // The name-wide agreement recorded above does not stand for the photo; the one on the card does.
+  expect(await makeFilm(page)).toContain('agreed to this photo');
+  await openCard(page);
+  await agreesToPhoto(page);
+  await expect(page.getByTestId('text-voice-consent-given')).toHaveCount(0);
 
   // A consent as it was recorded before, under the file name only: history, it gives nothing.
   await post('/test/consent', { userId: user, subject: 'test-tara', kind: 'voice-studio', granted: 'true' });
@@ -336,6 +348,7 @@ test('REQ-UI-212 a real person whose voice TrStudio made is never asked for voic
   await openCard(page);
   await choose(page, 'age-adult', ADULT_WORDS);
   await expect(page.getByTestId('check-voice-consent')).toBeVisible();
+  await agreesToPhoto(page);
   expect(await makeFilm(page)).toContain("Test Tara's voice");
 
   await post('/test/character-voice', { userId: user, name: 'Test Tara', origin: 'unknown' }, wav);

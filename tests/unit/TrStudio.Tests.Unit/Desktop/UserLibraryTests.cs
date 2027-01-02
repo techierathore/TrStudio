@@ -125,7 +125,7 @@ public class UserLibraryTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            CloseAll(vFolder);
             TryDelete(vFolder);
         }
     }
@@ -149,7 +149,7 @@ public class UserLibraryTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            CloseAll(vFolder);
             TryDelete(vFolder);
         }
     }
@@ -178,8 +178,9 @@ public class UserLibraryTests
             Assert.False(vRefused.DataFolder.StartsWith(vOwn + Path.DirectorySeparatorChar, StringComparison.Ordinal));
         }
 
-        var vReleased = DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library=test-owner-run" }, false);
+        var vReleased = DesktopLibrary.Choose(vArea, new[] { "TrStudio" }, false);
         Assert.Equal(vOwn, vReleased.DataFolder);
+        Assert.False(vReleased.IsWorkspace);
     }
 
     /// <summary>A test library may be kept inside the project (tests/.artifacts) in a Debug build, and nowhere else.</summary>
@@ -209,10 +210,10 @@ public class UserLibraryTests
         // No repository root baked in (a build that is not Debug-from-the-project): the folder is refused.
         Assert.NotNull(DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library", "test-a", "--library-root", "tests/.artifacts/x" }, true, null).Refusal);
 
-        // A released copy ignores both arguments and opens its own library.
+        // A released copy takes no other folder, and does not fall back to its own library either.
         var vReleased = DesktopLibrary.Choose(vArea, new[] { "TrStudio", "--library", "test-a", "--library-root", "tests/.artifacts/x" }, false, vRepo);
-        Assert.Equal(Path.Combine(vArea, "TrStudio"), vReleased.DataFolder);
-        Assert.Null(vReleased.Refusal);
+        Assert.NotNull(vReleased.Refusal);
+        Assert.NotEqual(Path.Combine(vArea, "TrStudio"), vReleased.DataFolder);
     }
 
     /// <summary>
@@ -343,6 +344,14 @@ public class UserLibraryTests
         using var vCommand = vConnection.CreateCommand();
         vCommand.CommandText = aSql;
         return (long)vCommand.ExecuteScalar()!;
+    }
+
+    private static void CloseAll(string aFolder)
+    {
+        foreach (var vDatabase in Directory.EnumerateFiles(aFolder, "*.db", SearchOption.AllDirectories))
+        {
+            TestDatabase.Close(vDatabase);
+        }
     }
 
     private static void TryDelete(string aFolder)

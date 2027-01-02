@@ -1,0 +1,122 @@
+@*
+    The list behind the Downloads box of Model Library: what is fetched or checked on this Mac, and the queue to the ComfyUI server with the cost of a
+    rented computer. It opens by itself while something comes or failed.
+*@
+
+<Card data-testid="card-install-queue">
+    <CardContent Class="pt-6">
+        @foreach (var vDownload in Downloads)
+        {
+            <div class="q-item" @key="vDownload.Transfer.TransferId" data-testid="row-download">
+                <div class="models-found-line">
+                    <div><b>@vDownload.Name</b> <span class="mt-dim">to this Mac</span></div>
+                    <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => OnCancel.InvokeAsync(vDownload.Transfer))" data-testid="btn-download-cancel">Cancel</Button>
+                </div>
+                <Progress Value="@ModelRowWords.Percent(vDownload.Transfer)" Class="models-prog" />
+                <div class="mt-dim">@vDownload.Transfer.Line</div>
+            </div>
+        }
+                @if (Installs.AllFailedLine is { } vAllFailed)
+                {
+                    @* Jarvis, 23 Dec 2026: eleven failed files once hid under "0 active" while the computer cost money. *@
+                    <div class="flex-between" role="alert" style="margin:8px 0 0;gap:8px" data-testid="alert-all-failed">
+                        <b class="kpi-lbl" style="color:var(--destructive, #b3261e)" data-testid="text-all-failed">@vAllFailed</b>
+                        <div class="flex-row" style="gap:6px">
+                            <Button Variant="ButtonVariant.Destructive" Disabled="Installs.IsStopping" OnClick="Installs.StopRentedAsync" data-testid="btn-all-failed-stop">Stop</Button>
+                            @if (!Installs.IsKept)
+                            {
+                                <Button Variant="ButtonVariant.Outline" Disabled="Installs.IsStopping" OnClick="Installs.KeepRentedAsync" data-testid="btn-keep-running">Keep running</Button>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (Installs.AllFilesInCount is { } vAllIn)
+                {
+                    <p class="kpi-lbl" role="status" style="margin:8px 0 0;font-weight:600" data-testid="all-files-in">@RentedLines.AllFilesIn(vAllIn)</p>
+                }
+                @if (Installs.MoneyLimit is { } vLimit)
+                {
+                    <p role="alert" style="margin:8px 0 0;font-weight:600;color:var(--destructive, #b3261e)" data-testid="money-limit">@vLimit</p>
+                }
+                @if (Installs.CostLine is { } vCost)
+                {
+                    @* Owner, 23 Dec 2026: the cost stays in sight while the video models come, so a slow download can be stopped in time. *@
+                    <p class="kpi-lbl" role="status" style="margin:8px 0 0" data-testid="text-install-cost">@vCost</p>
+                }
+                @if (Installs.IsUnavailable)
+                {
+                    <p class="kpi-lbl" role="status">The downloads to the server could not be read just now. Open this page again.</p>
+                }
+                else if (Installs.Queue.Count + Downloads.Count == 0)
+                {
+                    <div class="kpi-lbl" style="margin-top:10px">Nothing is downloading.</div>
+                }
+                @{
+                    var vStateCounts = new Dictionary<string, int>();
+                    var vProgressIndex = 0;
+                    var vPauseIndex = 0;
+                    var vResumeIndex = 0;
+                    var vCancelIndex = 0;
+                }
+                @foreach (var vItem in Installs.Queue)
+                {
+                    vStateCounts[vItem.State] = vStateCounts.GetValueOrDefault(vItem.State) + 1;
+                    var vStateId = Numbered($"badge-{vItem.State}", vStateCounts[vItem.State]);
+                    <div class="q-item">
+                        <div class="flex-row">
+                            <span class="find-name" style="font-weight:600;font-size:15px">@vItem.DisplayName</span>
+                            <span class="grow"></span>
+                            <Badge Variant="BadgeVariant.Outline" Class="@vItem.StateTone" data-testid="@vStateId">@vItem.StateLabel</Badge>
+                        </div>
+                        @if (vItem.ShowProgress)
+                        {
+                            @if (vItem.HasTotal)
+                            {
+                                <Progress Value="@vItem.Progress" Class="models-prog" IndicatorClass="@(vItem.State == "paused" ? "hw-ind opacity-60" : "hw-ind")" data-testid="@Numbered("progress", ++vProgressIndex)" />
+                            }
+                            <div class="flex-row" style="font-size:13px;margin-top:4px;flex-wrap:wrap;overflow-wrap:anywhere">
+                                <span class="kpi-lbl">@vItem.SizeLabel</span>
+                                <span class="grow"></span>
+                                <span class="kpi-lbl" data-testid="text-queue-server">→ @vItem.Destination</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="kpi-lbl" style="font-size:13px;margin-top:4px">@vItem.SizeLabel · @vItem.Destination</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(vItem.ErrorMessage))
+                        {
+                            <div class="kpi-lbl find-name" role="status" data-testid="text-install-error">@vItem.ErrorMessage</div>
+                        }
+                        @if (vItem.State is "downloading" or "queued")
+                        {
+                            <div class="flex-row" style="margin-top:8px">
+                                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => Installs.ControlAsync(vItem, "pause"))" data-testid="@Numbered("btn-pause", ++vPauseIndex)">Pause</Button>
+                                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => Installs.ControlAsync(vItem, "cancel"))" data-testid="@Numbered("btn-cancel", ++vCancelIndex)">Cancel</Button>
+                            </div>
+                        }
+                        else if (vItem.State is "paused" or "failed")
+                        {
+                            <div class="flex-row" style="margin-top:8px">
+                                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => Installs.ControlAsync(vItem, "resume"))" data-testid="@Numbered("btn-resume", ++vResumeIndex)">Resume</Button>
+                                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => Installs.ControlAsync(vItem, "cancel"))" data-testid="@Numbered("btn-cancel", ++vCancelIndex)">Cancel</Button>
+                            </div>
+                        }
+                    </div>
+                }
+    </CardContent>
+</Card>
+
+@code {
+    /// <summary>The downloads to a ComfyUI server.</summary>
+    [Parameter, EditorRequired] public ServerModelInstalls Installs { get; set; } = default!;
+
+    /// <summary>What is fetched or checked on this Mac now.</summary>
+    [Parameter] public IReadOnlyList<ModelDownload> Downloads { get; set; } = [];
+
+    /// <summary>Raised to stop a download of this Mac.</summary>
+    [Parameter] public EventCallback<StudioModelTransfer> OnCancel { get; set; }
+
+    /// <summary>The first control has the bare name, the next ones get -2, -3, …</summary>
+    private static string Numbered(string aPrefix, int aIndex) => aIndex <= 1 ? aPrefix : $"{aPrefix}-{aIndex}";
+}

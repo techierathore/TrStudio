@@ -7,7 +7,7 @@ using TrStudio.Engine.Domain.Comfy;
 namespace TrStudio.Engine.Domain.Film.Clips;
 
 /// <summary>
-/// Makes the shots of Cartoon reels and Episodes, one at a time, in the ComfyUI of this computer: the same one that draws the film's
+/// Makes the shots of Films and Episodes, one at a time, in the ComfyUI of this computer: the same one that draws the film's
 /// sheets, whatever computer is chosen on Hardware and Setup. See <see cref="ClipGraph"/> for how.
 /// </summary>
 public class FilmClips(IConfiguration aSettings)
@@ -15,6 +15,9 @@ public class FilmClips(IConfiguration aSettings)
     private static readonly FilmHttp objHttp = new();
 
     internal ComfyApiClient Comfy() => new(objHttp, new ComfyUiOptions { BaseUrl = FilmHttp.Local(aSettings["Film:Comfy"]) });
+
+    /// <summary>Where the shots go at this moment: the server of the call, else this computer's own ComfyUI.</summary>
+    internal string Address => new ComfyUiOptions { BaseUrl = aSettings["Film:Comfy"] ?? string.Empty }.BaseUrl;
 
     /// <summary>The longest one shot may take before it counts as stuck.</summary>
     internal static readonly TimeSpan Longest = TimeSpan.FromMinutes(30);

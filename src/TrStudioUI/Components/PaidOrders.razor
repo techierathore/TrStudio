@@ -1,0 +1,148 @@
+@inject IHttpClientFactory HttpClientFactory
+@inject IAuthSession AuthSession
+
+@*
+    Paid orders that ended without a result here (REQ-NFR-007). TrStudio never orders a second time by itself. Before the user clicks, this says that the
+    first order may already have been charged, and it keeps two different buttons: one asks for the same order, the other one places a new one.
+*@
+
+@foreach (var vOrder in objOrders)
+{
+    <Alert @key="vOrder.JobId" Variant="AlertVariant.Warning" Class="mt-2 paid-order" data-testid="paid-order">
+        <LucideIcon Name="wallet" Size="16" />
+        <AlertTitle>@vOrder.PaidTo may already have charged for this order</AlertTitle>
+        <AlertDescription>
+            <p data-testid="paid-order-what">@What(vOrder)</p>
+            @if (vOrder.CanFetchOrder)
+            {
+                <p><strong>Fetch the same order</strong> asks @vOrder.PaidTo for what was ordered already. It is not a new order.</p>
+            }
+            else
+            {
+                <p>@vOrder.PaidTo gave no number for it, so it cannot be fetched.</p>
+            }
+            <p data-testid="paid-order-new-price"><strong>Place a new paid order</strong> is a second order: @vOrder.PaidTo charges for it again@(vOrder.PriceUsd is > 0m ? $", about ${vOrder.PriceUsd:0.00}" : string.Empty).</p>
+            <div class="paid-order-buttons">
+                @if (vOrder.CanFetchOrder)
+                {
+                    <Button OnClick="@(() => GoOnAsync(vOrder, ApiRoutes.FetchOrder))" Disabled="@(Busy || objIsAsking)" data-testid="btn-fetch-order">Fetch the same order</Button>
+                }
+                <Button Variant="ButtonVariant.Outline" OnClick="@(() => GoOnAsync(vOrder, ApiRoutes.NewOrder))" Disabled="@(Busy || objIsAsking)" data-testid="btn-new-order">Place a new paid order</Button>
+                <Button Variant="ButtonVariant.Ghost" OnClick="@(() => Hide(vOrder))" data-testid="btn-hide-order">Hide</Button>
+            </div>
+            @if (objProblem is not null && objProblemOf == vOrder.JobId)
+            {
+                <p role="alert" data-testid="paid-order-problem">@objProblem</p>
+            }
+        </AlertDescription>
+    </Alert>
+}
+
+<style>
+    .paid-order { min-width: 0; overflow-wrap: anywhere; }
+    .paid-order p { margin: 0 0 6px; }
+    .paid-order-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .paid-order-buttons button { white-space: normal; height: auto; min-height: 38px; }
+</style>
+
+@code {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> Hidden = new();
+    private List<PaidOrderView> objOrders = [];
+    private string? objProblem;
+    private Guid objProblemOf;
+    private bool objIsAsking;
+
+    /// <summary>What this page makes; only its own orders show.</summary>
+    [Parameter, EditorRequired] public IReadOnlyCollection<GenerationTaskType> Tasks { get; set; } = [];
+
+    /// <summary>The page is making something now.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Raised when the order is fetched or placed again, so that the page waits for it.</summary>
+    [Parameter] public EventCallback<PaidOrderView> OnGoingOn { get; set; }
+
+    /// <summary>Looks again, after a job of the page has ended.</summary>
+    public async Task LookAsync()
+    {
+        try
+        {
+            if (await AuthSession.EnsureLoadedAsync())
+            {
+                var vAll = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<PaidOrderView>>($"{ApiRoutes.Jobs}{ApiRoutes.PaidOrders}") ?? [];
+                objOrders = [.. vAll.Where(aOrder => Tasks.Contains(aOrder.Task) && !Hidden.ContainsKey(aOrder.JobId)).Take(3)];
+            }
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or NotSupportedException or OperationCanceledException)
+        {
+            // What is shown stays; the next look tries again.
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <inheritdoc/>
+    protected override Task OnAfterRenderAsync(bool aFirstRender) => aFirstRender ? LookAsync() : Task.CompletedTask;
+
+    private static string What(PaidOrderView aOrder) =>
+        $"{aOrder.Model}{(aOrder.EndedUtc is { } vEnded ? $", {vEnded.ToLocalTime():d MMM, HH:mm}" : string.Empty)}{(aOrder.Words.Length > 0 ? $": “{aOrder.Words}”" : string.Empty)}. It ended without a result here.";
+
+    private void Hide(PaidOrderView aOrder)
+    {
+        Hidden[aOrder.JobId] = 0;
+        objOrders.Remove(aOrder);
+    }
+
+    private async Task GoOnAsync(PaidOrderView aOrder, string aHow)
+    {
+        // One click, one order: a second one waits until the first has its answer.
+        if (objIsAsking || Busy)
+        {
+            return;
+        }
+
+        (objIsAsking, objProblem, objProblemOf) = (true, null, aOrder.JobId);
+        try
+        {
+            using var vAnswer = await HttpClientFactory.CreateClient("TrStudioApi").PostAsync($"{ApiRoutes.Jobs}/{aOrder.JobId}{aHow}", null);
+            if (!vAnswer.IsSuccessStatusCode)
+            {
+                objProblem = await ReasonAsync(vAnswer);
+                return;
+            }
+
+            objOrders.Remove(aOrder);
+        }
+        catch (HttpRequestException)
+        {
+            objProblem = "TrStudio did not answer. Nothing was ordered by this click as far as this page knows; look again in a moment.";
+            return;
+        }
+        finally
+        {
+            objIsAsking = false;
+        }
+
+        await OnGoingOn.InvokeAsync(aOrder);
+    }
+
+    private static async Task<string> ReasonAsync(HttpResponseMessage aAnswer)
+    {
+        try
+        {
+            using var vDocument = System.Text.Json.JsonDocument.Parse(await aAnswer.Content.ReadAsStringAsync());
+            foreach (var vName in new[] { "detail", "error" })
+            {
+                if (vDocument.RootElement.TryGetProperty(vName, out var vText) && vText.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    return vText.GetString()!;
+                }
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // No words in the answer.
+        }
+
+        return "That did not work. Nothing was ordered.";
+    }
+}

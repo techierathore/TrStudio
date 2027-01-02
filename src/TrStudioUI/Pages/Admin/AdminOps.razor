@@ -646,21 +646,13 @@
     private async Task ReproduceAsync(LogRow aRow)
     {
         var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-        try
+        if (await TrStudioUI.Services.JobRepeat.SendAsync(vClient, aRow.LogId) is not { } vReason)
         {
-            var vResponse = await vClient.PostAsync($"{ApiRoutes.GenerationLog}/{aRow.LogId}/reproduce", content: null);
-            if (vResponse.IsSuccessStatusCode)
-            {
-                ToastService.Success($"Re-queued \"{aRow.Model}\" from the log.", "Reproduce");
-                return;
-            }
-        }
-        catch
-        {
-            // Fall through to the honest failure toast.
+            ToastService.Success($"Re-queued \"{aRow.Model}\" from the log.", "Reproduce");
+            return;
         }
 
-        ToastService.Error($"Something went wrong — \"{aRow.Model}\" wasn't re-queued.", "Generation log");
+        ToastService.Error($"Something went wrong — \"{aRow.Model}\" wasn't re-queued. {vReason}", "Generation log");
     }
 
     /// <summary>Saves the auto idle-stop toggle; on failure the switch returns to its saved value.</summary>

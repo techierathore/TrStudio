@@ -210,7 +210,10 @@ test.describe('a talking episode with a helper server picked', () => {
       await page.waitForLoadState('networkidle');
       await page.locator('[data-testid="btn-pick-file"] input[type="file"]').setInputFiles(file);
       await expect(page.getByTestId('episode-read')).toBeVisible();
-      await pick('select-episode-model', /^Local \(ComfyUI/);
+      await pick('select-episode-model', /^Local/);
+      // Another way than This Mac, and the servers, show only after Look for ComfyUI is pressed.
+      await page.getByTestId('btn-other-ways').click();
+      await expect(page.getByTestId('btn-other-ways')).toBeHidden({ timeout: 20000 });
       await pick('select-comfy-server', /^Helper/);
       await pick('select-episode-talking', /its own lip movement/);
       await pick('select-episode-voice', /^Local voice/);

@@ -19,14 +19,17 @@ public class CharacterService : ICharacterService
 {
     private readonly ICharacterRepository objRepository;
     private readonly ILogger<CharacterService> objLogger;
+    private readonly CharacterLikenessRule? objLikeness;
 
     /// <summary>
     /// Initialises the service.
     /// </summary>
     /// <param name="aRepository">Owner-filtered character persistence (BRD-81).</param>
     /// <param name="aLogger">Structured logger.</param>
-    public CharacterService(ICharacterRepository aRepository, ILogger<CharacterService> aLogger)
+    /// <param name="aLikeness">Whether a real person may be shown realistically; without it none is.</param>
+    public CharacterService(ICharacterRepository aRepository, ILogger<CharacterService> aLogger, CharacterLikenessRule? aLikeness = null)
     {
+        objLikeness = aLikeness;
         objRepository = aRepository;
         objLogger = aLogger;
     }
@@ -37,6 +40,12 @@ public class CharacterService : ICharacterService
         if (string.IsNullOrWhiteSpace(aRequest.Name))
         {
             throw new ArgumentException("Character name is required.");
+        }
+
+        if (aRequest.Realism == CharacterRealism.Photoreal && (aRequest.IsRealPerson || aRequest.PhotorealOfRealPerson) && aRequest.ReferenceAssets is { Count: > 0 })
+        {
+            // BRD-379: the realistic look of a real person comes only with their photo, Adult and their agreement to that photo.
+            throw new ArgumentException(CharacterLikenessService.BothNeeded);
         }
 
         var vNow = DateTime.UtcNow;
@@ -98,13 +107,25 @@ public class CharacterService : ICharacterService
             throw new ArgumentException("Character name is required.");
         }
 
+        // BRD-379: a real person's character becomes realistic only with Adult and the agreement to this very photo; every other change is saved as before.
+        if (aRequest.Realism == CharacterRealism.Photoreal && vExisting.Realism != CharacterRealism.Photoreal)
+        {
+            var vRefusal = objLikeness is not null ? await objLikeness.RefusalAsync(vExisting, aUserId, aCancellationToken).ConfigureAwait(false)
+                : CharacterLikenessRule.IsRealPerson(vExisting) ? CharacterLikenessService.BothNeeded : null;
+            if (vRefusal is not null)
+            {
+                throw new ArgumentException(vRefusal);
+            }
+        }
+
         // Mutable descriptive fields change; the LOCKED identity (seed + reference set) is preserved
         // so the persona keeps reproducing across studios (FN-036 acceptance).
         vExisting.Name = aRequest.Name.Trim();
         vExisting.Description = aRequest.Description;
         vExisting.Realism = aRequest.Realism;
-        vExisting.IsRealPerson = aRequest.IsRealPerson;
-        vExisting.PhotorealOfRealPerson = aRequest.PhotorealOfRealPerson;
+        // The mark of a real person is never taken away by a save that leaves it out.
+        vExisting.IsRealPerson |= aRequest.IsRealPerson;
+        vExisting.PhotorealOfRealPerson |= aRequest.PhotorealOfRealPerson;
         var vAge = aRequest.AgeChoice ?? (aRequest.DepictsMinor ? CharacterAge.Under18 : vExisting.AgeChoice);
         if (vAge != vExisting.AgeChoice)
         {

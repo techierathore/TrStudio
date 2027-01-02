@@ -1,31 +1,16 @@
-import { test, expect, Page, APIRequestContext } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+import { openSession } from './steps';
 
 // REQ-UI-168 (owner brief of 30 Nov 2026): details on Gallery and run details on Projects show the call's
 // record (price shown, price paid, request sent, answer received, time taken) and call the clip's length
 // "Clip length", never "Duration". Black box on the test host with the gallery and projects seeds.
 
-async function openSession(page: Page, request: APIRequestContext) {
-  const response = await request.post('/test/session?role=Owner&userId=4242');
-  expect(response.ok()).toBeTruthy();
-  const body = await response.json();
-  await page.goto('/dev/session');
-  await page.waitForLoadState('networkidle');
-  const field = page.locator('#devtoken');
-  await expect(async () => {
-    await field.fill(body.token);
-    await field.press('Tab');
-    await expect(field).toHaveValue(body.token, { timeout: 2000 });
-  }).toPass({ timeout: 30000 });
-  await expect(page.getByTestId('dev-establish')).toBeEnabled({ timeout: 30000 });
-  await page.getByTestId('dev-establish').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/dev/session'), { timeout: 30000 });
-}
-
 test.use({ viewport: { width: 1280, height: 900 } });
 
 function noOverlap(scope: ReturnType<Page['locator']>) {
   return scope.evaluate((root) => {
-    const parts = Array.from(root.querySelectorAll('*')).filter((e) => e.children.length === 0 && (e.textContent || '').trim().length > 0)
+    // The buttons stay in sight at the end of a side window and the lines scroll under them (1 Jan 2027): only the lines are held against each other.
+    const parts = Array.from(root.querySelectorAll('*')).filter((e) => e.children.length === 0 && (e.textContent || '').trim().length > 0 && !e.closest('.dialog-foot'))
       .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     let n = 0;
     for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
@@ -78,6 +63,7 @@ test('REQ-UI-168 Gallery details show the five of the call and name the clip len
       for (const id of ['record-price-shown', 'record-price-paid', 'record-sent', 'record-received', 'record-taken'])
         await expect(s.getByTestId(id)).toBeVisible();
       expect(await noOverlap(s)).toBe(0);
+      for (const button of ['Compare', 'Reproduce', 'Delete']) await expect(s.getByRole('button', { name: button, exact: true })).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: 'tests/.artifacts/verify/p4-gallery-call-record.png' });
     } else {
       await closeSheet(page);

@@ -75,7 +75,7 @@ public static class CharacterCommandHost
             var vAdded = await vLibraries.Root.Services.GetRequiredService<CharacterPhotoService>().AddAsIsAsync(vRequest, vOwner).ConfigureAwait(false);
             var vVoice = vAdded.VoiceSampleSeconds is { } vSeconds
                 ? string.Create(CultureInfo.InvariantCulture, $"voice clip kept ({vSeconds:0.0} s)")
-                : "no voice clip was given, so this character cannot speak in Cartoon reels yet";
+                : "no voice clip was given, so this character cannot speak in Films yet";
             return (CharacterCommandExit.Added, $"added {vAdded.Name}: picture kept as it is ({vRequest.Picture.Length} bytes), {vVoice}");
         }
         catch (CharacterExistsException vException)

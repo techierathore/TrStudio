@@ -264,7 +264,7 @@
 </div>
 
 <Sheet @bind-Open="objSaveSheetOpen">
-    <SheetContent Class="w-[400px] sm:w-[460px]">
+    <SheetContent Class="w-[400px] sm:w-[460px] sheet-scroll">
         <SheetHeader>
             <SheetTitle>Save prompt to Library</SheetTitle>
             <SheetDescription>Save this crafted prompt for reuse across your studios — private to your account.</SheetDescription>
@@ -283,7 +283,7 @@
                 </FieldContent>
             </Field>
         </div>
-        <SheetFooter>
+        <SheetFooter Class="dialog-foot">
             <Button Variant="ButtonVariant.Outline" OnClick="@(() => objSaveSheetOpen = false)" data-testid="btn-cancel-save">Cancel</Button>
             <Button OnClick="SavePresetAsync" data-testid="save-preset-confirm">Save preset</Button>
         </SheetFooter>
@@ -291,7 +291,7 @@
 </Sheet>
 
 <Sheet @bind-Open="objRenameSheetOpen">
-    <SheetContent Class="w-[400px] sm:w-[420px]">
+    <SheetContent Class="w-[400px] sm:w-[420px] sheet-scroll">
         <SheetHeader>
             <SheetTitle>Rename chat</SheetTitle>
             <SheetDescription>Give this session a clearer title.</SheetDescription>
@@ -304,7 +304,7 @@
                 </FieldContent>
             </Field>
         </div>
-        <SheetFooter>
+        <SheetFooter Class="dialog-foot">
             <Button Variant="ButtonVariant.Outline" OnClick="@(() => objRenameSheetOpen = false)" data-testid="btn-cancel-rename">Cancel</Button>
             <Button OnClick="RenameSessionAsync" data-testid="rename-confirm">Save</Button>
         </SheetFooter>

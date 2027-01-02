@@ -105,12 +105,12 @@ public class CharacterPictureChoiceTests
         Assert.Equal("Characters:LastPictureModel", CharacterPictureService.LastPictureModelKey);
     }
 
-    [Fact(DisplayName = "REQ-RAG-011 New Character says what is true: the picture is made on this Mac, and TechieRag first asks huggingface.co for the model's file list")]
+    [Fact(DisplayName = "REQ-RAG-011 New Character says what is true: the picture is made on this Mac, and only Get downloads, from huggingface.co")]
     public void TheTechieRagLineSaysWhatIsTrue()
     {
         Assert.Contains("on this Mac", CharacterPictureChoice.TechieRagLine, StringComparison.Ordinal);
         Assert.Contains("huggingface.co", CharacterPictureChoice.TechieRagLine, StringComparison.Ordinal);
-        Assert.Contains("list", CharacterPictureChoice.TechieRagLine, StringComparison.Ordinal);
+        Assert.Contains("only Get downloads", CharacterPictureChoice.TechieRagLine, StringComparison.Ordinal);
         Assert.DoesNotContain("nothing leaves", CharacterPictureChoice.TechieRagLine, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,0 +1,472 @@
+@using System.Threading.Channels
+@implements IAsyncDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject IJSRuntime Js
+@*
+    Talk and listen with TrStudio's own voice, for Chat and Films (REQ-FN-193). Everything stays on this Mac. What is heard is handed over as text
+    only: this component sends nothing to a chat, presses nothing and allows nothing, whatever the words are; an action needs its own button.
+    Usage: <VoiceTalk @ref="objTalk" SessionId="..." @bind-Language="..." @bind-VoiceId="..." OnHeard="..." /> and objTalk.SpeakAsync(answer).
+*@
+<div class="voice-talk" data-testid="voice-talk">
+    <div class="flex-row" style="gap:8px;align-items:center;flex-wrap:wrap">
+        @if (objListening)
+        {
+            <Button Variant="ButtonVariant.Outline" OnClick="StopListeningAsync" data-testid="btn-voice-stop-listening"><LucideIcon Name="mic-off" Size="14" /><span>Stop listening</span></Button>
+        }
+        else
+        {
+            <Button Variant="ButtonVariant.Outline" OnClick="ListenAsync" Disabled="@Disabled" data-testid="btn-voice-listen"><LucideIcon Name="mic" Size="14" /><span>Talk</span></Button>
+        }
+        @if (objSpeaking)
+        {
+            <Button Variant="ButtonVariant.Outline" OnClick="InterruptAsync" data-testid="btn-voice-stop-speaking"><LucideIcon Name="square" Size="14" /><span>Stop speaking</span></Button>
+        }
+        @if (ShowChoices)
+        {
+            <select class="cartoon-select" aria-label="Language" value="@Language" @onchange="OnLanguageAsync" data-testid="select-voice-language">
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+                <option value="hinglish">Hinglish</option>
+            </select>
+            <select class="cartoon-select" aria-label="Voice" value="@VoiceId" @onchange="OnVoiceAsync" data-testid="select-voice">
+                @foreach (var vVoice in objVoices)
+                {
+                    <option value="@vVoice.Id">@vVoice.Name</option>
+                }
+            </select>
+        }
+    </div>
+    @if (objLine is not null)
+    {
+        <p class="muted-sm" style="margin-top:6px" role="status" data-testid="text-voice-line">@objLine</p>
+    }
+</div>
+
+@code {
+    private const string VoiceRoute = "/api/v1/voice";
+    private static readonly TimeSpan BetweenQuestions = TimeSpan.FromMilliseconds(120);
+
+    private readonly CancellationTokenSource objLife = new();
+    private readonly SemaphoreSlim objSound = new(1, 1);
+    private DotNetObjectReference<VoiceTalk>? objSelf;
+    private IJSObjectReference? objModule;
+    private IJSObjectReference? objMicrophone;
+    private IJSObjectReference? objSpeaker;
+    private Channel<byte[]>? objPieces;
+    private List<(string Id, string Name)> objVoices = [];
+    private int objTurn;
+    private bool objListening;
+    private bool objSpeaking;
+    private string? objLine;
+
+    /// <summary>The session an interrupt names: the chat's, or one the page made.</summary>
+    [Parameter, EditorRequired] public Guid SessionId { get; set; }
+
+    /// <summary>The language: en, hi or hinglish.</summary>
+    [Parameter] public string Language { get; set; } = "en";
+
+    /// <summary>Told when another language is chosen.</summary>
+    [Parameter] public EventCallback<string> LanguageChanged { get; set; }
+
+    /// <summary>The voice that speaks: a preset voice's id or a cloned voice's id.</summary>
+    [Parameter] public string VoiceId { get; set; } = string.Empty;
+
+    /// <summary>Told when another voice is chosen.</summary>
+    [Parameter] public EventCallback<string> VoiceIdChanged { get; set; }
+
+    /// <summary>Whether the language and the voice can be chosen here.</summary>
+    [Parameter] public bool ShowChoices { get; set; } = true;
+
+    /// <summary>The exact version that speaks; null takes the app's own choice.</summary>
+    [Parameter] public string? SpeakWith { get; set; }
+
+    /// <summary>The exact version that listens; null takes the app's own choice.</summary>
+    [Parameter] public string? ListenWith { get; set; }
+
+    /// <summary>Whether talking is off for now.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Gets what was said, as text to put into the box. It is never an answer to a question about an action.</summary>
+    [Parameter] public EventCallback<string> OnHeard { get; set; }
+
+    /// <summary>Whether the microphone is taken now.</summary>
+    public bool IsListening => objListening;
+
+    /// <summary>Whether it speaks now.</summary>
+    public bool IsSpeaking => objSpeaking;
+
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender || !ShowChoices)
+        {
+            return;
+        }
+
+        try
+        {
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            var vPresets = await vClient.GetFromJsonAsync<List<PresetVoiceResponse>>($"{VoiceRoute}/preset-voices", objLife.Token) ?? [];
+            var vClones = await vClient.GetFromJsonAsync<List<VoiceCloneListItemResponse>>($"{VoiceRoute}/clones", objLife.Token) ?? [];
+            objVoices = [.. vPresets.Select(aVoice => (aVoice.VoiceId, aVoice.DisplayName)), .. vClones.Select(aClone => (aClone.CloneId.ToString("D"), aClone.VoiceName))];
+            if (VoiceId.Length == 0 && objVoices.Count > 0)
+            {
+                await SetVoiceAsync((vPresets.FirstOrDefault(aVoice => aVoice.Language == Language)?.VoiceId) ?? objVoices[0].Id);
+            }
+
+            StateHasChanged();
+        }
+        catch (Exception vException) when (vException is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Without the list the voice given by the page still speaks.
+        }
+    }
+
+    /// <summary>Speaks a text; it interrupts what is spoken now.</summary>
+    /// <param name="aText">What to say.</param>
+    /// <param name="aCharacterId">The character that speaks, or null.</param>
+    /// <returns>Done when all the sound was handed to the speaker, or it ended.</returns>
+    public async Task SpeakAsync(string aText, Guid? aCharacterId = null)
+    {
+        await InterruptAsync();
+        var vTurn = objTurn;
+        (objSpeaking, objLine) = (true, StartingLine);
+        StateHasChanged();
+        try
+        {
+            var vStream = await StartAsync(StudioRoutes.VoiceSpeak, new StudioSpeakRequest { SessionId = SessionId, Text = aText, VoiceId = VoiceId, CharacterId = aCharacterId, Language = Language, ModelVersionId = SpeakWith });
+            await ReadAsync<StudioSpeakEvent>(StudioRoutes.VoiceSpeakEvents, vStream, vTurn, async aEvent =>
+            {
+                if (aEvent.Kind == StudioSpeakEventKind.Audio && aEvent.Audio is { Length: > 0 } vSound)
+                {
+                    objLine = "Speaking…";
+                    objSpeaker ??= await (await ModuleAsync()).InvokeAsync<IJSObjectReference>("openSpeaker", Self);
+                    if (vTurn == objTurn)
+                    {
+                        await objSpeaker.InvokeVoidAsync("add", vSound, aEvent.SampleRate ?? 24000);
+                    }
+                }
+                else if (aEvent.Kind == StudioSpeakEventKind.Completed && objSpeaker is not null)
+                {
+                    await objSpeaker.InvokeVoidAsync("finish");
+                }
+                else if (aEvent.IsLast)
+                {
+                    (objSpeaking, objLine) = (false, aEvent.Error?.Message);
+                }
+            });
+        }
+        catch (Exception vException) when (Expected(vException))
+        {
+            if (vTurn == objTurn)
+            {
+                (objSpeaking, objLine) = (false, Said(vException));
+            }
+        }
+
+        await RefreshAsync();
+    }
+
+    /// <summary>Listens until Stop is pressed; what was said goes to <see cref="OnHeard"/>. It interrupts what is spoken now, so nothing hears itself.</summary>
+    /// <returns>Done when listening has ended.</returns>
+    public async Task ListenAsync()
+    {
+        if (objListening)
+        {
+            return;
+        }
+
+        await InterruptAsync();
+        var vTurn = objTurn;
+        (objListening, objLine) = (true, StartingLine);
+        StateHasChanged();
+        try
+        {
+            objMicrophone = await (await ModuleAsync()).InvokeAsync<IJSObjectReference>("openMicrophone", Self);
+            var vRate = await objMicrophone.InvokeAsync<int>("rate");
+            var vStream = await StartAsync(StudioRoutes.VoiceListen, new StudioListenRequest { SessionId = SessionId, Language = Language, ModelVersionId = ListenWith, SampleRate = vRate > 0 ? vRate : 16000 });
+            var vPieces = objPieces = Channel.CreateUnbounded<byte[]>();
+            var vSending = SendSoundAsync(vStream, vPieces.Reader);
+            await ReadAsync<StudioListenEvent>(StudioRoutes.VoiceListenEvents, vStream, vTurn, async aEvent =>
+            {
+                switch (aEvent.Kind)
+                {
+                    case StudioListenEventKind.Listening:
+                        // Only now is the microphone opened: nothing is taken while the voice still starts.
+                        var vOpened = objMicrophone is null ? "closed" : await objMicrophone.InvokeAsync<string>("start");
+                        objLine = vOpened is "refused" ? "TrStudio may not use the microphone. Allow it in System Settings, Privacy & Security, Microphone."
+                            : vOpened is "missing" ? "No microphone was found on this Mac." : "Listening…";
+                        if (vOpened is "refused" or "missing")
+                        {
+                            var vWhy = objLine;
+                            await InterruptAsync();
+                            objLine = vWhy;
+                        }
+
+                        break;
+                    case StudioListenEventKind.Partial or StudioListenEventKind.Final:
+                        objLine = $"Listening… {aEvent.Text}";
+                        break;
+                    case StudioListenEventKind.Completed:
+                        objLine = null;
+                        if (!string.IsNullOrWhiteSpace(aEvent.Text))
+                        {
+                            await OnHeard.InvokeAsync(aEvent.Text.Trim());
+                        }
+
+                        break;
+                    default:
+                        objLine = aEvent.IsLast ? aEvent.Error?.Message : objLine;
+                        break;
+                }
+            });
+            vPieces.Writer.TryComplete();
+            await vSending;
+        }
+        catch (Exception vException) when (Expected(vException))
+        {
+            objLine = vTurn == objTurn ? Said(vException) : objLine;
+        }
+        finally
+        {
+            if (vTurn == objTurn)
+            {
+                await CloseMicrophoneAsync();
+                objListening = false;
+            }
+        }
+
+        await RefreshAsync();
+    }
+
+    /// <summary>The user stopped talking: the microphone is let go first, then the rest is heard.</summary>
+    /// <returns>A task.</returns>
+    public async Task StopListeningAsync()
+    {
+        await CloseMicrophoneAsync();
+        if (objListening)
+        {
+            objLine = "Finishing…";
+        }
+    }
+
+    /// <summary>Stops speaking and listening at once.</summary>
+    /// <returns>A task.</returns>
+    public async Task InterruptAsync()
+    {
+        objTurn++;
+        var vRan = objListening || objSpeaking;
+        (objListening, objSpeaking, objLine) = (false, false, null);
+        await CloseMicrophoneAsync();
+        if (objSpeaker is not null)
+        {
+            await QuietlyAsync(objSpeaker, "stop");
+        }
+
+        if (vRan)
+        {
+            try
+            {
+                using var vShort = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var vAnswer = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(Address(StudioRoutes.VoiceInterrupt, "{aSessionId}", SessionId), new { }, vShort.Token);
+            }
+            catch (Exception vException) when (vException is HttpRequestException or OperationCanceledException)
+            {
+                // Its stream is read no more and ends by itself.
+            }
+        }
+    }
+
+    /// <summary>A piece of sound from the microphone.</summary>
+    /// <param name="aSound">The samples.</param>
+    [JSInvokable]
+    public void OnSound(byte[] aSound) => objPieces?.Writer.TryWrite(aSound);
+
+    /// <summary>The microphone was unplugged, or was open for ten minutes.</summary>
+    /// <returns>A task.</returns>
+    [JSInvokable]
+    public async Task OnMicrophoneLost()
+    {
+        await StopListeningAsync();
+        await RefreshAsync();
+    }
+
+    /// <summary>Everything was played.</summary>
+    /// <returns>A task.</returns>
+    [JSInvokable]
+    public Task OnSpoken()
+    {
+        (objSpeaking, objLine) = (false, null);
+        return RefreshAsync();
+    }
+
+    /// <summary>Lets the microphone go, is silent and ends the streams when the page goes away.</summary>
+    /// <returns>A task.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        await InterruptAsync();
+        await objLife.CancelAsync();
+        foreach (var vPart in new[] { objSpeaker, objModule })
+        {
+            if (vPart is not null)
+            {
+                await QuietlyAsync(vPart, vPart == objSpeaker ? "close" : null, true);
+            }
+        }
+
+        objSelf?.Dispose();
+    }
+
+    private const string StartingLine = "Starting Local voice…";
+
+    private static string Address(string aRoute, string? aPart = null, Guid aId = default)
+    {
+        var vRoute = aPart is null ? aRoute : aRoute.Replace(aPart, aId.ToString("D"), StringComparison.Ordinal);
+        return $"{ApiRoutes.StudioVoice}/{vRoute}";
+    }
+
+    private DotNetObjectReference<VoiceTalk> Self => objSelf ??= DotNetObjectReference.Create(this);
+
+    private async Task<IJSObjectReference> ModuleAsync() => objModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./_content/TrStudioUI/Pages/Voice/VoiceTalk.razor.js");
+
+    /// <summary>Lets the microphone go; the sound that was taken is still heard.</summary>
+    private async Task CloseMicrophoneAsync()
+    {
+        var vMicrophone = objMicrophone;
+        objMicrophone = null;
+        if (vMicrophone is not null)
+        {
+            await QuietlyAsync(vMicrophone, "stop", true);
+        }
+
+        objPieces?.Writer.TryComplete();
+    }
+
+    private static async Task QuietlyAsync(IJSObjectReference aPart, string? aLast, bool aThen = false)
+    {
+        try
+        {
+            if (aLast is not null)
+            {
+                await aPart.InvokeVoidAsync(aLast);
+            }
+
+            if (aThen)
+            {
+                await aPart.DisposeAsync();
+            }
+        }
+        catch (Exception vException) when (vException is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+        {
+            // The page is gone, and its microphone with it.
+        }
+    }
+
+    private async Task<Guid> StartAsync(string aRoute, object aRequest)
+    {
+        using var vAnswer = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(Address(aRoute), aRequest, objLife.Token);
+        await CheckAsync(vAnswer);
+        return (await vAnswer.Content.ReadFromJsonAsync<StudioStreamStarted>(objLife.Token))!.StreamId;
+    }
+
+    /// <summary>Reads a stream to its end, or until something else took its place.</summary>
+    private async Task ReadAsync<TEvent>(string aRoute, Guid aStream, int aTurn, Func<TEvent, Task> aTake) where TEvent : IStudioEvent
+    {
+        var (vAfter, vClient) = (0L, HttpClientFactory.CreateClient("TrStudioApi"));
+        while (aTurn == objTurn)
+        {
+            using var vAnswer = await vClient.GetAsync($"{Address(aRoute, "{aStreamId}", aStream)}?after={vAfter}", objLife.Token);
+            await CheckAsync(vAnswer);
+            var vPage = (await vAnswer.Content.ReadFromJsonAsync<StudioEventPage<TEvent>>(objLife.Token))!;
+            foreach (var vEvent in vPage.Events)
+            {
+                if (aTurn != objTurn)
+                {
+                    return;
+                }
+
+                await aTake(vEvent);
+            }
+
+            if (vPage.Ended)
+            {
+                return;
+            }
+
+            vAfter = vPage.Next;
+            if (vPage.Events.Count > 0)
+            {
+                await RefreshAsync();
+            }
+
+            await Task.Delay(BetweenQuestions, objLife.Token);
+        }
+    }
+
+    private async Task SendSoundAsync(Guid aStream, ChannelReader<byte[]> aPieces)
+    {
+        var (vNumber, vRoute) = (0L, Address(StudioRoutes.VoiceListenAudio, "{aStreamId}", aStream));
+        await objSound.WaitAsync(objLife.Token);
+        try
+        {
+            await foreach (var vPiece in aPieces.ReadAllAsync(objLife.Token))
+            {
+                using var vSent = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(vRoute, new StudioListenAudio(++vNumber, vPiece, false), objLife.Token);
+                await CheckAsync(vSent);
+            }
+
+            using var vLast = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync(vRoute, new StudioListenAudio(++vNumber, [], true), objLife.Token);
+        }
+        catch (Exception vException) when (Expected(vException))
+        {
+            // The stream says why it ended. No more sound is taken for one that does not hear it.
+            await CloseMicrophoneAsync();
+        }
+        finally
+        {
+            objSound.Release();
+        }
+    }
+
+    private static async Task CheckAsync(HttpResponseMessage aAnswer)
+    {
+        if (!aAnswer.IsSuccessStatusCode)
+        {
+            StudioError? vWhy = null;
+            try
+            {
+                vWhy = await aAnswer.Content.ReadFromJsonAsync<StudioError>();
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // It gave no reason.
+            }
+
+            throw new HttpRequestException(string.IsNullOrWhiteSpace(vWhy?.Message) ? "The Local voice is not available in this build." : vWhy.Message);
+        }
+    }
+
+    private static bool Expected(Exception aException) => aException is HttpRequestException or OperationCanceledException or JSException or JSDisconnectedException or System.Text.Json.JsonException or ObjectDisposedException;
+
+    private static string? Said(Exception aException) => aException switch
+    {
+        HttpRequestException => aException.Message,
+        OperationCanceledException or ObjectDisposedException or JSDisconnectedException => null,
+        _ => "The sound of this page could not be started.",
+    };
+
+    private async Task OnLanguageAsync(ChangeEventArgs aArgs)
+    {
+        Language = aArgs.Value?.ToString() ?? "en";
+        await LanguageChanged.InvokeAsync(Language);
+    }
+
+    private Task OnVoiceAsync(ChangeEventArgs aArgs) => SetVoiceAsync(aArgs.Value?.ToString() ?? string.Empty);
+
+    private async Task SetVoiceAsync(string aVoiceId)
+    {
+        VoiceId = aVoiceId;
+        await VoiceIdChanged.InvokeAsync(aVoiceId);
+    }
+
+    private Task RefreshAsync() => objLife.IsCancellationRequested ? Task.CompletedTask : InvokeAsync(StateHasChanged);
+}

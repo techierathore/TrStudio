@@ -1,0 +1,222 @@
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    Add a model (REQ-UI-199, REQ-UI-215): reads the files at an address of Hugging Face or Civitai for this Mac, and, with an added source that is on,
+    looks for files for a ComfyUI server by name or address. Nothing is asked before a press, and nothing is downloaded here. Mockup: docs/mockups/admin-models.html.
+*@
+
+<Card data-testid="card-add-model">
+    <CardContent Class="pt-6">
+        <label class="models-label" for="input-model-look">A model's address on Hugging Face or Civitai</label>
+        <div class="models-line">
+            <input id="input-model-look" class="models-input models-wide" type="text" placeholder="https://huggingface.co/…" @bind="objAddress" @bind:event="oninput" data-testid="input-model-look" />
+            <Button Class="mt-btn" OnClick="@(() => OnLook.InvokeAsync(objAddress))" Disabled="@(IsBusy || string.IsNullOrWhiteSpace(objAddress))" data-testid="btn-model-look">Look</Button>
+            @if (HasSources)
+            {
+                <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="LookForServerAsync" Disabled="@(objFinding || string.IsNullOrWhiteSpace(objAddress))" data-testid="btn-address-look">For ComfyUI</Button>
+            }
+        </div>
+        <p class="models-hint" data-testid="text-model-look">@(Line ?? "Look only reads the list of files. Nothing is downloaded.")</p>
+        @ChildContent
+        @if (HasSources)
+        {
+            <div data-testid="card-find-model">
+                @if (objFindSources.Count > 0)
+                {
+                    <label class="models-label" for="input-find-query">Search a source for a file for ComfyUI</label>
+                    <div class="models-line">
+                        <div class="models-type"><StudioSelect Value="@objFindSourceId" ValueChanged="OnFindSourcePicked" Items="@objFindSources.Select(aSource => (aSource.SourceId.ToString("D"), aSource.Name))" AriaLabel="Source to search" TestId="select-find-source" /></div>
+                        <input id="input-find-query" class="models-input models-wide" type="text" placeholder="Search by name, for example ultrasharp" @bind="objFindQuery" @bind:event="oninput" data-testid="input-find-query" />
+                        <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="SearchAsync" Disabled="objFinding" data-testid="btn-find-search">Search</Button>
+                    </div>
+                }
+                else
+                {
+                    <p class="models-hint">None of your added sources can be searched by name. An address works.</p>
+                }
+                @if (objFinding)
+                {
+                    <p class="models-hint" role="status" data-testid="text-finding">Looking…</p>
+                }
+                @if (!string.IsNullOrEmpty(objFindMessage))
+                {
+                    <p class="models-hint" role="status" data-testid="text-find-message">@objFindMessage</p>
+                }
+                @if (objFound.Count > 0)
+                {
+                    var vFilesIndex = 0;
+                    var vPickIndex = 0;
+                    <div class="models-found" data-testid="list-found-models">
+                        @foreach (var vModel in objFound)
+                        {
+                            <div class="models-found-one">
+                                <div class="models-found-line">
+                                    <div><b>@vModel.Name</b> <span class="mt-dim">@vModel.Detail</span></div>
+                                    @if (vModel.Files is null)
+                                    {
+                                        var vFilesId = Numbered("btn-found-files", ++vFilesIndex);
+                                        <Button Variant="ButtonVariant.Outline" Class="mt-btn" Disabled="vModel.Loading" OnClick="@(() => ShowFilesAsync(vModel))" data-testid="@vFilesId">@(vModel.Loading ? "Looking…" : "Show files")</Button>
+                                    }
+                                </div>
+                                @if (vModel.Problem is not null)
+                                {
+                                    <div class="mt-dim">@vModel.Problem</div>
+                                }
+                                else if (vModel.Files is { Count: 0 })
+                                {
+                                    <div class="mt-dim">No model files here.</div>
+                                }
+                                @foreach (var vFile in vModel.Files ?? [])
+                                {
+                                    var vPickId = Numbered("btn-found-pick", ++vPickIndex);
+                                    <div class="models-found-line models-found-file">
+                                        <div>@vFile.Label@(vFile.SizeBytes is > 0 and var vSize ? $" · {StudioModelsClient.Size(vSize)}" : string.Empty)</div>
+                                        <Button Variant="ButtonVariant.Outline" Class="mt-btn" OnClick="@(() => PickAsync(vFile, vModel.SourceId))" data-testid="@vPickId">Pick</Button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </CardContent>
+</Card>
+
+@code {
+    private string objAddress = string.Empty;
+    private string? objFindSourceId;
+    private string objFindQuery = string.Empty;
+    private bool objFinding;
+    private string? objFindMessage;
+    private List<FoundRow> objFound = [];
+    private List<ModelSource> objFindSources = [];
+
+    /// <summary>Whether another press is being answered.</summary>
+    [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>What the last look at an address said.</summary>
+    [Parameter] public string? Line { get; set; }
+
+    /// <summary>The added sources that are on.</summary>
+    [Parameter] public IReadOnlyList<ModelSource>? Sources { get; set; }
+
+    /// <summary>The downloads to a ComfyUI server.</summary>
+    [Parameter] public ServerModelInstalls? Installs { get; set; }
+
+    /// <summary>Raised with an address to look at for this Mac.</summary>
+    [Parameter] public EventCallback<string> OnLook { get; set; }
+
+    /// <summary>What was found at the address.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool HasSources => Installs is not null && Sources is { Count: > 0 };
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        objFindSources = [.. (Sources ?? []).Where(aSource => aSource.Kind is ModelSourceKind.HuggingFace or ModelSourceKind.Civitai)];
+        objFindSourceId ??= objFindSources.FirstOrDefault()?.SourceId.ToString("D");
+    }
+
+    /// <summary>The first control has the bare name, the next ones get -2, -3, …</summary>
+    private static string Numbered(string aPrefix, int aIndex) => aIndex <= 1 ? aPrefix : $"{aPrefix}-{aIndex}";
+
+    private void OnFindSourcePicked(string? aSourceId)
+    {
+        objFindSourceId = aSourceId;
+        objFound = new();
+        objFindMessage = null;
+    }
+
+    /// <summary>Searches the picked source by name; the engine does the asking (REQ-UI-199).</summary>
+    private async Task SearchAsync()
+    {
+        if (!Guid.TryParse(objFindSourceId, out var vSourceId))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(objFindQuery))
+        {
+            objFindMessage = "Type a model's name, then press Search.";
+            return;
+        }
+
+        objFound = new();
+        objFindMessage = null;
+        objFinding = true;
+        var vPath = $"{ApiRoutes.Sources}/{vSourceId}/search?query={Uri.EscapeDataString(objFindQuery.Trim())}";
+        var (vModels, vProblem) = await ServerModelInstalls.AskAsync<List<FoundModel>>(HttpClientFactory.CreateClient("TrStudioApi"), aClient => aClient.GetAsync(vPath));
+        objFinding = false;
+        if (vModels is null)
+        {
+            objFindMessage = vProblem;
+            return;
+        }
+
+        objFound = vModels.Select(aModel => new FoundRow { SourceId = vSourceId, Id = aModel.Id, Name = aModel.Name, Detail = aModel.Detail }).ToList();
+        objFindMessage = objFound.Count == 0 ? $"{Sources?.FirstOrDefault(aSource => aSource.SourceId == vSourceId)?.Name ?? "That source"} has no model with that name." : null;
+    }
+
+    /// <summary>Lists the model files of one search result.</summary>
+    private async Task ShowFilesAsync(FoundRow aModel)
+    {
+        aModel.Loading = true;
+        aModel.Problem = null;
+        var vPath = $"{ApiRoutes.Sources}/{aModel.SourceId}/files?model={Uri.EscapeDataString(aModel.Id)}";
+        var (vAnswer, vProblem) = await ServerModelInstalls.AskAsync<ModelFilesResponse>(HttpClientFactory.CreateClient("TrStudioApi"), aClient => aClient.GetAsync(vPath));
+        aModel.Loading = false;
+        aModel.Problem = vAnswer is null ? vProblem : null;
+        aModel.Files = vAnswer?.Files;
+    }
+
+    /// <summary>Reads a pasted model address: a file is offered at once, a model page lists its files.</summary>
+    private async Task LookForServerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(objAddress))
+        {
+            objFindMessage = "Paste a model's address, then press For ComfyUI.";
+            return;
+        }
+
+        objFound = new();
+        objFindMessage = null;
+        objFinding = true;
+        var vRequest = new ModelAddressRequest { Address = objAddress.Trim(), SourceId = Guid.TryParse(objFindSourceId, out var vId) ? vId : null };
+        var (vAnswer, vProblem) = await ServerModelInstalls.AskAsync<ModelFilesResponse>(HttpClientFactory.CreateClient("TrStudioApi"), aClient => aClient.PostAsJsonAsync($"{ApiRoutes.Sources}/look", vRequest));
+        objFinding = false;
+        if (vAnswer is null)
+        {
+            objFindMessage = vProblem;
+            return;
+        }
+
+        objFound = new() { new FoundRow { SourceId = vAnswer.SourceId, Name = vAnswer.ModelName, Files = vAnswer.Files } };
+    }
+
+    /// <summary>Hands the picked file to Destination, with the folder its kind belongs in.</summary>
+    private async Task PickAsync(FoundModelFile aFile, Guid aSourceId)
+    {
+        if (Sources?.FirstOrDefault(aSource => aSource.SourceId == aSourceId) is not { } vSource || Installs is null)
+        {
+            objFindMessage = "That source is not on any more.";
+            return;
+        }
+
+        objFindMessage = $"Picked {aFile.FileName}. Choose the server under Destination, then press Download.";
+        await Installs.PickAsync(aFile, vSource);
+    }
+
+    /// <summary>One model found by the search or read from an address, with its files once shown.</summary>
+    private sealed class FoundRow
+    {
+        public Guid SourceId { get; set; }
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
+        public List<FoundModelFile>? Files { get; set; }
+        public bool Loading { get; set; }
+        public string? Problem { get; set; }
+    }
+}

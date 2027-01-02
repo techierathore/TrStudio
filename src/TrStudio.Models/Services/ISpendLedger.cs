@@ -24,6 +24,19 @@ public interface ISpendLedger
     Task RecordAsync(string aUserId, Guid aJobId, string aModelId, SpendChannel aChannel, decimal aAmountUsd, CancellationToken aCancellationToken = default);
 
     /// <summary>
+    /// Records what one paid call cost, once: the same call written again, after the app ended in between, adds nothing. Zero-cost (local/free) calls are ignored.
+    /// </summary>
+    /// <param name="aCallId">The call's own id. The same job sent a second time is another call.</param>
+    /// <param name="aUserId">The AppManager user id that owned the job (audit only).</param>
+    /// <param name="aJobId">The job's identifier.</param>
+    /// <param name="aModelId">The registry model the job ran against.</param>
+    /// <param name="aChannel">The billing channel the spend accrued against.</param>
+    /// <param name="aAmountUsd">The actual cost incurred, in the account currency.</param>
+    /// <param name="aCancellationToken">Token to cancel the operation.</param>
+    /// <returns>A task completing when the record is there (or skipped for a zero amount).</returns>
+    Task RecordCallAsync(Guid aCallId, string aUserId, Guid aJobId, string aModelId, SpendChannel aChannel, decimal aAmountUsd, CancellationToken aCancellationToken = default);
+
+    /// <summary>
     /// Builds the month-to-date spend summary (spend by channel, cap and remaining headroom).
     /// </summary>
     /// <param name="aCancellationToken">Token to cancel the operation.</param>

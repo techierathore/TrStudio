@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using TrStudio.Engine.Domain.Avatar;
+using TrStudio.Engine.Domain.Jobs;
 using TrStudio.Engine.Domain.Registry;
+using TrStudio.Engine.Infrastructure.Jobs;
 using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Enums;
@@ -21,7 +23,7 @@ namespace TrStudio.Engine.Providers;
 /// failed, then downloads the file into the library. With no key the job fails with a plain message naming
 /// what to connect; it never returns a stand-in clip.
 /// </summary>
-public class HeyGenProvider : IGenerationProvider
+public class HeyGenProvider : IGenerationProvider, IResumableGenerationProvider, IResultKeeper
 {
     /// <summary>The name of the HTTP client used for HeyGen.</summary>
     public const string HttpClientName = "HeyGen";
@@ -34,6 +36,7 @@ public class HeyGenProvider : IGenerationProvider
     private readonly ILogger<HeyGenProvider> objLogger;
     private readonly IHttpClientFactory? objHttpClientFactory;
     private readonly ProviderAddresses? objAddresses;
+    private readonly JobQueueStore? objQueueStore;
     private readonly ConcurrentDictionary<Guid, HeyGenExecution> objExecutions = new();
 
     /// <summary>
@@ -45,14 +48,17 @@ public class HeyGenProvider : IGenerationProvider
     /// <param name="aLogger">Structured logger (never logs the API key).</param>
     /// <param name="aHttpClientFactory">Factory of the HTTP client for HeyGen (a plain client when null).</param>
     /// <param name="aAddresses">The provider addresses (HeyGen's public address when null).</param>
+    /// <param name="aQueueStore">Where the video's number is kept as soon as HeyGen gives it.</param>
     public HeyGenProvider(
         AvatarOptions aOptions,
         IAssetStorage aAssetStorage,
         IAssetRepository aAssetRepository,
         ILogger<HeyGenProvider> aLogger,
         IHttpClientFactory? aHttpClientFactory = null,
-        ProviderAddresses? aAddresses = null)
+        ProviderAddresses? aAddresses = null,
+        JobQueueStore? aQueueStore = null)
     {
+        objQueueStore = aQueueStore;
         objHttpClientFactory = aHttpClientFactory;
         objAddresses = aAddresses;
         objOptions = aOptions;
@@ -68,7 +74,7 @@ public class HeyGenProvider : IGenerationProvider
     /// <inheritdoc />
     public Task<Guid> SubmitAsync(GenerationJob aJob, CancellationToken aCancellationToken)
     {
-        var vExecution = new HeyGenExecution();
+        var vExecution = new HeyGenExecution(aJob);
         objExecutions[aJob.JobId] = vExecution;
 
         if (!objOptions.HeyGenConfigured)
@@ -77,24 +83,76 @@ public class HeyGenProvider : IGenerationProvider
             vExecution.Status = new JobStatus(
                 JobState.Failed, 0, null,
                 AvatarOptions.HeyGenNotConfiguredMessage,
-                "Connect HeyGen on Registry and Providers with your HeyGen key.");
+                "Connect HeyGen on Registry and Providers with your HeyGen key.") { NothingOrdered = true };
             objLogger.LogWarning("HeyGen job {JobId} rejected: provider not configured", aJob.JobId);
             return Task.FromResult(aJob.JobId);
         }
 
-        _ = Task.Run(() => RunAsync(aJob, vExecution), CancellationToken.None);
+        _ = Task.Run(() => RunAsync(vExecution), CancellationToken.None);
         return Task.FromResult(aJob.JobId);
     }
 
     /// <inheritdoc />
-    public Task<JobStatus> GetStatusAsync(Guid aJobId, CancellationToken aCancellationToken)
+    public string? GetProviderRef(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) ? vExecution.VideoId : null;
+
+    /// <inheritdoc />
+    public Task<bool> ResumeAsync(GenerationJob aJob, string aProviderRef, CancellationToken aCancellationToken)
+    {
+        if (!objOptions.HeyGenConfigured || string.IsNullOrWhiteSpace(aProviderRef))
+        {
+            return Task.FromResult(false);
+        }
+
+        var vExecution = new HeyGenExecution(aJob) { VideoId = aProviderRef, Status = new JobStatus(JobState.Running, 25, null, null, null) };
+        objExecutions[aJob.JobId] = vExecution;
+        _ = Task.Run(() => RunAsync(vExecution), CancellationToken.None);
+        return Task.FromResult(true);
+    }
+
+    /// <inheritdoc />
+    public bool HasUnsaved(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) && vExecution is { Held: not null, Result: null, Status.State: JobState.Failed };
+
+    /// <inheritdoc />
+    public bool HasArrived(Guid aJobId) => objExecutions.TryGetValue(aJobId, out var vExecution) && vExecution.IsDone;
+
+    /// <inheritdoc />
+    public void LetGo(Guid aJobId)
+    {
+        if (objExecutions.TryGetValue(aJobId, out var vExecution))
+        {
+            vExecution.Held = null;
+        }
+    }
+
+    /// <summary>Stores the clip that has arrived. Until that works the bytes stay in memory, and each look tries it again.</summary>
+    private async Task SaveHeldAsync(HeyGenExecution aExecution)
+    {
+        try
+        {
+            aExecution.Result = await PersistAssetAsync(aExecution.Job, aExecution.Held!).ConfigureAwait(false);
+            aExecution.Held = null;
+            aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
+        }
+        catch (Exception vException)
+        {
+            Fail(aExecution, $"The result is here but could not be saved: {vException.Message}", "TrStudio keeps the result and tries to save it again while it is open. Check the free space on the disk.");
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<JobStatus> GetStatusAsync(Guid aJobId, CancellationToken aCancellationToken)
     {
         if (!objExecutions.TryGetValue(aJobId, out var vExecution))
         {
             throw new InvalidOperationException($"Job '{aJobId}' was not submitted to this provider instance.");
         }
 
-        return Task.FromResult(vExecution.Status);
+        if (HasUnsaved(aJobId))
+        {
+            await SaveHeldAsync(vExecution).ConfigureAwait(false);
+        }
+
+        return vExecution.Status;
     }
 
     /// <inheritdoc />
@@ -112,42 +170,19 @@ public class HeyGenProvider : IGenerationProvider
     public Task<decimal> EstimateCostAsync(GenerationJob aJob, CancellationToken aCancellationToken)
         => Task.FromResult(0m); // The orchestrator prices HeyGen jobs through the registry cost block.
 
-    private async Task RunAsync(GenerationJob aJob, HeyGenExecution aExecution)
+    private async Task RunAsync(HeyGenExecution aExecution)
     {
         try
         {
-            var vSpec = ReadSpec(aJob.ParamsJson);
-            if (string.IsNullOrWhiteSpace(vSpec.Script))
-            {
-                Fail(aExecution, "There is no script to send to HeyGen. Write the narration, then render again.", "Write a script on Avatar studio.");
-                return;
-            }
-
             using var vClient = objHttpClientFactory?.CreateClient(HttpClientName) ?? new HttpClient();
             var vBase = (objAddresses?.For("heygen") ?? DefaultAddress).TrimEnd('/');
-
-            var vAvatarId = string.IsNullOrWhiteSpace(objOptions.HeyGenAvatarId)
-                ? await FirstIdAsync(vClient, vBase + "/v2/avatars", "avatars", "avatar_id").ConfigureAwait(false)
-                : objOptions.HeyGenAvatarId;
-            var vVoiceId = string.IsNullOrWhiteSpace(objOptions.HeyGenVoiceId)
-                ? await FirstIdAsync(vClient, vBase + "/v2/voices", "voices", "voice_id").ConfigureAwait(false)
-                : objOptions.HeyGenVoiceId;
-            if (string.IsNullOrWhiteSpace(vAvatarId) || string.IsNullOrWhiteSpace(vVoiceId))
+            if (aExecution.VideoId is null && !await OrderAsync(vClient, vBase, aExecution).ConfigureAwait(false))
             {
-                Fail(aExecution, "HeyGen did not give back an avatar or a voice to use. Check the HeyGen key on Registry and Providers, then render again.", null);
-                return;
-            }
-
-            aExecution.Status = new JobStatus(JobState.Running, 10, null, null, null);
-            var vVideoId = await CreateVideoAsync(vClient, vBase, vAvatarId!, vVoiceId!, vSpec).ConfigureAwait(false);
-            if (vVideoId is null)
-            {
-                Fail(aExecution, "HeyGen did not accept the video. Check the HeyGen key and your HeyGen balance, then render again.", null);
                 return;
             }
 
             aExecution.Status = new JobStatus(JobState.Running, 25, null, null, null);
-            var (vUrl, vError) = await WaitForVideoAsync(vClient, vBase, vVideoId, aExecution).ConfigureAwait(false);
+            var (vUrl, vError) = await WaitForVideoAsync(vClient, vBase, aExecution.VideoId!, aExecution).ConfigureAwait(false);
             if (vUrl is null)
             {
                 Fail(aExecution, vError ?? "HeyGen did not finish the video.", null);
@@ -155,6 +190,7 @@ public class HeyGenProvider : IGenerationProvider
             }
 
             // The file is on HeyGen's storage, so it is fetched without the key.
+            aExecution.IsDone = true;
             using var vDownload = objHttpClientFactory?.CreateClient(HttpClientName + "Download") ?? new HttpClient();
             var vBytes = await vDownload.GetByteArrayAsync(vUrl).ConfigureAwait(false);
             if (vBytes.Length == 0)
@@ -163,19 +199,64 @@ public class HeyGenProvider : IGenerationProvider
                 return;
             }
 
-            var vResult = await PersistAssetAsync(aJob, vBytes).ConfigureAwait(false);
-            aExecution.Result = vResult;
-            aExecution.Status = new JobStatus(JobState.Succeeded, 100, TimeSpan.Zero, null, null);
+            aExecution.Held = vBytes;
+            await SaveHeldAsync(aExecution).ConfigureAwait(false);
         }
         catch (Exception vException)
         {
-            objLogger.LogError("HeyGenProvider execution failed for job {JobId}: {Type}", aJob.JobId, vException.GetType().Name);
+            objLogger.LogError("HeyGenProvider execution failed for job {JobId}: {Type}", aExecution.Job.JobId, vException.GetType().Name);
             Fail(aExecution, "HeyGen could not be reached or did not answer as expected. Check your connection and the HeyGen key, then render again.", null);
         }
     }
 
+    /// <summary>Places the order: the one request that costs money. Afterwards the clip has its number.</summary>
+    /// <returns>Whether HeyGen took it; otherwise the reason is written.</returns>
+    private async Task<bool> OrderAsync(HttpClient aClient, string aBase, HeyGenExecution aExecution)
+    {
+        var vSpec = ReadSpec(aExecution.Job.ParamsJson);
+        if (string.IsNullOrWhiteSpace(vSpec.Script))
+        {
+            Fail(aExecution, "There is no script to send to HeyGen. Write the narration, then render again.", "Write a script on Avatar studio.");
+            return false;
+        }
+
+        var vAvatarId = string.IsNullOrWhiteSpace(objOptions.HeyGenAvatarId)
+            ? await FirstIdAsync(aClient, aBase + "/v2/avatars", "avatars", "avatar_id").ConfigureAwait(false)
+            : objOptions.HeyGenAvatarId;
+        var vVoiceId = string.IsNullOrWhiteSpace(objOptions.HeyGenVoiceId)
+            ? await FirstIdAsync(aClient, aBase + "/v2/voices", "voices", "voice_id").ConfigureAwait(false)
+            : objOptions.HeyGenVoiceId;
+        if (string.IsNullOrWhiteSpace(vAvatarId) || string.IsNullOrWhiteSpace(vVoiceId))
+        {
+            Fail(aExecution, "HeyGen did not give back an avatar or a voice to use. Check the HeyGen key on Registry and Providers, then render again.", null);
+            return false;
+        }
+
+        aExecution.Status = new JobStatus(JobState.Running, 10, null, null, null);
+        aExecution.IsSent = true;
+        (aExecution.VideoId, var vIsRefused) = await CreateVideoAsync(aClient, aBase, vAvatarId!, vVoiceId!, vSpec).ConfigureAwait(false);
+        if (aExecution.VideoId is null)
+        {
+            aExecution.IsSent = !vIsRefused;
+            Fail(aExecution, "HeyGen did not accept the video. Check the HeyGen key and your HeyGen balance, then render again.", null);
+            return false;
+        }
+
+        try
+        {
+            // Before anything else: when the app is closed now, this number is the only way to the video that was ordered.
+            await (objQueueStore?.KeepProviderRefAsync(aExecution.Job, aExecution.VideoId) ?? Task.CompletedTask).ConfigureAwait(false);
+        }
+        catch (Exception vException)
+        {
+            objLogger.LogWarning("HeyGen's number for job {JobId} could not be kept just now: {Type}", aExecution.Job.JobId, vException.GetType().Name);
+        }
+
+        return true;
+    }
+
     private static void Fail(HeyGenExecution aExecution, string aMessage, string? aHint)
-        => aExecution.Status = new JobStatus(JobState.Failed, aExecution.Status.Progress, null, aMessage, aHint);
+        => aExecution.Status = new JobStatus(JobState.Failed, aExecution.Status.Progress, null, aMessage, aHint) { NothingOrdered = aExecution.VideoId is null && !aExecution.IsSent, IsMade = aExecution.IsDone };
 
     private HttpRequestMessage Request(HttpMethod aMethod, string aUrl)
     {
@@ -212,8 +293,8 @@ public class HeyGenProvider : IGenerationProvider
         return null;
     }
 
-    /// <summary>Creates the video (<c>POST /v2/video/generate</c>); returns <c>data.video_id</c> or null.</summary>
-    private async Task<string?> CreateVideoAsync(HttpClient aClient, string aBase, string aAvatarId, string aVoiceId, HeyGenSpec aSpec)
+    /// <summary>Creates the video (<c>POST /v2/video/generate</c>); returns <c>data.video_id</c> or null, and whether HeyGen surely took no order.</summary>
+    private async Task<(string? VideoId, bool IsRefused)> CreateVideoAsync(HttpClient aClient, string aBase, string aAvatarId, string aVoiceId, HeyGenSpec aSpec)
     {
         var vBody = JsonSerializer.Serialize(new
         {
@@ -229,19 +310,31 @@ public class HeyGenProvider : IGenerationProvider
         });
         using var vRequest = Request(HttpMethod.Post, aBase + "/v2/video/generate");
         vRequest.Content = new StringContent(vBody, Encoding.UTF8, "application/json");
-        using var vResponse = await aClient.SendAsync(vRequest).ConfigureAwait(false);
-        if (!vResponse.IsSuccessStatusCode)
+        HttpResponseMessage vResponse;
+        try
         {
-            return null;
+            vResponse = await aClient.SendAsync(vRequest).ConfigureAwait(false);
+        }
+        catch (HttpRequestException vException) when (PaidOrder.IsNotTaken(vException.HttpRequestError, null))
+        {
+            return (null, true);
         }
 
-        using var vDocument = JsonDocument.Parse(await vResponse.Content.ReadAsStringAsync().ConfigureAwait(false));
-        return vDocument.RootElement.TryGetProperty("data", out var vData)
-            && vData.ValueKind == JsonValueKind.Object
-            && vData.TryGetProperty("video_id", out var vId)
-            && vId.ValueKind == JsonValueKind.String
-                ? vId.GetString()
-                : null;
+        using (vResponse)
+        {
+            if (!vResponse.IsSuccessStatusCode)
+            {
+                return (null, PaidOrder.IsNotTaken(null, (int)vResponse.StatusCode));
+            }
+
+            using var vDocument = JsonDocument.Parse(await vResponse.Content.ReadAsStringAsync().ConfigureAwait(false));
+            return (vDocument.RootElement.TryGetProperty("data", out var vData)
+                && vData.ValueKind == JsonValueKind.Object
+                && vData.TryGetProperty("video_id", out var vId)
+                && vId.ValueKind == JsonValueKind.String
+                    ? vId.GetString()
+                    : null, false);
+        }
     }
 
     /// <summary>Follows <c>GET /v1/video_status.get</c> until completed (video_url) or failed (error).</summary>
@@ -328,15 +421,12 @@ public class HeyGenProvider : IGenerationProvider
 
     private async Task<AssetReference> PersistAssetAsync(GenerationJob aJob, byte[] aBytes)
     {
-        var vBytes = aBytes;
         var vUserFolder = SanitizeForPath(aJob.UserId);
-        var vStoragePath = await objAssetStorage
-            .SaveAsync(Path.Combine(vUserFolder, "avatar", $"{aJob.JobId}.mp4"), vBytes)
-            .ConfigureAwait(false);
+        var vStoragePath = await JobOutput.SaveAsync(objAssetStorage, Path.Combine(vUserFolder, "avatar", JobOutput.FileName(aJob, ".mp4")), () => Task.FromResult(aBytes), CancellationToken.None).ConfigureAwait(false);
 
         var vAsset = new GeneratedAsset
         {
-            AssetId = Guid.NewGuid(),
+            AssetId = JobOutput.AssetId(vStoragePath),
             JobId = aJob.JobId,
             UserId = aJob.UserId,
             ProjectId = aJob.ProjectId,
@@ -370,8 +460,13 @@ public class HeyGenProvider : IGenerationProvider
     }
 
     /// <summary>Mutable in-memory execution record for one submitted HeyGen job.</summary>
-    private sealed class HeyGenExecution
+    private sealed class HeyGenExecution(GenerationJob aJob)
     {
+        public GenerationJob Job { get; } = aJob;
+        public string? VideoId { get; set; }
+        public bool IsSent { get; set; }
+        public bool IsDone { get; set; }
+        public byte[]? Held { get; set; }
         public JobStatus Status { get; set; } = new(JobState.Running, 0, null, null, null);
         public AssetReference? Result { get; set; }
     }

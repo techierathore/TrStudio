@@ -1,0 +1,71 @@
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject IServiceProvider Services
+@inject ToastService ToastService
+
+@*
+    Save the film (REQ-UI-222): a copy of the finished MP4 where the person wants it, with the Mac's own save window. The film in the library is only read.
+    What became of it stands below the buttons. When the page was left meanwhile, it is said in a small message instead.
+*@
+
+<Button Variant="ButtonVariant.Outline" OnClick="SaveAsync" Disabled="objSaving" data-testid="cartoon-save">@(objSaving ? "Saving…" : "Save the film")</Button>
+@if (objDone is { } vDone)
+{
+    <p role="@(vDone.State == FileSaveState.Failed ? "alert" : "status")" class="@(vDone.State == FileSaveState.Failed ? "cartoon-message" : "muted-sm")"
+       style="margin:0;flex-basis:100%;overflow-wrap:anywhere" data-testid="cartoon-save-message">@vDone.Message</p>
+}
+
+@code {
+    /// <summary>The film's file in the library.</summary>
+    [Parameter, EditorRequired] public Guid AssetId { get; set; }
+
+    /// <summary>The film's title, for the suggested name.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    private bool objSaving;
+    private bool objLeft;
+    private FileSaveResult? objDone;
+
+    /// <inheritdoc />
+    public void Dispose() => objLeft = true;
+
+    private async Task SaveAsync()
+    {
+        if (objSaving)
+        {
+            return;
+        }
+
+        objSaving = true;
+        objDone = null;
+        StateHasChanged();
+        try
+        {
+            var vSaver = Services.GetService(typeof(IFileSaver)) as IFileSaver ?? new NoFileSaver();
+            objDone = await PathAsync() is { Length: > 0 } vPath
+                ? await vSaver.SaveAsync(vPath, Title)
+                : new FileSaveResult(FileSaveState.Failed, "Not saved: the film was not found in the library.");
+        }
+        finally
+        {
+            objSaving = false;
+        }
+
+        if (objLeft)
+        {
+            ToastService.Show(objDone.Message, Title);
+        }
+    }
+
+    private async Task<string?> PathAsync()
+    {
+        try
+        {
+            return (await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<AssetResponse>($"{ApiRoutes.Assets}/{AssetId}"))?.StoragePath;
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+}

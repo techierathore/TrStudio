@@ -140,7 +140,7 @@ public sealed partial class LocalEpisodeMaker
         /// <summary>The Character library card each story name is made from, so the safety check judges that same character.</summary>
         public Dictionary<string, Guid> CharacterIds { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<int, FilmTake> FilmShots { get; } = new();
-        public Dictionary<string, byte[]> Samples { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, CartoonPerson> Samples { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Each character's full look (BRD-292), as kept on Character library.</summary>
         public Dictionary<string, string> Looks { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -158,6 +158,11 @@ public sealed partial class LocalEpisodeMaker
     /// <returns>Plain notes about lines left without voice.</returns>
     public async Task<IReadOnlyList<string>> MakeAsync(EpisodeRun aRun, EpisodeScriptFile aScript, CancellationToken aStop, int? aOnlyShot = null)
     {
+        if (OnThisMac(aRun))
+        {
+            return await MakeOnThisMacAsync(aRun, aScript, aOnlyShot, aStop).ConfigureAwait(false);
+        }
+
         var vCatalog = objServices.GetRequiredService<IModelCatalogService>();
         var vModels = await vCatalog.ListKnownAsync(aStop).ConfigureAwait(false);
         var vFilmShot = IsFilm(aRun);
@@ -201,7 +206,7 @@ public sealed partial class LocalEpisodeMaker
             var vHealth = await vClient.CheckAsync(aStop).ConfigureAwait(false);
             if (!vHealth.Ready)
             {
-                throw new InvalidOperationException($"{vHealth.Message} {LocalEpisodePlan.StartVoiceHint}");
+                throw new InvalidOperationException(LocalEpisodePlan.VoiceProblem(vHealth));
             }
 
             // REQ-UI-189: a language with its own speech model needs that model to answer before anything is made.
@@ -298,6 +303,11 @@ public sealed partial class LocalEpisodeMaker
                     throw;
                 }
 
+                if (OnThisMac(aRun))
+                {
+                    vVoices.AddRange(await UnderAsync(aRun, vCalls.ToList(), vShotNumber, vFilmSegments, vAt, aStop).ConfigureAwait(false));
+                }
+
                 vSegments.AddRange(vFilmSegments);
                 var vFilmSeconds = vFilmSegments.Sum(aSegment => aSegment.Seconds);
                 vMade.Add(vShotNumber);
@@ -381,6 +391,14 @@ public sealed partial class LocalEpisodeMaker
                 vLibrary = (await vCharacters.ListAsync(vRun.UserId, aContext.Stop).ConfigureAwait(false))
                     .FirstOrDefault(aCharacter => string.Equals(aCharacter.Name.Trim(), vLibraryName, StringComparison.OrdinalIgnoreCase));
                 vCharacterId = vLibrary?.CharacterId;
+            }
+
+            // BRD-379: a real person's saved card is shown realistically only while the agreement for its photo stands.
+            if (vLibrary is not null && objServices.GetService<CharacterLikenessRule>() is { } vLikeness && objServices.GetService<ICharacterRepository>() is { } vCards
+                && await vCards.GetAsync(vLibrary.CharacterId, vRun.UserId, aContext.Stop).ConfigureAwait(false) is { Realism: CharacterRealism.Photoreal } vCard
+                && await vLikeness.RefusalAsync(vCard, vRun.UserId, aContext.Stop).ConfigureAwait(false) is { } vNotAgreed)
+            {
+                throw new InvalidOperationException(vNotAgreed);
             }
 
             var vLook = !string.IsNullOrWhiteSpace(vLibrary?.Description) ? vLibrary!.Description!.Trim() : CharacterLook.Compose(vInfo.Name, vInfo.Look, vStory);
@@ -577,6 +595,9 @@ public sealed partial class LocalEpisodeMaker
 
     // ----- one ComfyUI call -----------------------------------------------------------------------------------------
 
+    /// <summary>A failed step is made once more on one's own computer; on a rented one only when the user presses again (REQ-NFR-007).</summary>
+    private static int TriesHere => ComfyServerScope.Current is { IsRunPod: true } ? 1 : EpisodeRunner.MaxAttempts;
+
     private static string Params(params (string Key, object Value)[] aValues)
         => JsonSerializer.Serialize(aValues.ToDictionary(aPair => aPair.Key, aPair => aPair.Value), cJson);
 
@@ -598,7 +619,7 @@ public sealed partial class LocalEpisodeMaker
         if (vOpen is not null)
         {
             var vEarlier = await objOrchestrator.GetStatusAsync(vOpen.JobId, vRun.UserId, aContext.Stop).ConfigureAwait(false);
-            if (vEarlier is not null && vEarlier.State is JobState.Running or JobState.Pending or JobState.Succeeded)
+            if (vEarlier is not null && vEarlier.State is JobState.Running or JobState.Pending or JobState.Queued or JobState.Succeeded)
             {
                 await SetNoteAsync(aTake, null).ConfigureAwait(false);
                 if (await FinishJobAsync(aContext, aTake, vOpen, aAssetKind).ConfigureAwait(false) is { } vResumed)
@@ -609,7 +630,7 @@ public sealed partial class LocalEpisodeMaker
         }
 
         var vAttempt = vPrior.Count;
-        for (var vTry = 0; vTry < EpisodeRunner.MaxAttempts; vTry++)
+        for (var vTry = 0; vTry < TriesHere; vTry++)
         {
             aContext.Stop.ThrowIfCancellationRequested();
             // REQ-FN-165: the job goes to the ComfyUI server this run was started on.

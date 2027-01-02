@@ -7,6 +7,13 @@ public class AppDelegate : MauiUIApplicationDelegate
 {
 	protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
 
+	// Quit: no helper of the Local voice outlives the app (BRD-380)
+	public override void WillTerminate(UIKit.UIApplication application)
+	{
+		MauiProgram.Close();
+		base.WillTerminate(application);
+	}
+
 	// View › Zoom In, Zoom Out, Actual Size (coding-standards-dotnet.md §9b; before macOS 26 only, see BlazorZoom)
 	public override void BuildMenu(UIKit.IUIMenuBuilder builder)
 	{

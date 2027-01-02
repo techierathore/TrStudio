@@ -9,7 +9,7 @@ const DEV_WORDS = /\b(API|endpoint|schema|params?|node|spine|stub|declarative|pr
 const SIGNED_OUT = ['/login', '/register', '/forgot-password', '/setup-required'];
 const SIGNED_IN = ['/avatar', '/avatar/characters', '/image', '/voice', '/video', '/prompt-studio', '/gallery', '/projects',
   '/compare', '/library', '/account', '/admin/setup/hardware', '/admin/ops', '/admin/sources', '/admin/models',
-  '/admin/registry', '/admin/comfy/import', '/admin/policy'];
+  '/admin/registry', '/admin/comfy/import', '/admin/policy', '/realistic-people', '/cartoon-reels', '/chat'];
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle');

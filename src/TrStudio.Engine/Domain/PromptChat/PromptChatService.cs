@@ -186,6 +186,7 @@ public class PromptChatService : IPromptChatService
         vBuilder.UseOllama();                                                                 // embedding — unused (no RAG)
         vBuilder.UseSqliteVec(Path.Combine(Path.GetTempPath(), "trstudio-promptchat.db"));    // satisfies Build(); never touched
 
+        TrStudio.Engine.Domain.Rag.TextCalls.AskOnceOnline(vBuilder, aEndpoint);
         switch (ResolveSource(aEndpoint))
         {
             case LlmSource.Anthropic:
@@ -203,10 +204,18 @@ public class PromptChatService : IPromptChatService
         return vProvider ?? throw new InvalidOperationException("TechieRag returned no LLM provider for the picked text-chat row.");
     }
 
-    /// <summary>Maps history turns + the new message to TechieRag chat messages (system prompt first).</summary>
+    /// <summary>What the model is told: the caller's own instructions when they are given, else Prompt Studio's. Never both.</summary>
+    private static string SystemText(PromptChatCompletionRequest aRequest) => aRequest.Instructions ?? PromptCraftingSystemPrompt;
+
+    /// <summary>Maps history turns + the new message to TechieRag chat messages (the one system text first).</summary>
     private static IReadOnlyList<ChatMessage> BuildMessages(PromptChatCompletionRequest aRequest)
     {
-        var vMessages = new List<ChatMessage> { ChatMessage.System(PromptCraftingSystemPrompt) };
+        var vMessages = new List<ChatMessage>();
+        if (SystemText(aRequest) is { } vTold && !string.IsNullOrWhiteSpace(vTold))
+        {
+            vMessages.Add(ChatMessage.System(vTold));
+        }
+
         foreach (var vTurn in aRequest.History)
         {
             if (string.IsNullOrWhiteSpace(vTurn.Content))
@@ -240,7 +249,12 @@ public class PromptChatService : IPromptChatService
         var vMediaType = string.IsNullOrWhiteSpace(aRequest.ImageMediaType) ? "image/png" : aRequest.ImageMediaType;
         var vDataUri = $"data:{vMediaType};base64,{Convert.ToBase64String(aRequest.Image!)}";
 
-        var vMessages = new List<object> { new { role = "system", content = PromptCraftingSystemPrompt } };
+        var vMessages = new List<object>();
+        if (SystemText(aRequest) is { } vTold && !string.IsNullOrWhiteSpace(vTold))
+        {
+            vMessages.Add(new { role = "system", content = vTold });
+        }
+
         foreach (var vTurn in aRequest.History)
         {
             if (string.IsNullOrWhiteSpace(vTurn.Content))

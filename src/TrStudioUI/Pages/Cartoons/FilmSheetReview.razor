@@ -1,0 +1,150 @@
+@using System.Net.Http.Json
+@using TrStudio.Models.Contracts
+@using Review = TrStudio.Models.Contracts.FilmSheetReview
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+
+@* REQ-UI-223: the look at a film's sheets before anything else is made. Every view is shown large with the exact version that drew it. The approval names
+   exactly the versions on this screen, and it cannot be given while a picture of them is not to be seen. Mockup: docs/mockups/cartoon-reels.html. *@
+<Card data-testid="film-sheets">
+    <CardContent Class="pt-6 stack" style="gap:16px;min-width:0;overflow-wrap:anywhere">
+        <div>
+            <strong style="font-size:16px">Look at the sheets</strong>
+            <p class="muted-sm" style="margin:4px 0 0">The film is made from these pictures. No voice, first picture or clip is made before you use them.</p>
+        </div>
+        @if (objReview is { Message.Length: > 0 } vNoted)
+        {
+            <p role="status" style="margin:0;font-weight:600" data-testid="film-sheets-note">@vNoted.Message</p>
+        }
+        @if (objReview is null && objMessage.Length == 0)
+        {
+            <Skeleton Class="h-24 w-full" />
+        }
+        @foreach (var vSheet in objReview?.Sheets ?? [])
+        {
+            <section class="stack" style="gap:10px;min-width:0;border-top:1px solid var(--border);padding-top:14px" @key="vSheet.Name" aria-label="@vSheet.Title" data-testid="@($"film-sheet-{vSheet.Name}")">
+                <div class="cartoon-head" style="flex-wrap:wrap">
+                    <strong>@vSheet.Title</strong>
+                    <Badge Variant="@(vSheet.Approved ? BadgeVariant.Success : vSheet.Changed ? BadgeVariant.Warning : BadgeVariant.Outline)">@(vSheet.Approved ? "Approved" : vSheet.Changed ? "Changed" : "New")</Badge>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;align-items:start">
+                    @foreach (var vView in vSheet.Views)
+                    {
+                        <figure style="margin:0;min-width:0" @key="vView.Index">
+                            @if (objPictures.GetValueOrDefault((vSheet.Version, vView.Index)) is { Length: > 0 } vPicture)
+                            {
+                                <img src="@vPicture" alt="@($"{vSheet.Title}, {vView.Label}")" style="display:block;width:100%;max-height:720px;object-fit:contain;border-radius:6px" />
+                            }
+                            else if (objPictures.ContainsKey((vSheet.Version, vView.Index)))
+                            {
+                                <p role="alert" class="cartoon-message" data-testid="film-sheet-no-picture">This picture could not be opened. Make this sheet again.</p>
+                            }
+                            else
+                            {
+                                <Skeleton Class="h-24 w-full" />
+                            }
+                            <figcaption class="muted-sm" style="margin-top:4px">@vView.Label</figcaption>
+                        </figure>
+                    }
+                </div>
+                <div class="muted-sm">Model: @(vSheet.Model.Length > 0 ? vSheet.Model : "not kept for this sheet")</div>
+                <div class="muted-sm" style="user-select:text" data-testid="film-sheet-path">On this Mac: @vSheet.Path</div>
+                <div><Button Variant="ButtonVariant.Outline" OnClick="@(() => AgainAsync(vSheet))" Disabled="@objSending" AriaLabel="@($"Make this sheet again: {vSheet.Title}")" data-testid="@($"film-sheet-again-{vSheet.Name}")">Make this sheet again</Button></div>
+            </section>
+        }
+        @if (objMessage.Length > 0)
+        {
+            <p role="alert" class="cartoon-message" data-testid="film-sheets-message">@objMessage</p>
+        }
+        <div><Button OnClick="UseAsync" Disabled="@(objSending || !AllSeen)" data-testid="film-sheets-use">Use these sheets and make the film</Button></div>
+    </CardContent>
+</Card>
+
+@code {
+    private readonly CancellationTokenSource objCts = new();
+    // Each view's picture by its sheet's version; an empty text is one that could not be opened.
+    private readonly Dictionary<(Guid Version, int View), string> objPictures = [];
+    private Review? objReview;
+    private string objMessage = string.Empty;
+    private bool objSending;
+
+    /// <summary>The film.</summary>
+    [Parameter] public Guid RunId { get; set; }
+
+    /// <summary>Told the film when it goes on, or when a sheet of it is being drawn again.</summary>
+    [Parameter] public EventCallback<CartoonReelView> Started { get; set; }
+
+    private string Url => $"{ApiRoutes.FilmSheets}/{RunId:D}";
+
+    private bool AllSeen => objReview is { Sheets.Count: > 0 } vReview && vReview.Sheets.All(aSheet => aSheet.Views.All(aView => objPictures.GetValueOrDefault((aSheet.Version, aView.Index)) is { Length: > 0 }));
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+        try
+        {
+            objReview = await vClient.GetFromJsonAsync<Review>(Url, objCts.Token);
+            foreach (var (vSheet, vView) in (objReview?.Sheets ?? []).SelectMany(aSheet => aSheet.Views.Select(aView => (aSheet, aView))))
+            {
+                if (objPictures.GetValueOrDefault((vSheet.Version, vView.Index)) is { Length: > 0 })
+                {
+                    continue;
+                }
+
+                using var vAnswer = await vClient.GetAsync($"{Url}/pictures/{Uri.EscapeDataString(vSheet.Name)}/{vSheet.Version:D}/{vView.Index}", objCts.Token);
+                objPictures[(vSheet.Version, vView.Index)] = vAnswer.IsSuccessStatusCode ? "data:image/png;base64," + Convert.ToBase64String(await vAnswer.Content.ReadAsByteArrayAsync(objCts.Token)) : string.Empty;
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left.
+        }
+        catch (HttpRequestException)
+        {
+            objMessage = "The sheets could not be loaded. Open the film again.";
+        }
+    }
+
+    private Task AgainAsync(FilmSheetCard aSheet) => SendAsync("again", new FilmSheetRetake(objReview!.Revision, aSheet.Name, null));
+
+    private Task UseAsync() => SendAsync("approve", new FilmSheetApproval(objReview!.Revision, objReview.Sheets.ToDictionary(aSheet => aSheet.Name, aSheet => aSheet.Version)));
+
+    private async Task SendAsync<T>(string aWhat, T aBody)
+    {
+        (objSending, objMessage) = (true, string.Empty);
+        try
+        {
+            var vResponse = await HttpClientFactory.CreateClient("TrStudioApi").PostAsJsonAsync($"{Url}/{aWhat}", aBody);
+            vResponse.EnsureSuccessStatusCode();
+            var vAnswer = await vResponse.Content.ReadFromJsonAsync<CartoonAnswer>();
+            if (vAnswer?.Reel is { } vReel)
+            {
+                await Started.InvokeAsync(vReel);
+                return;
+            }
+
+            // Nothing was done: what is there now is shown beside the reason.
+            objMessage = vAnswer?.Problem ?? string.Empty;
+            await LoadAsync();
+        }
+        catch (Exception)
+        {
+            objMessage = "TrStudio did not answer. Press the button again.";
+        }
+        finally
+        {
+            objSending = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        objCts.Cancel();
+        objCts.Dispose();
+    }
+}

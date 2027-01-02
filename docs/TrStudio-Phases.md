@@ -36,7 +36,7 @@ rule: phases-table
 | 2 | Venice cloud provider | — | BRD-93 to BRD-123 | planned |
 | 3 | One desktop app with the engine inside (Mac first) | Admin — Provider | BRD-124 to BRD-178, BRD-179 to BRD-180, BRD-181 to BRD-198, BRD-199 to BRD-213 | building |
 | 4 | The owner's tests of 24 and 26 November | Compare pictures, Compare video, Episodes | BRD-214 to BRD-313 | building |
-| 5 | Cartoon reels | Cartoon reels, Episodes — film steps, Hardware & Setup, RunPod & Ops, Model Library | BRD-334 to BRD-373 | building |
+| 5 | Local film studio | Films, Episodes — film steps, Hardware & Setup, RunPod & Ops, Model Library, Realistic people, Chat | BRD-334 to BRD-398 | building |
 | 6 | ComfyUI servers and RunPod |  | BRD-314 to BRD-333 | building |
 
 Phase 1 (22 screens, 114 rows) predates the size rule and is kept whole.

@@ -23,6 +23,8 @@ vBuilder.Services.AddTrBlazeUIPrimitives();
 vBuilder.Services.AddScoped<ToastService>();
 vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileReveal, TrStudioUI.Services.NoFileReveal>();
 vBuilder.Services.AddSingleton<TrStudioUI.Services.IClipExport, TrStudioUI.Services.NoClipExport>();
+vBuilder.Services.AddSingleton(aProvider => new TestSaveWindow(() => aProvider.GetRequiredService<EngineHost>().DataFolder));
+vBuilder.Services.AddSingleton<TrStudioUI.Services.IFileSaver>(aProvider => aProvider.GetRequiredService<TestSaveWindow>());
 
 vBuilder.Services.AddTrStudioRoleBasedNavigation(
     TrStudioNavSets.CreateCreatorNavigation(),
@@ -46,6 +48,9 @@ SeedMedia.Source = Path.GetFullPath(Path.Combine(vVerifyFolder, "..", "assets", 
 SeedMedia.Target = Path.Combine(vDataFolder, "seed-media");
 var vFileSignIn = TestHostSettings.SignInFor(vBuilder.Configuration["TestHost:SignIn"], vVerifyFolder);
 var vSignIn = new SignInModeHolder(vFileSignIn);
+var vStandIns = string.Equals(vBuilder.Configuration["TestHost:Engines"], "stand-in", StringComparison.OrdinalIgnoreCase);
+var vOutside = vStandIns ? new OutsideCalls() : null;
+HttpClient.DefaultProxy = new TestTextModel.FarWay(vBuilder.Configuration["urls"], HttpClient.DefaultProxy);
 var vFakeAppManager = new FakeAppManager();
 var vVeniceDelay = new TestVeniceDelay();
 var vFilmFixture = FilmFixture.Address(vBuilder.Configuration["urls"]);
@@ -84,9 +89,16 @@ var vHost = EngineHost.Create(new EngineHostOptions
         aServices.AddSingleton<TrStudio.Engine.Domain.Install.IInstallDownloader>(aProvider => aProvider.GetRequiredService<TestInstallDownloader>());
         // TEST ONLY (owner findings of 31 Dec 2026): with --TestHost:TechieRag=stand-in a request that passed the safety check ends here, in one
         // line; no model is looked for, fetched or loaded. Without it TechieRag is the real one, as before.
-        if (string.Equals(vBuilder.Configuration["TestHost:TechieRag"], "stand-in", StringComparison.OrdinalIgnoreCase))
+        // "stand-in" says that no model file is here, "stand-in-ready" that they are, so a check can reach the safety rules.
+        if (vBuilder.Configuration["TestHost:TechieRag"] is { } vRag && vRag.StartsWith("stand-in", StringComparison.OrdinalIgnoreCase))
         {
-            aServices.AddSingleton<TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia, TestTechieRagMedia>();
+            aServices.AddSingleton<TrStudio.Engine.Domain.Media.TechieRag.ITechieRagMedia>(new TestTechieRagMedia(vRag.EndsWith("-ready", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        // TEST ONLY (1 Jan 2027): with --TestHost:Engines=stand-in this Mac's own engines are tiny offline ones; without it the real ones look at an empty folder.
+        if (vStandIns)
+        {
+            StandInEngines.Add(aServices, Path.Combine(vDataFolder, "stand-in"));
         }
     },
     DataFolder = vDataFolder,
@@ -106,6 +118,8 @@ var vHost = EngineHost.Create(new EngineHostOptions
         ["RunPod:FallbackCards"] = TestHostSettings.AppSetting(vVerifyFolder, "RunPod", "FallbackCards"),
         ["RunPod:FallbackImage"] = TestHostSettings.AppSetting(vVerifyFolder, "RunPod", "FallbackImage"),
         ["Rag:SyntheticFallback"] = "true",
+        // TEST ONLY: no check looks at the owner's models, LM Studio's or Ollama's.
+        [TrStudio.Engine.DependencyInjection.StudioModelsModule.ModelRootKey] = Path.Combine(vDataFolder, "models"),
         ["Film:Writer"] = vBuilder.Configuration["TestHost:FilmWriter"] ?? vFilmFixture,
         ["Film:Comfy"] = vBuilder.Configuration["TestHost:FilmComfy"] ?? vFilmFixture,
         ["Film:Model"] = vLiveFilm ? vBuilder.Configuration["TestHost:FilmModel"] : "fixture",
@@ -113,6 +127,7 @@ var vHost = EngineHost.Create(new EngineHostOptions
         // unless it points them at its own stand-in; a spec gets a real speech check only through /test/speech-check-address.
         [TrStudio.Engine.Providers.LocalVoice.SpeechCheckClient.SettingKey] = "http://127.0.0.1:9/",
         ["LocalVoice:BaseUrl"] = "http://127.0.0.1:9/",
+        ["Chat:LmStudio"] = vStandIns ? TestTextModel.Address(vBuilder.Configuration["urls"]) : "http://127.0.0.1:9",
         // TEST ONLY (owner brief of 1 Dec 2026): the Local proof leaves its MP4, .txt and .csv where the owner names
         // (--TestHost:EpisodesFolder=…/Movies/TrStudio); unset, finished episodes stay in the test data folder.
         [TrStudio.Engine.Domain.Episodes.EpisodeOutput.FolderKey] = vBuilder.Configuration["TestHost:EpisodesFolder"]
@@ -133,6 +148,14 @@ vBuilder.Services.AddHttpClient("TrStudioApi", aClient => aClient.BaseAddress = 
 var vApp = vBuilder.Build();
 if (!vLiveFilm) FilmFixture.Map(vApp);
 TestRentedComputer.Map(vApp);
+TestVeniceOrders.Map(vApp);
+TestSaveWindow.Map(vApp);
+if (vStandIns)
+{
+    StandInEngines.Map(vApp, vHost);
+    TestTextModel.Map(vApp);
+    GC.KeepAlive(vOutside);
+}
 
 vApp.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 vApp.UseAntiforgery();
@@ -193,13 +216,18 @@ vApp.MapPost("/test/consent", async (string userId, string subject, string kind,
 
 // TEST ONLY (owner findings of 31 Dec 2026): gives a character a voice of a given origin (the request's body, a WAV): "spoken" is what "Speak
 // with Local voice" keeps, "unknown" what was kept before the origin was recorded. The Local voice itself is not reached from a check.
-vApp.MapPost("/test/clone", async (string userId, string name, string hash, EngineHost aHost) =>
-    Results.Ok(await aHost.Services.GetRequiredService<TrStudio.Models.Services.IVoiceCloneService>().RequestCloneAsync(
+vApp.MapPost("/test/clone", async (string userId, string name, HttpRequest aRequest, EngineHost aHost) =>
+{
+    using var vSound = new MemoryStream();
+    await aRequest.Body.CopyToAsync(vSound);
+    var vKept = await aHost.Services.GetRequiredService<TrStudio.Engine.Domain.Voice.VoiceSampleStore>().KeepAsync(vSound.ToArray(), userId);
+    return Results.Ok(await aHost.Services.GetRequiredService<TrStudio.Models.Services.IVoiceCloneService>().RequestCloneAsync(
         new TrStudio.Models.Contracts.VoiceCloneRequest
         {
-            VoiceName = "asked without a consent", Language = "en", IsRealPerson = true, RecordingHash = hash, NotACharacter = name == "someone",
+            VoiceName = "asked without a consent", Language = "en", IsRealPerson = true, SampleReference = vKept.SampleReference, RecordingHash = vKept.RecordingHash, NotACharacter = name == "someone",
             CharacterId = (await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.ICharacterRepository>().ListAsync(userId)).FirstOrDefault(aCharacter => aCharacter.Name == name)?.CharacterId,
-        }, userId)));
+        }, userId));
+});
 
 vApp.MapPost("/test/character-voice", async (string userId, string name, string origin, HttpRequest aRequest, EngineHost aHost) =>
 {
@@ -238,10 +266,23 @@ vApp.MapPost("/test/sign-in-mode", (string? mode) =>
 vApp.MapGet("/test/runpod-api/billing/balance", () => Results.Ok(new { balanceAmount = 15.00, billingMode = "PREPAID" }));
 
 // TEST ONLY: make one engine route unreachable for the screens (path=/api/v1/...), or clear it (no path).
-vApp.MapPost("/test/outage", (string? path) =>
+// method: only calls of that kind; seconds: how long they wait before they fail; passes: they go on after the wait and do not fail.
+vApp.MapPost("/test/outage", (string? path, string? method, double? seconds, bool? passes) =>
 {
+    (vOutage.Method, vOutage.Wait, vOutage.Passes) = (method, TimeSpan.FromSeconds(seconds ?? 0), passes == true);
     vOutage.Path = path;
     return Results.Ok(new { path = vOutage.Path });
+});
+
+// TEST ONLY: saves a provider's key as another computer would have, so that this one cannot unlock it (locked=true), or as it should be.
+vApp.MapPost("/test/provider-key", async (string provider, bool locked, EngineHost aHost) =>
+{
+    var vServices = aHost.Services;
+    var vStore = locked
+        ? new TrStudio.Engine.Infrastructure.Security.AesGcmKeyStore(vServices.GetRequiredService<TrStudio.Models.Repositories.IProviderKeyRepository>(), vServices.GetRequiredService<IConfiguration>(), new TestKeyProtector())
+        : vServices.GetRequiredService<TrStudio.Models.Services.IKeyStore>();
+    await vStore.StoreAsync(provider, "test-only-text-key");
+    return Results.Ok(new { provider, locked });
 });
 
 // TEST ONLY: whether a registry model exists, for the ComfyUI "Save as model" check.
@@ -401,7 +442,7 @@ vApp.MapPost("/test/seed/image-studio", async (EngineHost aHost) =>
 // TEST ONLY (REQ-UI-086 / REQ-UI-119): sets up the stand-in Venice that answers after a REAL delay
 // (?seconds=N, default 8): Venice stored as enabled with a fake key and a reserved .invalid address, a
 // picture row "Stand-in picture" (venice-stand-in-image) and a clip row "Stand-in clip"
-// (venice-stand-in-t2v). The stand-in handler (TestVeniceHandler) takes every Venice call, so nothing
+// (venice-stand-in-t2v), and one that starts from a picture (venice-stand-in-i2v). The stand-in handler (TestVeniceHandler) takes every Venice call, so nothing
 // reaches the network. Called by tests/verify/req-ui-086-slow-job.spec.ts.
 vApp.MapPost("/test/seed/venice-stand-in", async (EngineHost aHost, TestVeniceDelay aDelay, double? seconds) =>
 {
@@ -411,14 +452,16 @@ vApp.MapPost("/test/seed/venice-stand-in", async (EngineHost aHost, TestVeniceDe
     var vKeys = vServices.GetRequiredService<TrStudio.Models.Repositories.IProviderKeyRepository>();
     await vKeyStore.StoreAsync("Venice", "test-only-not-a-real-key-stand-in");
     await vKeys.SetEnabledAsync("Venice", true);
-    await vKeys.SetBaseUrlAsync("Venice", "https://venice.test.invalid/api/v1");
+    // The address the pretended text model has too: who Venice is goes by its address.
+    await vKeys.SetBaseUrlAsync("Venice", TestTextModel.FarAddress);
     await vServices.GetRequiredService<TrStudio.Engine.Infrastructure.Security.DesktopProviderSettings>().RefreshAsync();
 
     var vRegistry = vServices.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>();
     foreach (var vRow in new (string Id, string Name, GenerationTaskType Task)[]
     {
         ("venice-stand-in-image", "Stand-in picture", GenerationTaskType.TextToImage),
-        ("venice-stand-in-t2v", "Stand-in clip", GenerationTaskType.TextToVideo)
+        ("venice-stand-in-t2v", "Stand-in clip", GenerationTaskType.TextToVideo),
+        ("venice-stand-in-i2v", "Stand-in moving picture", GenerationTaskType.ImageToVideo)
     })
     {
         await vRegistry.UpsertAsync(new TrStudio.Models.Entities.RegistryModel
@@ -433,14 +476,40 @@ vApp.MapPost("/test/seed/venice-stand-in", async (EngineHost aHost, TestVeniceDe
             SafetyClass = SafetyClass.SyntheticDefault,
             IsEnabled = true,
             IsReady = true,
-            Params = new List<TrStudio.Models.Entities.ModelParamSpec>
-            {
-                new() { Key = "prompt", Type = "text", Label = "Prompt" }
-            }
+            TakesReferencePicture = vRow.Task == GenerationTaskType.ImageToVideo,
+            Params = vRow.Task != GenerationTaskType.ImageToVideo ? [new() { Key = "prompt", Type = "text", Label = "Prompt" }] :
+            [
+                new() { Key = "prompt", Type = "text", Label = "Prompt" },
+                new() { Key = "duration", Type = "enum", DefaultValue = "5s", Values = new[] { "5s", "10s", "30s" }, Label = "Duration" }
+            ]
         });
     }
 
     return Results.Ok(new { seeded = "venice-stand-in", seconds = aDelay.Delay.TotalSeconds });
+});
+
+// TEST ONLY: a connected text provider on the internet that is pretended (TestTextModel): what would leave the Mac ends at this host and can be read there.
+// It is a Venice text model for the app, so a chat with it may also send its picture to the pretended Venice.
+vApp.MapPost("/test/seed/far-text", async (EngineHost aHost) =>
+{
+    await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IRegistryRepository>().UpsertAsync(new TrStudio.Models.Entities.RegistryModel
+    {
+        Id = "venice-test-words",
+        DisplayName = "Venice test words",
+        Task = GenerationTaskType.TextChat,
+        ProviderKind = ProviderKind.TextLlm,
+        Endpoint = TestTextModel.FarAddress,
+        ChatModel = "far-words",
+        Tier = GenerationTier.Premium,
+        License = "Test only",
+        SafetyClass = SafetyClass.SyntheticDefault,
+        IsEnabled = true,
+        IsReady = true,
+        AddedByUser = true
+    });
+    await aHost.Services.GetRequiredService<TrStudio.Models.Services.IKeyStore>().StoreAsync("venice-test-words", "test-only-text-key");
+    await aHost.Services.GetRequiredService<TrStudio.Models.Repositories.IProviderKeyRepository>().SetBaseUrlAsync("Venice", TestTextModel.FarAddress);
+    return Results.Ok(new { seeded = "far-text" });
 });
 
 // TEST ONLY (REQ-FN-120): disconnects every provider of this test host's library, so a check can see the

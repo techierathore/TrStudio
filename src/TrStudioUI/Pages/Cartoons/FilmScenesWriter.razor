@@ -1,0 +1,241 @@
+@using TrStudioUI.Pages.Chat
+@implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
+
+@*
+    Write scenes (REQ-FN-203): the text model chosen here turns a plain story into scenes. Only the button sends the story, and it names the provider
+    when the words leave this Mac. Nobody else is asked when it fails; the story stays as it is and the same button tries again.
+    A story that came from a chat may go only to a model on this Mac or to the one chosen in that chat; the server checks it too.
+*@
+
+<div class="stack film-scenes" style="gap:8px;min-width:0" role="group" aria-label="Write scenes" data-testid="film-write-scenes">
+    <strong>This story has no scenes yet</strong>
+    <p class="muted-sm" style="margin:0">A text model can turn it into scenes. You can change them before you make the film. The story is sent only when you press the button.</p>
+    @if (objModels is null)
+    {
+        <p class="muted-sm" style="margin:0" role="status">Looking for text models…</p>
+    }
+    else
+    {
+        <div class="film-scenes-pick">
+            <ChatModelPicker Models="Allowed" Value="Model" ValueChanged="ModelChanged" Label="Who writes the scenes" Placeholder="Choose who writes the scenes" TestId="film-scenes-model" />
+        </div>
+        @if (FromChat is { } vChat)
+        {
+            <p class="muted-sm" style="margin:0;overflow-wrap:anywhere" data-testid="film-scenes-from-chat">@ChatLine <a href="@($"/chat?chat={vChat.ChatId}")" style="text-decoration:underline">Open the chat</a></p>
+        }
+        @if (Line is { } vLine)
+        {
+            <p class="@(vLine.IsProblem ? "cartoon-message" : "muted-sm")" style="margin:0" data-testid="film-scenes-line">@vLine.Text</p>
+        }
+        @if (objProblem.Length > 0)
+        {
+            <p role="alert" class="cartoon-message" style="margin:0" data-testid="film-scenes-problem">@objProblem Your story is as it was.</p>
+        }
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <Button OnClick="WriteAsync" Disabled="@(objStop is not null || Model.Provider == StudioChatProvider.None)" data-testid="film-scenes-write">@(objRetry ? "Retry" : "Write scenes")@RemoteName</Button>
+            @if (objStop is null)
+            {
+                <Button Variant="ButtonVariant.Outline" OnClick="LookAsync" data-testid="film-scenes-look">Look again</Button>
+            }
+            else
+            {
+                <Button Variant="ButtonVariant.Outline" OnClick="@(() => objStop?.Cancel())" data-testid="film-scenes-stop">Stop</Button>
+                <span class="muted-sm" role="status" data-testid="film-scenes-working">Writing the scenes. A model on this Mac can need some minutes.</span>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    /* A long model name takes a second line inside its box. */
+    .film-scenes-pick { min-width: 0; }
+    .film-scenes-pick .studio-select-trigger { height: auto; min-height: 40px; text-align: left; overflow-wrap: anywhere; }
+    .film-scenes button { white-space: normal; height: auto; min-height: 38px; overflow-wrap: anywhere; }
+</style>
+
+@code {
+    /// <summary>The story that has no scenes.</summary>
+    [Parameter, EditorRequired] public string Story { get; set; } = string.Empty;
+
+    /// <summary>The look.</summary>
+    [Parameter] public bool Cartoon { get; set; }
+
+    /// <summary>Who writes: at first the model of the chat the story came from, and nobody for a story that was typed.</summary>
+    [Parameter] public StudioChatModelChoice Model { get; set; } = new();
+
+    /// <summary>Raised when the user chooses another one.</summary>
+    [Parameter] public EventCallback<StudioChatModelChoice> ModelChanged { get; set; }
+
+    /// <summary>The chat the story came from, or null for a story that was typed here.</summary>
+    [Parameter] public FilmFromChat? FromChat { get; set; }
+
+    /// <summary>The model that chat had when it was looked at last.</summary>
+    [Parameter] public StudioChatModelChoice? ChatHad { get; set; }
+
+    /// <summary>Raised when that chat was looked at.</summary>
+    [Parameter] public EventCallback<StudioChatModelChoice?> ChatHadChanged { get; set; }
+
+    /// <summary>Told when the writing begins and ends, so the page does not change the story meanwhile.</summary>
+    [Parameter] public EventCallback<bool> OnWriting { get; set; }
+
+    /// <summary>The scenes, as text.</summary>
+    [Parameter] public EventCallback<string> OnWritten { get; set; }
+
+    private sealed record Ask(string Text, bool Cartoon, StudioChatModelChoice Model, FilmFromChat? FromChat);
+
+    private sealed record Answer(string? Text, string Problem, bool CanRetry);
+
+    private List<StudioChatModel>? objModels;
+    private CancellationTokenSource? objStop;
+    private string objProblem = string.Empty;
+    private bool objRetry;
+    private Guid? objLookedAt;
+    private StudioChatModelChoice? objChatNow;
+    private bool objChatGone;
+
+    /// <summary>Who may write: everybody for a typed story; for one from a chat the models on this Mac and the one chosen in that chat.</summary>
+    private IReadOnlyList<StudioChatModel> Allowed => FromChat is null ? objModels ?? [] : [.. (objModels ?? []).Where(aModel => !aModel.IsRemote || aModel.Choice == objChatNow)];
+
+    private string ChatLine => objChatGone ? "This story came from a chat that is not there any more, so only a model on this Mac can write its scenes."
+        : objModels?.FirstOrDefault(aModel => aModel.IsRemote && aModel.Choice == objChatNow) is { } vOnline ? $"This story came from a chat. {vOnline.Name}, chosen there, or a model on this Mac can write its scenes. For another online model, change it in the chat."
+        : "This story came from a chat, so a model on this Mac writes its scenes. For an online model, choose it in the chat.";
+
+    private StudioChatModel? Current => Allowed.FirstOrDefault(aModel => aModel.Choice == Model);
+
+    // BRD-395: a button that sends words away says to whom.
+    private string RemoteName => Model.Provider == StudioChatProvider.Connected ? $" with {Current?.Name ?? Model.ModelId}" : string.Empty;
+
+    private (string Text, bool IsProblem)? Line => Model.Provider switch
+    {
+        StudioChatProvider.None when objModels is { Count: 0 } => ("No text model is there now. Open LM Studio and start its server, or get a text model in Model Library. Then press Look again.", true),
+        StudioChatProvider.None => null,
+        _ when Current is null => ("This model is not there now. Start it and press Look again, or choose another one. None takes its place by itself.", true),
+        _ when Current.Problem is { } vProblem => (vProblem.Message, true),
+        StudioChatProvider.Connected => ($"Your words go to {Current.Name}. They leave this Mac.", false),
+        _ => ("It answers on this Mac.", false),
+    };
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (aFirstRender)
+        {
+            await LookAsync();
+            StateHasChanged();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        // Another story has come into the box, from another chat or from none.
+        if (objModels is not null && objLookedAt != FromChat?.ChatId)
+        {
+            await LookAsync();
+        }
+    }
+
+    private async Task LookAsync()
+    {
+        objLookedAt = FromChat?.ChatId;
+        try
+        {
+            var vClient = new ChatClient(HttpClientFactory.CreateClient("TrStudioApi"));
+            var vModels = await vClient.GetModelsAsync();
+            (objChatNow, objChatGone) = await ChatModelAsync(vClient);
+            objModels = vModels;
+            await FollowAsync();
+        }
+        catch (StudioContractException vException)
+        {
+            (objModels, objProblem) = (objModels ?? [], vException.Error.Message);
+        }
+    }
+
+    private async Task<(StudioChatModelChoice? Model, bool IsGone)> ChatModelAsync(ChatClient aClient)
+    {
+        if (FromChat is not { } vFrom)
+        {
+            return (null, false);
+        }
+
+        try
+        {
+            return ((await aClient.GetSessionAsync(vFrom.ChatId)).Model, false);
+        }
+        catch (StudioContractException vException) when (vException.Error.Code == StudioErrorCode.NotFound)
+        {
+            return (null, true);
+        }
+    }
+
+    /// <summary>What was changed in the chat counts here, unless the user has chosen another model on this Mac here. An online model the chat does not have is never kept.</summary>
+    private async Task FollowAsync()
+    {
+        if (FromChat is null)
+        {
+            return;
+        }
+
+        var vOwnChoice = Model.Provider is not (StudioChatProvider.None or StudioChatProvider.Connected) && Model != ChatHad;
+        var vNow = objChatNow is { Provider: not StudioChatProvider.None } vChosen ? vChosen : Model.Provider == StudioChatProvider.Connected ? new StudioChatModelChoice() : Model;
+        if (!vOwnChoice && Model != vNow)
+        {
+            await ModelChanged.InvokeAsync(vNow);
+        }
+
+        if (ChatHad != objChatNow)
+        {
+            await ChatHadChanged.InvokeAsync(objChatNow);
+        }
+    }
+
+    private async Task WriteAsync()
+    {
+        if (objStop is not null || Model.Provider == StudioChatProvider.None)
+        {
+            return;
+        }
+
+        using var vStop = new CancellationTokenSource();
+        var (vStory, vLook, vFrom) = (Story, Cartoon, FromChat);
+        (objStop, objProblem) = (vStop, string.Empty);
+        await OnWriting.InvokeAsync(true);
+        string? vScenes = null;
+        var vMayHelp = true;
+        try
+        {
+            // A large model on this Mac is loaded first and writes slowly; the request waits for it until it is stopped.
+            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
+            vClient.Timeout = Timeout.InfiniteTimeSpan;
+            using var vResponse = await vClient.PostAsJsonAsync($"{ApiRoutes.CartoonReels}/scenes", new Ask(vStory, vLook, Model, vFrom), vStop.Token);
+            vResponse.EnsureSuccessStatusCode();
+            var vAnswer = await vResponse.Content.ReadFromJsonAsync<Answer>(vStop.Token);
+            (vScenes, objProblem, vMayHelp) = (vAnswer?.Text, vAnswer?.Problem ?? "The app did not answer.", vAnswer?.CanRetry ?? true);
+        }
+        catch (OperationCanceledException)
+        {
+            objProblem = "Stopped.";
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException)
+        {
+            objProblem = "The app did not answer.";
+        }
+
+        if (vScenes is not null && (vStory != Story || vLook != Cartoon))
+        {
+            (vScenes, objProblem) = (null, "The story or the look was changed while the scenes were written, so they were not used.");
+        }
+
+        (objStop, objRetry) = (null, objProblem.Length > 0 && vMayHelp);
+        await OnWriting.InvokeAsync(false);
+        if (vScenes is { Length: > 0 })
+        {
+            await OnWritten.InvokeAsync(vScenes);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => objStop?.Cancel();
+}

@@ -532,17 +532,13 @@
 
     private async Task ReproduceRowAsync(HistoryRow aRow)
     {
-        try
+        objRun = aRow;
+        if (await TrStudioUI.Services.JobRepeat.SendAsync(HttpClientFactory.CreateClient("TrStudioApi"), aRow.JobId) is { } vReason)
         {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            await vClient.PostAsync($"{ApiRoutes.GenerationLog}/{aRow.JobId}/reproduce", content: null);
-        }
-        catch
-        {
-            // Best-effort — the toast confirms the stored params were carried.
+            ToastService.Error(vReason, "Reproduce");
+            return;
         }
 
-        objRun = aRow;
         ToastService.Success($"Reproducing \"{aRow.Title}\" with its stored params (seed {aRow.SeedLabel}).", "Reproduce");
     }
 

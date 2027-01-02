@@ -24,7 +24,14 @@ public enum TechieRagModel
 /// <param name="Height">Height, a multiple of 64.</param>
 /// <param name="Steps">Steps, 1 to 4.</param>
 /// <param name="Seed">The seed.</param>
-public sealed record TechieRagPicture(string Prompt, string OutputPath, int Width = 512, int Height = 512, int Steps = 4, long Seed = 42);
+public sealed record TechieRagPicture(string Prompt, string OutputPath, int Width = 512, int Height = 512, int Steps = 4, long Seed = 42)
+{
+    /// <summary>Whom its pictures show, each real person with the photo; the result's own record says the same.</summary>
+    public IReadOnlyList<Characters.DepictedPerson> Shown { get; init; } = [];
+
+    /// <summary>Asked once more when the job has its turn, right before anything is made, and when it is finished: a plain line refuses it, null lets it go.</summary>
+    public Func<CancellationToken, Task<string?>>? Refuses { get; init; }
+}
 
 /// <summary>A shot through TechieRag (BRD-366, BRD-367): pictures, a direction, and none to three voice samples.</summary>
 /// <param name="Prompt">The direction: scene, action, camera and the spoken line in quotes.</param>
@@ -38,7 +45,14 @@ public sealed record TechieRagPicture(string Prompt, string OutputPath, int Widt
 /// <param name="Seed">The seed.</param>
 public sealed record TechieRagShot(
     string Prompt, IReadOnlyList<string> Pictures, IReadOnlyList<string> Voices, string OutputPath,
-    double Seconds = 5, int Width = 480, int Height = 864, int Steps = 30, long Seed = 42);
+    double Seconds = 5, int Width = 480, int Height = 864, int Steps = 30, long Seed = 42)
+{
+    /// <summary>Whom its pictures show, each real person with the photo; the result's own record says the same.</summary>
+    public IReadOnlyList<Characters.DepictedPerson> Shown { get; init; } = [];
+
+    /// <summary>Asked once more when the job has its turn, right before anything is made, and when it is finished: a plain line refuses it, null lets it go.</summary>
+    public Func<CancellationToken, Task<string?>>? Refuses { get; init; }
+}
 
 /// <summary>Where a TechieRag job stands, for the screen that asked (BRD-366, BRD-371).</summary>
 /// <param name="JobId">The job.</param>
@@ -83,14 +97,6 @@ public interface ITechieRagMemoryFreer
     Task FreeAsync(CancellationToken aCancellationToken);
 }
 
-/// <summary>Gives the Hugging Face key saved on RunPod & Ops, if there is one (BRD-359, BRD-363).</summary>
-public interface ITechieRagKeySource
-{
-    /// <summary>Reads the saved key.</summary>
-    /// <returns>The key, or null.</returns>
-    Task<string?> GetHuggingFaceKeyAsync();
-}
-
 /// <summary>
 /// TechieRag's pictures and shots inside TrStudio's own program (ADR-076, ADR-077). One <see cref="MediaGenerator"/>
 /// for the app; one picture or shot at a time, a second waits and says so (BRD-371). Everything made stays on this
@@ -119,10 +125,6 @@ public interface ITechieRagMedia
     /// <returns>The job id.</returns>
     string StartShot(TechieRagShot aRequest, string aLabel);
 
-    /// <summary>Starts Get for a model (Model Library): fetches whatever files are missing.</summary>
-    /// <returns>The job id.</returns>
-    string StartFetch(TechieRagModel aModel);
-
     /// <summary>Makes a picture and waits for it.</summary>
     Task<TechieRagStatus> MakePictureAsync(TechieRagPicture aRequest, string aLabel, IProgress<TechieRagStatus>? aProgress, CancellationToken aCancellationToken);
 
@@ -133,11 +135,11 @@ public interface ITechieRagMedia
     /// <returns>The status, or null for an unknown job.</returns>
     TechieRagStatus? Get(string aJobId);
 
-    /// <summary>The last Get of a model, if any.</summary>
-    /// <returns>The status, or null.</returns>
-    TechieRagStatus? LastFetch(TechieRagModel aModel);
+    /// <summary>The model folders a picture or a shot works in or waits for now, so nothing is removed or fetched beside it.</summary>
+    /// <returns>The folders; none when nothing runs or waits.</returns>
+    IReadOnlyList<string> FoldersInUse() => [];
 
-    /// <summary>Cancels a job: a fetch stops at once, a picture finishes, a shot stops at the engine's next step.</summary>
+    /// <summary>Cancels a job: a picture finishes, a shot stops at the engine's next step.</summary>
     /// <returns>Whether the job was known and still running.</returns>
     bool Cancel(string aJobId);
 
@@ -154,26 +156,33 @@ public sealed class TechieRagMedia : ITechieRagMedia
     private static readonly string[] FfmpegFolders = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
     private readonly SemaphoreSlim objGate = new(1, 1);
     private readonly TrStudio.Engine.Domain.Comfy.ComfyRunGate objHeavy;
+    private readonly SdStudioEngine.Run? objDraw;
+
+    /// <summary>The files each model needs here, with their exact sizes, from the app's own pinned lists.</summary>
+    private static readonly Lazy<Dictionary<TechieRagModel, (string Name, long Size)[]>> cWhole = new(() =>
+    {
+        var vLists = ModelSources.LocalModelCatalogue.GetDefinitions(string.Empty);
+        (string, long)[] Files(string aEngine, string aBelow) => [.. vLists.First(aList => aList.Engine == aEngine).Files.Where(aFile => aFile.FileName.StartsWith(aBelow, StringComparison.Ordinal)).Select(aFile => (aFile.FileName, aFile.SizeBytes!.Value))];
+        return new() { [TechieRagModel.Picture] = Files(ModelSources.LocalModelCatalogue.SdEngine, string.Empty), [TechieRagModel.TalkingShot] = Files(ModelSources.LocalModelCatalogue.H3Engine, "Ref2VA/") };
+    });
     private readonly ConcurrentDictionary<string, TechieRagStatus> objJobs = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> objCancels = new();
-    private readonly ConcurrentDictionary<TechieRagModel, string> objFetches = new();
-    private readonly ITechieRagKeySource? objKeys;
+    private readonly ConcurrentDictionary<string, TechieRagModel> objModels = new();
     private readonly ITechieRagMemoryFreer? objFreer;
     private readonly ILogger<TechieRagMedia> objLogger;
     private volatile string? strRunning;
 
     /// <summary>Creates the service.</summary>
     /// <param name="aLogger">The log.</param>
-    /// <param name="aKeys">The saved Hugging Face key, if the host has a key store.</param>
     /// <param name="aFreer">Lets a local text model go before a shot.</param>
     /// <param name="aModelRoot">The model root; the owner's ~/Library/Application Support/TechieRag/models when null.</param>
     /// <param name="aHeavy">The app's one-heavy-model gate; the shared one when null.</param>
-    public TechieRagMedia(ILogger<TechieRagMedia> aLogger, ITechieRagKeySource? aKeys = null, ITechieRagMemoryFreer? aFreer = null, string? aModelRoot = null,
-        TrStudio.Engine.Domain.Comfy.ComfyRunGate? aHeavy = null)
+    public TechieRagMedia(ILogger<TechieRagMedia> aLogger, ITechieRagMemoryFreer? aFreer = null, string? aModelRoot = null,
+        TrStudio.Engine.Domain.Comfy.ComfyRunGate? aHeavy = null, SdStudioEngine.Run? aDraw = null)
     {
+        objDraw = aDraw;
         objHeavy = aHeavy ?? TrStudio.Engine.Domain.Comfy.ComfyRunGate.Shared;
         objLogger = aLogger;
-        objKeys = aKeys;
         objFreer = aFreer;
         ModelRoot = aModelRoot ?? Path.Combine(MacHome.RealHome(), "Library", "Application Support", "TechieRag", "models");
     }
@@ -198,22 +207,19 @@ public sealed class TechieRagMedia : ITechieRagMedia
         {
             if (!Directory.Exists(vFolder))
             {
-                return $"Not on this Mac yet: {vFolder}. Press Get on Model Library.";
+                return $"Not on this Mac yet: {vFolder}. Press Download in Model Library.";
             }
 
             if (aModel == TechieRagModel.Picture)
             {
-                var vFile = Directory.EnumerateFiles(vFolder, "*.safetensors").FirstOrDefault();
-                if (vFile is null)
-                {
-                    return $"The picture model file is not in {vFolder}. Press Get on Model Library.";
-                }
-
-                using var vStream = File.OpenRead(vFile);
-                return vStream.Length < 4_000_000_000 ? $"The picture model file is not whole ({vStream.Length / 1_000_000} MB). Press Get to carry on." : null;
+                var vPicture = PictureFile();
+                return !vPicture.Exists ? $"The picture model file is not in {vFolder}. Press Download in Model Library."
+                    : vPicture.Length != cWhole.Value[TechieRagModel.Picture][0].Size ? $"The picture model file is not whole ({vPicture.Length / 1_000_000} MB). Press Download in Model Library to carry on." : null;
             }
 
-            return TechieRagNative.CheckH3(vFolder);
+            // The engine reads only the heads, so a file that was cut off is found by its size here.
+            var vCut = cWhole.Value[aModel].Count(aFile => new FileInfo(Path.Combine(vFolder, aFile.Name)) is var vHere && (!vHere.Exists || vHere.Length != aFile.Size));
+            return vCut > 0 ? $"{vCut} {(vCut == 1 ? "file" : "files")} of the talking-shot model {(vCut == 1 ? "is" : "are")} missing or not whole in {vFolder}. Press Download in Model Library to carry on." : TechieRagNative.CheckH3(vFolder);
         }
         catch (UnauthorizedAccessException)
         {
@@ -321,7 +327,7 @@ public sealed class TechieRagMedia : ITechieRagMedia
     /// <inheritdoc/>
     public string StartPicture(TechieRagPicture aRequest, string aLabel)
     {
-        var vId = NewJob(aLabel);
+        var vId = NewJob(aLabel, TechieRagModel.Picture);
         _ = Task.Run(() => RunPictureAsync(vId, aRequest, null, objCancels[vId].Token));
         return vId;
     }
@@ -329,29 +335,15 @@ public sealed class TechieRagMedia : ITechieRagMedia
     /// <inheritdoc/>
     public string StartShot(TechieRagShot aRequest, string aLabel)
     {
-        var vId = NewJob(aLabel);
+        var vId = NewJob(aLabel, TechieRagModel.TalkingShot);
         _ = Task.Run(() => RunShotAsync(vId, aRequest, null, objCancels[vId].Token));
-        return vId;
-    }
-
-    /// <inheritdoc/>
-    public string StartFetch(TechieRagModel aModel)
-    {
-        if (objFetches.TryGetValue(aModel, out var vOld) && objJobs.TryGetValue(vOld, out var vOldStatus) && !vOldStatus.IsOver)
-        {
-            return vOld;
-        }
-
-        var vId = NewJob(aModel == TechieRagModel.Picture ? "Get SD-Turbo" : "Get MiniMax H3");
-        objFetches[aModel] = vId;
-        _ = Task.Run(() => RunFetchAsync(vId, aModel, objCancels[vId].Token));
         return vId;
     }
 
     /// <inheritdoc/>
     public async Task<TechieRagStatus> MakePictureAsync(TechieRagPicture aRequest, string aLabel, IProgress<TechieRagStatus>? aProgress, CancellationToken aCancellationToken)
     {
-        var vId = NewJob(aLabel);
+        var vId = NewJob(aLabel, TechieRagModel.Picture);
         using var vLinked = CancellationTokenSource.CreateLinkedTokenSource(aCancellationToken, objCancels[vId].Token);
         return await RunPictureAsync(vId, aRequest, aProgress, vLinked.Token).ConfigureAwait(false);
     }
@@ -359,7 +351,7 @@ public sealed class TechieRagMedia : ITechieRagMedia
     /// <inheritdoc/>
     public async Task<TechieRagStatus> MakeShotAsync(TechieRagShot aRequest, string aLabel, IProgress<TechieRagStatus>? aProgress, CancellationToken aCancellationToken)
     {
-        var vId = NewJob(aLabel);
+        var vId = NewJob(aLabel, TechieRagModel.TalkingShot);
         using var vLinked = CancellationTokenSource.CreateLinkedTokenSource(aCancellationToken, objCancels[vId].Token);
         return await RunShotAsync(vId, aRequest, aProgress, vLinked.Token).ConfigureAwait(false);
     }
@@ -368,8 +360,7 @@ public sealed class TechieRagMedia : ITechieRagMedia
     public TechieRagStatus? Get(string aJobId) => objJobs.TryGetValue(aJobId, out var vStatus) ? vStatus : null;
 
     /// <inheritdoc/>
-    public TechieRagStatus? LastFetch(TechieRagModel aModel) =>
-        objFetches.TryGetValue(aModel, out var vId) ? Get(vId) : null;
+    public IReadOnlyList<string> FoldersInUse() => [.. objModels.Where(aJob => Get(aJob.Key) is { IsOver: false }).Select(aJob => aJob.Value).Distinct().Select(ModelFolder)];
 
     /// <inheritdoc/>
     public bool Cancel(string aJobId)
@@ -383,9 +374,10 @@ public sealed class TechieRagMedia : ITechieRagMedia
         return true;
     }
 
-    private string NewJob(string aLabel)
+    private string NewJob(string aLabel, TechieRagModel aModel)
     {
         var vId = "trag-" + Guid.NewGuid().ToString("N")[..12];
+        objModels[vId] = aModel;
         objCancels[vId] = new CancellationTokenSource();
         objJobs[vId] = new TechieRagStatus(vId, aLabel, "waiting", "Waiting to start.");
         return vId;
@@ -438,34 +430,15 @@ public sealed class TechieRagMedia : ITechieRagMedia
         objGate.Release();
     }
 
-    private async Task<MediaGenerator> GeneratorAsync()
-    {
-        string? vKey = null;
-        if (objKeys is not null)
-        {
-            try
-            {
-                vKey = await objKeys.GetHuggingFaceKeyAsync().ConfigureAwait(false);
-            }
-            catch (Exception vException)
-            {
-                objLogger.LogWarning("The Hugging Face key could not be read: {Kind}", vException.GetType().Name);
-            }
-        }
-
-        return new MediaGenerator(new MediaGeneratorOptions { ModelRoot = ModelRoot, HuggingFaceToken = string.IsNullOrWhiteSpace(vKey) ? null : vKey });
-    }
-
     private Progress<MediaProgress> Reporter(string aId, string aVerb, IProgress<TechieRagStatus>? aProgress)
     {
         var vLabel = objJobs[aId].Label;
         return new Progress<MediaProgress>(p =>
         {
-            var vFetch = p.Stage.Contains("download", StringComparison.OrdinalIgnoreCase) || p.Stage.Contains("fetch", StringComparison.OrdinalIgnoreCase);
-            var vLine = vFetch
-                ? $"Fetching {p.Detail ?? "the model"}: {p.Completed / 1_000_000:N0} of {(p.Total > 0 ? (p.Total / 1_000_000).ToString("N0") : "?")} MB."
+            // The check counts bytes, and a row of eleven digits tells nobody anything.
+            var vLine = p.Stage == "check" ? $"Checking the model's files{(p.Total > 0 ? $": {100 * p.Completed / p.Total} %" : string.Empty)}."
                 : p.Total > 0 ? $"{aVerb}: {p.Stage} {p.Completed} of {p.Total}." : $"{aVerb}: {p.Stage}.";
-            Set(aId, new TechieRagStatus(aId, vLabel, vFetch ? "fetching" : "making", vLine, p.Stage, p.Completed, p.Total), aProgress);
+            Set(aId, new TechieRagStatus(aId, vLabel, "making", vLine, p.Stage, p.Completed, p.Total), aProgress);
         });
     }
 
@@ -489,22 +462,21 @@ public sealed class TechieRagMedia : ITechieRagMedia
 
         try
         {
+            // What was allowed when it was asked for may have been taken back while it waited (BRD-379, BRD-382).
+            if (aRequest.Refuses is { } vAsk && await vAsk(aCancellationToken).ConfigureAwait(false) is { } vNo)
+            {
+                return Fail(aId, vNo, aProgress, aRequest.OutputPath);
+            }
+
+            OnlyFromHere(TechieRagModel.Picture);
             Set(aId, new TechieRagStatus(aId, vLabel, "making", "Drawing the picture."), aProgress);
-            var vGenerator = await GeneratorAsync().ConfigureAwait(false);
-            var vResult = await vGenerator.GeneratePictureAsync(
-                new PictureRequest
-                {
-                    Prompt = aRequest.Prompt,
-                    OutputPath = aRequest.OutputPath,
-                    Model = MediaModel.SdTurbo,
-                    Width = aRequest.Width,
-                    Height = aRequest.Height,
-                    Steps = aRequest.Steps,
-                    GuidanceScale = 1,
-                    Seed = aRequest.Seed,
-                },
-                Reporter(aId, "Drawing", aProgress),
-                aCancellationToken).ConfigureAwait(false);
+            var vResult = await DrawAsync(aRequest, Reporter(aId, "Drawing", aProgress), aCancellationToken).ConfigureAwait(false);
+            // The engine worked for a while; what was taken back meanwhile keeps the result from being used (REQ-FN-192).
+            if (aRequest.Refuses is { } vStill && await vStill(CancellationToken.None).ConfigureAwait(false) is { } vLate)
+            {
+                return Fail(aId, TechieRagSafety.Late(vLate), aProgress, aRequest.OutputPath);
+            }
+
             return Done(aId, vResult.FilePath, vResult.Elapsed.TotalSeconds, aProgress);
         }
         catch (OperationCanceledException)
@@ -554,32 +526,18 @@ public sealed class TechieRagMedia : ITechieRagMedia
                 }
             }
 
-            var vGenerator = await GeneratorAsync().ConfigureAwait(false);
-            var vReporter = Reporter(aId, "Making the shot", aProgress);
-            var vRequest = new VideoRequest
+            // What was allowed when it was asked for may have been taken back while it waited (BRD-379, BRD-382).
+            if (aRequest.Refuses is { } vAsk && await vAsk(aCancellationToken).ConfigureAwait(false) is { } vNo)
             {
-                Prompt = aRequest.Prompt,
-                Pictures = aRequest.Pictures,
-                Voices = aRequest.Voices,
-                OutputPath = aRequest.OutputPath,
-                Model = MediaModel.MiniMaxH3Talking,
-                Width = aRequest.Width,
-                Height = aRequest.Height,
-                Seconds = aRequest.Seconds,
-                Steps = aRequest.Steps,
-                Seed = aRequest.Seed,
-                LowMemory = true,
-            };
-            MediaResult vResult;
-            try
-            {
-                vResult = await vGenerator.GenerateVideoAsync(vRequest, vReporter, aCancellationToken).ConfigureAwait(false);
+                return Fail(aId, vNo, aProgress, aRequest.OutputPath);
             }
-            catch (PlatformNotSupportedException) when (OperatingSystem.IsMacCatalyst() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+
+            OnlyFromHere(TechieRagModel.TalkingShot);
+            var vResult = await ShootAsync(aRequest, Reporter(aId, "Making the shot", aProgress), aCancellationToken).ConfigureAwait(false);
+            // The engine worked for a while; what was taken back meanwhile keeps the result from being used (REQ-FN-192).
+            if (aRequest.Refuses is { } vStill && await vStill(CancellationToken.None).ConfigureAwait(false) is { } vLate)
             {
-                // TR-RAG-012: the package asks IsMacOS(), false in the Mac app on the same Mac. Same engine, same call.
-                objLogger.LogInformation("TechieRag refused the Mac app (TR-RAG-012); calling its H3 engine directly.");
-                vResult = await RunShotInMacAppAsync(vGenerator, aId, vRequest, vReporter, aProgress, aCancellationToken).ConfigureAwait(false);
+                return Fail(aId, TechieRagSafety.Late(vLate), aProgress, aRequest.OutputPath);
             }
 
             return Done(aId, vResult.FilePath, vResult.Elapsed.TotalSeconds, aProgress);
@@ -598,20 +556,67 @@ public sealed class TechieRagMedia : ITechieRagMedia
         }
     }
 
-    private async Task<MediaResult> RunShotInMacAppAsync(
-        MediaGenerator aGenerator, string aId, VideoRequest aRequest, IProgress<MediaProgress> aReporter,
-        IProgress<TechieRagStatus>? aProgress, CancellationToken aCancellationToken)
+    /// <summary>
+    /// A picture or a shot is made only from files that are whole here. TechieRag's own calls fetch what is missing by themselves, so they are not used for making
+    /// any more: only Model Library downloads (REQ-FN-196).
+    /// </summary>
+    private void OnlyFromHere(TechieRagModel aModel)
     {
-        await aGenerator.EnsureModelAsync(MediaModel.MiniMaxH3Talking, aReporter, aCancellationToken).ConfigureAwait(false);
+        if (CheckOnDisk(aModel) is { } vMissing)
+        {
+            throw new TechieRagRefusal(vMissing.Contains("Press Download", StringComparison.Ordinal) ? vMissing : $"{vMissing} Press Download in Model Library.");
+        }
+    }
+
+    private FileInfo PictureFile() => new(Path.Combine(ModelFolder(TechieRagModel.Picture), cWhole.Value[TechieRagModel.Picture][0].Name));
+
+    /// <summary>TechieRag's picture engine with the one file that was checked.</summary>
+    private async Task<MediaResult> DrawAsync(TechieRagPicture aRequest, IProgress<MediaProgress> aReporter, CancellationToken aCancellationToken)
+    {
+        var vOutput = Path.GetFullPath(aRequest.OutputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(vOutput)!);
+#if TECHIERAG_MODEL_STORE
+        if (objDraw is null)
+        {
+            return await ExactlyAsync("sd-turbo", new PictureFromTextInput { Prompt = aRequest.Prompt, OutputPath = vOutput, Width = aRequest.Width, Height = aRequest.Height, Steps = aRequest.Steps, Seed = aRequest.Seed }, aReporter, aCancellationToken).ConfigureAwait(false);
+        }
+#endif
+        var vDraw = objDraw ?? TechieRagPictureNative.Run;
+        var vWatch = Stopwatch.StartNew();
+        var (vCode, vError) = await Task.Factory.StartNew(
+            () => vDraw(PictureFile().FullName, aRequest.Prompt, aRequest.Width, aRequest.Height, aRequest.Steps, aRequest.Seed, vOutput, (aStage, aDone, aTotal) =>
+            {
+                aReporter.Report(new MediaProgress(aStage, aDone, aTotal));
+                return aCancellationToken.IsCancellationRequested;
+            }), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
+        aCancellationToken.ThrowIfCancellationRequested();
+        return vCode == 0 && File.Exists(vOutput) ? new MediaResult(vOutput, vWatch.Elapsed) : throw new MediaGenerationException($"The picture engine failed ({vCode}): {vError}");
+    }
+
+    /// <summary>TechieRag's shot engine with the folder that was checked; the same call the Mac app needed already (TR-RAG-012).</summary>
+    private async Task<MediaResult> ShootAsync(TechieRagShot aRequest, IProgress<MediaProgress> aReporter, CancellationToken aCancellationToken)
+    {
+        if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst()) || RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+        {
+            throw new PlatformNotSupportedException();
+        }
+
         var vFolder = ModelFolder(TechieRagModel.TalkingShot);
         TechieRagNative.PrepareH3(FindProgram("ffmpeg"), FindProgram("ffprobe"));
         var vOutput = Path.GetFullPath(aRequest.OutputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(vOutput)!);
+#if TECHIERAG_MODEL_STORE
+        return await ExactlyAsync("minimax-h3-ref2va-bf16", new TalkingClipInput
+        {
+            Prompt = aRequest.Prompt, OutputPath = vOutput, Width = aRequest.Width, Height = aRequest.Height, Seconds = aRequest.Seconds, Steps = aRequest.Steps, Seed = aRequest.Seed,
+            Pictures = aRequest.Pictures, Voices = aRequest.Voices,
+        }, aReporter, aCancellationToken).ConfigureAwait(false);
+#else
         var vFrames = MediaGenerator.FramesFor(aRequest.Seconds);
         var vWatch = Stopwatch.StartNew();
         var (vCode, vError) = await Task.Factory.StartNew(
             () => TechieRagNative.RunH3(vFolder, aRequest.Prompt, aRequest.Width, aRequest.Height, vFrames, aRequest.Steps,
-                unchecked((ulong)aRequest.Seed), vOutput, aRequest.Pictures, aRequest.Voices, aRequest.LowMemory,
+                unchecked((ulong)aRequest.Seed), vOutput, aRequest.Pictures, aRequest.Voices, true,
                 (aStage, aDone, aTotal) =>
                 {
                     aReporter.Report(new MediaProgress(aStage, aDone, aTotal));
@@ -626,34 +631,26 @@ public sealed class TechieRagMedia : ITechieRagMedia
         }
 
         return new MediaResult(vOutput, vWatch.Elapsed);
+#endif
     }
 
-    private async Task RunFetchAsync(string aId, TechieRagModel aModel, CancellationToken aCancellationToken)
+#if TECHIERAG_MODEL_STORE
+    /// <summary>
+    /// Makes it with one exact version (REQ-FN-196): the package reads every file through once, keeps the record, and holds the files while it works, so a file of
+    /// the right size with other bytes is refused before the engine starts. It never downloads.
+    /// </summary>
+    private async Task<MediaResult> ExactlyAsync(string aVersion, MediaInput aInput, IProgress<MediaProgress> aReporter, CancellationToken aCancellationToken)
     {
-        var vLabel = objJobs[aId].Label;
         try
         {
-            Set(aId, new TechieRagStatus(aId, vLabel, "fetching", "Asking Hugging Face which files the model has."), null);
-            var vGenerator = await GeneratorAsync().ConfigureAwait(false);
-            await vGenerator.EnsureModelAsync(PackageModel(aModel), Reporter(aId, "Fetching", null), aCancellationToken).ConfigureAwait(false);
-            var vProblem = CheckOnDisk(aModel);
-            if (vProblem is not null)
-            {
-                Fail(aId, vProblem, null);
-                return;
-            }
-
-            Set(aId, new TechieRagStatus(aId, vLabel, "done", $"Ready: {ModelFolder(aModel)}", FilePath: ModelFolder(aModel)), null);
+            return await MediaGeneratorFactory.CreateForVersion(aVersion, new MediaGeneratorOptions { ModelRoot = ModelRoot }).GenerateAsync(aInput, aReporter, aCancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (MediaModelException vNo)
         {
-            Set(aId, new TechieRagStatus(aId, vLabel, "cancelled", "Stopped. Get carries on from where it stopped."), null);
-        }
-        catch (Exception vException)
-        {
-            Fail(aId, Plain(vException), null);
+            throw new TechieRagRefusal($"{TechieRagModelStore.ErrorOf(vNo).Message} Press Check files on Model Library to see which file it is.");
         }
     }
+#endif
 
     private TechieRagStatus Done(string aId, string aFile, double aSeconds, IProgress<TechieRagStatus>? aProgress)
     {
@@ -730,6 +727,12 @@ public sealed class TechieRagMedia : ITechieRagMedia
 
     /// <summary>The length of a sound file in seconds: a WAV from its header, any other (MP3 included) by ffprobe; null when it cannot be read.</summary>
     private static double? SoundSeconds(string aPath) => WavSeconds(aPath) ?? ProbedSeconds(aPath);
+
+    /// <summary>The same measure for the engines that take one exact version.</summary>
+    internal static double? SoundLength(string aPath) => SoundSeconds(aPath);
+
+    /// <summary>The same search for ffmpeg and ffprobe for the engines that take one exact version.</summary>
+    internal static string ProgramPath(string aProgram) => FindProgram(aProgram);
 
     /// <summary>The length ffprobe reads, or null when it reads no sound.</summary>
     private static double? ProbedSeconds(string aPath)

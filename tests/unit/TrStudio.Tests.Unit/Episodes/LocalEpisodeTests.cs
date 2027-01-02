@@ -221,6 +221,12 @@ public class LocalEpisodeRunTests
 
         public Task<bool?> CancelAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<PaidOrderView>> ListPaidOrdersAsync(string aUserId, CancellationToken aCancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool?> FetchAgainAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default) => throw new NotSupportedException();
+
+        public Task<JobSubmitResponse?> OrderAgainAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default) => throw new NotSupportedException();
+
         public Task<JobSubmitResponse?> ReproduceAsync(Guid aLogId, string aUserId, CancellationToken aCancellationToken = default) => throw new NotSupportedException();
     }
 
@@ -796,13 +802,13 @@ public class LocalEpisodeRunTests
 
         var vOptions = JsonDocument.Parse(await vKit.Client.GetStringAsync("/api/v1/episodes/options")).RootElement;
         Assert.False(vOptions.GetProperty("localVoiceReady").GetBoolean());
-        Assert.Contains("Start the local voice: bash tools/local-voice/start.sh", vOptions.GetProperty("localVoiceNote").GetString());
+        Assert.Contains("own voice, which starts by itself", vOptions.GetProperty("localVoiceNote").GetString());
 
         var vQuote = await vKit.Client.PostAsJsonAsync("/api/v1/episodes/quote", vKit.Body());
         Assert.Equal(HttpStatusCode.BadRequest, vQuote.StatusCode);
-        Assert.Contains("Start the local voice: bash tools/local-voice/start.sh", await vQuote.Content.ReadAsStringAsync());
+        Assert.Contains("own voice, which starts by itself", await vQuote.Content.ReadAsStringAsync());
         var vMake = await vKit.MakeAsync(vKit.Body(), false);
-        Assert.Contains("Start the local voice", vMake.GetProperty("error").GetString());
+        Assert.Contains("which starts by itself", vMake.GetProperty("error").GetString());
         Assert.Empty(vKit.Orchestrator.Sent);
 
         var vNoVoice = JsonDocument.Parse(await (await vKit.Client.PostAsJsonAsync("/api/v1/episodes/quote", vKit.Body("none"))).Content.ReadAsStringAsync()).RootElement;

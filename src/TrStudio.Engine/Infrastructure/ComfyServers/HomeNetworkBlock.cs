@@ -46,6 +46,11 @@ public static class HomeNetworkBlock
         return false;
     }
 
+    /// <summary>Whether an address is this Mac or a computer on the home network. One that cannot be read, or that only has a name on the internet, is not.</summary>
+    /// <param name="aAddress">The address.</param>
+    public static bool IsOwnMachine(string? aAddress)
+        => Uri.TryCreate(aAddress, UriKind.Absolute, out var vUri) && (vUri.IsLoopback || IsOnHomeNetwork(aAddress!));
+
     /// <summary>Whether an address is another computer on the home network (not this one, not the internet).</summary>
     /// <param name="aAddress">The address.</param>
     public static bool IsOnHomeNetwork(string aAddress)

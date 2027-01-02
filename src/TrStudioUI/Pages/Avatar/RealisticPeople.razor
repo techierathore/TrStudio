@@ -1,0 +1,129 @@
+@page "/realistic-people"
+@inject IHttpClientFactory HttpClientFactory
+@inject IAuthSession AuthSession
+@inject NavigationManager Navigation
+
+<PageTitle>TrStudio — Realistic people</PageTitle>
+
+@*
+    Realistic people (BRD-375): everyone saved who looks real, New character, and Make realistic film, which opens Films with that look and the
+    people chosen here. Cartoon characters stay in Characters; nothing saved is moved or changed. Mockup: docs/mockups/realistic-people.html.
+*@
+
+<div class="stack" style="max-width:1100px" data-testid="page-realistic-people">
+    <div class="flex-between" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
+        <div>
+            <h1 class="page-title">Realistic people</h1>
+            <p class="page-sub" style="margin-bottom:0">People who look real, for your films and pictures. Cartoon characters stay in Characters.</p>
+        </div>
+        <div class="flex-row" style="gap:10px;flex-wrap:wrap">
+            <Button Variant="ButtonVariant.Outline" OnClick="@(() => Navigation.NavigateTo("/avatar/characters?new=realistic"))" data-testid="people-new">New character</Button>
+            <Button OnClick="MakeFilm" Disabled="@(objLoading || objProblem)" data-testid="people-make-film">Make realistic film</Button>
+        </div>
+    </div>
+
+    @if (objLoading)
+    {
+        <Skeleton Class="h-24 w-full" />
+    }
+    else if (objProblem)
+    {
+        <Alert Variant="AlertVariant.Warning" AccentBorder="true" data-testid="people-message">
+            <AlertDescription>Your characters could not be read. Nothing was changed. Open the page again.</AlertDescription>
+        </Alert>
+    }
+    else if (objPeople.Count == 0)
+    {
+        <Card data-testid="people-empty">
+            <CardContent Class="pt-6 stack" style="gap:4px">
+                <strong>No realistic people yet</strong>
+                <span class="muted-sm">Make one from words. No photo is needed.</span>
+            </CardContent>
+        </Card>
+    }
+    else
+    {
+        <div class="char-grid" data-testid="people-list">
+            @foreach (var (vIndex, vPerson) in objPeople.Index())
+            {
+                var vNumber = vIndex + 1;
+                <Card @key="vPerson.Character.CharacterId" Class="char-card" data-testid="@($"person-{vNumber}")">
+                    @if (Picture(vPerson) is { } vPicture)
+                    {
+                        <div class="char-face char-face-photo" data-testid="@($"person-{vNumber}-picture")"><AssetMedia AssetId="vPicture" Kind="image" Alt="@vPerson.Character.Name" Class="char-photo" /></div>
+                    }
+                    else
+                    {
+                        <div class="char-face char-face-a" data-testid="@($"person-{vNumber}-picture")">@vPerson.Character.Name[..1].ToUpperInvariant()</div>
+                    }
+                    <div style="margin-top:10px;font-weight:600">@vPerson.Character.Name</div>
+                    <div class="muted-sm">@Origin(vPerson)</div>
+                    <div style="margin-top:6px"><Badge Variant="@(vPerson.Standing.Allowed ? BadgeVariant.Success : BadgeVariant.Warning)" data-testid="@($"person-{vNumber}-state")">@State(vPerson)</Badge></div>
+                    @if (vPerson.Standing.Allowed)
+                    {
+                        <label class="flex-row" style="margin-top:10px;gap:8px;align-items:center">
+                            <input type="checkbox" checked="@objChosen.Contains(vPerson.Character.CharacterId)" @onchange="@(() => Choose(vPerson.Character.CharacterId))" data-testid="@($"person-{vNumber}-choose")" />
+                            <span>In the film</span>
+                        </label>
+                        <div style="margin-top:8px"><Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Open(vPerson))" data-testid="@($"person-{vNumber}-open")">Open</Button></div>
+                    }
+                    else
+                    {
+                        <p class="muted-sm" style="margin:10px 0 0" data-testid="@($"person-{vNumber}-line")">@(vPerson.Standing.Age == CharacterAge.Under18 ? vPerson.Standing.Line : "Choose Adult and record that this person agreed to this photo.")</p>
+                        <div style="margin-top:8px"><Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => Open(vPerson))" data-testid="@($"person-{vNumber}-consent")">Adult and consent</Button></div>
+                    }
+                </Card>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<RealisticPerson> objPeople = [];
+    private readonly HashSet<Guid> objChosen = [];
+    private bool objLoading = true;
+    private bool objProblem;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool aFirstRender)
+    {
+        if (!aFirstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await AuthSession.EnsureLoadedAsync();
+            objPeople = await HttpClientFactory.CreateClient("TrStudioApi").GetFromJsonAsync<List<RealisticPerson>>(RealisticPerson.Route) ?? [];
+        }
+        catch (Exception vException) when (vException is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            objProblem = true;
+        }
+
+        objLoading = false;
+        StateHasChanged();
+    }
+
+    private void Choose(Guid aId)
+    {
+        if (!objChosen.Remove(aId))
+        {
+            objChosen.Add(aId);
+        }
+    }
+
+    private void MakeFilm() => Navigation.NavigateTo("/cartoon-reels?look=live" + (objChosen.Count == 0 ? string.Empty : "&cast=" + string.Join(',', objPeople.Select(aPerson => aPerson.Character.CharacterId).Where(objChosen.Contains))));
+
+    private void Open(RealisticPerson aPerson) => Navigation.NavigateTo($"/avatar/characters?open={aPerson.Character.CharacterId:D}");
+
+    // A real person is shown by the photo the agreement is for.
+    private static Guid? Picture(RealisticPerson aPerson) => (aPerson.Standing.FromPhoto ? aPerson.Character.PhotoAssetId : null) ?? aPerson.Character.ReferenceAssets.Select(aText => Guid.TryParse(aText, out var vId) ? vId : (Guid?)null).FirstOrDefault(aId => aId is not null);
+
+    private static string Origin(RealisticPerson aPerson) => !aPerson.Standing.FromPhoto ? "Made up from words"
+        : "From a photo · " + aPerson.Standing.Age switch { CharacterAge.Adult => "Adult", CharacterAge.Under18 => "Under 18", _ => "age not chosen" };
+
+    private static string State(RealisticPerson aPerson) => !aPerson.Standing.Allowed ? "Cartoon look only"
+        : aPerson.Standing.AgreedUtc is { } vAgreed ? "Agreed on " + vAgreed.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture) : "Ready";
+}

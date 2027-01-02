@@ -30,7 +30,8 @@ public static class ComfyServerEndpoints
     }
 
     private static async Task<IResult> PickAsync(IComfyServerStore aStore, CancellationToken aCancellationToken)
-        => Results.Ok((await aStore.ListAsync(aCancellationToken)).Where(aServer => !aServer.IsStopped).Select(aServer => new ComfyServerPick(aServer.ServerId, aServer.Name, aServer.IsDefault, aServer.HasHelper, aServer.RunPodPodId.Length > 0)));
+        => Results.Ok((await aStore.ListAsync(aCancellationToken)).Where(aServer => !aServer.IsStopped).Select(aServer => new ComfyServerPick(aServer.ServerId, aServer.Name, aServer.IsDefault, aServer.HasHelper, aServer.RunPodPodId.Length > 0, !(Uri.TryCreate(aServer.Address, UriKind.Absolute, out var vAddress) && vAddress.IsLoopback),
+            !HomeNetworkBlock.IsOwnMachine(aServer.Address) || (aServer.HasHelper && !HomeNetworkBlock.IsOwnMachine(aServer.HelperAddress)))));
 
     private static async Task<IResult> ListAsync(IComfyServerStore aStore, CancellationToken aCancellationToken)
         => Results.Ok(await aStore.ListAsync(aCancellationToken));

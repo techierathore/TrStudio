@@ -50,7 +50,7 @@ public class EpisodeListMixedNumbersTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            TestDatabase.Close(vPath);
             foreach (var vFile in Directory.GetFiles(TestTemp.Root, Path.GetFileName(vPath) + "*"))
             {
                 File.Delete(vFile);

@@ -1,0 +1,302 @@
+@page "/chat"
+@implements IAsyncDisposable
+@inject IHttpClientFactory HttpClientFactory
+@inject IAuthSession AuthSession
+@inject IFileReveal FileReveal
+@inject IJSRuntime Js
+@inject NavigationManager Navigation
+
+@*
+    Chat (REQ-UI-216, REQ-UI-219, REQ-FN-200 to REQ-FN-202). The user chooses who answers: LM Studio on this Mac, a text model inside TrStudio, or
+    a provider they connected. The page never chooses by itself. The answer is read from the app's own routes piece by piece. Speech in and out is
+    an addition: the text box works without it. An answer, or marked messages, can be taken to Films, Video or Image Studio (REQ-UI-220, REQ-UI-221);
+    that opens the page with the words in it and starts nothing.
+*@
+
+<PageTitle>TrStudio — Chat</PageTitle>
+
+<div class="chat-page" data-testid="chat-page">
+<h1 class="page-title">Chat</h1>
+<p class="page-sub">Talk to LM Studio or to a text model inside TrStudio. Both answer on this Mac. A connected provider does not, and the Send button then names it.</p>
+
+<div class="chat-split">
+    <ChatRail Sessions="objSessions" Projects="objProjects" ProjectId="objProjectId" ActiveId="objSession?.SessionId" Busy="@IsWriting" Titles="objDrafts.Forms.Titles"
+              OnPlace="ChoosePlaceAsync" OnNew="NewAsync" OnOpen="OpenAsync" OnRename="RenameAsync" OnDelete="@(aSession => objDeleting = aSession)" />
+
+    <Card Class="chat-card">
+        <div class="chat-head">
+            <ChatModelPicker Models="objModels" Value="Model" ValueChanged="ChooseModelAsync" />
+            <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="LoadModelsAsync" data-testid="chat-look-again">Look again</Button>
+        </div>
+        <div class="chat-head chat-tabs">
+            @foreach (var vPanel in Panels)
+            {
+                <button type="button" class="chat-tab @(strPanel == vPanel.Key ? "on" : string.Empty)" aria-expanded="@(strPanel == vPanel.Key ? "true" : "false")"
+                        @onclick="@(() => OpenPanelAsync(vPanel.Key))" data-testid="@($"chat-tab-{vPanel.Key}")">@vPanel.Text</button>
+            }
+        </div>
+
+        @if (ModelLine is { } vLine)
+        {
+            <p class="chat-line-top @(vLine.IsProblem ? "chat-problem" : "muted-sm")" data-testid="chat-model-line">@vLine.Text</p>
+        }
+
+        @if (strPanel is not null && blnOwn)
+        {
+            <div class="chat-panel">
+                @switch (strPanel)
+                {
+                    case "people":
+                        <ChatPeoplePanel Form="objDrafts.Forms.Personas" Personas="objPersonas" Speakers="SpeakerIds" Busy="@IsWriting" OnSpeaker="SetSpeakerAsync" OnSave="SavePersonaAsync" OnCard="ImportCardAsync" OnDelete="@(aPersona => objDeletingPersona = aPersona)" />
+                        break;
+                    case "memory":
+                        <ChatMemoryPanel @key="@(objProjectId ?? Guid.Empty)" Form="objDrafts.Forms.In(objProjectId)" Memories="objMemories" Personas="objPersonas" IsProject="@(objProjectId is not null)" OnRemember="RememberAsync" OnForget="ForgetAsync" />
+                        break;
+                    case "tools":
+                        <ChatToolsPanel Board="objTools" OnSave="SaveToolsAsync" />
+                        break;
+                    case "files":
+                        <ChatFilesPanel HasChat="@(objSession is not null)" Busy="@IsWriting" IsShortening="@blnShortening" RemoteName="@RemoteName" Imported="objImported" Exported="objExported" Compaction="objDetails.Compaction"
+                                        OnImport="ImportAsync" OnExport="ExportAsync" OnShorten="ShortenAsync" OnUndoShorten="UndoShortenAsync" />
+                        break;
+                    case "compare":
+                        @* A new one for each project: the two chats belong to the place they were made in. The question and the choices are kept there. *@
+                        <ChatComparePanel @key="@(objProjectId ?? Guid.Empty)" Form="objDrafts.Forms.In(objProjectId)" Models="objModels" ProjectId="objProjectId" Check="CheckUserAsync" Ready="ReadyAsync" StopChat="StopChatAsync" OnOpen="OpenAsync" OnChanged="LoadSessionsAsync" />
+                        break;
+                    case "voice":
+                        <div class="chat-form" data-testid="chat-voice">
+                            <div class="chat-line">
+                                <Switch Checked="@blnSpeak" CheckedChanged="SpeakAnswersAsync" AriaLabel="Speak the answers" data-testid="chat-speak" />
+                                <span><strong>Speak the answers</strong> <span class="muted-sm">With the app's own voice, on this Mac. Typing, Stop and the microphone interrupt it.</span></span>
+                            </div>
+                            <StudioSelect Value="@strVoice" ValueChanged="@(aValue => strVoice = aValue ?? string.Empty)" Items="objVoices" AriaLabel="The voice" Placeholder="Choose a voice" TestId="chat-voice-pick" />
+                            <StudioSelect Value="@strLanguage" ValueChanged="@(aValue => strLanguage = aValue ?? "en")" Items="Languages" AriaLabel="The language you speak" TestId="chat-voice-language" />
+                            @if (blnSpeak && strVoice.Length == 0)
+                            {
+                                <p class="chat-problem" data-testid="chat-voice-none">Choose a voice first. Until then the answers stay silent.</p>
+                            }
+                        </div>
+                        break;
+                }
+            </div>
+        }
+
+        <div class="chat-thread" @ref="objThread" data-testid="chat-thread">
+            @if (blnLoading)
+            {
+                <Skeleton Class="chat-skeleton" />
+            }
+            else if (Messages.Count == 0 && strWriting is null)
+            {
+                <p class="chat-empty" data-testid="chat-empty">@(Model.Provider == StudioChatProvider.None ? "Choose who answers, then write your first message." : "Write your first message.")</p>
+            }
+            <ChatThread Messages="Messages" Models="objModels" Names="objDetails.SpeakerNames" Writing="@strWriting" WritingName="@strWritingName" IsInThisApp="@(Model.Provider == StudioChatProvider.ThisApp)" Summaries="objSummaries" Question="objQuestion" OnAnswer="AnswerToolAsync"
+                        Marked="@(IsWriting ? null : objMarked)" OnMark="Mark" OnMake="MakeAsync" />
+            @if (strNote is not null)
+            {
+                <p class="muted-sm" data-testid="chat-note">@strNote</p>
+            }
+        </div>
+
+        @if (objError is { } vError)
+        {
+            <div class="chat-alert" role="alert" data-testid="chat-error">
+                <Alert Variant="AlertVariant.Danger" AccentBorder="true">
+                    <LucideIcon Name="circle-alert" Size="16" />
+                    <AlertDescription>@vError.Message</AlertDescription>
+                </Alert>
+            </div>
+        }
+
+        <div class="chat-row chat-again">
+            @if (!IsWriting && LastAsked is { } vAsked)
+            {
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => AskAsync(null, new StudioChatSendRequest { RetryMessageId = vAsked.MessageId }))" data-testid="chat-retry">@(NeedsRetry ? "Retry" : "Answer again")@RemoteName</Button>
+                @if (objDetails.Speakers.Count > 1)
+                {
+                    @foreach (var vSpeaker in objDetails.Speakers)
+                    {
+                        <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => AskAsync(vSpeaker.PersonaId, new StudioChatSendRequest { RetryMessageId = vAsked.MessageId }))" data-testid="chat-ask-speaker">Ask @vSpeaker.Name@RemoteName</Button>
+                    }
+                }
+            }
+            @if (!IsWriting && objMarked is null && StoryIds.Count > 1)
+            {
+                <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => objMarked = [.. StoryIds])" data-testid="chat-film">Make a film from this chat</Button>
+            }
+            @if (Current?.Efforts is { Count: > 0 } vEfforts)
+            {
+                <StudioSelect Value="@objDraft.Effort" ValueChanged="@(aValue => objDraft.Effort = aValue ?? NoEffort)" Items="@(vEfforts.Select(aOne => (aOne, "Effort: " + aOne)).Prepend((NoEffort, "Effort: the model's own")))" AriaLabel="Effort" TestId="chat-effort" Class="chat-small-select" />
+            }
+            @if (ToolsNow.Count > 0)
+            {
+                <label class="chat-line"><Switch Checked="@objDraft.UseTools" CheckedChanged="@((bool aOn) => objDraft.UseTools = aOn)" AriaLabel="Use tools in the next messages" data-testid="chat-use-tools" /> Tools: @string.Join(", ", ToolsNow.Select(ChatLabels.Tool))</label>
+            }
+        </div>
+
+        @if (!IsWriting && objMarked is { } vMarked)
+        {
+            <div class="chat-film" role="group" aria-label="Make a film from this chat" data-testid="chat-film-marks">
+                <p><strong data-testid="chat-film-count">@vMarked.Count(StoryIds.Contains) of @StoryIds.Count messages are marked.</strong> Take the mark away where a message does not belong in the film. Nothing is sent or made yet.</p>
+                <div class="chat-row">
+                    <Button Size="ButtonSize.Small" OnClick="@(() => MakeFromMarkedAsync(ChatMake.LiveFilm))" Disabled="@(!vMarked.Any(StoryIds.Contains))" data-testid="chat-film-live">Realistic people</Button>
+                    <Button Size="ButtonSize.Small" OnClick="@(() => MakeFromMarkedAsync(ChatMake.CartoonFilm))" Disabled="@(!vMarked.Any(StoryIds.Contains))" data-testid="chat-film-cartoon">Cartoon</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => objMarked = [.. StoryIds])" data-testid="chat-film-all">Mark all</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="@(() => objMarked = [])" data-testid="chat-film-none">Mark none</Button>
+                    <Button Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" OnClick="@(() => objMarked = null)" data-testid="chat-film-cancel">Cancel</Button>
+                </div>
+            </div>
+        }
+
+        @if (objDraft.Pictures.Count > 0)
+        {
+            <div class="chat-row chat-attached" data-testid="chat-attached">
+                @foreach (var vPicture in objDraft.Pictures)
+                {
+                    <AssetMedia AssetId="vPicture" Alt="A picture to send" Class="chat-picture" />
+                }
+                <button type="button" class="chat-link" @onclick="@(() => objDraft.Pictures = [])" data-testid="chat-detach">Take away</button>
+            </div>
+        }
+
+        @if (objLibrary is { } vPictures && Current?.TakesPictures == true)
+        {
+            <div class="chat-library" role="group" aria-label="Pictures in the Library" data-testid="chat-library-panel">
+                <div class="chat-row">
+                    <strong>@(objProjectId is null ? "Your pictures outside projects" : "The pictures of this project")</strong>
+                    <button type="button" class="chat-link" @onclick="CloseLibrary" data-testid="chat-library-close">Close</button>
+                </div>
+                @if (vPictures.Count == 0 && !blnMoreLibrary)
+                {
+                    <p class="muted-sm" data-testid="chat-library-none">No pictures here yet.</p>
+                }
+                <div class="chat-row">
+                    @foreach (var vOne in vPictures)
+                    {
+                        var vIsOn = objDraft.Pictures.Contains(vOne.AssetId);
+                        <button type="button" class="chat-library-one @(vIsOn ? "on" : string.Empty)" @key="vOne.AssetId" aria-pressed="@(vIsOn ? "true" : "false")" aria-label="@($"Picture of {vOne.CreatedUtc.ToLocalTime():d MMMM yyyy, HH:mm}")"
+                                data-asset="@vOne.AssetId" data-testid="chat-library-picture" @onclick="@(() => PickPicture(vOne.AssetId))">
+                            <AssetMedia AssetId="vOne.AssetId" Alt="A picture from the Library" Class="chat-library-thumb" />
+                        </button>
+                    }
+                    @if (blnMoreLibrary)
+                    {
+                        <button type="button" class="chat-link" @onclick="MoreLibraryAsync" data-testid="chat-library-more">Show more</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="chat-composer">
+            @if (Current?.TakesPictures == true)
+            {
+                <label class="chat-file chat-attach" title="Send a picture">
+                    <LucideIcon Name="paperclip" Size="16" />
+                    <span class="sr-only">Send a picture</span>
+                    <InputFile @key="intPick" accept="image/png,image/jpeg,image/webp" OnChange="AttachAsync" data-testid="chat-picture-file" />
+                </label>
+                <button type="button" class="chat-file" title="Choose a picture from the Library" aria-expanded="@(objLibrary is null ? "false" : "true")" @onclick="ToggleLibraryAsync" data-testid="chat-library">
+                    <LucideIcon Name="images" Size="16" />
+                    <span class="sr-only">Choose a picture from the Library</span>
+                </button>
+            }
+            <textarea @ref="objBox" @bind="objDraft.Text" @bind:event="oninput" @bind:after="InterruptVoiceAsync" class="chat-box" rows="2" readonly="@IsListening" aria-label="Your message" placeholder="Write a message. Enter sends, Shift and Enter makes a new line." data-testid="chat-text"></textarea>
+            <Button Variant="ButtonVariant.Outline" OnClick="ToggleMicrophoneAsync" Disabled="@(!IsListening && (blnStartingToListen || IsWriting))" AriaLabel="@(IsListening ? "Stop talking" : "Talk")" data-testid="chat-microphone">
+                <LucideIcon Name="@(IsListening ? "mic-off" : "mic")" Size="14" />
+                @(IsListening ? "Done talking" : "Talk")
+            </Button>
+            @if (objVoice?.IsSpeaking == true)
+            {
+                <Button Variant="ButtonVariant.Outline" OnClick="InterruptVoiceAsync" data-testid="chat-quiet">Be quiet</Button>
+            }
+            @if (IsWriting)
+            {
+                <Button OnClick="StopAsync" data-testid="chat-stop">Stop</Button>
+            }
+            else
+            {
+                <Button Id="chat-send" OnClick="SendAsync" data-testid="chat-send">Send@(RemoteName)</Button>
+            }
+        </div>
+        @if (objVoice?.Problem is { } vVoiceProblem)
+        {
+            <p class="chat-line-top chat-problem" role="status" data-testid="chat-voice-problem">@vVoiceProblem</p>
+        }
+    </Card>
+</div>
+</div>
+
+<ConfirmDeleteDialog Open="@(objDeleting is not null)" OpenChanged="@((bool aOpen) => { if (!aOpen) { objDeleting = null; } })" Title="Delete this chat?"
+                     Message="@($"The chat and its messages are removed from this Mac{(HasUnsent(objDeleting) ? ", and what you have written there and not sent" : string.Empty)}. This cannot be undone.")" OnConfirm="DeleteAsync" />
+<ConfirmDeleteDialog Open="@(objDeletingPersona is not null)" OpenChanged="@((bool aOpen) => { if (!aOpen) { objDeletingPersona = null; } })" Title="Delete this persona?"
+                     Message="@($"What was remembered for this persona alone is forgotten too{(objDeletingPersona is { } vPersona && objDrafts.Forms.Personas.IsTouched(vPersona.PersonaId) ? ", and the change you have not saved" : string.Empty)}. The chats stay.")" OnConfirm="DeletePersonaAsync" />
+
+<style>
+    .chat-page > * { min-width: 0; }
+    .chat-page .chat-split { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .chat-page .chat-rail { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .chat-page .chat-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); min-width: 0; }
+    .chat-page .chat-item.active { background: var(--brand-soft); border-color: var(--brand-bd); }
+    .chat-page .chat-item-open { display: block; width: 100%; text-align: left; border: none; background: none; padding: 0; cursor: pointer; font-size: 15px; font-weight: 600; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-page .chat-item-row { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted-foreground); }
+    .chat-page .chat-item-row span { flex: 1; }
+    .chat-page .chat-icon { border: none; background: none; padding: 4px; cursor: pointer; color: var(--muted-foreground); display: inline-flex; }
+    .chat-page .chat-link { border: none; background: none; padding: 0; cursor: pointer; font-size: 14px; color: var(--brand-ink); text-decoration: underline; }
+    .chat-page button:disabled { opacity: .5; cursor: not-allowed; }
+    .chat-page .chat-card { display: flex; flex-direction: column; height: max(440px, calc(100vh / var(--tr-zoom, 1) - 192px)); padding: 0; overflow: hidden; }
+    .chat-page .chat-head { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; align-items: center; padding: 12px 16px 0; }
+    .chat-page .chat-model { min-width: 280px; }
+    /* A long model name takes a second line inside its box and never runs over the edge. */
+    .chat-page .studio-select-trigger { height: auto; min-height: 40px; text-align: left; overflow-wrap: anywhere; }
+    .chat-page .chat-head > * { margin: 0; }
+    .chat-page .chat-tabs { padding: 8px 16px; }
+    .chat-page .chat-tab { border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--foreground); padding: 5px 12px; font-size: 14px; cursor: pointer; }
+    .chat-page .chat-tab.on { background: var(--brand-soft); border-color: var(--brand-bd); color: var(--brand-ink); }
+    .chat-page .chat-line-top { margin: 0; padding: 8px 16px 0; font-size: 14px; }
+    .chat-page .chat-problem { color: var(--alert-danger); }
+    .chat-page .chat-panel { padding: 12px 16px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--muted); font-size: 15px; flex: 0 1 auto; max-height: 50%; overflow: auto; }
+    .chat-page .chat-line { display: flex; gap: 10px; align-items: center; margin: 8px 0; font-size: 15px; }
+    .chat-page .chat-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .chat-page .chat-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chat-page .chat-again { padding: 0 16px 8px; }
+    .chat-page .chat-make { margin-top: 8px; gap: 6px; font-size: 14px; }
+    .chat-page .chat-mark { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .chat-page .chat-mark input { width: 18px; height: 18px; }
+    .chat-page .chat-film { padding: 10px 16px; border-top: 1px solid var(--border); background: var(--muted); font-size: 14px; flex-shrink: 0; }
+    .chat-page .chat-film p { margin: 0 0 8px; }
+    .chat-page .chat-small-select { min-width: 200px; }
+    .chat-page .chat-attached { padding: 0 16px 8px; }
+    .chat-page .chat-picture { width: 120px; max-height: 120px; }
+    .chat-page .chat-library { padding: 10px 16px; border-top: 1px solid var(--border); max-height: 190px; overflow: auto; flex-shrink: 0; font-size: 14px; }
+    .chat-page .chat-library .chat-row + .chat-row { margin-top: 8px; }
+    .chat-page .chat-library-one { padding: 2px; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; }
+    .chat-page .chat-library-one.on { border-color: var(--brand-ink); }
+    .chat-page .chat-library-thumb { width: 84px; height: 84px; border-radius: 7px; }
+    .chat-page .chat-file { position: relative; overflow: hidden; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; font-size: 14px; }
+    .chat-page .chat-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 40px; }
+    .chat-page .chat-thread { flex: 1 1 0; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; overflow: auto; min-height: 0; }
+    .chat-page .chat-skeleton { height: 80px; border-radius: 10px; }
+    .chat-page .chat-empty { margin: auto; color: var(--muted-foreground); font-size: 15px; }
+    .chat-page .chat-msg { max-width: 78%; border-radius: 12px; padding: 10px 13px; border: 1px solid var(--border); background: var(--card); }
+    .chat-page .chat-msg.user { align-self: flex-end; background: var(--brand-soft); border-color: var(--brand-bd); }
+    .chat-page .chat-msg.tool { border-style: dashed; }
+    .chat-page .chat-who { font-size: 13px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 3px; }
+    .chat-page .chat-text { font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-page .chat-summary { font-size: 14px; color: var(--muted-foreground); }
+    .chat-page .chat-question { border: 2px solid var(--brand-bd); border-radius: 12px; padding: 12px 14px; font-size: 15px; background: var(--card); }
+    .chat-page .chat-question p { margin: 6px 0; overflow-wrap: anywhere; }
+    .chat-page .chat-alert { padding: 0 16px 8px; }
+    .chat-page .chat-composer { display: flex; gap: 10px; align-items: flex-end; padding: 12px 16px; border-top: 1px solid var(--border); }
+    .chat-page .chat-box { flex: 1; min-width: 0; resize: vertical; min-height: 52px; max-height: 220px; padding: 8px 10px; font: inherit; font-size: 15px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--foreground); }
+    .chat-page .chat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .chat-page .chat-side { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--card); }
+    @@media (max-width: 860px) {
+        .chat-page .chat-split, .chat-page .chat-pair { grid-template-columns: 1fr; }
+        .chat-page .chat-msg { max-width: 94%; }
+        .chat-page .chat-file { flex-shrink: 1; }
+        .chat-page .chat-line { flex-wrap: wrap; }
+        .chat-page .chat-line > span, .chat-page .chat-line > label { flex: 1; min-width: 200px; }
+        .chat-page .chat-composer { flex-wrap: wrap; }
+        .chat-page .chat-box { flex-basis: 100%; }
+    }
+</style>

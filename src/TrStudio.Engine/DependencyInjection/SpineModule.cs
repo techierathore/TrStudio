@@ -76,6 +76,7 @@ public static class SpineModule
         // migrated (RecoverAsync, then Start).
         var vWorkerCount = aConfiguration.GetValue("Jobs:WorkerCount", 2);
         aServices.TryAddSingleton(new InAppJobRunnerOptions { WorkerCount = Math.Max(1, vWorkerCount) });
+        aServices.TryAddSingleton<OpenCopies>();
         aServices.TryAddSingleton<JobQueueStore>();
         aServices.TryAddSingleton<InAppJobRunner>();
         aServices.TryAddSingleton<IJobQueue>(aProvider => aProvider.GetRequiredService<InAppJobRunner>());

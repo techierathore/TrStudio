@@ -296,6 +296,7 @@
             {
                 <p class="muted-sm" style="margin:8px 0 0;color:var(--alert-warning)" role="alert" data-testid="render-message">@objRenderMessage</p>
             }
+            <PaidOrders @ref="objOrders" Tasks="OrderTasks" Busy="objRendering" OnGoingOn="FollowOrderAsync" />
             <div class="flex-row" style="gap:8px;margin-top:10px">
                 <Button Variant="ButtonVariant.Outline" Class="flex-1" OnClick="ShowPriceAsync" Disabled="@(!CanShowPrice)" data-testid="btn-show-price">
                     <span>@(objPricing ? "Asking…" : "Show price")</span>
@@ -784,8 +785,34 @@
         objRenderMessage = null;
         StateHasChanged();
 
-        var vOutcome = objTier == AvatarModelFilter.TechieRagChoice ? await RenderTechieRagAsync() : await TrySubmitRenderAsync();
+        EndRender(objTier == AvatarModelFilter.TechieRagChoice ? await RenderTechieRagAsync() : await TrySubmitRenderAsync());
+    }
 
+    private PaidOrders? objOrders;
+    private static readonly GenerationTaskType[] OrderTasks = [GenerationTaskType.LipSync, GenerationTaskType.ImageToVideo, GenerationTaskType.TextToVideo];
+
+    /// <summary>The user's click on a paid order that had ended without a result: the page waits for it as for any other.</summary>
+    private async Task FollowOrderAsync(PaidOrderView aOrder)
+    {
+        (objRendering, objSafetyBlocked, objHasClip, objClipAssetId) = (true, false, false, null);
+        (objExportMessage, objExportPath, objProgress, objRenderMessage) = (null, null, 0, null);
+        try
+        {
+            EndRender(await FollowAsync(HttpClientFactory.CreateClient("TrStudioApi"), aOrder.JobId));
+        }
+        catch (OperationCanceledException)
+        {
+            // Page closed while the clip was rendering.
+        }
+        catch (HttpRequestException)
+        {
+            EndRender(new RenderOutcome(false, "TrStudio did not answer. The order goes on; look in the Gallery in a moment."));
+        }
+    }
+
+    /// <summary>Shows how a render ended.</summary>
+    private void EndRender(RenderOutcome? vOutcome)
+    {
         objRendering = false;
 
         if (vOutcome is null || vOutcome.Message is not null)
@@ -920,35 +947,7 @@
                 return null;
             }
 
-            // REQ-UI-086: follow the render until it reaches a final state; the render button stays busy meanwhile.
-            var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(
-                vClient,
-                vSubmit.JobId,
-                async aStatus =>
-                {
-                    objProgress = Math.Clamp(aStatus.Progress, 0, 99);
-                    await InvokeAsync(StateHasChanged);
-                },
-                objCts.Token);
-            if (vWait.Status?.State == JobState.Blocked)
-            {
-                return new RenderOutcome(true, null);
-            }
-
-            if (vWait.TimedOut || vWait.Status?.State != JobState.Succeeded)
-            {
-                // Not finished or failed: the message from the provider is plain; no clip is shown.
-                return new RenderOutcome(false, string.IsNullOrWhiteSpace(vWait.Status?.FailureMessage)
-                    ? TierModels.NothingConnected(objTier)
-                    : vWait.Status!.FailureMessage);
-            }
-
-            // REQ-UI-152: find the video the job made; with none, say so instead of calling it rendered.
-            var vAssets = await vClient.GetFromJsonAsync<List<AssetResponse>>($"{ApiRoutes.Jobs}/{vSubmit.JobId}/result", objCts.Token);
-            var vVideo = AvatarClipRules.PickVideo(vAssets);
-            return vVideo is null
-                ? new RenderOutcome(false, AvatarClipRules.NoClipMessage)
-                : new RenderOutcome(false, null, vVideo.AssetId);
+            return await FollowAsync(vClient, vSubmit.JobId);
         }
         catch (OperationCanceledException)
         {
@@ -960,6 +959,42 @@
             // API unreachable — the caller reports the failure; nothing is faked.
             return null;
         }
+    }
+
+    /// <summary>REQ-UI-086: follow the render until it reaches a final state; the render button stays busy meanwhile.</summary>
+    private async Task<RenderOutcome?> FollowAsync(HttpClient vClient, Guid aJobId)
+    {
+        var vWait = await TrStudioUI.Services.JobWaiter.WaitAsync(
+            vClient,
+            aJobId,
+            async aStatus =>
+            {
+                objProgress = Math.Clamp(aStatus.Progress, 0, 99);
+                // A job that goes on with a note waits for the same order or for room on the disk.
+                objRenderMessage = TrStudioUI.Services.JobWaiter.IsFinal(aStatus.State) ? null : aStatus.FailureMessage;
+                await InvokeAsync(StateHasChanged);
+            },
+            objCts.Token);
+        if (vWait.Status?.State == JobState.Blocked)
+        {
+            return new RenderOutcome(true, null);
+        }
+
+        if (vWait.TimedOut || vWait.Status?.State != JobState.Succeeded)
+        {
+            // Not finished or failed: the message from the provider is plain; no clip is shown.
+            await (objOrders?.LookAsync() ?? Task.CompletedTask);
+            return new RenderOutcome(false, string.IsNullOrWhiteSpace(vWait.Status?.FailureMessage)
+                ? TierModels.NothingConnected(objTier)
+                : vWait.Status!.FailureMessage);
+        }
+
+        // REQ-UI-152: find the video the job made; with none, say so instead of calling it rendered.
+        var vAssets = await vClient.GetFromJsonAsync<List<AssetResponse>>($"{ApiRoutes.Jobs}/{aJobId}/result", objCts.Token);
+        var vVideo = AvatarClipRules.PickVideo(vAssets);
+        return vVideo is null
+            ? new RenderOutcome(false, AvatarClipRules.NoClipMessage)
+            : new RenderOutcome(false, null, vVideo.AssetId);
     }
 
     /// <summary>Stops a running wait when the page closes.</summary>

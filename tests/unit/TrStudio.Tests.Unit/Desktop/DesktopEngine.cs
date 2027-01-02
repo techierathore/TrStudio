@@ -75,6 +75,8 @@ internal sealed class DesktopEngine : IAsyncDisposable
             {
                 ["Registry:ShowTestRows"] = "true",
                 ["Rag:SyntheticFallback"] = "true",
+                // No test looks at the owner's models, LM Studio's or Ollama's.
+                [TrStudio.Engine.DependencyInjection.StudioModelsModule.ModelRootKey] = Path.Combine(vFolder, "models"),
                 // The pipeline tests run without real keys; the tests of the connection rule ask for the real check.
                 ["Registry:AssumeConnected"] = aRealConnectionCheck ? "false" : "true"
             }
@@ -106,6 +108,14 @@ internal sealed class DesktopEngine : IAsyncDisposable
         var vConnection = new SqliteConnection($"Data Source={Host.DatabasePath}");
         vConnection.Open();
         return vConnection;
+    }
+
+    public void Execute(string aSql)
+    {
+        using var vConnection = OpenDatabase();
+        using var vCommand = vConnection.CreateCommand();
+        vCommand.CommandText = aSql;
+        vCommand.ExecuteNonQuery();
     }
 
     public object? Scalar(string aSql)
@@ -154,7 +164,11 @@ internal sealed class DesktopEngine : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Host.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        foreach (var vDatabase in Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.db", SearchOption.AllDirectories) : [])
+        {
+            TestDatabase.Close(vDatabase);
+        }
+
         if (KeepFolder)
         {
             return;

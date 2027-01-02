@@ -24,11 +24,8 @@ public class MacTextZoomRuleTests
     [Fact(DisplayName = "REQ-UI-110 no font size under 13 px in the shared stylesheet, the pages or the mockups")]
     public void TypeFloorHolds()
     {
-        var vFiles = new[] { Path.Combine(RepoPaths.Root, "src", "TrStudioUI"), Path.Combine(RepoPaths.Root, "docs", "mockups") }
-            .SelectMany(aDir => Directory.EnumerateFiles(aDir, "*.*", SearchOption.AllDirectories))
-            .Where(aPath => aPath.EndsWith(".css", StringComparison.Ordinal) || aPath.EndsWith(".razor", StringComparison.Ordinal) || aPath.EndsWith(".html", StringComparison.Ordinal))
-            .Where(aPath => !aPath.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !aPath.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+        var vFiles = RepoScan.Files("REQ-UI-110 type floor", ["src/TrStudioUI", "docs/mockups"], [".css", ".razor", ".html"],
+            ["src/TrStudioUI/wwwroot/styles/base.css", "src/TrStudioUI/Pages/Cartoons/CartoonReels.razor", "docs/mockups/cartoon-reels.html"]);
         var vSize = new Regex(@"(?:font-size\s*:\s*|text-\[)([0-9]*\.?[0-9]+)px");
         var vUnder = vFiles
             .SelectMany(aPath => vSize.Matches(File.ReadAllText(aPath)).Select(aMatch => (aPath, Px: double.Parse(aMatch.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))))

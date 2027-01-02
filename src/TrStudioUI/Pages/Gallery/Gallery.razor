@@ -127,7 +127,12 @@ else
             var vSelected = objSelected.Contains(vAsset.AssetId);
             <Card Class="asset" @key="vAsset.AssetId" data-testid="@($"card-{vPlace}")">
                 <div class="asset-thumb @(vAsset.Kind == "audio" ? "art-v" : null)" @onclick="@(() => OpenDetail(vAsset))">
-                    @if (vAsset.Kind != "audio")
+                    @if (vAsset.Kind == "model3d")
+                    {
+                        @* REQ-FN-199: a 3D object has no picture of its own; its tile says what it is. *@
+                        <div class="asset-fill asset-3d" data-testid="thumb-3d"><LucideIcon Name="box" Size="40" /></div>
+                    }
+                    else if (vAsset.Kind != "audio")
                     {
                         <div class="asset-fill"><AssetMedia AssetId="vAsset.AssetId" Kind="@vAsset.Kind" Alt="@vAsset.Title" /></div>
                     }
@@ -176,7 +181,7 @@ else
 }
 
 <Sheet @bind-Open="objSheetOpen">
-    <SheetContent Class="w-[400px] sm:w-[460px]" data-testid="card-asset-details">
+    <SheetContent Class="w-[400px] sm:w-[460px] sheet-scroll" data-testid="card-asset-details">
         <SheetHeader>
             <SheetTitle>Asset details</SheetTitle>
             <SheetDescription>Full run parameters · one-click reproduce from provenance.</SheetDescription>
@@ -185,7 +190,14 @@ else
         {
             <div style="padding:14px 0">
                 <div class="asset-detail-media" data-testid="asset-detail-media">
-                    <AssetMedia @key="objDetail.AssetId" AssetId="objDetail.AssetId" Kind="@objDetail.Kind" Alt="@objDetail.Title" Playable="true" FullPicture="true" />
+                    @if (objDetail.Kind == "model3d")
+                    {
+                        <div class="asset-3d asset-3d-detail" data-testid="detail-3d"><LucideIcon Name="box" Size="56" /><span class="muted-sm">A 3D object (GLB file). Show in Finder opens its folder, so a 3D app can turn it.</span></div>
+                    }
+                    else
+                    {
+                        <AssetMedia @key="objDetail.AssetId" AssetId="objDetail.AssetId" Kind="@objDetail.Kind" Alt="@objDetail.Title" Playable="true" FullPicture="true" />
+                    }
                 </div>
                 @if (objDetail.StoragePath is not null)
                 {
@@ -229,7 +241,7 @@ else
                 <div class="kv"><span class="muted">Project</span><b>@(objDetail.ProjectName ?? "—")</b></div>
                 <div class="kv"><span class="muted">Created</span><b>@objDetail.Created</b></div>
             </div>
-            <SheetFooter>
+            <SheetFooter Class="dialog-foot">
                 <Button Variant="ButtonVariant.Outline" OnClick="@(() => CompareOne(objDetail))">
                     <LucideIcon Name="git-compare" Size="14" />
                     Compare
@@ -249,6 +261,11 @@ else
                      Title="@($"Delete {objDeleteAsset?.Title}?")"
                      Message="This deletes the file from this Mac and removes it from the Gallery. It cannot be undone."
                      Detail="@objDeleteDetail" />
+
+<style>
+    .asset-3d { display: flex; align-items: center; justify-content: center; color: var(--muted-foreground); }
+    .asset-3d-detail { flex-direction: column; gap: 10px; padding: 28px 12px; text-align: center; }
+</style>
 
 @code {
     private bool objDeleteOpen;
@@ -369,6 +386,7 @@ else
         ["image"] = "Images",
         ["video"] = "Videos",
         ["audio"] = "Audio",
+        ["model3d"] = "3D objects",
     };
 
     /// <summary>Distinct model display names present in the loaded assets, for the model filter.</summary>
@@ -560,22 +578,63 @@ else
 
     private void ReuseAsInput(GalleryAsset aAsset)
     {
+        // REQ-FN-199: what a version on this Mac made goes back to that exact version, in the studio it was made in.
+        if (aAsset.Local is { } vLocal)
+        {
+            var vPage = vLocal.Task is GenerationTaskType.TextToMusic || aAsset.Kind == "video" ? "/video" : "/image";
+            Navigation.NavigateTo($"{vPage}?version={Uri.EscapeDataString(vLocal.ModelVersionId)}{(aAsset.Kind is "image" or "video" ? $"&source={aAsset.AssetId}" : string.Empty)}");
+            return;
+        }
+
         ToastService.Show($"\"{aAsset.Title}\" queued as a new input.", "Reuse as input");
         Navigation.NavigateTo(aAsset.Kind switch { "video" => "/video", "audio" => "/voice", _ => "/image" });
     }
 
     private async Task ReproduceOne(GalleryAsset aAsset)
     {
-        await TryReproduceAsync(aAsset.JobId);
+        if (aAsset.Local is { } vLocal)
+        {
+            var vReply = await StudioModelsClient.PostAsync<StudioGenerationJob>(HttpClientFactory.CreateClient("TrStudioApi"), ApiRoutes.StudioGenerations, vLocal with { RequestId = Guid.NewGuid() }, CancellationToken.None);
+            if (vReply.Error is { } vNo)
+            {
+                ToastService.Error(vNo.Message, "Reproduce");
+                return;
+            }
+
+            ToastService.Success("It is being made again on this Mac with the same version, words, files, seed and settings. It comes here when it is ready.", "Reproduce");
+            objSheetOpen = false;
+            return;
+        }
+
+        if (await TrStudioUI.Services.JobRepeat.SendAsync(HttpClientFactory.CreateClient("TrStudioApi"), aAsset.JobId) is { } vReason)
+        {
+            ToastService.Error(vReason, "Reproduce");
+            return;
+        }
+
         ToastService.Success($"Reproducing \"{aAsset.Title}\" with its stored params.", "Reproduce");
         objSheetOpen = false;
     }
 
     private async Task ReproduceSelected()
     {
-        foreach (var vAsset in objAssets.Where(aAsset => objSelected.Contains(aAsset.AssetId)))
+        foreach (var vAsset in objAssets.Where(aAsset => objSelected.Contains(aAsset.AssetId) && aAsset.Local is not null).ToList())
         {
-            await TryReproduceAsync(vAsset.JobId);
+            await ReproduceOne(vAsset);
+        }
+
+        if (!objAssets.Exists(aAsset => objSelected.Contains(aAsset.AssetId) && aAsset.Local is null))
+        {
+            return;
+        }
+
+        foreach (var vAsset in objAssets.Where(aAsset => objSelected.Contains(aAsset.AssetId) && aAsset.Local is null).ToList())
+        {
+            if (await TrStudioUI.Services.JobRepeat.SendAsync(HttpClientFactory.CreateClient("TrStudioApi"), vAsset.JobId) is { } vReason)
+            {
+                ToastService.Error($"\"{vAsset.Title}\": {vReason}", "Reproduce");
+                return;
+            }
         }
 
         ToastService.Success($"Reproducing {objSelected.Count} asset(s) from provenance.", "Reproduce");
@@ -589,20 +648,6 @@ else
 
     private void ExportSelected()
         => ToastService.Success($"Exporting {objSelected.Count} selected asset(s).", "Export");
-
-    /// <summary>Best-effort one-click reproduce via the generation-log reproduce endpoint.</summary>
-    private async Task TryReproduceAsync(Guid aJobId)
-    {
-        try
-        {
-            var vClient = HttpClientFactory.CreateClient("TrStudioApi");
-            await vClient.PostAsync($"{ApiRoutes.GenerationLog}/{aJobId}/reproduce", content: null);
-        }
-        catch
-        {
-            // Requires a session — the toast still confirms the intent.
-        }
-    }
 
     /// <summary>REQ-UI-146: opens Finder at the folder of a saved item.</summary>
     /// <param name="aAsset">The item.</param>
@@ -621,7 +666,7 @@ else
     private sealed record GalleryAsset(
         Guid AssetId, Guid JobId, string Kind, string Title, string? Prompt, string ModelDisplay, string Provenance,
         string? BadgeTone, long? Seed, string Dimensions, string? ProjectName, string Created,
-        string TypeChip, string? Duration, string Art, string? ProviderKind = null, decimal? ActualCost = null, string? StoragePath = null, string? StyleName = null, AssetResponse? Record = null)
+        string TypeChip, string? Duration, string Art, string? ProviderKind = null, decimal? ActualCost = null, string? StoragePath = null, string? StyleName = null, AssetResponse? Record = null, StudioGenerationRequest? Local = null)
     {
         /// <summary>
         /// Projects an owner-scoped API asset into a tile. The title is the run's own title, else its
@@ -635,11 +680,12 @@ else
             var vKind = aAsset.Kind.ToLowerInvariant();
             var vParams = ReadParams(aAsset.ParamsJson);
             aModels.TryGetValue(aAsset.ModelId, out var vModel);
-            var vModelName = vModel?.DisplayName ?? aAsset.ModelId;
+            var vLocal = ReadLocal(vParams);
+            var vModelName = vLocal is not null && Text(vParams, "model") is { } vMadeBy ? vMadeBy : vModel?.DisplayName ?? aAsset.ModelId;
             var vProvider = aAsset.ProviderKind ?? vModel?.ProviderKind.ToString();
 
             var vPrompt = Text(vParams, "prompt") ?? Text(vParams, "Text");
-            var vTitle = Text(vParams, "title") ?? $"{char.ToUpperInvariant(vKind[0])}{vKind[1..]} · {aAsset.CreatedUtc:d MMM}";
+            var vTitle = Text(vParams, "title") ?? $"{(vKind == "model3d" ? "3D object" : $"{char.ToUpperInvariant(vKind[0])}{vKind[1..]}")} · {aAsset.CreatedUtc:d MMM}";
 
             string vWhere;
             string? vTone = null;
@@ -659,14 +705,14 @@ else
                     nameof(TrStudio.Models.Enums.ProviderKind.ComfyUi) or nameof(TrStudio.Models.Enums.ProviderKind.OnnxLocal) => ("local GPU", "badge-ok"),
                     nameof(TrStudio.Models.Enums.ProviderKind.HeyGen) or nameof(TrStudio.Models.Enums.ProviderKind.ClosedApi) => ("paid online service", "badge-warn"),
                     nameof(TrStudio.Models.Enums.ProviderKind.RunPod) => ("cloud GPU", null),
-                    null => (string.Empty, null),
+                    null => (vLocal is null ? string.Empty : "this Mac", vLocal is null ? null : "badge-ok"),
                     _ => (vProvider, null)
                 };
             }
 
             var vSeconds = Number(vParams, "durationSeconds") ?? Number(vParams, "DurationSeconds") ?? aAsset.DurationSeconds;
             var vAspect = Aspect(aAsset.Width, aAsset.Height);
-            var vTypeChip = vKind == "audio" || vAspect is null ? vKind.ToUpperInvariant() : $"{vKind.ToUpperInvariant()} {vAspect}";
+            var vTypeChip = vKind == "model3d" ? "3D" : vKind == "audio" || vAspect is null ? vKind.ToUpperInvariant() : $"{vKind.ToUpperInvariant()} {vAspect}";
             var vDims = aAsset is { Width: not null, Height: not null } ? $"{aAsset.Width}×{aAsset.Height}" : "—";
             string? vProject = null;
             if (aAsset.ProjectId is { } vProjectId)
@@ -682,8 +728,24 @@ else
                 vKind is "video" or "audio" && vSeconds is > 0 ? TimeSpan.FromSeconds(Math.Round(vSeconds.Value)).ToString(@"m\:ss") : null,
                 aArt, aAsset.ProviderKind, aAsset.ActualCost,
                 string.IsNullOrWhiteSpace(aAsset.StoragePath) ? null : aAsset.StoragePath,
-                TrStudioUI.Navigation.StudioPresets.ReadStyleName(aAsset.ParamsJson), aAsset);
+                TrStudioUI.Navigation.StudioPresets.ReadStyleName(aAsset.ParamsJson), aAsset, vLocal);
         }
+
+        /// <summary>The request a version on this Mac was asked with; null for everything made another way.</summary>
+        private static StudioGenerationRequest? ReadLocal(Dictionary<string, JsonElement> aParams)
+        {
+            try
+            {
+                return aParams.TryGetValue("request", out var vRequest) && vRequest.ValueKind == JsonValueKind.Object
+                    && vRequest.Deserialize<StudioGenerationRequest>(cWeb) is { ModelVersionId.Length: > 0 } vLocal ? vLocal : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        private static readonly JsonSerializerOptions cWeb = new(JsonSerializerDefaults.Web);
 
         private static Dictionary<string, JsonElement> ReadParams(string? aJson)
         {

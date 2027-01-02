@@ -13,8 +13,15 @@ internal interface IFilmPictures
 {
     Task<byte[]> MakeAsync(FilmSubject aSubject, FilmView aView, byte[]? aReference, CancellationToken aStop);
 
+    /// <summary>Draws a view that follows several of a person's pictures, the most important one first. A way that can follow only one takes the first.</summary>
+    Task<byte[]> FollowAsync(FilmSubject aSubject, FilmView aView, IReadOnlyList<byte[]> aFollowed, CancellationToken aStop) => MakeAsync(aSubject, aView, aFollowed.FirstOrDefault(), aStop);
+
     /// <summary>Lets the picture models go, so the text model has room.</summary>
     Task FreeAsync(CancellationToken aStop) => Task.CompletedTask;
+
+    /// <summary>The exact version that draws a view, for the person who looks at the sheet.</summary>
+    /// <param name="aFollows">Whether the view follows another picture.</param>
+    string Maker(bool aFollows) => string.Empty;
 }
 
 /// <summary>Generate separate images, using the first generated panel as the image input for the remaining edits.</summary>
@@ -23,6 +30,8 @@ internal sealed class FilmPictures(FilmHttp aHttp, IConfiguration aSettings) : I
     internal const string Klein = "klein4b-distilled.safetensors";
     internal const string Encoder = "qwen_3_4b.safetensors";
     internal const string Vae = "flux2-vae.safetensors";
+
+    public string Maker(bool aFollows) => $"{Klein} (ComfyUI)";
 
     internal static FilmView[] Views(FilmSubject aSubject)
     {
@@ -48,24 +57,31 @@ internal sealed class FilmPictures(FilmHttp aHttp, IConfiguration aSettings) : I
         ];
     }
 
-    internal static string Graph(FilmSubject aSubject, FilmView aView, string? aFile)
+    /// <summary>The words that ask for one view of a sheet, the same ones for every way of drawing it.</summary>
+    internal static string Prompt(FilmSubject aSubject, FilmView aView, bool aFollows)
     {
-        var (vGraph, _) = ServerModels.KleinGraph(Klein, [Encoder, Vae], aFile is not null);
         var vLocation = aSubject.Name.StartsWith("location_", StringComparison.Ordinal);
         var vBackground = vLocation
             ? "Unoccupied set. Only the listed objects. Keep all other surfaces clear."
             : "Seamless light grey studio backdrop, soft diffuse illumination. No furniture or scenery.";
         // Repeating the whole set description in a detail shot can make the model draw a second set behind it.
-        var vSubject = vLocation && aFile is not null && aView.Label is not ("Wide" or "Reverse")
+        var vSubject = vLocation && aFollows && aView.Label is not ("Wide" or "Reverse")
             ? "Crop into the reference. Retain the original light, materials and style."
             : $"Subject: {aSubject.Description}.";
+        // "Fine lines" stood here once; it asks for wrinkles, and it was asked of everybody whatever their age.
         var vLook = aSubject.Cartoon ? FilmLook.Direction(true) :
             aSubject.Name.StartsWith("character_", StringComparison.Ordinal)
-                ? "Unretouched DSLR photograph of one real living human. Natural skin pores, fine lines, individual hair strands and woven clothing. Preserve the identical face, age, build, hairstyle and clothes of the reference person."
-                : "True-to-life colour photograph of real physical objects, natural light and textures.";
+                ? $"Unretouched DSLR photograph of one real living human. Natural skin pores, individual hair strands and woven clothing. {FilmPlanner.Age("This person", aSubject.Description)}{(aFollows ? "Preserve the identical face, age, build, hairstyle and clothes of the reference person." : "")}"
+                : vLocation ? $"True-to-life colour photograph of a real place with real materials and textures. {StoryLight.Sentence(StoryLight.Of(aSubject.Description))}"
+                : "True-to-life colour photograph of real physical objects and textures.";
         var vPrompt = $"{vLook} {aView.Direction} {vSubject} {vBackground} Single image. No grid, labels, lettering or extra copies.";
-        vPrompt = FilmLook.Visual(vPrompt, aSubject.Cartoon);
-        vGraph["74"]!["inputs"]!["text"] = vPrompt;
+        return FilmLook.Visual(vPrompt, aSubject.Cartoon);
+    }
+
+    internal static string Graph(FilmSubject aSubject, FilmView aView, string? aFile)
+    {
+        var (vGraph, _) = ServerModels.KleinGraph(Klein, [Encoder, Vae], aFile is not null);
+        vGraph["74"]!["inputs"]!["text"] = Prompt(aSubject, aView, aFile is not null);
         vGraph["73"]!["inputs"]!["noise_seed"] = Random.Shared.NextInt64(1, int.MaxValue);
         vGraph["62"]!["inputs"]!["steps"] = 4;
         vGraph["63"]!["inputs"]!["cfg"] = 1.0;

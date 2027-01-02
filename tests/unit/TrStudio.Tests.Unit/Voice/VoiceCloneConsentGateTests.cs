@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TrStudio.Engine.Domain.Voice;
+using TrStudio.Engine.Infrastructure.Storage;
 using TrStudio.Models.Contracts;
 using TrStudio.Models.Entities;
 using TrStudio.Models.Repositories;
@@ -13,14 +14,27 @@ namespace TrStudio.Tests.Unit.Voice;
 /// until granted consent evidence exists, a real-person clone with consent proceeds to registration,
 /// and a fully-synthetic clone proceeds ungated.
 /// </summary>
-public class VoiceCloneConsentGateTests
+public sealed class VoiceCloneConsentGateTests : IDisposable
 {
-    private static readonly string Recording = new('a', 64);
+    private static readonly byte[] Sound = [1, 2, 3];
+    private static readonly string Recording = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Sound));
+    private readonly string objFolder = Path.Combine(TestTemp.Root, "trstudio-clone-gate", Guid.NewGuid().ToString("N"));
+    private readonly IAssetStorage objStorage = Substitute.For<IAssetStorage>();
     private readonly IVoiceConsentService objConsentService = Substitute.For<IVoiceConsentService>();
     private readonly IVoiceCloneRepository objRepository = Substitute.For<IVoiceCloneRepository>();
 
     private VoiceCloneService CreateService()
-        => new(objConsentService, objRepository, NullLogger<VoiceCloneService>.Instance);
+        => new(objConsentService, objRepository, objStorage, NullLogger<VoiceCloneService>.Instance);
+
+    /// <summary>Keeps the disposable recording in a disposable folder.</summary>
+    public VoiceCloneConsentGateTests()
+    {
+        objStorage.RootPath.Returns(objFolder);
+        new VoiceSampleStore(objStorage).KeepAsync(Sound, "user-1").GetAwaiter().GetResult();
+    }
+
+    /// <summary>Removes it.</summary>
+    public void Dispose() => Directory.Delete(objFolder, recursive: true);
 
     /// <summary>A real-person clone with no recorded consent is blocked and never registered.</summary>
     [Fact]
@@ -29,7 +43,7 @@ public class VoiceCloneConsentGateTests
         objConsentService.CloneRefusalAsync(Arg.Any<VoiceCloneRequest>(), "user-1", Arg.Any<CancellationToken>()).Returns("no consent in force");
 
         var vResult = await CreateService().RequestCloneAsync(
-            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = Recording }, "user-1");
+            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = Recording, SampleReference = VoiceSampleStore.Mark + Recording }, "user-1");
 
         Assert.True(vResult.Blocked);
         Assert.False(vResult.ConsentVerified);
@@ -58,7 +72,7 @@ public class VoiceCloneConsentGateTests
         objConsentService.CloneRefusalAsync(Arg.Any<VoiceCloneRequest>(), "user-1", Arg.Any<CancellationToken>()).Returns((string?)null);
 
         var vResult = await CreateService().RequestCloneAsync(
-            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = Recording }, "user-1");
+            new VoiceCloneRequest { VoiceName = "Jai clone", IsRealPerson = true, NotACharacter = true, RecordingHash = Recording, SampleReference = VoiceSampleStore.Mark + Recording }, "user-1");
 
         Assert.False(vResult.Blocked);
         Assert.True(vResult.ConsentVerified);

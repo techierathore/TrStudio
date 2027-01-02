@@ -44,6 +44,15 @@ public class GenerationJob
     /// <summary>Failure description when <see cref="State"/> is Failed or Blocked.</summary>
     public string? FailureMessage { get; set; }
 
+    /// <summary>The call to the provider this job is in, written down before the call goes out. A job that is sent once more gets another one.</summary>
+    public Guid? CallId { get; set; }
+
+    /// <summary>The provider took no order for the present call, so nothing is paid for it.</summary>
+    public bool NothingOrdered { get; set; }
+
+    /// <summary>The open copy of TrStudio that works on the job.</summary>
+    public string? RunnerId { get; set; }
+
     /// <summary>Actionable remediation hint surfaced to the UI (e.g. "drop to 256px or route to RunPod").</summary>
     public string? RemediationHint { get; set; }
 

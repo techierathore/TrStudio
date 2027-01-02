@@ -179,6 +179,12 @@ public sealed partial class EpisodeService
             return null;
         }
 
+        if (LocalEpisodeMaker.OnThisMac(aRun))
+        {
+            // No time is told: the engines of this Mac were not measured yet.
+            return "Every shot is made again at the largest size; the voices and the sheets are kept.";
+        }
+
         var vScript = JsonSerializer.Deserialize<EpisodeScriptFile>(aRun.ScriptJson, cJson);
         if (vScript is null || vScript.Parts.Count == 0)
         {
@@ -214,6 +220,55 @@ public sealed partial class EpisodeService
     }
 
     /// <summary>Puts a finished or stopped run back to be made, without a file shown meanwhile (the old file stays where it was written).</summary>
+    /// <summary>The orders behind the shots a paid episode left out, by the shot's place in the run.</summary>
+    /// <param name="aRun">The run.</param>
+    /// <param name="aStop">Token to cancel.</param>
+    public async Task<IReadOnlyDictionary<int, TrStudio.Models.Contracts.JobStatusResponse>> LeftOutOrdersAsync(EpisodeRun aRun, CancellationToken aStop = default)
+    {
+        var vOrders = new Dictionary<int, TrStudio.Models.Contracts.JobStatusResponse>();
+        foreach (var vTake in IsLocalRun(aRun) ? [] : aRun.Takes.Where(aTake => aTake.State == EpisodeStates.Skipped))
+        {
+            if (await objRunner.OrderOfAsync(vTake, aStop).ConfigureAwait(false) is { } vOrder)
+            {
+                vOrders[vTake.TakeIndex] = vOrder;
+            }
+        }
+
+        return vOrders;
+    }
+
+    /// <summary>
+    /// The user's click on a shot a paid episode left out (REQ-NFR-007): 'Fetch the same order' or 'Place a new paid order'. The episode then goes on with that
+    /// shot and is put together again; no other shot is ordered.
+    /// </summary>
+    /// <param name="aRunId">The run.</param>
+    /// <param name="aTakeIndex">The shot's place in the run.</param>
+    /// <param name="aNewOrder">Whether a new paid order is placed.</param>
+    /// <param name="aUserId">The signed-in user.</param>
+    /// <param name="aStop">Token to cancel.</param>
+    /// <exception cref="ArgumentException">The run or its order is not found.</exception>
+    /// <exception cref="InvalidOperationException">An episode is being made.</exception>
+    public async Task OrderShotAsync(Guid aRunId, int aTakeIndex, bool aNewOrder, string aUserId, CancellationToken aStop = default)
+    {
+        if (objRunner.IsBusy(aUserId))
+        {
+            throw new InvalidOperationException("An episode is being made. Stop it first, or wait for it to finish.");
+        }
+
+        var vRun = await objRepository.GetAsync(aRunId, aUserId, aStop).ConfigureAwait(false) ?? throw new ArgumentException("That episode was not found.");
+        if (vRun.Takes.FirstOrDefault(aTake => aTake.TakeIndex == aTakeIndex) is not { } vShot || IsLocalRun(vRun) || !await objRunner.OrderAgainAsync(vShot, aNewOrder, aStop).ConfigureAwait(false))
+        {
+            throw new ArgumentException(aNewOrder ? "There is no paid order to place again for this shot." : "There is no order to fetch for this shot.");
+        }
+
+        vShot.State = EpisodeStates.Pending;
+        vShot.Note = null;
+        await objRepository.UpdateTakeAsync(vShot, CancellationToken.None).ConfigureAwait(false);
+        Reopen(vRun, aNewOrder ? "A new order was placed for the shot that was left out." : "The order of the shot that was left out is fetched again.");
+        await objRepository.UpdateRunAsync(vRun, CancellationToken.None).ConfigureAwait(false);
+        objRunner.Enqueue([vRun.EpisodeRunId], aUserId);
+    }
+
     private static void Reopen(EpisodeRun aRun, string aMessage)
     {
         aRun.State = EpisodeStates.Pending;

@@ -7,7 +7,7 @@ using TrStudio.Engine.Domain.Film.Clips;
 namespace TrStudio.InProcess;
 
 /// <summary>
-/// BRD-348: a finished film added to Cartoon reels without the screen. The installed app started with <c>--add-cartoon</c> opens no window:
+/// BRD-348: a finished film added to Films without the screen. The installed app started with <c>--add-cartoon</c> opens no window:
 /// it opens the file, then the owner's library, copies the film in, writes one line and ends with an exit code
 /// (<see cref="CartoonCommandExit"/>), as <see cref="CharacterCommandHost"/> does for a character.
 /// </summary>

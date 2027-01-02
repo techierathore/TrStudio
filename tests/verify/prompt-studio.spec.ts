@@ -1,6 +1,8 @@
 import { test, expect, Page, BrowserContext } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
+import { guardScreenshots } from '../../.tfcore/utils/tf-secret-mask.mjs';
+import { optionsOf } from './steps';
 
 // Focused verify for Phase-10 Prompt Studio: REQ-UI-081 (chat screen) + REQ-UI-082
 // (session rail + prompt-use actions). Render gate (§4a) + visual-truth gate (§4b).
@@ -35,6 +37,7 @@ async function btnDisabled(page: Page) {
 
 async function establishSession(context: BrowserContext, token: string) {
   const page = await context.newPage();
+  await guardScreenshots(page);
   await page.goto(`${BASE}/dev/session`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('[data-testid=dev-token]', { timeout: 15000 });
   const ta = page.locator('[data-testid=dev-token]');
@@ -108,19 +111,10 @@ test.describe.serial('Prompt Studio verify', () => {
     out.render.sessionRail = await ctrl('[data-testid=session-rail]');
     out.render.newChat = await ctrl('[data-testid=btn-new-chat]');
     out.render.llmSelect = await ctrl('[data-testid=field-llmsel]');
-    // picker is a TrBlazeUI <NativeSelect> (a native <select>, as the mockup draws it). Read the
-    // selected option's label (the selected registry model) and count its options.
-    out.render.llmTriggerText =
-      (await page
-        .locator('[data-testid=field-llmsel]')
-        .first()
-        .evaluate((el: any) => (el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].text : ''))
-        .catch(() => '')) || '';
+    // The picker is the one list the studios use (REQ-UI-150): its closed box shows the chosen model, and opened it lists all of them.
+    out.render.llmTriggerText = (await page.locator('[data-testid=field-llmsel]').first().innerText().catch(() => '')) || '';
     try {
-      out.render.llmOptions = await page
-        .locator('[data-testid=field-llmsel] option:not([value=""])')
-        .count()
-        .catch(() => 0);
+      out.render.llmOptions = (await optionsOf(page, 'field-llmsel')).length;
     } catch (e: any) {
       out.render.llmOptions = 0;
       out.notes.push('picker open failed: ' + e.message);

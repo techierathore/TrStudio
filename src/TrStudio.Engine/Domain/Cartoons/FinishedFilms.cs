@@ -10,7 +10,7 @@ namespace TrStudio.Engine.Domain.Cartoons;
 /// <summary>What came of adding a finished film.</summary>
 public enum FinishedFilmResult
 {
-    /// <summary>It is in Your cartoons.</summary>
+    /// <summary>It is in Your films.</summary>
     Added,
 
     /// <summary>A cartoon of that title is there already; nothing was changed.</summary>
@@ -21,7 +21,7 @@ public enum FinishedFilmResult
 }
 
 /// <summary>
-/// A film edited outside TrStudio, added to Cartoon reels with its title (BRD-347, BRD-348): the file is copied into the library byte for
+/// A film edited outside TrStudio, added to Films with its title (BRD-347, BRD-348): the file is copied into the library byte for
 /// byte, opened and measured there, and its poster picture is made. It is a <see cref="CartoonReel"/> that is ready and has no scenes.
 /// The window and the <c>--add-cartoon</c> command both come here.
 /// </summary>
@@ -76,7 +76,7 @@ public sealed class FinishedFilms
         var vTitle = aTitle!.Trim();
         if ((await objRepository.ListAsync(aUserId, aCancellationToken).ConfigureAwait(false)).Any(aReel => string.Equals(aReel.Title.Trim(), vTitle, StringComparison.OrdinalIgnoreCase)))
         {
-            return (FinishedFilmResult.AlreadyThere, null, $"A cartoon called {vTitle} is already in Your cartoons. Nothing was changed. Give this one another title.");
+            return (FinishedFilmResult.AlreadyThere, null, $"A film called {vTitle} is already in Your films. Nothing was changed. Give this one another title.");
         }
 
         var vReelId = Guid.NewGuid();

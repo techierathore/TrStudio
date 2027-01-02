@@ -59,6 +59,33 @@ public interface IJobOrchestrator
     /// <returns><c>true</c> when the job was cancelled; <c>false</c> when it was already terminal; null when not found.</returns>
     Task<bool?> CancelAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default);
 
+    /// <summary>The user's paid orders of the last seven days that ended without a result here and may have been charged (REQ-NFR-007), the newest first.</summary>
+    /// <param name="aUserId">The owning AppManager user id.</param>
+    /// <param name="aCancellationToken">Token to cancel the request itself.</param>
+    /// <returns>The orders; those of an episode are left out, its card has them.</returns>
+    Task<IReadOnlyList<PaidOrderView>> ListPaidOrdersAsync(string aUserId, CancellationToken aCancellationToken = default);
+
+    /// <summary>
+    /// The user's click on 'Fetch the same order' (REQ-NFR-007): asks the provider for the order that was placed, by its number. It costs nothing and never
+    /// becomes a new order.
+    /// </summary>
+    /// <param name="aJobId">The job that ended without a result.</param>
+    /// <param name="aUserId">The owning AppManager user id.</param>
+    /// <param name="aCancellationToken">Token to cancel the request itself.</param>
+    /// <returns><c>true</c> when it is asked for; <c>false</c> when the job has no order to fetch; null when not found.</returns>
+    Task<bool?> FetchAgainAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default);
+
+    /// <summary>
+    /// The user's click on 'Place a new paid order' (REQ-NFR-007): the job is sent once more, after the same checks as the first time and at today's price.
+    /// Both orders count.
+    /// </summary>
+    /// <param name="aJobId">The job that ended without a result.</param>
+    /// <param name="aUserId">The owning AppManager user id.</param>
+    /// <param name="aCancellationToken">Token to cancel the request itself.</param>
+    /// <returns>The job with its price; null when not found.</returns>
+    /// <exception cref="ArgumentException">The job has not ended, or it was not a paid one.</exception>
+    Task<JobSubmitResponse?> OrderAgainAsync(Guid aJobId, string aUserId, CancellationToken aCancellationToken = default);
+
     /// <summary>
     /// Re-submits a job from a generation-log entry (one-click reproduce, REQ-FN-018).
     /// </summary>

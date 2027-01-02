@@ -20,7 +20,7 @@ public static class EpisodeModule
         aServices.TryAddSingleton<IEpisodeComposer, FfmpegEpisodeComposer>();
         aServices.TryAddSingleton<ILocalMemoryProbe, ComfyMemoryProbe>();
         aServices.TryAddSingleton<IAppSettingStore, AppSettingStore>();
-        // Makes the talking and silent shots of Episodes and Cartoon reels in ComfyUI.
+        // Makes the talking and silent shots of Episodes and Films in ComfyUI.
         aServices.TryAddSingleton<FilmClips>();
         aServices.TryAddSingleton<LocalEpisodeMaker>();
         aServices.TryAddSingleton<EpisodeMusicMaker>();

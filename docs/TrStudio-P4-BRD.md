@@ -136,7 +136,7 @@ Source: `docs/Owner-Fix-Run-2026-11-29.md` and `docs/screenshots/Nov-28-Run/RunI
   - *Acceptance:* When an episode finishes on Episodes, then one MP4 and one text file are written to the Movies folder, with captions only when the box was ticked.
 - **BRD-264** — While it works, each shot shows its progress, the price so far shows, and Stop stops it. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
   - *Acceptance:* When an episode runs on Episodes, then shot progress and cost appear. Stop ends the run after the current shot.
-- **BRD-265** — A failed shot is tried once more, then skipped with a note; the episode still finishes. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
+- **BRD-265** — A failed shot is skipped with a note and the episode still finishes. A shot made on this Mac is tried once more first. A paid shot is not ordered again by itself; the creator can press Fetch the same order or Place a new paid order (changed 1 Jan 2027). *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
   - *Acceptance:* When a shot fails twice on Episodes, then it is skipped with a note and the episode still joins.
 - **BRD-266** — A stopped run carries on from the last finished shot when Make episode is pressed again; no finished shot is made or paid for twice. *Screen:* Episodes · *Mockup:* [mockup](mockups/episodes.html)
   - *Acceptance:* When a creator presses Make episode again after a stop, an error or the money limit on Episodes, then only the unfinished shots are sent.
@@ -264,7 +264,7 @@ Phase 3's still apply, and this is added.
 
 Written by the status gate after every build, verify and handoff; not by hand.
 
-**Snapshot as of 2026-12-31.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P4-Checklist.md`.
+**Snapshot as of 2027-01-01.** Live per-requirement status: `PROJECT-STATUS.md` and the Requirements Status table in `docs/TrStudio-P4-Checklist.md`.
 
 | Screen | Requirements | Verified | Open | Status |
 |---|---|---|---|---|
@@ -283,7 +283,7 @@ Written by the status gate after every build, verify and handoff; not by hand.
 | Gallery | 2 | 2 | 0 | Done |
 | Account & spend | 1 | 1 | 0 | Done |
 | Admin — Model sources | 1 | 1 | 0 | Done |
-| Episodes | 38 | 35 | 3 | Partial |
+| Episodes | 38 | 34 | 4 | Partial |
 | Projects | 2 | 2 | 0 | Done |
 | Admin — ComfyUI import & debug | 1 | 1 | 0 | Done |
 | Other | 2 | 2 | 0 | Done |

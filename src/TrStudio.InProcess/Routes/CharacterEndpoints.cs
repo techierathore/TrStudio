@@ -48,13 +48,32 @@ public static class CharacterEndpoints
 
         // 31 Dec 2026: voice consent for exactly this character and recording, given on its Voice sample card; no clone, no job.
         vCharacters.MapGet("{aCharacterId:guid}/voice-consent", (Guid aCharacterId, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
-            => VoiceConsentAsync(aUser, aUserId => aService.GetAsync(aCharacterId, aUserId, aStop))).WithName("GetCharacterVoiceConsent");
+            => ConsentAsync(aUser, aUserId => aService.GetAsync(aCharacterId, aUserId, aStop))).WithName("GetCharacterVoiceConsent");
         vCharacters.MapPost("{aCharacterId:guid}/voice-consent", (Guid aCharacterId, CharacterVoiceConsentRequest aRequest, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
-            => VoiceConsentAsync(aUser, aUserId => aService.GiveAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("GiveCharacterVoiceConsent");
+            => ConsentAsync(aUser, aUserId => aService.GiveAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("GiveCharacterVoiceConsent");
         vCharacters.MapPost("{aCharacterId:guid}/voice-consent/withdraw", (Guid aCharacterId, CharacterVoiceConsentRequest aRequest, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
-            => VoiceConsentAsync(aUser, aUserId => aService.WithdrawAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("WithdrawCharacterVoiceConsent");
+            => ConsentAsync(aUser, aUserId => aService.WithdrawAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("WithdrawCharacterVoiceConsent");
         vCharacters.MapPost("{aCharacterId:guid}/voice-consent/made-here", (Guid aCharacterId, CharacterVoiceConsentRequest aRequest, ClaimsPrincipal aUser, CharacterVoiceConsentService aService, CancellationToken aStop)
-            => VoiceConsentAsync(aUser, aUserId => aService.MarkMadeHereAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("MarkCharacterVoiceMadeHere");
+            => ConsentAsync(aUser, aUserId => aService.MarkMadeHereAsync(aCharacterId, aRequest.RecordingId, aUserId, aStop))).WithName("MarkCharacterVoiceMadeHere");
+
+        // BRD-375: everyone realistic, with where each stands. BRD-379: Adult and the agreement of the person in this very photo.
+        vCharacters.MapGet("realistic", async (ClaimsPrincipal aUser, CharacterLikenessService aService, ICharacterService aCharacters, CancellationToken aStop) =>
+        {
+            if (ResolveUserId(aUser) is not { } vUserId)
+            {
+                return Results.Unauthorized();
+            }
+
+            var vSaved = (await aCharacters.ListAsync(vUserId, aStop)).ToDictionary(aCharacter => aCharacter.CharacterId);
+            return Results.Ok((await aService.PeopleAsync(vUserId, aStop)).Where(aPerson => vSaved.ContainsKey(aPerson.Person.CharacterId))
+                .Select(aPerson => new { character = vSaved[aPerson.Person.CharacterId], standing = aPerson.Standing }));
+        }).WithName("ListRealisticPeople");
+        vCharacters.MapGet("{aCharacterId:guid}/photo-consent", (Guid aCharacterId, ClaimsPrincipal aUser, CharacterLikenessService aService, CancellationToken aStop)
+            => ConsentAsync(aUser, aUserId => aService.GetAsync(aCharacterId, aUserId, aStop))).WithName("GetCharacterPhotoConsent");
+        vCharacters.MapPost("{aCharacterId:guid}/photo-consent", (Guid aCharacterId, CharacterPhotoConsentRequest aRequest, ClaimsPrincipal aUser, CharacterLikenessService aService, CancellationToken aStop)
+            => ConsentAsync(aUser, aUserId => aService.AgreeAsync(aCharacterId, aRequest.PhotoHash, aRequest.Adult, aRequest.Agreed, aUserId, aStop))).WithName("GiveCharacterPhotoConsent");
+        vCharacters.MapPost("{aCharacterId:guid}/photo-consent/withdraw", (Guid aCharacterId, ClaimsPrincipal aUser, CharacterLikenessService aService, CancellationToken aStop)
+            => ConsentAsync(aUser, aUserId => aService.WithdrawAsync(aCharacterId, aUserId, aStop))).WithName("WithdrawCharacterPhotoConsent");
 
         vCharacters.MapPost("{aCharacterId:guid}/bible", AddBibleEntryAsync).WithName("AddCharacterBibleEntry");
         vCharacters.MapGet("{aCharacterId:guid}/bible", ListBibleEntriesAsync).WithName("ListCharacterBibleEntries");
@@ -251,8 +270,8 @@ public static class CharacterEndpoints
         }
     }
 
-    /// <summary>Runs a voice consent action for the signed-in user: 404 for another's character, 409 when the recording changed, 400 otherwise.</summary>
-    private static async Task<IResult> VoiceConsentAsync(ClaimsPrincipal aUser, Func<string, Task<VoiceConsentState>> aAction)
+    /// <summary>Runs a consent action for the signed-in user: 404 for another's character, 409 when the recording or photo changed, 400 otherwise.</summary>
+    private static async Task<IResult> ConsentAsync<TState>(ClaimsPrincipal aUser, Func<string, Task<TState>> aAction)
     {
         var vUserId = ResolveUserId(aUser);
         if (vUserId is null)
@@ -494,6 +513,12 @@ public sealed class CharacterPictureRequest
     /// <summary>The registry id of the model.</summary>
     public string? ModelId { get; set; }
 }
+
+/// <summary>The card "This photo is a real person", saved for the photo it showed.</summary>
+/// <param name="PhotoHash">The hash of the photo the card showed.</param>
+/// <param name="Adult">Adult was chosen.</param>
+/// <param name="Agreed">The person's agreement was ticked.</param>
+public sealed record CharacterPhotoConsentRequest(string? PhotoHash, bool Adult, bool Agreed);
 
 /// <summary>The finished picture job whose picture is kept.</summary>
 public sealed class CharacterPictureKeepRequest

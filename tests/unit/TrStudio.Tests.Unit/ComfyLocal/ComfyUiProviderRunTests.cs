@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TrStudio.Engine.Domain.Comfy;
@@ -56,7 +57,7 @@ public class ComfyUiProviderRunTests : IDisposable
 
     public void Dispose() => Directory.Delete(objTemp, true);
 
-    private ComfyUiProvider CreateProvider(ComfyRunGate? aGate = null, Func<DateTime>? aClock = null, RunPodComputerService? aRunPod = null)
+    private ComfyUiProvider CreateProvider(ComfyRunGate? aGate = null, Func<DateTime>? aClock = null, RunPodComputerService? aRunPod = null, IAssetStorage? aStorage = null)
         => new(
             objRegistry,
             objWorkflows,
@@ -65,7 +66,7 @@ public class ComfyUiProviderRunTests : IDisposable
             objOptions,
             objComfy,
             NullLogger<ComfyUiProvider>.Instance,
-            new ComfyAssetIo(objAssets, objStorage, Substitute.For<IImageProcessor>()),
+            new ComfyAssetIo(objAssets, aStorage ?? objStorage, Substitute.For<IImageProcessor>()),
             null,
             objMetrics,
             aGate ?? new ComfyRunGate(),
@@ -461,6 +462,36 @@ public class ComfyUiProviderRunTests : IDisposable
         Assert.Contains("not reachable", vStatus.FailureMessage);
     }
 
+    /// <summary>REQ-NFR-007: of a run with two files one could not be fetched. The stored one stays as it is, only the missing one is fetched, and the run is not sent again.</summary>
+    [Fact(DisplayName = "REQ-NFR-007 a ComfyUI run that was saved in part keeps its stored file as it is and fetches only the missing one")]
+    public async Task OnlyTheMissingFileIsFetched()
+    {
+        SeedModel("pic", Spec("prompt", "string", "6.text"));
+        var vStorage = new LocalAssetStorage(new ConfigurationBuilder().AddInMemoryCollection([new("Storage:AssetsRoot", objTemp)]).Build());
+        var vProvider = CreateProvider(aStorage: vStorage);
+        objComfy.PromptIds.Enqueue("two");
+        objComfy.Immediate.Add("two");
+        objComfy.History["two"] = HistoryOf("two", "success", """{"9":{"images":[{"filename":"a.png","subfolder":"","type":"output"},{"filename":"b.png","subfolder":"","type":"output"}]}}""");
+        objComfy.Files["a.png"] = [1, 1, 1];
+        var vJob = Job("pic", GenerationTaskType.TextToImage, new { prompt = "a calm sea" });
+        vJob.CallId = Guid.NewGuid();
+
+        await vProvider.SubmitAsync(vJob, CancellationToken.None);
+        Assert.Equal(JobState.Failed, (await WaitDoneAsync(vProvider, vJob.JobId)).State);
+        var vFirst = Assert.Single(Directory.GetFiles(objTemp, "*of2.png", SearchOption.AllDirectories));
+        var vWritten = File.GetLastWriteTimeUtc(vFirst);
+
+        // ComfyUI would give other bytes for the first file now: it is not asked for it.
+        objComfy.Files["a.png"] = [9, 9, 9];
+        objComfy.Files["b.png"] = [2, 2, 2];
+        Assert.True(await vProvider.ResumeAsync(vJob, vProvider.GetProviderRef(vJob.JobId)!, CancellationToken.None));
+        Assert.Equal(JobState.Succeeded, (await WaitDoneAsync(vProvider, vJob.JobId)).State);
+        Assert.Equal((1, 1, 2), (objComfy.PromptBodies.Count, objComfy.Requests.Count(aRequest => aRequest.Contains("a.png", StringComparison.Ordinal)), objComfy.Requests.Count(aRequest => aRequest.Contains("b.png", StringComparison.Ordinal))));
+        Assert.Equal([[1, 1, 1], [2, 2, 2]], Directory.GetFiles(objTemp, "*of2.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(File.ReadAllBytes));
+        Assert.Equal(vWritten, File.GetLastWriteTimeUtc(vFirst));
+        Assert.Equal(2, objInserted.Count);
+    }
+
     private static string HistoryOf(string aId, string aStatus, string aOutputs, string? aMessage = null)
         => "{\"" + aId + "\":{\"outputs\":" + aOutputs + ",\"status\":{\"status_str\":\"" + aStatus + "\",\"completed\":" + (aStatus == "success" ? "true" : "false") + ",\"messages\":[" + (aMessage ?? string.Empty) + "]}}}";
 
@@ -579,7 +610,7 @@ public class ComfyUiProviderRunTests : IDisposable
                     objActive = Math.Max(0, objActive - 1);
                 }
 
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[vName]) };
+                return Files.TryGetValue(vName, out var vFile) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(vFile) } : new HttpResponseMessage(HttpStatusCode.BadGateway);
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);

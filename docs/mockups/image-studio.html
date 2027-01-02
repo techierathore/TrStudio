@@ -167,6 +167,15 @@ tr.sel td{background:var(--sel)}
 
         <!-- LEFT: model + params (schema-driven) -->
         <div class="grid">
+          <div class="card" style="margin-bottom:14px" data-testid="card-local-version">
+            <h3>Version on this Mac</h3>
+            <select class="select" data-testid="local-version"><option>FLUX.2 klein 4B · verified</option><option>SD-Turbo · verified</option></select>
+            <p class="muted" style="font-size:13px;margin:6px 0"  data-testid="local-takes">Takes words and up to 4 pictures. No mask.</p>
+            <div class="row" style="flex-wrap:wrap"><button class="btn outline" type="button" data-testid="btn-local-edit" onclick="alert('Mockup: this button works in the app')">Edit with words</button><button class="btn outline" type="button" data-testid="btn-local-mask" onclick="alert('Mockup: this button works in the app')">Mask</button><button class="btn outline" type="button" data-testid="btn-local-background" onclick="alert('Mockup: this button works in the app')">Remove background</button><button class="btn outline" type="button" data-testid="btn-local-enlarge" onclick="alert('Mockup: this button works in the app')">Enlarge</button><button class="btn outline" type="button" data-testid="btn-local-3d" onclick="alert('Mockup: this button works in the app')">3D object</button></div>
+            <label class="label" style="margin-top:10px">Adapter <select class="select" data-testid="local-adapter"><option>None</option><option>Watercolour · strength 0.8</option></select></label>
+            <div class="row" style="margin-top:8px"><button class="btn outline" type="button" data-testid="btn-local-learn" onclick="alert('Mockup: this button works in the app')">Learn an adapter</button></div>
+            <p class="muted" style="font-size:13px;margin:6px 0" data-tf-state="missing" data-testid="local-missing">A 3D object needs a version that can make one. None is on this Mac; nothing was started.</p>
+          </div>
           <div class="card" data-testid="card-model">
             <h3>Model</h3>
             <select class="select" data-testid="field-1">
@@ -242,12 +251,16 @@ tr.sel td{background:var(--sel)}
                 <button class="btn outline" data-testid="btn-save-style"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Save style</button>
                 <button class="btn brand" data-act onclick="/* shows Working then Done: page script */" data-testid="btn-generate">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5z"/></svg>
-                  Generate
+                  Generate with Venice
                 </button>
               </div>
               <div class="prog" style="margin-top:8px" data-tf-state="generating" data-testid="progress"><i style="width:64%"></i></div>
               <!-- Added 29 Dec 2026 (BRD-364, BRD-371): TechieRag's fetch, drawing steps or waiting line, with Cancel -->
               <div class="row" style="margin-top:8px" data-tf-state="techierag-picked"><span class="muted" style="font-size:13px" data-testid="image-techierag-line">Drawing: step 2 of 4</span><span class="spacer"></span><button class="btn outline" type="button" onclick="alert('Cancel: done in the built app')" data-testid="btn-techierag-cancel">Cancel</button></div>
+              <!-- Added 1 Jan 2027 (BRD-397): the description came from a chat; it goes only where that chat allows -->
+              <div data-tf-state="from-chat" style="margin-top:8px"><p class="muted" style="font-size:13px;margin:0" data-testid="studio-from-chat">This description came from a chat. It may go to a model on your own computers, or to Venice, which is chosen in that chat. <a href="chat.html">Open the chat</a></p><button class="btn outline" type="button" style="margin-top:6px" data-testid="studio-own-words" onclick="alert('Mockup: this button works in the app')">Write my own description</button><p class="muted" role="alert" style="font-size:13px;margin:6px 0 0" data-testid="studio-may-not-go">RunPod is not chosen in that chat, so nothing is sent there. Choose another computer, or choose RunPod in the chat first.</p></div>
+              <!-- Added 1 Jan 2027 (BRD-75): a paid order that gave nothing back is never placed again by itself -->
+              <div class="alert" style="margin-top:8px;font-size:13px" data-tf-state="paid-order" data-testid="paid-order"><strong>Venice may already have charged for this order</strong><br>Fetch the same order asks Venice for what was ordered already. It is not a new order. Place a new paid order is a second order: Venice charges for it again, about $0.20.<div class="row" style="flex-wrap:wrap;margin-top:6px"><button class="btn brand" type="button" data-testid="btn-fetch-order" onclick="alert('Mockup: this button works in the app')">Fetch the same order</button><button class="btn outline" type="button" data-testid="btn-new-order" onclick="alert('Mockup: this button works in the app')">Place a new paid order</button><button class="btn ghost" type="button" data-testid="btn-hide-order" onclick="alert('Mockup: this button works in the app')">Hide</button></div></div>
               <div class="err" style="margin-top:8px" data-tf-phase="2" data-tf-state="error" data-testid="alert-venice-failed">Venice refused this prompt: content policy violation (CONTENT_POLICY_VIOLATION). Try rewording it.</div>
           </div>
 
